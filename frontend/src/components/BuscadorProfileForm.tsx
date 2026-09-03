@@ -1,0 +1,1652 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { User, GraduationCap, Users, Briefcase, FileText } from 'lucide-react';
+import { api } from '../services/api';
+import { InclusiveJobTitleInput } from './InclusiveJobTitleInput';
+import { PsicometriaManager } from './PsicometriaManager';
+import { useAppContext } from '../context/AppContext';
+
+interface RichTextEditorProps {
+  value: string;
+  onChange: (val: string) => void;
+  placeholder?: string;
+}
+
+const RichTextEditor: React.FC<RichTextEditorProps> = ({ value, onChange, placeholder }) => {
+  const editorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (editorRef.current && editorRef.current.innerHTML !== (value || '')) {
+      editorRef.current.innerHTML = value || '';
+    }
+  }, [value]);
+
+  const execCmd = (command: string, arg?: string) => {
+    document.execCommand(command, false, arg);
+    if (editorRef.current) {
+      onChange(editorRef.current.innerHTML);
+    }
+  };
+
+  return (
+    <div className="border border-slate-300 rounded-lg overflow-hidden bg-white shadow-xs focus-within:border-[#4a90e2]">
+      {/* Toolbar */}
+      <div className="bg-slate-100 border-b border-slate-200 p-2 flex flex-wrap items-center gap-1.5 text-xs select-none">
+        <button
+          type="button"
+          onClick={() => execCmd('bold')}
+          className="p-1 px-2.5 font-bold hover:bg-slate-200 rounded text-slate-800 transition-colors border border-slate-300 bg-white cursor-pointer"
+          title="Negrita (Bold)"
+        >
+          <strong>B</strong>
+        </button>
+        <button
+          type="button"
+          onClick={() => execCmd('italic')}
+          className="p-1 px-2.5 italic hover:bg-slate-200 rounded text-slate-800 transition-colors border border-slate-300 bg-white cursor-pointer"
+          title="Cursiva (Italic)"
+        >
+          <em>I</em>
+        </button>
+        <button
+          type="button"
+          onClick={() => execCmd('underline')}
+          className="p-1 px-2.5 underline hover:bg-slate-200 rounded text-slate-800 transition-colors border border-slate-300 bg-white cursor-pointer"
+          title="Subrayado (Underline)"
+        >
+          <u>U</u>
+        </button>
+
+        <span className="w-[1px] h-5 bg-slate-300 mx-1"></span>
+
+        <span className="text-[10px] text-slate-500 font-bold uppercase mr-0.5">Color:</span>
+        <button
+          type="button"
+          onClick={() => execCmd('foreColor', '#611232')}
+          className="w-5 h-5 rounded-full bg-[#611232] border border-white shadow-2xs hover:scale-110 transition-transform cursor-pointer"
+          title="Guinda SIVILAB (#611232)"
+        />
+        <button
+          type="button"
+          onClick={() => execCmd('foreColor', '#bc955c')}
+          className="w-5 h-5 rounded-full bg-[#bc955c] border border-white shadow-2xs hover:scale-110 transition-transform cursor-pointer"
+          title="Dorado (#bc955c)"
+        />
+        <button
+          type="button"
+          onClick={() => execCmd('foreColor', '#059669')}
+          className="w-5 h-5 rounded-full bg-[#059669] border border-white shadow-2xs hover:scale-110 transition-transform cursor-pointer"
+          title="Esmeralda (#059669)"
+        />
+        <button
+          type="button"
+          onClick={() => execCmd('foreColor', '#1e40af')}
+          className="w-5 h-5 rounded-full bg-[#1e40af] border border-white shadow-2xs hover:scale-110 transition-transform cursor-pointer"
+          title="Azul (#1e40af)"
+        />
+        <button
+          type="button"
+          onClick={() => execCmd('foreColor', '#1e293b')}
+          className="w-5 h-5 rounded-full bg-[#1e293b] border border-white shadow-2xs hover:scale-110 transition-transform cursor-pointer"
+          title="Texto Oscuro (#1e293b)"
+        />
+        <input
+          type="color"
+          onChange={(e) => execCmd('foreColor', e.target.value)}
+          className="w-5 h-5 rounded cursor-pointer border-none p-0 bg-transparent"
+          title="Color personalizado"
+        />
+
+        <span className="w-[1px] h-5 bg-slate-300 mx-1"></span>
+
+        <button
+          type="button"
+          onClick={() => execCmd('insertUnorderedList')}
+          className="p-1 px-2.5 hover:bg-slate-200 rounded text-slate-800 transition-colors border border-slate-300 bg-white cursor-pointer"
+          title="Lista con Viñetas"
+        >
+          • Viñetas
+        </button>
+        <button
+          type="button"
+          onClick={() => execCmd('insertOrderedList')}
+          className="p-1 px-2.5 hover:bg-slate-200 rounded text-slate-800 transition-colors border border-slate-300 bg-white cursor-pointer"
+          title="Lista Numerada"
+        >
+          1. Lista
+        </button>
+
+        <span className="w-[1px] h-5 bg-slate-300 mx-1"></span>
+
+        <button
+          type="button"
+          onClick={() => execCmd('removeFormat')}
+          className="p-1 px-2.5 text-[10px] font-bold hover:bg-slate-200 rounded text-slate-600 transition-colors border border-slate-300 bg-white cursor-pointer"
+          title="Limpiar Formato"
+        >
+          Limpiar
+        </button>
+      </div>
+
+      {/* Editable Area */}
+      <div
+        ref={editorRef}
+        contentEditable
+        onInput={() => {
+          if (editorRef.current) {
+            onChange(editorRef.current.innerHTML);
+          }
+        }}
+        className="p-3 min-h-[130px] max-h-[260px] overflow-y-auto focus:outline-none leading-relaxed text-slate-800 text-xs font-normal"
+        placeholder={placeholder}
+      />
+    </div>
+  );
+};
+
+interface BuscadorProfileFormProps {
+  formData: any;
+  setFormData: (data: any) => void;
+  token: string;
+  isBuscadorView?: boolean;
+}
+
+export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formData, setFormData, token, isBuscadorView }) => {
+  const { userInfo } = useAppContext();
+  
+  const hasPermission = (tarea: string) => {
+    // Si es Buscador externo viendo su propio perfil y se le permite (depende de reglas del negocio, por ahora falsy si es explícito)
+    // Pero si es interno SNE, checar sus permisos
+    if (userInfo?.idRol === 1) return true;
+    return userInfo?.tareas?.includes(tarea) ?? false;
+  };
+
+  const canViewEvaluaciones = isBuscadorView ? false : (hasPermission('EVALUACIONES_VER') || hasPermission('EVALUACIONES_GUARDAR'));
+  const canSaveEvaluaciones = isBuscadorView ? false : hasPermission('EVALUACIONES_GUARDAR');
+
+  const [activeTab, setActiveTab] = useState('datos');
+  const [isSavingSol, setIsSavingSol] = useState(false);
+  const [solMessage, setSolMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
+  const [catClasificacionOcupaciones, setCatClasificacionOcupaciones] = useState<any[]>([]);
+  const [catDetalleOcupaciones, setDetalleOcupaciones] = useState<any[]>([]);
+  const [catEstados, setCatEstados] = useState<any[]>([]);
+  const [catMunicipios, setCatMunicipios] = useState<any[]>([]);
+  const [catColonias, setCatColonias] = useState<any[]>([]);
+  const [catEscuelas, setCatEscuelas] = useState<any[]>([]);
+  const [catCarreras, setCatCarreras] = useState<any[]>([]);
+  const [loadingCP, setLoadingCP] = useState(false);
+
+  // Primera Infancia (< 16 años) State
+  const [catEscolaridadPrimeraInfancia, setCatEscolaridadPrimeraInfancia] = useState<any[]>([]);
+  const [primeraInfanciaList, setPrimeraInfanciaList] = useState<any[]>([]);
+  const [newChildForm, setNewChildForm] = useState({
+    cveGenero: 1,
+    cveEscolaridad: 1,
+    fechaNacimiento: new Date().toISOString().split('T')[0]
+  });
+  const [loadingChild, setLoadingChild] = useState(false);
+
+  // Abriendo Espacios State
+  const [catGruposAE, setCatGruposAE] = useState<any[]>([]);
+  const [catTiposAE, setCatTiposAE] = useState<any[]>([]);
+  const [catDiscapacidades, setCatDiscapacidades] = useState<any[]>([]);
+  const [seekerDiscapacidadesList, setSeekerDiscapacidadesList] = useState<any[]>([]);
+  const [selectedDiscapacidadId, setSelectedDiscapacidadId] = useState<number>(0);
+  const [loadingDiscapacidad, setLoadingDiscapacidad] = useState<boolean>(false);
+
+  // Cursos, talleres, seminarios y diplomados State
+  const [cursosList, setCursosList] = useState<any[]>([]);
+  const [cursoForm, setCursoForm] = useState({
+    nombreCurso: '',
+    escuelaInstitucion: '',
+    tieneDocumento: 'NO',
+    nombreDocumento: ''
+  });
+
+  const handleAddCurso = () => {
+    if (!cursoForm.nombreCurso.trim()) {
+      alert('El Nombre del curso, seminario o diplomado es requerido.');
+      return;
+    }
+    if (!cursoForm.escuelaInstitucion.trim()) {
+      alert('El Nombre de la escuela o institución es requerido.');
+      return;
+    }
+
+    const newCurso = {
+      id: Date.now(),
+      nombreCurso: cursoForm.nombreCurso.trim(),
+      escuelaInstitucion: cursoForm.escuelaInstitucion.trim(),
+      tieneDocumento: cursoForm.tieneDocumento,
+      nombreDocumento: cursoForm.tieneDocumento === 'SÍ' ? cursoForm.nombreDocumento.trim() : 'Sin documento'
+    };
+
+    setCursosList(prev => [...prev, newCurso]);
+    setCursoForm({
+      nombreCurso: '',
+      escuelaInstitucion: '',
+      tieneDocumento: 'NO',
+      nombreDocumento: ''
+    });
+  };
+
+  const handleDeleteCurso = (id: number) => {
+    setCursosList(prev => prev.filter(c => c.id !== id));
+  };
+
+  // Idiomas State
+  const [idiomasList, setIdiomasList] = useState<any[]>([]);
+  const [idiomaForm, setIdiomaForm] = useState({
+    idioma: '',
+    nivel: '',
+    certificacion: '',
+    urlCertificacion: ''
+  });
+
+  const handleAddIdioma = () => {
+    if (!idiomaForm.idioma || idiomaForm.idioma === '') {
+      alert('Por favor selecciona el Idioma.');
+      return;
+    }
+    if (!idiomaForm.nivel || idiomaForm.nivel === '') {
+      alert('Por favor selecciona el Nivel.');
+      return;
+    }
+
+    const newIdioma = {
+      id: Date.now(),
+      idioma: idiomaForm.idioma,
+      nivel: idiomaForm.nivel,
+      certificacion: idiomaForm.certificacion.trim(),
+      urlCertificacion: idiomaForm.urlCertificacion.trim()
+    };
+
+    setIdiomasList(prev => [...prev, newIdioma]);
+    setIdiomaForm({
+      idioma: '',
+      nivel: '',
+      certificacion: '',
+      urlCertificacion: ''
+    });
+  };
+
+  const handleDeleteIdioma = (id: number) => {
+    setIdiomasList(prev => prev.filter(i => i.id !== id));
+  };
+
+  // Fetch AE Catalogs on mount
+  useEffect(() => {
+    if (token) {
+      if (catGruposAE.length === 0) api.getGruposAE(token).then(res => setCatGruposAE(res || [])).catch(console.error);
+      if (catTiposAE.length === 0) api.getTiposAE(token).then(res => setCatTiposAE(res || [])).catch(console.error);
+      if (catDiscapacidades.length === 0) api.getDiscapacidades(token).then(res => setCatDiscapacidades(res || [])).catch(console.error);
+    }
+  }, [token, catGruposAE.length, catTiposAE.length, catDiscapacidades.length]);
+
+  // Fetch Seeker Discapacidades list
+  useEffect(() => {
+    const seekerId = formData?.cveSolicitante || formData?.id;
+    if (token && seekerId) {
+      api.getSeekerDiscapacidades(token, Number(seekerId))
+        .then(res => setSeekerDiscapacidadesList(res || []))
+        .catch(console.error);
+    }
+  }, [token, formData?.cveSolicitante, formData?.id]);
+
+  // Handlers for Discapacidad
+  const handleAddDiscapacidad = async () => {
+    const seekerId = formData?.cveSolicitante || formData?.id;
+    if (!token || !seekerId) {
+      alert('Por favor guarde o seleccione primero los datos generales del buscador.');
+      return;
+    }
+    if (!selectedDiscapacidadId || selectedDiscapacidadId === 0) {
+      alert('Por favor seleccione una discapacidad.');
+      return;
+    }
+    setLoadingDiscapacidad(true);
+    try {
+      await api.addSeekerDiscapacidad(token, Number(seekerId), selectedDiscapacidadId);
+      const updated = await api.getSeekerDiscapacidades(token, Number(seekerId));
+      setSeekerDiscapacidadesList(updated || []);
+      setSelectedDiscapacidadId(0);
+    } catch (err: any) {
+      alert('Error al agregar discapacidad: ' + (err.message || 'Error desconocido'));
+    } finally {
+      setLoadingDiscapacidad(false);
+    }
+  };
+
+  const handleDeleteDiscapacidad = async (cveDiscapacidadSol: number) => {
+    const seekerId = formData?.cveSolicitante || formData?.id;
+    if (!token || !seekerId) return;
+    if (!window.confirm('¿Está seguro de eliminar esta discapacidad?')) return;
+    try {
+      await api.deleteSeekerDiscapacidad(token, Number(seekerId), cveDiscapacidadSol);
+      const updated = await api.getSeekerDiscapacidades(token, Number(seekerId));
+      setSeekerDiscapacidadesList(updated || []);
+    } catch (err: any) {
+      alert('Error al eliminar discapacidad: ' + (err.message || 'Error desconocido'));
+    }
+  };
+
+  // Fetch Escolaridad Primera Infancia on mount
+  useEffect(() => {
+    if (token && catEscolaridadPrimeraInfancia.length === 0) {
+      api.getEscolaridadPrimeraInfancia(token)
+        .then(res => setCatEscolaridadPrimeraInfancia(res || []))
+        .catch(console.error);
+    }
+  }, [token, catEscolaridadPrimeraInfancia.length]);
+
+  // Fetch Primera Infancia list for seeker
+  useEffect(() => {
+    const seekerId = formData?.cveSolicitante || formData?.id;
+    if (token && seekerId) {
+      api.getPrimeraInfancia(token, Number(seekerId))
+        .then(res => {
+          setPrimeraInfanciaList(res || []);
+          if (res && res.length > 0) {
+            handleInputChange('menores', res.length);
+            handleInputChange('dependientes', (formData.mayores || 0) + res.length);
+          }
+        })
+        .catch(console.error);
+    }
+  }, [token, formData?.cveSolicitante, formData?.id]);
+
+  // Handlers for Primera Infancia
+  const handleAddChild = async () => {
+    const seekerId = formData?.cveSolicitante || formData?.id;
+    if (!token || !seekerId) {
+      alert('Por favor guarde o seleccione primero los datos generales del buscador.');
+      return;
+    }
+    setLoadingChild(true);
+    try {
+      await api.addPrimeraInfancia(token, Number(seekerId), newChildForm);
+      const updatedList = await api.getPrimeraInfancia(token, Number(seekerId));
+      setPrimeraInfanciaList(updatedList || []);
+      const newMenores = updatedList ? updatedList.length : (formData.menores || 0) + 1;
+      handleInputChange('menores', newMenores);
+      handleInputChange('dependientes', (formData.mayores || 0) + newMenores);
+      setNewChildForm({
+        cveGenero: 1,
+        cveEscolaridad: 1,
+        fechaNacimiento: new Date().toISOString().split('T')[0]
+      });
+    } catch (err: any) {
+      alert('Error al agregar dependiente menor: ' + (err.message || 'Error desconocido'));
+    } finally {
+      setLoadingChild(false);
+    }
+  };
+
+  const handleDeleteChild = async (cvePrimeraInfancia: number) => {
+    const seekerId = formData?.cveSolicitante || formData?.id;
+    if (!token || !seekerId) return;
+    if (!window.confirm('¿Está seguro de eliminar este registro de menor de 16 años?')) return;
+    try {
+      await api.deletePrimeraInfancia(token, Number(seekerId), cvePrimeraInfancia);
+      const updatedList = await api.getPrimeraInfancia(token, Number(seekerId));
+      setPrimeraInfanciaList(updatedList || []);
+      const newMenores = updatedList ? updatedList.length : 0;
+      handleInputChange('menores', newMenores);
+      handleInputChange('dependientes', (formData.mayores || 0) + newMenores);
+    } catch (err: any) {
+      alert('Error al eliminar dependiente menor: ' + (err.message || 'Error desconocido'));
+    }
+  };
+
+  // Fetch Escuelas on mount
+  useEffect(() => {
+    if (token && catEscuelas.length === 0) {
+      api.getEscuelas(token)
+        .then(res => setCatEscuelas(res || []))
+        .catch(console.error);
+    }
+  }, [token, catEscuelas.length]);
+
+  // Fetch Carreras when cveEscuela changes
+  useEffect(() => {
+    if (token) {
+      const selectedSchoolId = Number(formData.cveEscuela) || 0;
+      api.getCarreras(token, selectedSchoolId)
+        .then(res => setCatCarreras(res || []))
+        .catch(console.error);
+    }
+  }, [token, formData.cveEscuela]);
+
+  // Fetch states on mount
+  useEffect(() => {
+    if (token && catEstados.length === 0) {
+      api.getEstados(token)
+        .then(res => setCatEstados(res || []))
+        .catch(console.error);
+    }
+  }, [token, catEstados.length]);
+
+  // Fetch municipalities when cveEstado changes
+  useEffect(() => {
+    if (token && formData.cveEstado) {
+      const selectedEstadoObj = catEstados.find(e =>
+        String(e.code) === String(formData.cveEstado) ||
+        String(e.id) === String(formData.cveEstado) ||
+        e.code === formData.cveEstado
+      );
+      const estadoCodeParam = selectedEstadoObj ? selectedEstadoObj.code : String(formData.cveEstado);
+
+      api.getMunicipios(token, estadoCodeParam)
+        .then(res => setCatMunicipios(res || []))
+        .catch(console.error);
+    } else {
+      setCatMunicipios([]);
+    }
+  }, [token, formData.cveEstado, catEstados]);
+
+  // CP watcher for auto-filling Estado, Municipio and Colonias list from c_CP, c_Estado, c_Municipio, and c_Colonia
+  useEffect(() => {
+    const cpStr = formData.cp ? String(formData.cp).trim() : '';
+    if (token && cpStr.length === 5) {
+      setLoadingCP(true);
+      api.lookupCP(token, cpStr)
+        .then(res => {
+          if (res) {
+            const targetStateCode = res.estadoCode || (res.estadoId ? String(res.estadoId) : '');
+            const targetMunCode = res.municipioCode || (res.municipioId ? String(res.municipioId) : '');
+            const coloniasList: any[] = res.colonias || [];
+
+            setFormData((prev: any) => {
+              const rawCol = typeof prev.colonia === 'object' ? (prev.colonia?.nombre || '') : (prev.colonia || prev.localizacion || '');
+              const currentStoredColonia = String(rawCol || '').trim().toLowerCase();
+
+              // Escenario 1: La colonia almacenada coincide (exacta o parcialmente) con alguna de c_Colonia para este CP
+              const matchingColoniaObj = coloniasList.find(c =>
+                c.nombre && (
+                  c.nombre.trim().toLowerCase() === currentStoredColonia ||
+                  (currentStoredColonia.length > 2 && c.nombre.trim().toLowerCase().includes(currentStoredColonia)) ||
+                  (currentStoredColonia.length > 2 && currentStoredColonia.includes(c.nombre.trim().toLowerCase()))
+                )
+              );
+
+              // Escenario 2: Si no concuerda con la base de datos de c_Colonia, no mostrarla (vacío)
+              const resolvedColonia = matchingColoniaObj ? matchingColoniaObj.nombre : '';
+
+              return {
+                ...prev,
+                cveEstado: targetStateCode || prev.cveEstado,
+                cveMunicipio: targetMunCode || prev.cveMunicipio,
+                colonia: resolvedColonia
+              };
+            });
+            setCatColonias(coloniasList);
+
+            // Fetch municipalities for targetStateCode immediately to populate Municipio select dropdown
+            if (targetStateCode) {
+              api.getMunicipios(token, targetStateCode)
+                .then(mList => setCatMunicipios(mList || []))
+                .catch(console.error);
+            }
+          }
+        })
+        .catch(err => {
+          console.warn("CP no encontrado en catálogo:", err);
+          setCatColonias([]);
+        })
+        .finally(() => setLoadingCP(false));
+    }
+  }, [formData.cp, token]);
+
+  useEffect(() => {
+    if (activeTab === 'solicitudes' && catClasificacionOcupaciones.length === 0) {
+      api.getCatClasificacionOcupacion(token)
+        .then(res => setCatClasificacionOcupaciones(res))
+        .catch(console.error);
+    }
+  }, [activeTab, token, catClasificacionOcupaciones.length]);
+
+  useEffect(() => {
+    if (activeTab === 'solicitudes' && formData.solCveClasificacionOcupacion) {
+      api.getDetalleClasificacionOcupacion(token, formData.solCveClasificacionOcupacion)
+        .then(res => setDetalleOcupaciones(res))
+        .catch(console.error);
+    } else {
+      setDetalleOcupaciones([]);
+    }
+  }, [activeTab, token, formData.solCveClasificacionOcupacion]);
+
+  const handleNuevaSolicitud = () => {
+    setFormData({
+      ...formData,
+      solPuestoSol: '',
+      solConocimiento: '',
+      solSalario: '',
+      solFechaDisponible: '',
+      solViajar: 0,
+      solRadicar: 0,
+      solTipoEmp: 1,
+      solTurno: 1,
+      solExperiencia: 1,
+      solCveClasificacionOcupacion: 0,
+      solCveOcupacion: 0,
+    });
+    setSolMessage(null);
+  };
+
+  const handleGuardarSolicitud = async () => {
+    if (!formData.id) {
+      setSolMessage({ type: 'error', text: 'El buscador no tiene un ID válido. Guarde el perfil primero.' });
+      return;
+    }
+    if (!formData.solPuestoSol) {
+      setSolMessage({ type: 'error', text: 'El Puesto Solicitado es obligatorio.' });
+      return;
+    }
+
+    setIsSavingSol(true);
+    setSolMessage(null);
+    try {
+      const payload = {
+        CveSolicitante: formData.id,
+        PuestoSol: formData.solPuestoSol,
+        ConocimientoyHabilidades: formData.solConocimiento,
+        Salario: formData.solSalario || 0,
+        FechaDisponible: formData.solFechaDisponible,
+        Viajar: formData.solViajar === 1,
+        Radicar: formData.solRadicar === 1,
+        CveTipoEmp: formData.solTipoEmp,
+        CveTurno: formData.solTurno,
+        CveExperiencia: formData.solExperiencia,
+        CveClasificacionOcupacion: formData.solCveClasificacionOcupacion,
+        CveOcupacion: formData.solCveOcupacion
+      };
+
+      await api.createSolicitud(token, formData.id, payload);
+      setSolMessage({ type: 'success', text: 'Solicitud guardada correctamente. La solicitud previa (si existía) ha sido cerrada.' });
+    } catch (err: any) {
+      setSolMessage({ type: 'error', text: err.message || 'Error al guardar la solicitud.' });
+    } finally {
+      setIsSavingSol(false);
+    }
+  };
+
+  // We could fetch catalogs here, but for now we will just render standard fields
+  // since the DB has hardcoded IDs (e.g. CveSexo = 1 (Hombre) / 2 (Mujer))
+
+  const handleInputChange = (field: string, value: any) => {
+    setFormData({ ...formData, [field]: value });
+  };
+
+  const handleCheckboxListChange = (field: string, value: string, checked: boolean) => {
+    const list = formData[field] || [];
+    if (checked) {
+      handleInputChange(field, [...list, value]);
+    } else {
+      handleInputChange(field, list.filter((v: string) => v !== value));
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-full bg-white">
+      {/* Tabs */}
+      <div className="flex border-b border-gob-border bg-[#f5f5f7] p-2 gap-1.5 text-xs font-bold uppercase tracking-wider overflow-x-auto">
+        <button
+          onClick={() => setActiveTab('datos')}
+          className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'datos' ? 'bg-[#bc955c] text-white' : 'text-slate-600 hover:bg-slate-200'
+            }`}
+        >
+          <User className="w-4 h-4" /> Datos Personales
+        </button>
+        <button
+          onClick={() => setActiveTab('estudios')}
+          className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'estudios' ? 'bg-[#bc955c] text-white' : 'text-slate-600 hover:bg-slate-200'
+            }`}
+        >
+          <GraduationCap className="w-4 h-4" /> Estudios
+        </button>
+        <button
+          onClick={() => setActiveTab('socio')}
+          className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'socio' ? 'bg-[#bc955c] text-white' : 'text-slate-600 hover:bg-slate-200'
+            }`}
+        >
+          <Users className="w-4 h-4" /> E. Socioeconómico y Primera Infancia
+        </button>
+        <button
+          onClick={() => setActiveTab('abriendo')}
+          className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'abriendo' ? 'bg-[#bc955c] text-white' : 'text-slate-600 hover:bg-slate-200'
+            }`}
+        >
+          <Briefcase className="w-4 h-4" /> Abriendo Espacios
+        </button>
+        {canViewEvaluaciones && (
+          <button
+            onClick={() => setActiveTab('perfilamiento')}
+            className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'perfilamiento' ? 'bg-[#bc955c] text-white' : 'text-slate-600 hover:bg-slate-200'
+              }`}
+          >
+            <FileText className="w-4 h-4" /> Perfilamiento
+          </button>
+        )}
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 p-4 overflow-y-auto max-h-[60vh] text-xs font-semibold">
+
+        {/* DATOS PERSONALES */}
+        {activeTab === 'datos' && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="flex flex-col gap-1 md:col-span-1">
+              <label className="text-slate-500 uppercase text-[10px]">Folio SIISNE</label>
+              <input
+                type="text"
+                value={formData.folioSiisne || ''}
+                onChange={(e) => handleInputChange('folioSiisne', e.target.value)}
+                className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
+              />
+            </div>
+            <div className="flex flex-col gap-1 md:col-span-1">
+              <label className="text-slate-500 uppercase text-[10px]">CURP</label>
+              <input
+                type="text"
+                value={formData.curp || ''}
+                onChange={(e) => handleInputChange('curp', e.target.value)}
+                className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2] uppercase"
+              />
+            </div>
+            <div className="flex flex-col gap-1 md:col-span-1">
+              <label className="text-slate-500 uppercase text-[10px]">NSS (Opcional)</label>
+              <input
+                type="text"
+                value={formData.nss || ''}
+                onChange={(e) => handleInputChange('nss', e.target.value)}
+                className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="text-slate-500 uppercase text-[10px]">Nombre(s)</label>
+              <input
+                type="text"
+                value={formData.nombre || ''}
+                onChange={(e) => handleInputChange('nombre', e.target.value)}
+                className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-slate-500 uppercase text-[10px]">Primer Apellido</label>
+              <input
+                type="text"
+                value={formData.paterno || ''}
+                onChange={(e) => handleInputChange('paterno', e.target.value)}
+                className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-slate-500 uppercase text-[10px]">Segundo Apellido</label>
+              <input
+                type="text"
+                value={formData.materno || ''}
+                onChange={(e) => handleInputChange('materno', e.target.value)}
+                className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="text-slate-500 uppercase text-[10px]">Fecha de Nacimiento</label>
+              <input
+                type="date"
+                value={formData.fechanac ? formData.fechanac.split('T')[0] : ''}
+                onChange={(e) => handleInputChange('fechanac', e.target.value)}
+                className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-slate-500 uppercase text-[10px]">Edad</label>
+              <input
+                type="number"
+                value={formData.edad || ''}
+                onChange={(e) => handleInputChange('edad', Number(e.target.value))}
+                className="p-2.5 border border-gob-border rounded bg-slate-100"
+                readOnly
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-slate-500 uppercase text-[10px]">Email</label>
+              <input
+                type="email"
+                value={formData.email || ''}
+                onChange={(e) => handleInputChange('email', e.target.value)}
+                className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="text-slate-500 uppercase text-[10px]">Género</label>
+              <select value={formData.cveSexo || 1} onChange={(e) => handleInputChange('cveSexo', Number(e.target.value))} className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]">
+                <option value={1}>Hombre</option>
+                <option value={2}>Mujer</option>
+                <option value={3}>Prefiero no decirlo</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-slate-500 uppercase text-[10px]">Estado Civil</label>
+              <select value={formData.cveEdoCivil || 1} onChange={(e) => handleInputChange('cveEdoCivil', Number(e.target.value))} className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]">
+                <option value={1}>Soltero(a)</option>
+                <option value={2}>Casado(a)</option>
+                <option value={3}>Divorciado(a)</option>
+                <option value={4}>Viudo(a)</option>
+                <option value={5}>Unión Libre</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-slate-500 uppercase text-[10px]">Nacionalidad</label>
+              <select value={formData.cveNacionalidad || 1} onChange={(e) => handleInputChange('cveNacionalidad', Number(e.target.value))} className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]">
+                <option value={1}>Mexicana</option>
+                <option value={2}>Extranjera</option>
+              </select>
+            </div>
+
+            {formData.cveNacionalidad === 2 && (
+              <>
+                <div className="flex flex-col gap-1">
+                  <label className="text-slate-500 uppercase text-[10px]">País de Origen</label>
+                  <select value={formData.cvePaisOrigen || 0} onChange={(e) => handleInputChange('cvePaisOrigen', Number(e.target.value))} className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]">
+                    <option value={0}>Seleccionar...</option>
+                    <option value={1}>Estados Unidos</option>
+                    <option value={2}>Canadá</option>
+                    <option value={3}>Guatemala</option>
+                    {/* Add more as needed */}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1 md:col-span-2">
+                  <label className="text-slate-500 uppercase text-[10px]">Situación Migratoria</label>
+                  <select value={formData.cveSituacionMigratoria || 0} onChange={(e) => handleInputChange('cveSituacionMigratoria', Number(e.target.value))} className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]">
+                    <option value={0}>Seleccionar...</option>
+                    <option value={1}>Residente Permanente</option>
+                    <option value={2}>Residente Temporal</option>
+                    <option value={3}>Permiso de Trabajo</option>
+                  </select>
+                </div>
+              </>
+            )}
+
+            <div className="col-span-1 md:col-span-3 border-t border-slate-200 mt-2 pt-2">
+              <h4 className="text-slate-700 font-bold uppercase text-xs mb-3 flex items-center justify-between">
+                <span>Datos de Domicilio</span>
+                {loadingCP && <span className="text-[10px] text-amber-600 font-normal animate-pulse">Buscando Código Postal...</span>}
+              </h4>
+            </div>
+
+            {/* Código Postal */}
+            <div className="flex flex-col gap-1">
+              <label className="text-slate-500 uppercase text-[10px] font-bold">Código Postal</label>
+              <input
+                type="text"
+                maxLength={5}
+                placeholder="Ej. 29000"
+                value={formData.cp || ''}
+                onChange={(e) => handleInputChange('cp', e.target.value)}
+                className="p-2.5 border border-gob-border rounded bg-white font-mono text-sm focus:outline-none focus:border-[#4a90e2]"
+              />
+            </div>
+
+            {/* Estado Combo */}
+            <div className="flex flex-col gap-1">
+              <label className="text-slate-500 uppercase text-[10px] font-bold">Estado</label>
+              <select
+                value={String(formData.cveEstado || '')}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setFormData({ ...formData, cveEstado: val, cveMunicipio: '' });
+                }}
+                className="p-2.5 border border-gob-border rounded bg-white text-xs focus:outline-none focus:border-[#4a90e2]"
+              >
+                <option value="">-- Seleccione Estado --</option>
+                {catEstados.map((e: any) => (
+                  <option key={e.code || e.id} value={e.code || e.id}>
+                    {e.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Municipio Combo */}
+            <div className="flex flex-col gap-1">
+              <label className="text-slate-500 uppercase text-[10px] font-bold">Municipio / Alcaldía</label>
+              <select
+                value={String(formData.cveMunicipio || '')}
+                onChange={(e) => handleInputChange('cveMunicipio', e.target.value)}
+                className="p-2.5 border border-gob-border rounded bg-white text-xs focus:outline-none focus:border-[#4a90e2]"
+              >
+                <option value="">-- Seleccione Municipio --</option>
+                {catMunicipios.map((m: any) => (
+                  <option key={m.code || m.id} value={m.code || m.id}>
+                    {m.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Colonia Combo / Selección */}
+            <div className="flex flex-col gap-1 md:col-span-2">
+              <label className="text-slate-500 uppercase text-[10px] font-bold">Colonia / Asentamiento</label>
+              {catColonias.length > 0 ? (
+                <select
+                  value={formData.colonia || formData.localizacion || ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFormData({ ...formData, colonia: val, localizacion: val });
+                  }}
+                  className="p-2.5 border border-gob-border rounded bg-white text-xs focus:outline-none focus:border-[#4a90e2]"
+                >
+                  <option value="">-- Seleccione Colonia --</option>
+                  {catColonias.map((c: any) => (
+                    <option key={c.id || c.code} value={c.nombre}>
+                      {c.nombre}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  placeholder="Escriba o seleccione colonia"
+                  value={formData.colonia || formData.localizacion || ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFormData({ ...formData, colonia: val, localizacion: val });
+                  }}
+                  className="p-2.5 border border-gob-border rounded bg-white text-xs focus:outline-none focus:border-[#4a90e2]"
+                />
+              )}
+            </div>
+
+            {/* Dirección (Calle y Número) */}
+            <div className="flex flex-col gap-1 md:col-span-3">
+              <label className="text-slate-500 uppercase text-[10px] font-bold">Dirección (Calle y Número)</label>
+              <input
+                type="text"
+                placeholder="Calle, número exterior e interior"
+                value={formData.direccion || ''}
+                onChange={(e) => handleInputChange('direccion', e.target.value)}
+                className="p-2.5 border border-gob-border rounded bg-white text-xs focus:outline-none focus:border-[#4a90e2]"
+              />
+            </div>
+
+            {/* Localización / Entre calles */}
+            <div className="flex flex-col gap-1 md:col-span-3">
+              <label className="text-slate-500 uppercase text-[10px] font-bold">Localización / Entre Calles / Referencias</label>
+              <input
+                type="text"
+                placeholder="Referencias para llegar al domicilio"
+                value={formData.localizacion || ''}
+                onChange={(e) => handleInputChange('localizacion', e.target.value)}
+                className="p-2.5 border border-gob-border rounded bg-white text-xs focus:outline-none focus:border-[#4a90e2]"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="text-slate-500 uppercase text-[10px]">Teléfono Principal</label>
+              <input
+                type="text"
+                value={formData.telefono || ''}
+                onChange={(e) => handleInputChange('telefono', e.target.value)}
+                className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-slate-500 uppercase text-[10px]">Licencia de Manejo</label>
+              <select value={formData.cveLicenciaManejo || 0} onChange={(e) => handleInputChange('cveLicenciaManejo', Number(e.target.value))} className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]">
+                <option value={0}>Ninguna</option>
+                <option value={1}>Automovilista</option>
+                <option value={2}>Chofer</option>
+                <option value={3}>Motociclista</option>
+              </select>
+            </div>
+
+          </div>
+        )}
+
+        {/* ESTUDIOS */}
+        {activeTab === 'estudios' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1">
+              <label className="text-slate-500 uppercase text-[10px]">Nivel de Escolaridad</label>
+              <select 
+                value={formData.cveEscolaridad || 0} 
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (val < 5) {
+                    setFormData({ ...formData, cveEscolaridad: val, cveEscuela: 0, cveCarreras: 0 });
+                  } else {
+                    handleInputChange('cveEscolaridad', val);
+                  }
+                }} 
+                className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
+              >
+                <option value={0}>-- Seleccionar --</option>
+                <option value={1}>Sabe Leer y Escribir</option>
+                <option value={2}>Primaria</option>
+                <option value={3}>Secundaria</option>
+                <option value={4}>Preparatoria / Bachillerato</option>
+                <option value={5}>Carrera Técnica</option>
+                <option value={6}>Licenciatura / Profesional</option>
+                <option value={7}>Maestría</option>
+                <option value={8}>Doctorado</option>
+              </select>
+            </div>
+
+            {formData.cveEscolaridad >= 5 && (
+              <>
+                <div className="flex flex-col gap-1">
+                  <label className="text-slate-500 uppercase text-[10px]">Institución Educativa (Escuela)</label>
+                  <select
+                    value={Number(formData.cveEscuela) || 0}
+                    onChange={(e) => {
+                      const val = Number(e.target.value) || 0;
+                      setFormData({ ...formData, cveEscuela: val, cveCarreras: 0 });
+                    }}
+                    className="p-2.5 border border-gob-border rounded bg-white text-xs focus:outline-none focus:border-[#4a90e2]"
+                  >
+                    <option value={0}>-- Seleccionar Escuela / Universidad --</option>
+                    {catEscuelas.map((e: any) => (
+                      <option key={e.id} value={e.id}>
+                        {e.abreviatura ? `${e.abreviatura} - ${e.nombre}` : e.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-slate-500 uppercase text-[10px]">Carrera</label>
+                  <select
+                    value={Number(formData.cveCarreras) || 0}
+                    onChange={(e) => handleInputChange('cveCarreras', Number(e.target.value) || 0)}
+                    className="p-2.5 border border-gob-border rounded bg-white text-xs focus:outline-none focus:border-[#4a90e2]"
+                  >
+                    <option value={0}>-- Seleccionar Carrera --</option>
+                    {catCarreras.map((c: any) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-slate-500 uppercase text-[10px]">Constancia / Documento</label>
+                  <select value={formData.constancia || 0} onChange={(e) => handleInputChange('constancia', Number(e.target.value))} className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]">
+                    <option value={0}>No cuenta con constancia</option>
+                    <option value={1}>Sí cuenta con constancia</option>
+                  </select>
+                </div>
+              </>
+            )}
+
+            {/* Semblanza del Candidato (Rich Text Box) */}
+            <div className="flex flex-col gap-1.5 md:col-span-2 mt-1">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-1">
+                <label className="text-slate-700 font-extrabold uppercase text-xs tracking-wider flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#611232]"></span>
+                  Semblanza del Candidato (Resumen Curricular)
+                </label>
+                <span className="text-[10px] text-[#bc955c] font-bold">Formato enriquecido (Negritas, colores, viñetas)</span>
+              </div>
+              <p className="text-[11px] text-slate-500 font-medium">
+                Redacte o edite la semblanza profesional del candidato resaltando su trayectoria, principales fortalezas y reconocimientos.
+              </p>
+              <RichTextEditor
+                value={formData.otrosestudios || ''}
+                onChange={(val) => handleInputChange('otrosestudios', val)}
+                placeholder="Escriba o pegue la semblanza del candidato aquí..."
+              />
+            </div>
+
+            {/* SECTION: Cursos, talleres, seminarios y diplomados */}
+            <div className="col-span-1 md:col-span-2 border-t border-slate-200 mt-3 pt-4 space-y-4">
+              <div className="flex justify-between items-center border-b border-slate-200 pb-2">
+                <div>
+                  <h4 className="text-sm font-extrabold text-slate-800 uppercase tracking-wider">
+                    Cursos, talleres, seminarios y diplomados
+                  </h4>
+                  <p className="text-[11px] text-rose-600 font-semibold mt-0.5">
+                    (*) Datos requeridos
+                  </p>
+                </div>
+              </div>
+
+              {/* Input Form Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
+                {/* Nombre del curso */}
+                <div className="flex flex-col gap-1">
+                  <label className="text-slate-700 font-bold uppercase text-[10px]">
+                    Nombre del curso, seminario o diplomado <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={cursoForm.nombreCurso}
+                    onChange={(e) => setCursoForm({ ...cursoForm, nombreCurso: e.target.value })}
+                    placeholder="Curso, taller, seminario o diplomado"
+                    className="p-2.5 border border-slate-300 rounded bg-white font-semibold focus:outline-none focus:border-[#4a90e2]"
+                  />
+                </div>
+
+                {/* Nombre de la escuela o institución */}
+                <div className="flex flex-col gap-1">
+                  <label className="text-slate-700 font-bold uppercase text-[10px]">
+                    Nombre de la escuela o institución <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={cursoForm.escuelaInstitucion}
+                    onChange={(e) => setCursoForm({ ...cursoForm, escuelaInstitucion: e.target.value })}
+                    placeholder="Nombre de la escuela o institución"
+                    className="p-2.5 border border-slate-300 rounded bg-white font-semibold focus:outline-none focus:border-[#4a90e2]"
+                  />
+                </div>
+
+                {/* ¿Tienes documento probatorio? */}
+                <div className="flex flex-col gap-1">
+                  <label className="text-slate-700 font-bold uppercase text-[10px]">
+                    ¿Tienes documento probatorio?
+                  </label>
+                  <div className="flex items-center gap-5 py-2">
+                    <label className="flex items-center gap-1.5 cursor-pointer font-bold text-xs text-slate-700">
+                      <input
+                        type="radio"
+                        name="tieneDocumento"
+                        value="SÍ"
+                        checked={cursoForm.tieneDocumento === 'SÍ'}
+                        onChange={(e) => setCursoForm({ ...cursoForm, tieneDocumento: e.target.value })}
+                        className="w-4 h-4 text-[#611232] accent-[#611232]"
+                      />
+                      SÍ
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer font-bold text-xs text-slate-700">
+                      <input
+                        type="radio"
+                        name="tieneDocumento"
+                        value="NO"
+                        checked={cursoForm.tieneDocumento === 'NO'}
+                        onChange={(e) => setCursoForm({ ...cursoForm, tieneDocumento: e.target.value })}
+                        className="w-4 h-4 text-[#611232] accent-[#611232]"
+                      />
+                      NO
+                    </label>
+                  </div>
+                </div>
+
+                {/* Nombre del documento */}
+                <div className="flex flex-col gap-1">
+                  <label className="text-slate-700 font-bold uppercase text-[10px]">
+                    Nombre del documento
+                  </label>
+                  <input
+                    type="text"
+                    value={cursoForm.nombreDocumento}
+                    onChange={(e) => setCursoForm({ ...cursoForm, nombreDocumento: e.target.value })}
+                    disabled={cursoForm.tieneDocumento === 'NO'}
+                    placeholder="Escribir el nombre"
+                    className="p-2.5 border border-slate-300 rounded bg-white text-xs focus:outline-none focus:border-[#4a90e2] disabled:bg-slate-100 disabled:text-slate-400 font-medium"
+                  />
+                </div>
+
+                <div className="md:col-span-2 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleAddCurso}
+                    className="bg-[#611232] hover:bg-[#4d0e28] text-white text-xs font-bold px-4 py-2 rounded transition-colors uppercase cursor-pointer shadow-xs"
+                  >
+                    + Agregar Curso / Diplomado
+                  </button>
+                </div>
+              </div>
+
+              {/* Registered Cursos List */}
+              {cursosList.length > 0 && (
+                <div className="space-y-2">
+                  <h5 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Cursos y Diplomados Registrados ({cursosList.length})
+                  </h5>
+                  <div className="grid grid-cols-1 gap-2">
+                    {cursosList.map((curso) => (
+                      <div
+                        key={curso.id}
+                        className="p-3 bg-white border border-slate-200 rounded-lg flex items-center justify-between gap-3 shadow-2xs hover:bg-slate-50 transition-colors"
+                      >
+                        <div className="space-y-0.5">
+                          <h6 className="font-bold text-xs text-slate-800">
+                            {curso.nombreCurso}
+                          </h6>
+                          <p className="text-[11px] text-slate-600">
+                            Institución: <strong className="text-slate-700">{curso.escuelaInstitucion}</strong>
+                          </p>
+                          <p className="text-[10px] text-slate-500">
+                            Doc. Probatorio: <span className="font-semibold text-slate-700">{curso.tieneDocumento}</span>
+                            {curso.tieneDocumento === 'SÍ' && curso.nombreDocumento && ` (${curso.nombreDocumento})`}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCurso(curso.id)}
+                          className="text-rose-600 hover:text-rose-800 text-xs font-bold p-1 px-2 rounded hover:bg-rose-50"
+                        >
+                          Eliminar
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* SECTION: Idiomas */}
+            <div className="col-span-1 md:col-span-2 border-t border-slate-200 mt-3 pt-4 space-y-4">
+              <div className="flex justify-between items-center border-b border-slate-200 pb-2">
+                <div>
+                  <h4 className="text-sm font-extrabold text-slate-800 uppercase tracking-wider">
+                    Idiomas
+                  </h4>
+                  <p className="text-[11px] text-rose-600 font-semibold mt-0.5">
+                    (*) Datos requeridos
+                  </p>
+                </div>
+              </div>
+
+              {/* Input Form Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
+                {/* Idioma */}
+                <div className="flex flex-col gap-1">
+                  <label className="text-slate-700 font-bold uppercase text-[10px]">
+                    Idioma <span className="text-rose-600">*</span>
+                  </label>
+                  <select
+                    value={idiomaForm.idioma}
+                    onChange={(e) => setIdiomaForm({ ...idiomaForm, idioma: e.target.value })}
+                    className="p-2.5 border border-slate-300 rounded bg-white font-semibold focus:outline-none focus:border-[#4a90e2]"
+                  >
+                    <option value="">Selecciona...</option>
+                    <option value="Inglés">Inglés</option>
+                    <option value="Francés">Francés</option>
+                    <option value="Alemán">Alemán</option>
+                    <option value="Italiano">Italiano</option>
+                    <option value="Portugués">Portugués</option>
+                    <option value="Chino Mandarín">Chino Mandarín</option>
+                    <option value="Japonés">Japonés</option>
+                    <option value="Ruso">Ruso</option>
+                    <option value="Lengua Indígena">Lengua Indígena (Tzotzil, Tzeltal, Ch'ol, etc.)</option>
+                    <option value="Otro">Otro</option>
+                  </select>
+                </div>
+
+                {/* Nivel */}
+                <div className="flex flex-col gap-1">
+                  <label className="text-slate-700 font-bold uppercase text-[10px]">
+                    Nivel <span className="text-rose-600">*</span>
+                  </label>
+                  <select
+                    value={idiomaForm.nivel}
+                    onChange={(e) => setIdiomaForm({ ...idiomaForm, nivel: e.target.value })}
+                    className="p-2.5 border border-slate-300 rounded bg-white font-semibold focus:outline-none focus:border-[#4a90e2]"
+                  >
+                    <option value="">Selecciona nivel...</option>
+                    <option value="Básico">Básico</option>
+                    <option value="Intermedio">Intermedio</option>
+                    <option value="Avanzado">Avanzado</option>
+                    <option value="Nativo / Fluido">Nativo / Fluido</option>
+                  </select>
+                </div>
+
+                {/* Certificación */}
+                <div className="flex flex-col gap-1">
+                  <label className="text-slate-700 font-bold uppercase text-[10px]">
+                    Certificación
+                  </label>
+                  <input
+                    type="text"
+                    value={idiomaForm.certificacion}
+                    onChange={(e) => setIdiomaForm({ ...idiomaForm, certificacion: e.target.value })}
+                    placeholder="Ej. TOEFL, Cambridge, DELF"
+                    className="p-2.5 border border-slate-300 rounded bg-white font-medium focus:outline-none focus:border-[#4a90e2]"
+                  />
+                </div>
+
+                {/* Dirección electrónica de certificación */}
+                <div className="flex flex-col gap-1 md:col-span-3">
+                  <label className="text-slate-700 font-bold uppercase text-[10px]">
+                    Dirección electrónica de certificación
+                  </label>
+                  <input
+                    type="text"
+                    value={idiomaForm.urlCertificacion}
+                    onChange={(e) => setIdiomaForm({ ...idiomaForm, urlCertificacion: e.target.value })}
+                    placeholder="https://..."
+                    className="p-2.5 border border-slate-300 rounded bg-white font-medium focus:outline-none focus:border-[#4a90e2]"
+                  />
+                </div>
+
+                <div className="md:col-span-3 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleAddIdioma}
+                    className="bg-[#611232] hover:bg-[#4d0e28] text-white text-xs font-bold px-4 py-2 rounded transition-colors uppercase cursor-pointer shadow-xs"
+                  >
+                    + Agregar Idioma
+                  </button>
+                </div>
+              </div>
+
+              {/* Registered Idiomas List */}
+              {idiomasList.length > 0 && (
+                <div className="space-y-2">
+                  <h5 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Idiomas Registrados ({idiomasList.length})
+                  </h5>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {idiomasList.map((item) => (
+                      <div
+                        key={item.id}
+                        className="p-3 bg-white border border-slate-200 rounded-lg flex items-center justify-between gap-3 shadow-2xs hover:bg-slate-50 transition-colors"
+                      >
+                        <div className="space-y-0.5">
+                          <h6 className="font-bold text-xs text-slate-800 flex items-center gap-2">
+                            <span>🌐 {item.idioma}</span>
+                            <span className="bg-[#bc955c]/20 text-[#611232] text-[10px] font-bold px-2 py-0.5 rounded border border-[#bc955c]/40">
+                              {item.nivel}
+                            </span>
+                          </h6>
+                          {item.certificacion && (
+                            <p className="text-[11px] text-slate-600">
+                              Certificación: <strong className="text-slate-700">{item.certificacion}</strong>
+                            </p>
+                          )}
+                          {item.urlCertificacion && (
+                            <a
+                              href={item.urlCertificacion}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[10px] text-blue-600 underline font-semibold truncate block max-w-[240px]"
+                            >
+                              {item.urlCertificacion}
+                            </a>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteIdioma(item.id)}
+                          className="text-rose-600 hover:text-rose-800 text-xs font-bold p-1 px-2 rounded hover:bg-rose-50"
+                        >
+                          Eliminar
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="col-span-1 md:col-span-2 border-t border-slate-200 mt-2 pt-4">
+              <h4 className="text-slate-700 font-bold uppercase text-xs mb-3">Intereses y Recursos</h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-2">
+                  <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                    <input type="checkbox" checked={formData.capacitacion === 1} onChange={(e) => handleInputChange('capacitacion', e.target.checked ? 1 : 0)} className="w-4 h-4 text-[#6f1827]" />
+                    ¿Requiere Capacitación?
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                    <input type="checkbox" checked={formData.oficio === 1} onChange={(e) => handleInputChange('oficio', e.target.checked ? 1 : 0)} className="w-4 h-4 text-[#6f1827]" />
+                    ¿Desea aprender un oficio?
+                  </label>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                    <input type="checkbox" checked={formData.recursos === 1} onChange={(e) => handleInputChange('recursos', e.target.checked ? 1 : 0)} className="w-4 h-4 text-[#6f1827]" />
+                    ¿Cuenta con recursos propios?
+                  </label>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        )}
+
+        {/* SOCIOECONÓMICO Y PRIMERA INFANCIA */}
+        {activeTab === 'socio' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1 md:col-span-2 mb-2">
+                <div className="bg-blue-50 border border-blue-200 text-blue-800 p-3 rounded-lg text-xs leading-relaxed">
+                  <strong>Información Socioeconómica:</strong> Esta información es estrictamente confidencial y se utiliza únicamente con fines estadísticos y para programas de apoyo social.
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-slate-500 uppercase text-[10px]">Número total de dependientes económicos</label>
+                <input
+                  type="number"
+                  value={formData.dependientes || 0}
+                  onChange={(e) => handleInputChange('dependientes', Number(e.target.value))}
+                  className="p-2.5 border border-gob-border rounded bg-white font-mono text-base focus:outline-none focus:border-[#4a90e2]"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-slate-500 uppercase text-[10px]">Ingreso Mensual Estimado Familiar (MXN)</label>
+                <input
+                  type="number"
+                  value={formData.ingresomensual || 0}
+                  onChange={(e) => handleInputChange('ingresomensual', Number(e.target.value))}
+                  className="p-2.5 border border-gob-border rounded bg-white font-mono text-base text-green-700 focus:outline-none focus:border-[#4a90e2]"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-slate-500 uppercase text-[10px]">Dependientes Mayores a 16 años</label>
+                <input
+                  type="number"
+                  value={formData.mayores || 0}
+                  onChange={(e) => handleInputChange('mayores', Number(e.target.value))}
+                  className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-slate-500 uppercase text-[10px]">Dependientes Menores de 16 años</label>
+                <input
+                  type="number"
+                  value={formData.menores || 0}
+                  onChange={(e) => handleInputChange('menores', Number(e.target.value))}
+                  className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
+                />
+              </div>
+            </div>
+
+            {/* REGISTRO DE PRIMERA INFANCIA (< 16 AÑOS) */}
+            <div className="border border-gob-border rounded bg-[#f5f5f7] p-5 space-y-4 text-left">
+              <div className="border-b border-gob-border pb-2 flex justify-between items-center">
+                <h4 className="text-xs font-bold text-[#611232] uppercase tracking-wider">
+                  👶 Registro de Primera Infancia / Dependientes Menores de 16 Años
+                </h4>
+                <span className="text-[11px] font-bold text-slate-500 bg-white px-2.5 py-0.5 rounded border border-gob-border">
+                  {primeraInfanciaList.length} Registrados
+                </span>
+              </div>
+
+              {/* Fila de Formulario de Captura */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end bg-white p-4 rounded border border-gob-border">
+                <div className="sm:col-span-3 flex flex-col gap-1">
+                  <label className="text-slate-600 font-bold text-[11px]">Género *</label>
+                  <select
+                    value={newChildForm.cveGenero}
+                    onChange={e => setNewChildForm({ ...newChildForm, cveGenero: Number(e.target.value) })}
+                    className="p-2 border border-gob-border rounded text-xs font-semibold bg-white focus:outline-none focus:border-[#4a90e2]"
+                  >
+                    <option value={1}>Masculino</option>
+                    <option value={2}>Femenino</option>
+                    <option value={3}>Otro</option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-4 flex flex-col gap-1">
+                  <label className="text-slate-600 font-bold text-[11px]">Escolaridad *</label>
+                  <select
+                    value={newChildForm.cveEscolaridad}
+                    onChange={e => setNewChildForm({ ...newChildForm, cveEscolaridad: Number(e.target.value) })}
+                    className="p-2 border border-gob-border rounded text-xs font-semibold bg-white focus:outline-none focus:border-[#4a90e2]"
+                  >
+                    {catEscolaridadPrimeraInfancia.map(item => (
+                      <option key={item.id} value={item.id}>
+                        {item.descripcion}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-3 flex flex-col gap-1">
+                  <label className="text-slate-600 font-bold text-[11px]">Nacimiento *</label>
+                  <input
+                    type="date"
+                    required
+                    value={newChildForm.fechaNacimiento}
+                    onChange={e => setNewChildForm({ ...newChildForm, fechaNacimiento: e.target.value })}
+                    className="p-2 border border-gob-border rounded text-xs font-semibold bg-white focus:outline-none focus:border-[#4a90e2]"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <button
+                    type="button"
+                    disabled={loadingChild}
+                    onClick={handleAddChild}
+                    className="w-full bg-[#611232] hover:bg-[#4a0d26] text-white font-bold text-xs uppercase py-2 px-3 rounded shadow-sm transition-all cursor-pointer"
+                  >
+                    {loadingChild ? '...' : '+ Agregar'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Tabla de Menores Registrados */}
+              <div className="border border-gob-border rounded overflow-hidden bg-white shadow-sm">
+                <table className="w-full text-xs text-left border-collapse">
+                  <thead className="bg-[#e9ecef] text-[#611232] uppercase font-bold border-b border-gob-border">
+                    <tr>
+                      <th className="p-3">Escolaridad</th>
+                      <th className="p-3 w-32">Género</th>
+                      <th className="p-3 w-40">Edad / Nacimiento</th>
+                      <th className="p-3 text-right w-24">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gob-border">
+                    {primeraInfanciaList.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="p-6 text-center text-slate-400 font-semibold">
+                          No hay dependientes menores de 16 años registrados en este estudio socioeconómico.
+                        </td>
+                      </tr>
+                    ) : (
+                      primeraInfanciaList.map(item => (
+                        <tr key={item.cvePrimeraInfancia} className="hover:bg-slate-50 transition-colors">
+                          <td className="p-3 font-semibold text-slate-800">{item.escolaridad}</td>
+                          <td className="p-3 font-medium text-slate-700">{item.genero}</td>
+                          <td className="p-3 text-slate-600 font-mono">
+                            {item.edad} años <span className="text-[10px] text-slate-400">({item.fechaNacimiento})</span>
+                          </td>
+                          <td className="p-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteChild(item.cvePrimeraInfancia)}
+                              className="bg-red-50 hover:bg-red-100 text-red-700 font-bold px-2.5 py-1 rounded text-[11px] border border-red-200 transition-all cursor-pointer"
+                            >
+                              🗑️
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ABRIENDO ESPACIOS */}
+        {activeTab === 'abriendo' && (
+          <div className="flex flex-col gap-5 p-2">
+            {/* Grupo & Subgrupo */}
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-2">
+                <label className="text-slate-700 font-bold uppercase text-[10px] md:text-right">Grupo</label>
+                <div className="md:col-span-2">
+                  <select
+                    value={Number(formData.cveGrupoAE) || 0}
+                    onChange={(e) => handleInputChange('cveGrupoAE', Number(e.target.value))}
+                    className="w-full p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
+                  >
+                    <option value={0}>-- Seleccione Grupo --</option>
+                    {catGruposAE.map(g => (
+                      <option key={g.cveGrupoAE} value={g.cveGrupoAE}>{g.descripcion}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-2">
+                <label className="text-slate-700 font-bold uppercase text-[10px] md:text-right">Subgrupo</label>
+                <div className="md:col-span-2">
+                  <select
+                    value={Number(formData.cveTipoAE) || 0}
+                    onChange={(e) => handleInputChange('cveTipoAE', Number(e.target.value))}
+                    className="w-full p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
+                  >
+                    <option value={0}>-- Seleccione Subgrupo --</option>
+                    {catTiposAE.map(t => (
+                      <option key={t.cveTipoAE} value={t.cveTipoAE}>{t.descripcion}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Discapacidad & Agregar Button */}
+              <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-2 mt-2">
+                <label className="text-slate-700 font-bold uppercase text-[10px] md:text-right">Discapacidad</label>
+                <div className="md:col-span-2 flex items-center gap-3">
+                  <select
+                    value={selectedDiscapacidadId}
+                    onChange={(e) => setSelectedDiscapacidadId(Number(e.target.value))}
+                    className="flex-1 p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
+                  >
+                    <option value={0}>-- Seleccione Discapacidad --</option>
+                    {catDiscapacidades.map(d => (
+                      <option key={d.cveDiscapacidad} value={d.cveDiscapacidad}>{d.descripcion}</option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={handleAddDiscapacidad}
+                    disabled={loadingDiscapacidad || selectedDiscapacidadId === 0}
+                    className="bg-[#611232] hover:bg-[#4d0e28] text-white font-bold px-5 py-2.5 rounded text-xs transition-colors disabled:opacity-50 cursor-pointer shadow-sm min-w-[90px]"
+                  >
+                    {loadingDiscapacidad ? 'Guardando...' : 'Agregar'}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Discapacidades Grid / Table */}
+            <div className="border border-slate-300 rounded overflow-hidden shadow-sm mt-1">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-100 border-b border-slate-300 text-slate-700 font-bold uppercase text-[10px]">
+                    <th className="p-2.5 border-r border-slate-300 w-12 text-center">#</th>
+                    <th className="p-2.5 border-r border-slate-300">Discapacidad</th>
+                    <th className="p-2.5 text-center w-20">Acción</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 bg-white">
+                  {seekerDiscapacidadesList.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="p-4 text-center text-slate-400 italic bg-slate-50">
+                        No hay discapacidades agregadas a la tabla.
+                      </td>
+                    </tr>
+                  ) : (
+                    seekerDiscapacidadesList.map((item, idx) => (
+                      <tr key={item.cveDiscapacidadSol} className="hover:bg-slate-50 transition-colors">
+                        <td className="p-2.5 border-r border-slate-200 text-center font-mono text-slate-500">{idx + 1}</td>
+                        <td className="p-2.5 border-r border-slate-200 font-bold text-slate-800">{item.discapacidad}</td>
+                        <td className="p-2.5 text-center">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteDiscapacidad(item.cveDiscapacidadSol)}
+                            className="bg-red-50 hover:bg-red-100 text-red-700 font-bold px-2 py-1 rounded text-[11px] border border-red-200 transition-all cursor-pointer"
+                            title="Eliminar"
+                          >
+                            🗑️
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Observaciones */}
+            <div className="flex flex-col gap-1 mt-2">
+              <label className="text-slate-700 font-bold uppercase text-[10px]">Observaciones</label>
+              <textarea
+                value={formData.observacionDiscapacidad || ''}
+                onChange={(e) => handleInputChange('observacionDiscapacidad', e.target.value)}
+                className="w-full p-2.5 border border-gob-border rounded bg-white min-h-[100px] focus:outline-none focus:border-[#4a90e2] font-medium"
+                placeholder="Escriba las observaciones sobre la condición o discapacidad..."
+              />
+            </div>
+          </div>
+        )}
+
+        {/* PERFILAMIENTO */}
+        {activeTab === 'perfilamiento' && (
+          <div className="flex flex-col gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded border border-slate-200">
+              <div className="flex flex-col gap-1">
+                <label className="text-slate-700 font-bold uppercase text-[10px]">Estatus de Perfilamiento General</label>
+                <select value={formData.cvePerfilamiento || 0} onChange={(e) => handleInputChange('cvePerfilamiento', Number(e.target.value))} className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]">
+                  <option value={0}>-- Ninguna Pruebas Previas --</option>
+                  <option value={1}>VALPAR Aplicado</option>
+                  <option value={2}>Batería Psicométrica (TERMAN / ZIVAC / LIFO)</option>
+                  <option value={3}>Evaluación Integral Completa</option>
+                </select>
+              </div>
+
+              {formData.cvePerfilamiento > 0 && (
+                <div className="flex flex-col gap-1">
+                  <label className="text-slate-700 font-bold uppercase text-[10px]">Dictamen Global</label>
+                  <div className="flex items-center gap-4 mt-2">
+                    <label className="flex items-center gap-1.5 cursor-pointer text-xs">
+                      <input
+                        type="radio"
+                        name="estatusPerf"
+                        checked={formData.cveEstatusPerfilamiento === 1}
+                        onChange={() => handleInputChange('cveEstatusPerfilamiento', 1)}
+                        className="text-[#6f1827] focus:ring-[#6f1827] w-4 h-4"
+                      />
+                      <span className="text-emerald-700 font-extrabold">Apto para Colocación</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer text-xs">
+                      <input
+                        type="radio"
+                        name="estatusPerf"
+                        checked={formData.cveEstatusPerfilamiento === 2}
+                        onChange={() => handleInputChange('cveEstatusPerfilamiento', 2)}
+                        className="text-[#6f1827] focus:ring-[#6f1827] w-4 h-4"
+                      />
+                      <span className="text-rose-700 font-extrabold">Requiere Taller / Capacitación</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* PERFILAMIENTO (PSICOMETRÍA) */}
+            {activeTab === 'perfilamiento' && canViewEvaluaciones && (
+              <div className="h-full">
+                <div className="bg-[#f0f9ff] border border-[#bce0fd] p-4 rounded-lg mb-6 shadow-xs flex items-start gap-4">
+                  <div className="bg-[#4a90e2] text-white p-2.5 rounded-full shadow-sm mt-0.5">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-[#005c9e] font-bold text-base mb-1">Módulo de Perfilamiento Laboral</h4>
+                    <p className="text-slate-600 text-xs leading-relaxed max-w-4xl font-medium">
+                      Este módulo es de uso exclusivo para profesionales de consejería de empleo. Los resultados registrados aquí ayudan a determinar el perfil cognitivo, valoral y de comportamiento del buscador.
+                    </p>
+                  </div>
+                </div>
+
+                <PsicometriaManager token={token} seekerId={formData.cveSolicitante || formData.id} canSave={canSaveEvaluaciones} />
+              </div>
+            )}
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+};

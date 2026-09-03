@@ -1,0 +1,1561 @@
+// frontend/src/services/api.ts
+
+const API_BASE_URL = import.meta.env.PROD ? '/sivilab/backend/api' : 'http://localhost:5128/api';
+
+// Helper genérico para peticiones HTTP reales (sin fallback)
+async function fetchApi<T>(
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const url = `${API_BASE_URL}${endpoint}`;
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers
+    }
+  });
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      window.dispatchEvent(new Event('auth_unauthorized'));
+    }
+    const errText = await response.text();
+    throw new Error(`API Error (${response.status}): ${errText || response.statusText}`);
+  }
+
+  return await response.json();
+}
+
+// ----------------------------------------------------
+// EXPORTACIÓN DE SERVICIOS
+// ----------------------------------------------------
+
+export const api = {
+  assetsUrl: API_BASE_URL.replace('/api', ''),
+  // 1. Estadísticas y KPIs
+  async getKPIs() {
+    return fetchApi<any>('/estadistica/kpis');
+  },
+
+  async getReports(token: string) {
+    return fetchApi<any>('/estadistica/reports', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  // 2. Autenticación
+  async requestAdminCode(email: string) {
+    const response = await fetch(`${API_BASE_URL}/adminauth/request-code`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      let errMsg = 'Error al enviar código.';
+      try { const p = JSON.parse(errText); if (p.error) errMsg = p.error; } catch {}
+      throw new Error(errMsg);
+    }
+    return response.json();
+  },
+
+  async verifyAdminCode(email: string, code: string) {
+    const response = await fetch(`${API_BASE_URL}/adminauth/verify-code`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, code })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      let errMsg = 'Código incorrecto.';
+      try { const p = JSON.parse(errText); if (p.error) errMsg = p.error; } catch {}
+      throw new Error(errMsg);
+    }
+    return response.json();
+  },
+
+  async login(usernameOrEmail: string, password: string, type: 'internal' | 'buscador' | 'empresa') {
+    const response = await fetch(`${API_BASE_URL}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ usernameOrEmail, password, type: type.toUpperCase() })
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      let errMsg = 'Credenciales inválidas';
+      try {
+        const parsed = JSON.parse(errText);
+        if (parsed.error) errMsg = parsed.error;
+      } catch {}
+      throw new Error(errMsg);
+    }
+
+    return await response.json();
+  },
+
+  // 3. Buscador
+  async getBuscadorProfile(token: string, seekerId?: number) {
+    let url = '/buscadores/profile';
+    if (seekerId) url += `?seekerId=${seekerId}`;
+    return fetchApi<any>(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getSeekerProfileById(token: string, id: number) {
+    return this.getBuscadorProfile(token, id);
+  },
+
+  async getBuscadorRecommendedForConsejero(token: string, seekerId: number) {
+    return fetchApi<any[]>(`/consejeros/buscadores/${seekerId}/recommended`, {
+      headers: { Authorization: `Bearer ${token}` }
+    }).catch(() => []);
+  },
+
+  async getBuscadorMatchSpecificVacancy(token: string, seekerId: number, folio: string) {
+    return fetchApi<any>(`/consejeros/buscadores/${seekerId}/match-vacante/${folio}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getBuscadorPostulacionesForConsejero(token: string, seekerId: number) {
+    return fetchApi<any[]>(`/consejeros/buscadores/${seekerId}/postulaciones`, {
+      headers: { Authorization: `Bearer ${token}` }
+    }).catch(() => []);
+  },
+
+  async updateProfile(token: string, data: any) {
+    const sanitizeNum = (val: any) => {
+      if (val === '' || val === null || val === undefined) return null;
+      const num = Number(val);
+      return isNaN(num) ? null : num;
+    };
+
+    const sanitizedData = {
+      ...data,
+      cveEstado: sanitizeNum(data.cveEstado),
+      cveMunicipio: sanitizeNum(data.cveMunicipio),
+      cveEscolaridad: sanitizeNum(data.cveEscolaridad),
+      ingresomensual: sanitizeNum(data.ingresomensual),
+      cveSexo: sanitizeNum(data.cveSexo),
+      cveEdoCivil: sanitizeNum(data.cveEdoCivil),
+      cveNacionalidad: sanitizeNum(data.cveNacionalidad),
+      cvePaisOrigen: sanitizeNum(data.cvePaisOrigen),
+      cveSituacionMigratoria: sanitizeNum(data.cveSituacionMigratoria),
+      cveLicenciaManejo: sanitizeNum(data.cveLicenciaManejo),
+      cveEscuela: sanitizeNum(data.cveEscuela),
+      cveCarreras: sanitizeNum(data.cveCarreras),
+      edad: sanitizeNum(data.edad),
+      dependientes: sanitizeNum(data.dependientes),
+      mayores: sanitizeNum(data.mayores),
+      menores: sanitizeNum(data.menores),
+      cveTipoAE: sanitizeNum(data.cveTipoAE),
+      cveGrupoAE: sanitizeNum(data.cveGrupoAE)
+    };
+
+    const response = await fetch(`${API_BASE_URL}/buscadores/profile`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(sanitizedData)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al actualizar el perfil.');
+    }
+    return await response.json();
+  },
+
+  async updateBuscador(token: string, id: number, data: any) {
+    const sanitizeNum = (val: any) => {
+      if (val === '' || val === null || val === undefined) return null;
+      const num = Number(val);
+      return isNaN(num) ? null : num;
+    };
+
+    const sanitizedData = {
+      ...data,
+      cveEstado: sanitizeNum(data.cveEstado),
+      cveMunicipio: sanitizeNum(data.cveMunicipio),
+      cveEscolaridad: sanitizeNum(data.cveEscolaridad),
+      ingresomensual: sanitizeNum(data.ingresomensual),
+      cveSexo: sanitizeNum(data.cveSexo),
+      cveEdoCivil: sanitizeNum(data.cveEdoCivil),
+      cveNacionalidad: sanitizeNum(data.cveNacionalidad),
+      cvePaisOrigen: sanitizeNum(data.cvePaisOrigen),
+      cveSituacionMigratoria: sanitizeNum(data.cveSituacionMigratoria),
+      cveLicenciaManejo: sanitizeNum(data.cveLicenciaManejo),
+      cveEscuela: sanitizeNum(data.cveEscuela),
+      cveCarreras: sanitizeNum(data.cveCarreras),
+      edad: sanitizeNum(data.edad),
+      dependientes: sanitizeNum(data.dependientes),
+      mayores: sanitizeNum(data.mayores),
+      menores: sanitizeNum(data.menores),
+      cveTipoAE: sanitizeNum(data.cveTipoAE),
+      cveGrupoAE: sanitizeNum(data.cveGrupoAE)
+    };
+
+    const response = await fetch(`${API_BASE_URL}/buscadores/${id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(sanitizedData)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al actualizar el buscador.');
+    }
+    return await response.json();
+  },
+
+  async getRecommendedJobs(token: string) {
+    return fetchApi<any[]>('/buscadores/recommended', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async postularse(token: string, vacanteId: number) {
+    const response = await fetch(`${API_BASE_URL}/buscadores/postular`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ vacanteId })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al postularse.');
+    }
+    return await response.json();
+  },
+
+  async getCatClasificacionOcupacion(token: string) {
+    const response = await fetch(`${API_BASE_URL}/catalogos/clasificacion-ocupaciones`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!response.ok) throw new Error("Error fetching clasificaciones");
+    return response.json();
+  },
+
+  async getDetalleClasificacionOcupacion(token: string, cveClasificacion: number) {
+    const response = await fetch(`${API_BASE_URL}/catalogos/detalle-ocupaciones/${cveClasificacion}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!response.ok) throw new Error("Error fetching detalles de ocupacion");
+    return response.json();
+  },
+
+  async getInclusividadSugerencia(token: string, query: string) {
+    const response = await fetch(`${API_BASE_URL}/inclusividad/sugerir-titulo?query=${encodeURIComponent(query)}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!response.ok) throw new Error("Error fetching sugerencia inclusiva");
+    return response.json();
+  },
+
+  async getOcupacionDiccionario(token: string, cveOcupacion: number, query?: string) {
+    let url = `${API_BASE_URL}/catalogos/ocupaciones/${cveOcupacion}/sugerencias`;
+    if (query) {
+      url += `?query=${encodeURIComponent(query)}`;
+    }
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!response.ok) throw new Error("Error fetching diccionario ocupacion");
+    return response.json();
+  },
+
+  async getPostulaciones(token: string) {
+    return fetchApi<any[]>('/buscadores/postulaciones', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getSolicitudes(token: string, seekerId: number) {
+    return fetchApi<any[]>(`/buscadores/${seekerId}/solicitudes`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async createSolicitud(token: string, seekerId: number, data: any) {
+    const response = await fetch(`${API_BASE_URL}/buscadores/${seekerId}/solicitudes`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al generar la solicitud.');
+    }
+    return await response.json();
+  },
+
+  // 4. Empresa
+  async getVacantes(token: string) {
+    return fetchApi<any[]>('/empresas/vacantes', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async cancelVacante(token: string, id: number, data: { fechaCancelacion?: string; usuarioCancelacion?: string; motivoCancelacion: string }) {
+    const response = await fetch(`${API_BASE_URL}/empresas/vacantes/${id}/cancelar`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al cancelar la vacante.');
+    }
+    return await response.json();
+  },
+
+  async reactivarVacante(token: string, id: number, data: { usuario: string }) {
+    const response = await fetch(`${API_BASE_URL}/empresas/vacantes/${id}/reactivar`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al reactivar la vacante.');
+    }
+    return await response.json();
+  },
+
+  async getVacancyMatchingCandidates(token: string, vacancyId: number) {
+    return fetchApi<any[]>(`/empresas/vacantes/${vacancyId}/matching-candidates`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async vincularCandidatoToVacante(token: string, vacancyId: number, seekerId: number) {
+    const response = await fetch(`${API_BASE_URL}/empresas/vacantes/${vacancyId}/vincular-candidato`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ seekerId })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al vincular el candidato a la vacante.');
+    }
+    return await response.json();
+  },
+
+  async getCompanyProfileById(token: string, id: number) {
+    return fetchApi<any>(`/empresas/${id}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getCompanyProfile(token: string) {
+    return fetchApi<any>('/empresas/profile', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async createCompany(token: string, data: any) {
+    const response = await fetch(`${API_BASE_URL}/empresas`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al crear la empresa.');
+    }
+    return await response.json();
+  },
+
+  async updateCompanyProfile(token: string, id: number, data: any) {
+    const response = await fetch(`${API_BASE_URL}/empresas/${id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al actualizar la empresa.');
+    }
+    return await response.json();
+  },
+
+  async getRecentEmpresas(token: string) {
+    return fetchApi<any[]>('/empresas/recientes', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getRecentBuscadores(token: string) {
+    return fetchApi<any[]>('/buscadores/recientes', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async updateOwnCompanyProfile(token: string, data: any) {
+    const response = await fetch(`${API_BASE_URL}/empresas/profile`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al actualizar el perfil de empresa.');
+    }
+    return await response.json();
+  },
+
+  async deleteCompany(token: string, id: number) {
+    const response = await fetch(`${API_BASE_URL}/empresas/${id}`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al eliminar la empresa.');
+    }
+    return await response.json();
+  },
+
+  async getVacanteById(token: string, id: number) {
+    return fetchApi<any>(`/empresas/vacantes/${id}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async updateVacante(token: string, id: number, data: any) {
+    const response = await fetch(`${API_BASE_URL}/empresas/vacantes/${id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al actualizar la vacante.');
+    }
+    return await response.json();
+  },
+
+  async deleteVacante(token: string, id: number) {
+    const response = await fetch(`${API_BASE_URL}/empresas/vacantes/${id}`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al eliminar la vacante.');
+    }
+    return await response.json();
+  },
+
+  async updateVacanteStatus(token: string, id: number, estatus: number) {
+    const response = await fetch(`${API_BASE_URL}/empresas/vacantes/${id}/status`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ estatus })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al actualizar el estatus de la vacante.');
+    }
+    return await response.json();
+  },
+
+  async createVacante(token: string, data: any) {
+    const response = await fetch(`${API_BASE_URL}/empresas/vacantes`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al crear la vacante.');
+    }
+    return await response.json();
+  },
+
+  async getPostulantes(token: string) {
+    return fetchApi<any[]>('/empresas/postulantes', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async updatePostulacionEstatus(token: string, canalizacionId: number, status: number, observacion?: string) {
+    const response = await fetch(`${API_BASE_URL}/empresas/postulantes/status`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ canalizacionId, status, observacion })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al actualizar el estatus.');
+    }
+    return await response.json();
+  },
+
+  // 5. Consejero
+  async getCitas(token: string, filters?: { cveUnOperativa?: number; fechaInicio?: string; fechaFin?: string; seekerId?: number }) {
+    const params = new URLSearchParams();
+    if (filters) {
+      if (filters.cveUnOperativa) params.append('cveUnOperativa', filters.cveUnOperativa.toString());
+      if (filters.fechaInicio) params.append('fechaInicio', filters.fechaInicio);
+      if (filters.fechaFin) params.append('fechaFin', filters.fechaFin);
+      if (filters.seekerId) params.append('seekerId', filters.seekerId.toString());
+    }
+    const query = params.toString() ? `?${params.toString()}` : '';
+    return fetchApi<any[]>(`/consejeros/citas${query}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getConsejerosEmpleo(token: string, cveUnOperativa?: number, forSupervisors: boolean = false) {
+    let query = cveUnOperativa ? `?cveUnOperativa=${cveUnOperativa}` : '?';
+    if (forSupervisors) {
+      query += query === '?' ? 'forSupervisors=true' : '&forSupervisors=true';
+    }
+    query = query === '?' ? '' : query;
+    return fetchApi<any[]>(`/consejeros/empleo${query}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async searchBuscadores(token: string, query: string) {
+    return fetchApi<any[]>(`/consejeros/buscadores?query=${encodeURIComponent(query)}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async createCita(token: string, data: { 
+    buscadorId: number; 
+    cveHorario: number; 
+    fecha: string; 
+    cveOrigen: number; 
+    cveUserConsejero?: number;
+    cveUnOperativa: number;
+    cveTipoCita: number;
+    chkEvento: number;
+    cveEvento?: number;
+    cveEstatus: number;
+    observaciones?: string;
+  }) {
+    const response = await fetch(`${API_BASE_URL}/consejeros/citas`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al programar la cita');
+    }
+    return await response.json();
+  },
+
+  async getCentrosAtencion(token: string) {
+    return fetchApi<any[]>('/consejeros/catalogos/centros', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getProgramasCitas(token: string) {
+    return fetchApi<any[]>('/consejeros/catalogos/programas', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getEventosCitas(token: string, cveUnOperativa?: number, cvePrograma?: number) {
+    const params = new URLSearchParams();
+    if (cveUnOperativa !== undefined && cveUnOperativa > 0) params.append('cveUnOperativa', cveUnOperativa.toString());
+    if (cvePrograma !== undefined && cvePrograma > 0) params.append('cvePrograma', cvePrograma.toString());
+    const query = params.toString() ? `?${params.toString()}` : '';
+    return fetchApi<any[]>(`/consejeros/catalogos/eventos${query}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getOrigenesCitas(token: string) {
+    return fetchApi<any[]>('/consejeros/catalogos/origenes', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getEstatusCitas(token: string) {
+    return fetchApi<any[]>('/consejeros/catalogos/estatus', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async updateCitaEstatus(token: string, citaId: number, estatus: string) {
+    const response = await fetch(`${API_BASE_URL}/consejeros/citas/status`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ citaId, estatus })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al actualizar el estatus de la cita.');
+    }
+    return await response.json();
+  },
+
+  async startAttention(token: string, buscadorId: number, citaId?: number) {
+    const response = await fetch(`${API_BASE_URL}/consejeros/attention/start`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ buscadorId, citaId })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al iniciar la atención.');
+    }
+    return await response.json();
+  },
+
+  async saveNotasSession(token: string, atencionId: number, comentarios: string) {
+    const response = await fetch(`${API_BASE_URL}/consejeros/attention/notes`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ atencionId, comentarios })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al guardar notas de sesión.');
+    }
+    return await response.json();
+  },
+
+  async updateMessageConfig(token: string, message: string, enable: boolean) {
+    return fetchApi<any>('/configuracion/mensaje-postulacion', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ mensaje: message, habilitarPostulacion: enable })
+    });
+  },
+
+  async getSmtpConfig(token: string) {
+    return fetchApi<any>('/smtp/configuracion', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async updateSmtpConfig(token: string, payload: any) {
+    return fetchApi<any>('/smtp/configuracion', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload)
+    });
+  },
+
+  async testSmtpConfig(token: string, destinatario: string) {
+    return fetchApi<any>('/smtp/test', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ destinatario })
+    });
+  },
+
+  async registrarSeguimientoCandidato(token: string, payload: any) {
+    const response = await fetch(`${API_BASE_URL}/consejeros/seguimiento/registrar`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al registrar seguimiento');
+    }
+    return await response.json();
+  },
+
+  async resetUserPassword(token: string, userType: string, id: number, newPassword: string) {
+    return fetchApi<any>(`/usuarios/${userType}/${id}/reset-password`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ newPassword })
+    });
+  },
+
+  async migrarUsuarioLegacy(token: string, id: number, email: string, role: string, supervisorId?: number, nombre?: string, paterno?: string, materno?: string) {
+    return fetchApi<any>(`/usuarios/legacy/${id}/migrar`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ email, role, supervisorId, nombre, paterno, materno })
+    });
+  },
+
+  async updateUsuario(token: string, id: number, userType: string, data: any) {
+    const response = await fetch(`${API_BASE_URL}/usuarios/${userType}/${id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al actualizar usuario');
+    }
+    return await response.json();
+  },
+
+  // Modo Demo DB API
+  async getModoDemoConfig(token: string) {
+    return fetchApi<any>('/Configuracion/sistema/modo-demo', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async setModoDemoConfig(token: string, modoDemo: boolean) {
+    return fetchApi<any>('/Configuracion/sistema/modo-demo', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ modoDemo })
+    });
+  },
+
+  // PDF Headers Config API
+  async getPdfHeadersConfig(token: string) {
+    return fetchApi<any>('/Configuracion/pdf-encabezado', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async setPdfHeadersConfig(token: string, payload: { secretaria: string, dependencia: string, direccion: string }) {
+    return fetchApi<any>('/Configuracion/pdf-encabezado', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload)
+    });
+  },
+
+  async canalizarManual(token: string, buscadorId: number, vacanteId: number) {
+    try {
+      return await fetchApi<any>('/consejeros/canalizar', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ buscadorId, vacanteId })
+      });
+    } catch (err: any) {
+      let friendlyMessage = err.message;
+      if (err.message && err.message.includes('{')) {
+        try {
+          const jsonStr = err.message.substring(err.message.indexOf('{'));
+          const parsed = JSON.parse(jsonStr);
+          if (parsed.error) friendlyMessage = parsed.error;
+        } catch (e) {}
+      }
+      throw new Error(friendlyMessage);
+    }
+  },
+
+  async getTalonCanalizacion(token: string, envioId: number) {
+    return fetchApi<any>(`/consejeros/canalizar/${envioId}/talon`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async searchEmpresas(token: string, query: string) {
+    return fetchApi<any[]>(`/consejeros/empresas?query=${encodeURIComponent(query)}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getBuscadorProfileById(token: string, seekerId: number) {
+    return fetchApi<any>(`/buscadores/profile?seekerId=${seekerId}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  
+  async getExpedienteBuscador(token: string, seekerId: number) {
+    return fetchApi<any[]>(`/buscadores/${seekerId}/expediente`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getEmpresaVacantesById(token: string, empresaId: number) {
+    return fetchApi<any[]>(`/empresas/vacantes?empresaId=${empresaId}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getEmpresaPostulantesById(token: string, empresaId: number) {
+    return fetchApi<any[]>(`/empresas/postulantes?empresaId=${empresaId}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  // 5.5 Seguimiento de Buscadores
+  async getSeguimientoVinculados(token: string, cveUnOperativa?: number, mesAtencion?: string) {
+    const params = new URLSearchParams();
+    if (cveUnOperativa && cveUnOperativa > 0) params.append('cveUnOperativa', cveUnOperativa.toString());
+    if (mesAtencion) params.append('mesAtencion', mesAtencion);
+    
+    const queryStr = params.toString();
+    const url = queryStr ? `/consejeros/seguimiento/vinculados?${queryStr}` : '/consejeros/seguimiento/vinculados';
+    return fetchApi<any[]>(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async updateCita(token: string, citaId: number, data: { fecha: string; cveTipoCita: number; cveOrigenAtencion?: number; cveEstatusCita?: number }) {
+    const response = await fetch(`${API_BASE_URL}/consejeros/citas/${citaId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || 'Failed to update cita');
+    }
+    return response.json();
+  },
+
+  async updateObservacion(token: string, observacionId: number, data: { observacion: string }) {
+    const response = await fetch(`${API_BASE_URL}/consejeros/observaciones/${observacionId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || 'Failed to update observacion');
+    }
+    return response.json();
+  },
+
+  async getSeguimientoSinVinculacion(token: string, cveUnOperativa?: number, mesAtencion?: string) {
+    const params = new URLSearchParams();
+    if (cveUnOperativa && cveUnOperativa > 0) params.append('cveUnOperativa', cveUnOperativa.toString());
+    if (mesAtencion) params.append('mesAtencion', mesAtencion);
+
+    const queryStr = params.toString();
+    const url = queryStr ? `/consejeros/seguimiento/sin-vinculacion?${queryStr}` : '/consejeros/seguimiento/sin-vinculacion';
+    return fetchApi<any[]>(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  // 6. Gestión de Usuarios
+  async getUsuarios(token: string) {
+    return fetchApi<any[]>('/usuarios', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async createUsuario(token: string, data: any) {
+    const response = await fetch(`${API_BASE_URL}/usuarios`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al registrar usuario');
+    }
+    return await response.json();
+  },
+
+  async toggleUsuarioStatus(token: string, userType: string, id: number, activo: boolean) {
+    const response = await fetch(`${API_BASE_URL}/usuarios/${userType}/${id}/status`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ activo })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al cambiar estatus del usuario');
+    }
+    return await response.json();
+  },
+
+  async resetUsuarioPassword(token: string, userType: string, id: number, newPassword: string) {
+    const response = await fetch(`${API_BASE_URL}/usuarios/${userType}/${id}/reset-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ newPassword })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al restablecer contraseña');
+    }
+    return await response.json();
+  },
+
+  async lookupCP(token: string, cp: string) {
+    return fetchApi<any>(`/catalogos/ubicacion/cp/${cp}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getEstados(token: string) {
+    return fetchApi<any[]>('/catalogos/ubicacion/estados', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getMunicipios(token: string, estadoCode?: string) {
+    const url = estadoCode ? `/catalogos/ubicacion/municipios?estado=${estadoCode}` : '/catalogos/ubicacion/municipios';
+    return fetchApi<any[]>(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getUnidadesOperativas(token: string) {
+    return fetchApi<any[]>(`/catalogos/ubicacion/unidades-operativas`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getColonias(token: string, cp: string) {
+    return fetchApi<any[]>(`/catalogos/ubicacion/colonias?cp=${cp}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getCatViaSeguimiento(token: string) {
+    return fetchApi<any[]>('/consejeros/catalogos/viaseguimiento', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getCatClasificCausa(token: string, tipoCausa: number = 1) {
+    return fetchApi<any[]>(`/consejeros/catalogos/clasificcausa?tipoCausa=${tipoCausa}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getCatCausa(token: string, cveClasificCausa: number) {
+    return fetchApi<any[]>(`/consejeros/catalogos/causas?cveClasificCausa=${cveClasificCausa}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async registrarSeguimientoCandidato(token: string, payload: any) {
+    const response = await fetch(`${API_BASE_URL}/consejeros/seguimiento/registrar`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || 'Error al registrar el seguimiento.');
+    }
+    return await response.json();
+  },
+
+  async getEscuelas(token: string) {
+    return fetchApi<any[]>(`/catalogos/escuelas`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getCarreras(token: string, cveEscuela?: number) {
+    const param = cveEscuela && cveEscuela > 0 ? `?cveEscuela=${cveEscuela}` : '';
+    return fetchApi<any[]>(`/catalogos/carreras${param}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  // Admin CRUD - Escuelas & Carreras
+  async createEscuela(token: string, data: { descripcion: string; abreviatura?: string }) {
+    return fetchApi<any>(`/catalogos/admin/escuelas`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+  },
+
+  async updateEscuela(token: string, id: number, data: { descripcion: string; abreviatura?: string }) {
+    return fetchApi<any>(`/catalogos/admin/escuelas/${id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+  },
+
+  async deleteEscuela(token: string, id: number) {
+    return fetchApi<any>(`/catalogos/admin/escuelas/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async createCarrera(token: string, data: { descripcion: string }) {
+    return fetchApi<any>(`/catalogos/admin/carreras`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+  },
+
+  async updateCarrera(token: string, id: number, data: { descripcion: string }) {
+    return fetchApi<any>(`/catalogos/admin/carreras/${id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+  },
+
+  async deleteCarrera(token: string, id: number) {
+    return fetchApi<any>(`/catalogos/admin/carreras/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getEscuelaCarreraIds(token: string, escuelaId: number) {
+    return fetchApi<number[]>(`/catalogos/admin/escuelas/${escuelaId}/carreras`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async syncEscuelaCarreras(token: string, escuelaId: number, carreraIds: number[]) {
+    return fetchApi<any>(`/catalogos/admin/escuelas/${escuelaId}/carreras`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ carreraIds })
+    });
+  },
+
+  // Primera Infancia (< 16 Años)
+  async getEscolaridadPrimeraInfancia(token: string) {
+    return fetchApi<any[]>(`/catalogos/escolaridad-primera-infancia`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getPrimeraInfancia(token: string, seekerId: number) {
+    return fetchApi<any[]>(`/buscadores/${seekerId}/primera-infancia`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async addPrimeraInfancia(token: string, seekerId: number, data: { cveGenero: number; cveEscolaridad: number; fechaNacimiento: string }) {
+    return fetchApi<any>(`/buscadores/${seekerId}/primera-infancia`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+  },
+
+  async deletePrimeraInfancia(token: string, seekerId: number, cvePrimeraInfancia: number) {
+    return fetchApi<any>(`/buscadores/${seekerId}/primera-infancia/${cvePrimeraInfancia}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  // Abriendo Espacios
+  async getGruposAE(token: string) {
+    return fetchApi<any[]>(`/catalogos/grupos-ae`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getTiposAE(token: string) {
+    return fetchApi<any[]>(`/catalogos/tipos-ae`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getDiscapacidades(token: string) {
+    return fetchApi<any[]>(`/catalogos/discapacidades`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getSeekerDiscapacidades(token: string, seekerId: number) {
+    return fetchApi<any[]>(`/buscadores/${seekerId}/discapacidades`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async addSeekerDiscapacidad(token: string, seekerId: number, cveDiscapacidad: number) {
+    return fetchApi<any>(`/buscadores/${seekerId}/discapacidades`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ cveDiscapacidad })
+    });
+  },
+
+  async deleteSeekerDiscapacidad(token: string, seekerId: number, cveDiscapacidadSol: number) {
+    return fetchApi<any>(`/buscadores/${seekerId}/discapacidades/${cveDiscapacidadSol}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  // Módulo de Evaluaciones Psicométricas (TERMAN, ZAVIC, LIFO, VALPAR)
+  async getPsicometria(token: string, seekerId: number) {
+    return fetchApi<any[]>(`/buscadores/${seekerId}/psicometria`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getPsicometriaByTipo(token: string, seekerId: number, tipo: string) {
+    return fetchApi<any>(`/buscadores/${seekerId}/psicometria/${tipo}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async savePsicometria(token: string, seekerId: number, data: any) {
+    return fetchApi<any>(`/buscadores/${seekerId}/psicometria`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+  },
+
+  async uploadPsicometriaDoc(token: string, seekerId: number, tipoPrueba: string, file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const response = await fetch(`${API_BASE_URL}/buscadores/${seekerId}/psicometria/${tipoPrueba.toLowerCase()}/upload`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`
+      },
+      body: formData
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(errorText || `Error al subir documento ${tipoPrueba}`);
+    }
+
+    return response.json();
+  },
+
+  async uploadValparDoc(token: string, seekerId: number, file: File) {
+    return this.uploadPsicometriaDoc(token, seekerId, 'valpar', file);
+  },
+
+  async deletePsicometria(token: string, seekerId: number, tipo: string) {
+    return fetchApi<any>(`/buscadores/${seekerId}/psicometria/${tipo}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  // Buscador OTP Login (Email + CURP -> 6-digit Code)
+  async requestBuscadorCode(email: string, curp: string) {
+    const response = await fetch(`${API_BASE_URL}/auth/buscador/request-code`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, curp })
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => null);
+      throw new Error(err?.error || 'No se encontró un buscador registrado con el Correo y CURP indicados.');
+    }
+    return response.json();
+  },
+
+  async verifyBuscadorCode(email: string, curp: string, code: string) {
+    const response = await fetch(`${API_BASE_URL}/auth/buscador/verify-code`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, curp, code })
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => null);
+      throw new Error(err?.error || 'Código de verificación incorrecto o expirado.');
+    }
+    return response.json();
+  },
+
+
+  async updateSolicitud(token: string, seekerId: number, cveSolicitud: number, data: any) {
+    return fetchApi<any>(`/buscadores/${seekerId}/solicitudes/${cveSolicitud}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+  },
+
+  async closeSolicitud(token: string, seekerId: number, cveSolicitud: number, notasCierre?: string) {
+    return fetchApi<any>(`/buscadores/${seekerId}/solicitudes/${cveSolicitud}/cerrar`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ notasCierre })
+    });
+  },
+
+  // Módulo de Experiencia Laboral del Buscador
+  async getExperiencias(token: string, seekerId: number) {
+    return fetchApi<any[]>(`/buscadores/${seekerId}/experiencias`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async createExperiencia(token: string, seekerId: number, data: any) {
+    return fetchApi<any>(`/buscadores/${seekerId}/experiencias`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+  },
+
+  async activarExperiencia(token: string, seekerId: number, expId: number) {
+    return fetchApi<any>(`/buscadores/${seekerId}/experiencias/${expId}/activar`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async deleteExperiencia(token: string, seekerId: number, expId: number) {
+    return fetchApi<any>(`/buscadores/${seekerId}/experiencias/${expId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  // === REPORTES CONFIG ===
+  async getReportesConfig(token: string) {
+    return fetchApi<any[]>('/reportesconfig', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async updateReporteConfig(token: string, clave: string, usaLogos: boolean, plecaPosicion: string) {
+    return fetchApi<any>(`/reportesconfig/${clave}`, {
+      method: 'PUT',
+      headers: { 
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ usaLogos, plecaPosicion })
+    });
+  },
+
+  async uploadReporteLogos(token: string, logoIzq: File | null, logoDer: File | null, pleca: File | null = null, favicon: File | null = null) {
+    const formData = new FormData();
+    if (logoIzq) formData.append('logoIzquierdo', logoIzq);
+    if (logoDer) formData.append('logoDerecho', logoDer);
+    if (pleca) formData.append('pleca', pleca);
+    if (favicon) formData.append('favicon', favicon);
+    
+    // We don't use fetchApi because of FormData Content-Type handled by fetch automatically
+    const res = await fetch(`${API_BASE_URL}/reportesconfig/logos`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`
+        // Do NOT set Content-Type, fetch sets it automatically with boundary for FormData
+      },
+      body: formData
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al subir los logos');
+    }
+    
+    return res.json();
+  },
+
+  // 17. Tareas Roles
+  async getTareas(token: string) {
+    return fetchApi<any[]>('/tareasroles/tareas', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getTareasPorRol(token: string, roleId: number) {
+    return fetchApi<any[]>(`/tareasroles/${roleId}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async asignarTareaRol(token: string, roleId: number, tareaId: number) {
+    return fetchApi<any>(`/tareasroles/${roleId}/asignar/${tareaId}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async removerTareaRol(token: string, roleId: number, tareaId: number) {
+    return fetchApi<any>(`/tareasroles/${roleId}/remover/${tareaId}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  // === EVENTOS ===
+  async getEventos(token: string, soloVigentes: boolean = false) {
+    const url = soloVigentes ? '/eventos?soloVigentes=true' : '/eventos';
+    return fetchApi<any[]>(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  
+  async getEvento(token: string, id: number) {
+    return fetchApi<any>(`/eventos/${id}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async uploadEventoImagen(token: string, file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const response = await fetch(`${API_BASE_URL}/eventos/upload-imagen`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`
+      },
+      body: formData
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`Upload Error (${response.status}): ${errText}`);
+    }
+
+    return response.json();
+  },
+
+  async createEvento(token: string, data: any) {
+    return fetchApi<any>('/eventos', {
+      method: 'POST',
+      headers: { 
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(data)
+    });
+  },
+
+  async updateEvento(token: string, id: number, data: any) {
+    return fetchApi<any>(`/eventos/${id}`, {
+      method: 'PUT',
+      headers: { 
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(data)
+    });
+  },
+
+  async inscribirBuscadorEvento(token: string, idEvento: number, cveSolicitante: number) {
+    return fetchApi<any>(`/eventos/${idEvento}/inscribir-buscador`, {
+      method: 'POST',
+      headers: { 
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(cveSolicitante)
+    });
+  },
+
+  async inscribirOfertasEvento(token: string, idEvento: number, idsVacantes: number[]) {
+    return fetchApi<any>(`/eventos/${idEvento}/inscribir-ofertas`, {
+      method: 'POST',
+      headers: { 
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(idsVacantes)
+    });
+  },
+
+  async getOfertasDisponibles(token: string, idEvento: number) {
+    return fetchApi<any[]>(`/eventos/${idEvento}/ofertas-disponibles`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async descargarReporteEvento(token: string, idEvento: number) {
+    const response = await fetch(`${API_BASE_URL}/eventos/${idEvento}/reporte-excel`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!response.ok) throw new Error('Error al descargar el reporte');
+    return await response.blob();
+  },
+
+  async descargarReporteGlobal(token: string, fechaInicio?: string, fechaFin?: string) {
+    let url = `${API_BASE_URL}/eventos/reporte-excel?`;
+    if (fechaInicio) url += `fechaInicio=${fechaInicio}&`;
+    if (fechaFin) url += `fechaFin=${fechaFin}&`;
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!response.ok) throw new Error('Error al descargar el reporte global');
+    return await response.blob();
+  },
+
+  async eliminarInscripcionBuscador(token: string, idEvento: number, cveSolicitante: number) {
+    return fetchApi<any>(`/eventos/${idEvento}/inscripcion-buscador/${cveSolicitante}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async eliminarInscripcionOferta(token: string, idEvento: number, cveVacante: number) {
+    return fetchApi<any>(`/eventos/${idEvento}/inscripcion-oferta/${cveVacante}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getInscritosBuscadores(token: string, idEvento: number) {
+    return fetchApi<any[]>(`/eventos/${idEvento}/inscritos-buscadores`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getInscritosOfertas(token: string, idEvento: number) {
+    return fetchApi<any[]>(`/eventos/${idEvento}/inscritos-ofertas`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  // BUE BUZON
+  async getBuzonEmpresas(token: string) {
+    return fetchApi<any[]>('/buzonbue/empresas', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async updateBuzonEmpresa(token: string, id: number, estatus: string) {
+    return fetchApi<any>(`/buzonbue/empresas/${id}/estatus`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ estatus })
+    });
+  },
+  async getBuzonVacantes(token: string) {
+    return fetchApi<any[]>('/buzonbue/vacantes', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async updateBuzonVacante(token: string, id: number, estatus: string) {
+    return fetchApi<any>(`/buzonbue/vacantes/${id}/estatus`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ estatus })
+    });
+  },
+  async getBuzonSolicitantes(token: string) {
+    return fetchApi<any[]>('/buzonbue/solicitantes', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async updateBuzonSolicitante(token: string, id: number, estatus: string) {
+    return fetchApi<any>(`/buzonbue/solicitantes/${id}/estatus`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ estatus })
+    });
+  }
+};

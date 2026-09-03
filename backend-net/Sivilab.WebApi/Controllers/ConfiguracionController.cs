@@ -1,0 +1,223 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Sivilab.Core.Services;
+using System;
+using System.Threading.Tasks;
+
+namespace Sivilab.WebApi.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    public class ConfiguracionController : ControllerBase
+    {
+        private readonly ConfiguracionUIService _configService;
+        private readonly Sivilab.Infrastructure.Data.SivilabDbContext _context;
+
+        public ConfiguracionController(ConfiguracionUIService configService, Sivilab.Infrastructure.Data.SivilabDbContext context)
+        {
+            _configService = configService;
+            _context = context;
+        }
+
+        [HttpGet("mensaje-postulacion")]
+        public async Task<IActionResult> GetMensajePostulacion()
+        {
+            var config = await _configService.ObtenerConfiguracionAsync();
+            return Ok(config);
+        }
+
+        [Authorize]
+        [HttpPut("mensaje-postulacion")]
+        public async Task<IActionResult> UpdateMensajePostulacion([FromBody] UpdateConfigRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.MensajePostulacion))
+            {
+                return BadRequest("El mensaje no puede estar vacío.");
+            }
+
+            var config = new ConfiguracionUIModel 
+            { 
+                MensajePostulacion = request.MensajePostulacion,
+                HabilitarPostulacion = request.HabilitarPostulacion
+            };
+            
+            await _configService.GuardarConfiguracionAsync(config);
+            return Ok(new { success = true, config = config });
+        }
+
+        [HttpGet("sistema/modo-demo")]
+        public async Task<IActionResult> GetModoDemo()
+        {
+            try
+            {
+                var isDemo = false;
+                using (var conn = _context.Database.GetDbConnection())
+                {
+                    await conn.OpenAsync();
+                    using (var cmd = conn.CreateCommand())
+                    {
+                        cmd.CommandText = "sp_Seguimiento_ConfiguracionSistema_Obtener";
+                        cmd.CommandType = System.Data.CommandType.StoredProcedure;
+                        var pClave = cmd.CreateParameter();
+                        pClave.ParameterName = "@Clave";
+                        pClave.Value = "MODO_DEMO_CORREO";
+                        cmd.Parameters.Add(pClave);
+
+                        var result = await cmd.ExecuteScalarAsync();
+                        if (result != null && result != DBNull.Value)
+                        {
+                            isDemo = result.ToString() == "1" || result.ToString().ToLower() == "true";
+                        }
+                    }
+                }
+                return Ok(new { modoDemo = isDemo });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+        }
+
+        [Authorize]
+        [HttpPost("sistema/modo-demo")]
+        public async Task<IActionResult> SetModoDemo([FromBody] System.Collections.Generic.Dictionary<string, bool> request)
+        {
+            if (!request.ContainsKey("modoDemo")) return BadRequest("Falta modoDemo");
+            var isDemo = request["modoDemo"] ? "1" : "0";
+
+            try
+            {
+                using (var conn = _context.Database.GetDbConnection())
+                {
+                    await conn.OpenAsync();
+                    using (var cmd = conn.CreateCommand())
+                    {
+                        cmd.CommandText = "sp_Seguimiento_ConfiguracionSistema_Actualizar";
+                        cmd.CommandType = System.Data.CommandType.StoredProcedure;
+
+                        var pClave = cmd.CreateParameter();
+                        pClave.ParameterName = "@Clave";
+                        pClave.Value = "MODO_DEMO_CORREO";
+                        cmd.Parameters.Add(pClave);
+
+                        var pValor = cmd.CreateParameter();
+                        pValor.ParameterName = "@Valor";
+                        pValor.Value = isDemo;
+                        cmd.Parameters.Add(pValor);
+
+                        await cmd.ExecuteNonQueryAsync();
+                    }
+                }
+                return Ok(new { success = true });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+        }
+
+        [HttpGet("pdf-encabezado")]
+        public async Task<IActionResult> GetPdfHeaders()
+        {
+            try
+            {
+                var headers = new System.Collections.Generic.Dictionary<string, string>
+                {
+                    { "secretaria", "" },
+                    { "dependencia", "" },
+                    { "direccion", "" }
+                };
+
+                using (var conn = _context.Database.GetDbConnection())
+                {
+                    await conn.OpenAsync();
+                    
+                    var keys = new[] { 
+                        new { DbKey = "PDF_SECRETARIA", DictKey = "secretaria" },
+                        new { DbKey = "PDF_DEPENDENCIA", DictKey = "dependencia" },
+                        new { DbKey = "PDF_DIRECCION", DictKey = "direccion" }
+                    };
+
+                    foreach (var k in keys)
+                    {
+                        using (var cmd = conn.CreateCommand())
+                        {
+                            cmd.CommandText = "sp_Seguimiento_ConfiguracionSistema_Obtener";
+                            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+                            var pClave = cmd.CreateParameter();
+                            pClave.ParameterName = "@Clave";
+                            pClave.Value = k.DbKey;
+                            cmd.Parameters.Add(pClave);
+
+                            var result = await cmd.ExecuteScalarAsync();
+                            if (result != null && result != DBNull.Value)
+                            {
+                                headers[k.DictKey] = result.ToString();
+                            }
+                        }
+                    }
+                }
+                return Ok(headers);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+        }
+
+        [Authorize]
+        [HttpPost("pdf-encabezado")]
+        public async Task<IActionResult> SetPdfHeaders([FromBody] System.Collections.Generic.Dictionary<string, string> request)
+        {
+            try
+            {
+                using (var conn = _context.Database.GetDbConnection())
+                {
+                    await conn.OpenAsync();
+                    
+                    var keys = new[] { 
+                        new { DbKey = "PDF_SECRETARIA", DictKey = "secretaria" },
+                        new { DbKey = "PDF_DEPENDENCIA", DictKey = "dependencia" },
+                        new { DbKey = "PDF_DIRECCION", DictKey = "direccion" }
+                    };
+
+                    foreach (var k in keys)
+                    {
+                        if (request.ContainsKey(k.DictKey))
+                        {
+                            using (var cmd = conn.CreateCommand())
+                            {
+                                cmd.CommandText = "sp_Seguimiento_ConfiguracionSistema_Actualizar";
+                                cmd.CommandType = System.Data.CommandType.StoredProcedure;
+
+                                var pClave = cmd.CreateParameter();
+                                pClave.ParameterName = "@Clave";
+                                pClave.Value = k.DbKey;
+                                cmd.Parameters.Add(pClave);
+
+                                var pValor = cmd.CreateParameter();
+                                pValor.ParameterName = "@Valor";
+                                pValor.Value = request[k.DictKey];
+                                cmd.Parameters.Add(pValor);
+
+                                await cmd.ExecuteNonQueryAsync();
+                            }
+                        }
+                    }
+                }
+                return Ok(new { success = true });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+        }
+    }
+
+    public class UpdateConfigRequest
+    {
+        public string MensajePostulacion { get; set; } = string.Empty;
+        public bool HabilitarPostulacion { get; set; } = true;
+    }
+}

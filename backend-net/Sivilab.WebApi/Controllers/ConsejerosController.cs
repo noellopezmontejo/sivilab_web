@@ -1,0 +1,1621 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Claims;
+using System.Threading.Tasks;
+using System.Data;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Sivilab.Core.Entities;
+using Sivilab.Infrastructure.Data;
+
+namespace Sivilab.WebApi.Controllers
+{
+    [Authorize]
+    [ApiController]
+    [Route("api/[controller]")]
+    public class ConsejerosController : ControllerBase
+    {
+        private readonly SivilabDbContext _context;
+
+        public ConsejerosController(SivilabDbContext context)
+        {
+            _context = context;
+        }
+
+        // Requests / DTOs
+        public class UpdateCitaStatusRequest
+        {
+            public int CitaId { get; set; }
+            public string Estatus { get; set; } = null!;
+        }
+
+        public class StartAttentionRequest
+        {
+            public int BuscadorId { get; set; }
+            public int? CitaId { get; set; }
+        }
+
+        public class SaveNotesRequest
+        {
+            public int AtencionId { get; set; }
+            public string Comentarios { get; set; } = null!;
+        }
+
+        public class CanalizarRequest
+        {
+            public int BuscadorId { get; set; }
+            public int VacanteId { get; set; }
+        }
+
+        public class CreateCitaRequest
+        {
+            public int BuscadorId { get; set; }
+            public int CveHorario { get; set; }
+            public DateTime Fecha { get; set; }
+            public int CveOrigen { get; set; }
+            public int? CveUserConsejero { get; set; } // Asignado a
+            public int CveUnOperativa { get; set; }
+            public int CveTipoCita { get; set; }
+            public int ChkEvento { get; set; }
+            public int? CveEvento { get; set; }
+            public int CveEstatus { get; set; }
+            public string? Observaciones { get; set; }
+        }
+
+        [HttpGet("empleo")]
+        public async Task<IActionResult> GetConsejerosEmpleo([FromQuery] int? cveUnOperativa, [FromQuery] bool forSupervisors = false)
+        {
+            var query = from u in _context.Users
+                        join a in _context.AccesosWeb on u.UserName equals a.UserName
+                        where u.Activo == 1 
+                        && (forSupervisors ? (u.IdRol >= 1 && u.IdRol <= 6) : (u.IdRol == 2 || u.Rol == "Consejero" || a.Role.StartsWith("Consejero")))
+                        select new { u, a };
+
+            if (cveUnOperativa.HasValue && cveUnOperativa.Value > 0)
+            {
+                query = query.Where(x => x.u.CveUnOperativa == cveUnOperativa.Value);
+            }
+
+            var rawList = await query
+                .Select(x => new
+                {
+                    id = x.u.CveUser,
+                    aNombre = x.a.Nombre,
+                    aPaterno = x.a.Paterrno,
+                    aMaterno = x.a.Materno,
+                    uNombre = x.u.Nombre,
+                    uUserName = x.u.UserName,
+                    email = x.u.Email ?? "",
+                    activo = x.u.Activo
+                })
+                .Distinct()
+                .ToListAsync();
+
+            var list = rawList.Select(x => new 
+            {
+                id = x.id,
+                nombre = (!string.IsNullOrWhiteSpace(x.aNombre) || !string.IsNullOrWhiteSpace(x.aPaterno)) 
+                    ? string.Join(" ", new[] { x.aNombre, x.aPaterno, x.aMaterno }.Where(s => !string.IsNullOrWhiteSpace(s))) 
+                    : (x.uNombre ?? x.uUserName),
+                email = x.email,
+                activo = x.activo
+            }).ToList();
+
+            return Ok(list);
+        }
+
+        [HttpGet("citas")]
+        public async Task<IActionResult> GetCitas([FromQuery] int? cveUnOperativa, [FromQuery] string? fechaInicio, [FromQuery] string? fechaFin, [FromQuery] int? seekerId)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var userTypeClaim = User.FindFirst("UserType")?.Value;
+            var asociadoIdClaim = User.FindFirst("AsociadoId")?.Value;
+
+            if (string.IsNullOrEmpty(userIdClaim))
+            {
+                return Unauthorized(new { error = "No autorizado." });
+            }
+            int loggedInUserId = int.Parse(userIdClaim);
+
+            var query = _context.AtencionesSolicitante
+                .Include(c => c.Solicitante)
+                .Include(c => c.Consejero)
+                .AsQueryable();
+
+            if (userTypeClaim == "BUSCADOR")
+            {
+                int mySeekerId = 0;
+                if (!string.IsNullOrEmpty(asociadoIdClaim))
+                {
+                    mySeekerId = int.Parse(asociadoIdClaim);
+                }
+                else
+                {
+                    mySeekerId = loggedInUserId;
+                }
+
+                query = query.Where(c => c.CveSolicitante == mySeekerId);
+            }
+            else
+            {
+                if (seekerId.HasValue && seekerId.Value > 0)
+                {
+                    query = query.Where(c => c.CveSolicitante == seekerId.Value);
+                }
+                else
+                {
+                    var loggedInUser = await _context.Users.FirstOrDefaultAsync(u => u.CveUser == loggedInUserId);
+                    if (loggedInUser == null)
+                    {
+                        return NotFound(new { error = "Usuario no encontrado." });
+                    }
+
+                    int idRol = loggedInUser.IdRol ?? 2; // Default to Consejero
+
+                    // Role filters
+                    if (idRol == 2) // Consejero
+                    {
+                        query = query.Where(c => c.CveUser == loggedInUserId);
+                    }
+                    else if (idRol == 6) // Operador Oficina
+                    {
+                        if (loggedInUser.CveUnOperativa.HasValue)
+                        {
+                            query = query.Where(c => c.CveUnOperativa == loggedInUser.CveUnOperativa.Value);
+                        }
+                        else
+                        {
+                            query = query.Where(c => false);
+                        }
+                    }
+                    else if (idRol == 1) // Administrador
+                    {
+                        if (cveUnOperativa.HasValue && cveUnOperativa.Value > 0)
+                        {
+                            query = query.Where(c => c.CveUnOperativa == cveUnOperativa.Value);
+                        }
+                    }
+                }
+            }
+
+            // Date filters
+            if (!string.IsNullOrEmpty(fechaInicio))
+            {
+                if (DateTime.TryParse(fechaInicio, out DateTime dtInicio))
+                {
+                    query = query.Where(c => c.Fecha >= dtInicio);
+                }
+            }
+            if (!string.IsNullOrEmpty(fechaFin))
+            {
+                if (DateTime.TryParse(fechaFin, out DateTime dtFin))
+                {
+                    query = query.Where(c => c.Fecha <= dtFin);
+                }
+            }
+
+            var citas = await query
+                .OrderByDescending(c => c.Fecha)
+                .ThenByDescending(c => c.CveAtencion)
+                .ToListAsync();
+
+            var atencionIds = citas.Select(c => c.CveAtencion).ToList();
+            var observationsList = await _context.SolicitantesObservacion
+                .Where(o => atencionIds.Contains(o.CveAtencion))
+                .Select(o => new { o.CveAtencion, o.Fecha, o.CveObservacion, o.Observacion, o.CveUser })
+                .ToListAsync();
+
+            var observationsMap = observationsList
+                .GroupBy(o => o.CveAtencion)
+                .ToDictionary(
+                    g => g.Key, 
+                    g => g.OrderByDescending(o => o.Fecha).ThenByDescending(o => o.CveObservacion).Select(o => o.Observacion).FirstOrDefault() ?? ""
+                );
+
+            var observacionesListMap = observationsList
+                .GroupBy(o => o.CveAtencion)
+                .ToDictionary(
+                    g => g.Key, 
+                    g => g.OrderByDescending(o => o.Fecha).ThenByDescending(o => o.CveObservacion).Select(o => new {
+                        id = o.CveObservacion,
+                        fecha = o.Fecha?.ToString("yyyy-MM-dd"),
+                        texto = o.Observacion,
+                        cveUser = o.CveUser
+                    }).ToList()
+                );
+
+            var result = citas.Select(c => new
+            {
+                id = c.CveAtencion,
+                fecha = c.Fecha?.ToString("yyyy-MM-dd") ?? "",
+                hora = c.Hora ?? (c.CveHorario == 1 ? "09:30 AM" : c.CveHorario == 2 ? "11:00 AM" : c.CveHorario == 3 ? "01:00 PM" : "10:00 AM"),
+                tipoCita = c.CveOrigenAtencion == 1 ? "Primera Orientación" : "Seguimiento",
+                estatus = c.CveEstatusCita == 1 ? "Pendiente" : c.CveEstatusCita == 2 ? "Atendido" : c.CveEstatusCita == 3 ? "Cancelado" : "Pendiente",
+                buscador = c.Solicitante != null ? new
+                {
+                    id = c.Solicitante.CveSolicitante,
+                    nombre = c.Solicitante.Nombre ?? "",
+                    paterno = c.Solicitante.Paterno ?? "",
+                    materno = c.Solicitante.Materno ?? "",
+                    curp = c.Solicitante.Curp ?? ""
+                } : null,
+                consejero = c.Consejero != null ? new
+                {
+                    id = c.Consejero.CveUser,
+                    nombre = c.Consejero.Nombre ?? c.Consejero.UserName,
+                    email = c.Consejero.Email ?? ""
+                } : null,
+                cveUnOperativa = c.CveUnOperativa,
+                cveTipoCita = c.CveTipoCita,
+                cveOrigenAtencion = c.CveOrigenAtencion,
+                cveEstatusCita = c.CveEstatusCita,
+                chkEvento = c.ChkEvento,
+                cveEvento = c.CveEvento,
+                observaciones = observationsMap.TryGetValue(c.CveAtencion, out var obs) ? obs : "",
+                observacionesList = observacionesListMap.TryGetValue(c.CveAtencion, out var obsList) ? obsList : null
+            });
+
+            return Ok(result);
+        }
+
+        [HttpPut("citas/status")]
+        public async Task<IActionResult> UpdateCitaStatus([FromBody] UpdateCitaStatusRequest request)
+        {
+            var cita = await _context.AtencionesSolicitante.FirstOrDefaultAsync(c => c.CveAtencion == request.CitaId);
+            if (cita == null)
+            {
+                return NotFound(new { error = "Cita no encontrada." });
+            }
+
+            int intEstatus = 1;
+            if (request.Estatus == "Atendido" || request.Estatus == "2") intEstatus = 2;
+            else if (request.Estatus == "Cancelado" || request.Estatus == "3") intEstatus = 3;
+            else if (request.Estatus == "Pendiente" || request.Estatus == "1") intEstatus = 1;
+
+            cita.CveEstatusCita = intEstatus;
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Estatus de la cita actualizado correctamente." });
+        }
+
+        [HttpPut("citas/{id}")]
+        public async Task<IActionResult> ActualizarCita(int id, [FromBody] UpdateCitaRequest request)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var roleClaim = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Role)?.Value;
+            
+            var cita = await _context.AtencionesSolicitante.FirstOrDefaultAsync(c => c.CveAtencion == id);
+            if (cita == null) return NotFound(new { error = "Cita no encontrada." });
+
+            bool isCreator = cita.CveUser.HasValue && cita.CveUser.Value.ToString() == userIdClaim;
+            bool isAdmin = roleClaim?.Equals("Administrador", StringComparison.OrdinalIgnoreCase) == true;
+
+            if (!isCreator && !isAdmin)
+            {
+                return Forbid();
+            }
+
+            // Using SP as per rules.
+            var pCveAtencion = new Microsoft.Data.SqlClient.SqlParameter("@CveAtencion", id);
+            var pFecha = new Microsoft.Data.SqlClient.SqlParameter("@Fecha", request.Fecha);
+            var pCveTipoCita = new Microsoft.Data.SqlClient.SqlParameter("@CveTipoCita", request.CveTipoCita);
+            var pCveOrigenAtencion = new Microsoft.Data.SqlClient.SqlParameter("@CveOrigenAtencion", request.CveOrigenAtencion ?? (object)DBNull.Value);
+            var pCveEstatusCita = new Microsoft.Data.SqlClient.SqlParameter("@CveEstatusCita", request.CveEstatusCita ?? (object)DBNull.Value);
+            
+            object cveUserValue = DBNull.Value;
+            if (request.CveUser.HasValue && request.CveUser.Value > 0)
+            {
+                cveUserValue = request.CveUser.Value;
+            }
+            var pCveUser = new Microsoft.Data.SqlClient.SqlParameter("@CveUser", cveUserValue);
+            
+            var pCveUnOperativa = new Microsoft.Data.SqlClient.SqlParameter("@CveUnOperativa", request.CveUnOperativa ?? (object)DBNull.Value);
+
+            await _context.Database.ExecuteSqlRawAsync(
+                "EXEC sp_ActualizarCita @CveAtencion, @Fecha, @CveTipoCita, @CveOrigenAtencion, @CveEstatusCita, @CveUser, @CveUnOperativa",
+                pCveAtencion, pFecha, pCveTipoCita, pCveOrigenAtencion, pCveEstatusCita, pCveUser, pCveUnOperativa
+            );
+
+            return Ok(new { message = "Cita actualizada correctamente." });
+        }
+
+        [HttpPut("observaciones/{id}")]
+        public async Task<IActionResult> ActualizarObservacion(int id, [FromBody] UpdateObservacionRequest request)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var roleClaim = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Role)?.Value;
+
+            var observacion = await _context.SolicitantesObservacion.FirstOrDefaultAsync(o => o.CveObservacion == id);
+            if (observacion == null) return NotFound(new { error = "Observación no encontrada." });
+
+            bool isCreator = observacion.CveUser.ToString() == userIdClaim;
+            bool isAdmin = roleClaim?.Equals("Administrador", StringComparison.OrdinalIgnoreCase) == true;
+
+            if (!isCreator && !isAdmin)
+            {
+                return Forbid();
+            }
+
+            int currentUserId = int.TryParse(userIdClaim, out int uId) ? uId : 1;
+            
+            var pCveObservacion = new Microsoft.Data.SqlClient.SqlParameter("@CveObservacion", id);
+            var pObservacion = new Microsoft.Data.SqlClient.SqlParameter("@Observacion", request.Observacion);
+            var pCveUserUltimo = new Microsoft.Data.SqlClient.SqlParameter("@CveUserUltimo", currentUserId);
+
+            await _context.Database.ExecuteSqlRawAsync(
+                "EXEC sp_ActualizarObservacion @CveObservacion, @Observacion, @CveUserUltimo",
+                pCveObservacion, pObservacion, pCveUserUltimo
+            );
+
+            return Ok(new { message = "Observación actualizada correctamente." });
+        }
+
+        [HttpPost("attention/start")]
+        public async Task<IActionResult> StartAttention([FromBody] StartAttentionRequest request)
+        {
+            var seeker = await _context.Solicitantes
+                .FirstOrDefaultAsync(s => s.CveSolicitante == request.BuscadorId);
+
+            if (seeker == null)
+            {
+                return NotFound(new { error = "Buscador no encontrado." });
+            }
+
+            AtencionSolicitante atencion;
+
+            // 1. If CitaId is provided, mark appointment as Atendido (2) and reuse it
+            if (request.CitaId.HasValue)
+            {
+                var cita = await _context.AtencionesSolicitante.FirstOrDefaultAsync(c => c.CveAtencion == request.CitaId.Value);
+                if (cita != null)
+                {
+                    cita.CveEstatusCita = 2; // Atendido
+                    atencion = cita;
+                }
+                else
+                {
+                    var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                    var userNameClaim = User.FindFirst(ClaimTypes.Name)?.Value ?? "Consejera Sivilab";
+                    int userId = !string.IsNullOrEmpty(userIdClaim) ? int.Parse(userIdClaim) : 1;
+
+                    atencion = new AtencionSolicitante
+                    {
+                        CveSolicitante = request.BuscadorId,
+                        CveUser = userId,
+                        Consejera = userNameClaim,
+                        Fecha = DateTime.Today,
+                        FechaRegistro = DateTime.Today,
+                        Hora = DateTime.Now.ToString("hh:mm tt"),
+                        CveEstatusCita = 2,
+                        CveTipoCita = 1,
+                        CveExpediente = 1
+                    };
+                    _context.AtencionesSolicitante.Add(atencion);
+                }
+            }
+            else
+            {
+                // 2. Extract counselor name/userId from Claims and create a new attention record
+                var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                var userNameClaim = User.FindFirst(ClaimTypes.Name)?.Value ?? "Consejera Sivilab";
+                int userId = !string.IsNullOrEmpty(userIdClaim) ? int.Parse(userIdClaim) : 1;
+
+                atencion = new AtencionSolicitante
+                {
+                    CveSolicitante = request.BuscadorId,
+                    CveUser = userId,
+                    Consejera = userNameClaim,
+                    Fecha = DateTime.Today,
+                    FechaRegistro = DateTime.Today,
+                    Hora = DateTime.Now.ToString("hh:mm tt"),
+                    CveEstatusCita = 2,
+                    CveTipoCita = 1,
+                    CveExpediente = 1
+                };
+                _context.AtencionesSolicitante.Add(atencion);
+            }
+
+            await _context.SaveChangesAsync();
+
+            // 4. Look up catalog descriptions for seeker
+            string ocupacionDesc = "Sin Ocupación Registrada";
+            if (!string.IsNullOrEmpty(seeker.CveOcupacion) && decimal.TryParse(seeker.CveOcupacion, out decimal cveOcupDec))
+            {
+                var ocup = await _context.CatOcupaciones.FirstOrDefaultAsync(o => o.CveOcupacion == cveOcupDec);
+                if (ocup != null && !string.IsNullOrEmpty(ocup.Descripcion))
+                {
+                    ocupacionDesc = ocup.Descripcion;
+                }
+            }
+
+            string escolaridadDesc = "Sin Escolaridad Registrada";
+            if (seeker.CveEscolaridad.HasValue)
+            {
+                short escKey = (short)seeker.CveEscolaridad.Value;
+                var esc = await _context.CatEscolaridades.FirstOrDefaultAsync(e => e.CveEscolaridad == escKey);
+                if (esc != null && !string.IsNullOrEmpty(esc.Descripcion))
+                {
+                    escolaridadDesc = esc.Descripcion;
+                }
+            }
+
+            string municipioNombre = "Coatzacoalcos, Ver.";
+            if (seeker.CveMunicipio.HasValue)
+            {
+                float munKey = (float)seeker.CveMunicipio.Value;
+                var mun = await _context.CatMunicipios.FirstOrDefaultAsync(m => m.CveMunicipios == munKey);
+                if (mun != null && !string.IsNullOrEmpty(mun.Nombre))
+                {
+                    municipioNombre = mun.Nombre;
+                }
+            }
+
+            // 5. Get historical observations
+            var historial = await _context.SolicitantesObservacion
+                .Where(o => o.CveSolicitante == request.BuscadorId)
+                .OrderByDescending(o => o.Fecha)
+                .ThenByDescending(o => o.CveObservacion)
+                .Select(o => new
+                {
+                    fecha = o.Fecha != null ? o.Fecha.Value.ToString("yyyy-MM-dd") : "",
+                    comentarios = o.Observacion ?? ""
+                })
+                .ToListAsync();
+
+            return Ok(new
+            {
+                buscador = new
+                {
+                    id = seeker.CveSolicitante,
+                    nombre = seeker.Nombre,
+                    paterno = seeker.Paterno,
+                    materno = seeker.Materno,
+                    curp = seeker.Curp,
+                    email = seeker.Email,
+                    telefono = seeker.Telefono,
+                    folio = seeker.Folio,
+                    ocupacionPrincipal = new { descripcion = ocupacionDesc },
+                    escolaridad = new { descripcion = escolaridadDesc },
+                    municipio = new { nombre = municipioNombre }
+                },
+                historial = historial,
+                atencionId = atencion.CveAtencion
+            });
+        }
+
+        [HttpPut("attention/notes")]
+        public async Task<IActionResult> SaveNotasSession([FromBody] SaveNotesRequest request)
+        {
+            var atencion = await _context.AtencionesSolicitante
+                .FirstOrDefaultAsync(a => a.CveAtencion == request.AtencionId);
+
+            if (atencion == null)
+            {
+                return NotFound(new { error = "Sesión de atención no encontrada." });
+            }
+
+            var observacion = new SolicitanteObservacion
+            {
+                CveAtencion = request.AtencionId,
+                CveSolicitante = atencion.CveSolicitante,
+                Fecha = DateTime.Today,
+                Hora = DateTime.Now.ToString("hh:mm tt"),
+                Observacion = request.Comentarios,
+                CveUser = atencion.CveUser,
+                CveEstatus = 1
+            };
+
+            _context.SolicitantesObservacion.Add(observacion);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Notas de atención guardadas con éxito." });
+        }
+
+        [HttpPost("canalizar")]
+        public async Task<IActionResult> CanalizarManual([FromBody] CanalizarRequest request)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            int currentUserId = 0;
+            string userName = "";
+
+            if (!string.IsNullOrEmpty(userIdClaim) && int.TryParse(userIdClaim, out int uid))
+            {
+                currentUserId = uid;
+                var user = await _context.Users.FirstOrDefaultAsync(u => u.CveUser == uid);
+                if (user != null)
+                {
+                    userName = user.UserName ?? "";
+                }
+            }
+
+            var pCveSolicitante = new Microsoft.Data.SqlClient.SqlParameter("@CveSolicitante", request.BuscadorId);
+            var pCveVacante = new Microsoft.Data.SqlClient.SqlParameter("@CveVacante", request.VacanteId);
+            var pCveUser = new Microsoft.Data.SqlClient.SqlParameter("@CveUser", currentUserId);
+            var pNombreUsuario = new Microsoft.Data.SqlClient.SqlParameter("@NombreUsuario", userName ?? (object)DBNull.Value);
+            
+            var pCveEnvio = new Microsoft.Data.SqlClient.SqlParameter
+            {
+                ParameterName = "@CveEnvio",
+                SqlDbType = System.Data.SqlDbType.Int,
+                Direction = System.Data.ParameterDirection.Output
+            };
+
+            var pMensajeError = new Microsoft.Data.SqlClient.SqlParameter
+            {
+                ParameterName = "@MensajeError",
+                SqlDbType = System.Data.SqlDbType.NVarChar,
+                Size = -1,
+                Direction = System.Data.ParameterDirection.Output
+            };
+
+            await _context.Database.ExecuteSqlRawAsync(
+                "EXEC sp_GenerarPostulacion @CveSolicitante, @CveVacante, @CveUser, @NombreUsuario, @CveEnvio OUTPUT, @MensajeError OUTPUT",
+                pCveSolicitante, pCveVacante, pCveUser, pNombreUsuario, pCveEnvio, pMensajeError
+            );
+
+            string errorMessage = (pMensajeError.Value as string) ?? "";
+            int newEnvioId = (pCveEnvio.Value != DBNull.Value) ? (int)pCveEnvio.Value : 0;
+
+            if (!string.IsNullOrEmpty(errorMessage))
+            {
+                if (errorMessage == "DUPLICADO")
+                {
+                    return BadRequest(new { error = "El buscador ya se encuentra postulado a esta vacante.", envioId = newEnvioId });
+                }
+                return BadRequest(new { error = errorMessage });
+            }
+
+            if (newEnvioId == 0)
+            {
+                return StatusCode(500, new { error = "No se pudo generar la postulación por un error desconocido en la base de datos." });
+            }
+
+            return Ok(new { message = "Canalización generada con éxito.", envioId = newEnvioId });
+        }
+
+        [HttpGet("canalizar/{id}/talon")]
+        public async Task<IActionResult> GetTalonCanalizacion(int id)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var userName = "CONSEJERO DE EMPLEO";
+            var unidadEnlace = "UNIDAD DE ENLACE TUXTLA GUTIERREZ";
+
+            if (!string.IsNullOrEmpty(userIdClaim) && int.TryParse(userIdClaim, out int userId))
+            {
+                var user = await _context.Users.FirstOrDefaultAsync(u => u.CveUser == userId);
+                if (user != null)
+                {
+                    userName = user.Nombre ?? user.UserName;
+
+                    try
+                    {
+                        var dbConnection = _context.Database.GetDbConnection();
+                        bool wasOpen = dbConnection.State == System.Data.ConnectionState.Open;
+                        if (!wasOpen) await dbConnection.OpenAsync();
+
+                        using (var command = dbConnection.CreateCommand())
+                        {
+                            command.CommandText = "sp_obtener_datos_firma_responsable";
+                            command.CommandType = System.Data.CommandType.StoredProcedure;
+                            
+                            var paramUserId = command.CreateParameter();
+                            paramUserId.ParameterName = "@UserId";
+                            paramUserId.Value = userId;
+                            command.Parameters.Add(paramUserId);
+
+                            using (var reader = await command.ExecuteReaderAsync())
+                            {
+                                if (await reader.ReadAsync())
+                                {
+                                    if (reader["NombreFirma"] != DBNull.Value)
+                                    {
+                                        userName = reader["NombreFirma"].ToString() ?? userName;
+                                    }
+                                }
+                            }
+                        }
+                        if (!wasOpen) await dbConnection.CloseAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        // Si falla el SP (e.g. no existe), mantenemos el userName original
+                        Console.WriteLine($"Error al obtener firma: {ex.Message}");
+                    }
+                    if (user.CveUnOperativa.HasValue)
+                    {
+                        var un = await _context.CatUnOperativas.FindAsync(user.CveUnOperativa.Value);
+                        if (un != null && !string.IsNullOrEmpty(un.Nombre))
+                        {
+                            unidadEnlace = un.Nombre.ToUpper();
+                        }
+                    }
+                }
+            }
+
+            var envio = await _context.EnvioSeguimientos
+                .Include(e => e.Solicitante!)
+                .Include(e => e.Vacante!)
+                    .ThenInclude(v => v.Empresa)
+                .FirstOrDefaultAsync(e => e.CveEnvio == id);
+
+            if (envio == null)
+            {
+                return NotFound(new { error = "Envio/Postulación no encontrado." });
+            }
+
+            var candName = $"{envio.Solicitante?.Nombre} {envio.Solicitante?.Paterno} {envio.Solicitante?.Materno}".Trim();
+            
+            // Build full address
+            var empresa = envio.Vacante?.Empresa;
+            var address = "";
+            if (empresa != null)
+            {
+                var parts = new List<string>();
+                if (!string.IsNullOrEmpty(empresa.Direccion)) parts.Add(empresa.Direccion);
+                if (!string.IsNullOrEmpty(empresa.NumExterior)) parts.Add(empresa.NumExterior);
+                address = string.Join(", ", parts);
+            }
+
+            return Ok(new
+            {
+                fechaStr = DateTime.Today.ToString("dd 'de' MMMM 'de' yyyy", new System.Globalization.CultureInfo("es-MX")),
+                empresaNombre = empresa?.Nombre ?? "Empresa Confidencial",
+                empresaDireccion = address,
+                empresaTelefono = empresa?.Telefono,
+                empresaEmail = empresa?.Email,
+                unidadEnlace = unidadEnlace,
+                candidatoNombre = candName.ToUpper(),
+                puesto = envio.Vacante?.PuestoOfrecido?.ToUpper() ?? "PUESTO CONFIDENCIAL",
+                folio = $"POST-{envio.CveSolicitante}-{envio.CveVacante}",
+                consejeroNombre = userName.ToUpper()
+            });
+        }
+
+        [HttpPost("colocaciones")]
+        public async Task<IActionResult> RegisterPlacement([FromBody] RegisterPlacementRequest request)
+        {
+            var envio = await _context.EnvioSeguimientos.FirstOrDefaultAsync(e => e.CveEnvio == request.EnvioId);
+            if (envio == null)
+            {
+                return NotFound(new { error = "Envio/Postulación no encontrado." });
+            }
+
+            envio.Colocado = "S";
+            envio.FechaCol = DateTime.Today;
+            envio.HoraCol = DateTime.Now.ToString("hh:mm tt");
+            envio.Status = 4; // Colocado
+
+            var colocacion = new ColocacionDetalle
+            {
+                IdEnvio = request.EnvioId,
+                FechaColocacion = DateTime.Today,
+                IdPuesto = request.PuestoId,
+                SalarioReal = request.SalarioReal,
+                Observaciones = request.Observaciones
+            };
+
+            _context.ColocacionesDetalle.Add(colocacion);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Colocación registrada con éxito.", colocacionId = colocacion.Id });
+        }
+
+        [HttpPost("colocaciones/seguimiento")]
+        public async Task<IActionResult> RegisterFollowUp([FromBody] RegisterFollowUpRequest request)
+        {
+            var colocacion = await _context.ColocacionesDetalle.FirstOrDefaultAsync(c => c.Id == request.ColocacionId);
+            if (colocacion == null)
+            {
+                return NotFound(new { error = "Colocación no encontrada." });
+            }
+
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            int userId = !string.IsNullOrEmpty(userIdClaim) ? int.Parse(userIdClaim) : 1;
+
+            var seguimiento = new SeguimientoPostColocacion
+            {
+                IdColocacion = request.ColocacionId,
+                FechaSeguimiento = DateTime.Today,
+                EstatusLaboral = request.EstatusLaboral,
+                Comentarios = request.Comentarios,
+                IdConsejero = userId
+            };
+
+            _context.SeguimientosPostColocacion.Add(seguimiento);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Seguimiento post-colocación registrado con éxito.", seguimientoId = seguimiento.Id });
+        }
+
+        [HttpGet("colocaciones")]
+        public async Task<IActionResult> GetColocaciones()
+        {
+            var colocaciones = await _context.ColocacionesDetalle
+                .Include(c => c.EnvioSeguimiento)
+                    .ThenInclude(e => e!.Solicitante)
+                .Include(c => c.EnvioSeguimiento)
+                    .ThenInclude(e => e!.Vacante)
+                .ToListAsync();
+
+            var result = colocaciones.Select(c => new
+            {
+                id = c.Id,
+                envioId = c.IdEnvio,
+                fechaColocacion = c.FechaColocacion.ToString("yyyy-MM-dd"),
+                salarioReal = c.SalarioReal,
+                observaciones = c.Observaciones,
+                buscador = c.EnvioSeguimiento?.Solicitante != null ? new
+                {
+                    nombre = c.EnvioSeguimiento.Solicitante.Nombre ?? "",
+                    paterno = c.EnvioSeguimiento.Solicitante.Paterno ?? "",
+                    materno = c.EnvioSeguimiento.Solicitante.Materno ?? "",
+                    curp = c.EnvioSeguimiento.Solicitante.Curp ?? ""
+                } : null,
+                vacante = c.EnvioSeguimiento?.Vacante != null ? new
+                {
+                    noVacante = c.EnvioSeguimiento.Vacante.NoVacante ?? "",
+                    puestoOfrecido = c.EnvioSeguimiento.Vacante.PuestoOfrecido ?? ""
+                } : null
+            });
+
+            return Ok(result);
+        }
+
+        [HttpGet("buscadores")]
+        public async Task<IActionResult> GetBuscadores([FromQuery] string query)
+        {
+            if (string.IsNullOrEmpty(query))
+            {
+                return Ok(new List<object>());
+            }
+
+            var q = query.Trim().ToLower();
+            bool isNumeric = int.TryParse(q, out int searchId);
+
+            var list = await _context.Solicitantes
+                .Where(s => (s.Nombre != null && s.Nombre.ToLower().Contains(q)) || 
+                            (s.Paterno != null && s.Paterno.ToLower().Contains(q)) || 
+                            (s.Materno != null && s.Materno.ToLower().Contains(q)) || 
+                            (s.Curp != null && s.Curp.ToLower().Contains(q)) || 
+                            (s.Folio != null && s.Folio.ToLower().Contains(q)) ||
+                            (isNumeric && s.CveSolicitante == searchId))
+                .Take(15)
+                .Select(s => new
+                {
+                    id = s.CveSolicitante,
+                    cveSolicitante = s.CveSolicitante,
+                    nombre = s.Nombre ?? "",
+                    paterno = s.Paterno ?? "",
+                    materno = s.Materno ?? "",
+                    curp = s.Curp ?? "",
+                    folio = !string.IsNullOrEmpty(s.Folio) ? s.Folio : s.CveSolicitante.ToString()
+                })
+                .ToListAsync();
+
+            return Ok(list);
+        }
+
+        [HttpGet("empresas")]
+        public async Task<IActionResult> GetEmpresas([FromQuery] string query)
+        {
+            if (string.IsNullOrEmpty(query))
+            {
+                return Ok(new List<object>());
+            }
+
+            var q = query.ToLower();
+            var list = await _context.Empresas
+                .Where(e => (e.Nombre != null && e.Nombre.ToLower().Contains(q)) ||
+                            (e.RFC != null && e.RFC.ToLower().Contains(q)))
+                .Take(10)
+                .Select(e => new
+                {
+                    id = e.CveEmpresa,
+                    razonSocial = e.Nombre ?? "",
+                    rfc = e.RFC ?? "",
+                    email = e.Email ?? "",
+                    telefono = e.Telefono ?? ""
+                })
+                .ToListAsync();
+
+            return Ok(list);
+        }
+
+        [HttpPost("citas")]
+        public async Task<IActionResult> CreateCita([FromBody] CreateCitaRequest request)
+        {
+            try
+            {
+                var pCveSolicitante = new Microsoft.Data.SqlClient.SqlParameter("@CveSolicitante", request.BuscadorId);
+                var pCveHorario = new Microsoft.Data.SqlClient.SqlParameter("@CveHorario", request.CveHorario);
+                var pFecha = new Microsoft.Data.SqlClient.SqlParameter("@Fecha", request.Fecha);
+                var pCveOrigenAtencion = new Microsoft.Data.SqlClient.SqlParameter("@CveOrigenAtencion", request.CveOrigen);
+                var pCveEstatusCita = new Microsoft.Data.SqlClient.SqlParameter("@CveEstatusCita", request.CveEstatus);
+                var pCveUnOperativa = new Microsoft.Data.SqlClient.SqlParameter("@CveUnOperativa", request.CveUnOperativa);
+                
+                object cveUserValue = DBNull.Value;
+                if (request.CveUserConsejero.HasValue && request.CveUserConsejero.Value > 0)
+                {
+                    cveUserValue = request.CveUserConsejero.Value;
+                }
+                var pCveUser = new Microsoft.Data.SqlClient.SqlParameter("@CveUser", cveUserValue);
+                
+                var pCveTipoCita = new Microsoft.Data.SqlClient.SqlParameter("@CveTipoCita", request.CveTipoCita);
+                var pChkEvento = new Microsoft.Data.SqlClient.SqlParameter("@ChkEvento", request.ChkEvento);
+                
+                object cveEventoValue = DBNull.Value;
+                if (request.CveEvento.HasValue && request.CveEvento.Value > 0)
+                {
+                    cveEventoValue = request.CveEvento.Value;
+                }
+                var pCveEvento = new Microsoft.Data.SqlClient.SqlParameter("@CveEvento", cveEventoValue);
+                
+                object obsValue = DBNull.Value;
+                if (!string.IsNullOrEmpty(request.Observaciones))
+                {
+                    obsValue = request.Observaciones;
+                }
+                var pObservaciones = new Microsoft.Data.SqlClient.SqlParameter("@Observaciones", obsValue);
+                
+                var pCveAtencion = new Microsoft.Data.SqlClient.SqlParameter("@CveAtencion", System.Data.SqlDbType.Int)
+                {
+                    Direction = System.Data.ParameterDirection.Output
+                };
+
+                await _context.Database.ExecuteSqlRawAsync(
+                    "EXEC sp_CrearCita @CveSolicitante, @CveHorario, @Fecha, @CveOrigenAtencion, @CveEstatusCita, @CveUnOperativa, @CveUser, @CveTipoCita, @ChkEvento, @CveEvento, @Observaciones, @CveAtencion OUTPUT",
+                    pCveSolicitante, pCveHorario, pFecha, pCveOrigenAtencion, pCveEstatusCita, pCveUnOperativa, pCveUser, pCveTipoCita, pChkEvento, pCveEvento, pObservaciones, pCveAtencion
+                );
+
+                int nuevaCitaId = (int)pCveAtencion.Value;
+
+                return Ok(new { message = "Cita programada con éxito.", citaId = nuevaCitaId });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = "Ocurrió un error al crear la cita.", detail = ex.Message });
+            }
+        }
+
+        [HttpGet("catalogos/centros")]
+        public async Task<IActionResult> GetCentros()
+        {
+            var centros = await _context.CatUnOperativas
+                .Select(c => new { id = c.CveUnOperativa, nombre = c.Nombre })
+                .ToListAsync();
+            return Ok(centros);
+        }
+
+        [HttpGet("catalogos/programas")]
+        public async Task<IActionResult> GetProgramas()
+        {
+            var programas = await _context.CatProgramas
+                .Select(p => new { id = p.CvePrograma, descripcion = p.Descripcion })
+                .ToListAsync();
+            return Ok(programas);
+        }
+
+        [HttpGet("catalogos/eventos")]
+        public async Task<IActionResult> GetEventos([FromQuery] int? cveUnOperativa, [FromQuery] int? cvePrograma)
+        {
+            int unOperativa = cveUnOperativa ?? 0;
+            int programa = cvePrograma ?? 0;
+
+            var list = new List<object>();
+            using (var command = _context.Database.GetDbConnection().CreateCommand())
+            {
+                command.CommandText = "SP_ConsultaEventosUnidad";
+                command.CommandType = CommandType.StoredProcedure;
+
+                var p1 = command.CreateParameter();
+                p1.ParameterName = "@CveUnOperativa";
+                p1.Value = unOperativa;
+                command.Parameters.Add(p1);
+
+                var p2 = command.CreateParameter();
+                p2.ParameterName = "@CvePrograma";
+                p2.Value = programa;
+                command.Parameters.Add(p2);
+
+                if (command.Connection.State != ConnectionState.Open)
+                {
+                    await command.Connection.OpenAsync();
+                }
+
+                using (var reader = await command.ExecuteReaderAsync())
+                {
+                    while (await reader.ReadAsync())
+                    {
+                        list.Add(new
+                        {
+                            id = reader.GetInt32(0),
+                            descripcion = reader.IsDBNull(1) ? "" : reader.GetString(1)
+                        });
+                    }
+                }
+            }
+            return Ok(list);
+        }
+
+        [HttpGet("catalogos/origenes")]
+        public async Task<IActionResult> GetOrigenes()
+        {
+            var origenes = await _context.CatOrigenesCitas
+                .Select(o => new { id = o.CveOrigenCita, descripcion = o.Descripcion })
+                .ToListAsync();
+            return Ok(origenes);
+        }
+
+        [HttpGet("catalogos/estatus")]
+        public async Task<IActionResult> GetEstatus()
+        {
+            var estatus = await _context.CatEstatusCitas
+                .Select(e => new { id = e.CveEstatusCita, descripcion = e.Descripcion })
+                .ToListAsync();
+            return Ok(estatus);
+        }
+
+        [HttpGet("buscadores/{id}/recommended")]
+        public async Task<IActionResult> GetRecommendedJobsForSeeker(int id)
+        {
+            try
+            {
+                var seeker = await _context.Solicitantes
+                    .FirstOrDefaultAsync(s => s.CveSolicitante == id);
+
+                if (seeker == null)
+                {
+                    return NotFound(new { error = "Buscador no encontrado." });
+                }
+                    // Eliminamos la consulta a MatchingScores temporalmente ya que causa 500
+                // Hacemos el cálculo en memoria para las vacantes activas.
+                var activeVacancies = await _context.Vacantes
+                    .Include(v => v.Empresa)
+                    .Where(v => v.Estatus == 1)
+                    .OrderByDescending(v => v.CveVacante)
+                    .Take(50) // Incrementamos a 50 para que siempre haya algo que evaluar
+                    .ToListAsync();
+
+                var diccionarioOcupaciones = await _context.DiccionarioOcupacion
+                    .ToDictionaryAsync(d => d.CveOcupacion, d => $"{d.PuestosInclusivos} {d.DenominacionesNeutras}".Trim());
+
+                var resultList = new List<object>();
+                foreach (var vac in activeVacancies)
+                {
+                    string? inclusiveTerms = null;
+                    if (vac.CveOcupacion.HasValue && diccionarioOcupaciones.TryGetValue(vac.CveOcupacion.Value, out var terms))
+                    {
+                        inclusiveTerms = terms;
+                    }
+
+                    var matchScore = EmpresasController.CalculateMatchScore(vac, seeker, inclusiveTerms);
+                    string munName = "Coatzacoalcos, Ver.";
+                    if (vac.CveMunicipio.HasValue)
+                    {
+                        float munKey = (float)vac.CveMunicipio.Value;
+                        var mun = await _context.CatMunicipios.FirstOrDefaultAsync(m => m.CveMunicipios == munKey);
+                        if (mun != null && !string.IsNullOrEmpty(mun.Nombre))
+                        {
+                            munName = mun.Nombre;
+                        }
+                    }
+
+                    resultList.Add(new
+                    {
+                        match = new
+                        {
+                            scorePuesto = matchScore.ScorePuesto,
+                            scoreOcupacion = matchScore.ScoreOcupacion,
+                            scoreExperiencia = matchScore.ScoreExperiencia,
+                            scoreActividades = matchScore.ScoreActividades,
+                            scoreCompetencias = matchScore.ScoreCompetencias,
+                            scoreEscolaridad = matchScore.ScoreEscolaridad,
+                            scoreTotal = matchScore.ScoreTotal
+                        },
+                        vacante = new
+                        {
+                            id = vac.CveVacante,
+                            noVacante = vac.NoVacante ?? $"VAC-{vac.CveVacante}",
+                            puestoOfrecido = vac.PuestoOfrecido,
+                            salario = vac.Salario ?? 0,
+                            empresa = new
+                            {
+                                nombre = vac.Empresa?.Nombre ?? "Empresa Registrada"
+                            },
+                            municipio = new
+                            {
+                                nombre = munName
+                            }
+                        }
+                    });
+                }
+                return Ok(resultList.OrderByDescending(r => ((dynamic)r).match.scoreTotal).ToList());
+            }
+            catch (Exception)
+            {
+                return Ok(new List<object>());
+            }
+        }
+
+        [HttpGet("buscadores/{id}/match-vacante/{folio}")]
+        public async Task<IActionResult> GetSpecificJobMatchForSeeker(int id, string folio)
+        {
+            try
+            {
+                var seeker = await _context.Solicitantes.FirstOrDefaultAsync(s => s.CveSolicitante == id);
+                if (seeker == null) return NotFound(new { error = "Buscador no encontrado." });
+
+                // Find vacancy by Folio (NoVacante) or by ID if it's a number
+                string numericPart = folio.StartsWith("VAC-", StringComparison.OrdinalIgnoreCase) ? folio.Substring(4) : folio;
+                int.TryParse(numericPart, out int folioAsInt);
+                
+                var vac = await _context.Vacantes
+                    .Include(v => v.Empresa)
+                    .FirstOrDefaultAsync(v => (v.NoVacante != null && v.NoVacante.Trim() == folio) || v.CveVacante == folioAsInt);
+
+                if (vac == null) return NotFound(new { error = "Vacante no encontrada con el folio proporcionado." });
+
+                var diccionarioOcupaciones = await _context.DiccionarioOcupacion
+                    .ToDictionaryAsync(d => d.CveOcupacion, d => $"{d.PuestosInclusivos} {d.DenominacionesNeutras}".Trim());
+
+                string? inclusiveTerms = null;
+                if (vac.CveOcupacion.HasValue && diccionarioOcupaciones.TryGetValue(vac.CveOcupacion.Value, out var terms))
+                {
+                    inclusiveTerms = terms;
+                }
+
+                var matchScore = EmpresasController.CalculateMatchScore(vac, seeker, inclusiveTerms);
+                string munName = "Coatzacoalcos, Ver.";
+                if (vac.CveMunicipio.HasValue)
+                {
+                    float munKey = (float)vac.CveMunicipio.Value;
+                    var mun = await _context.CatMunicipios.FirstOrDefaultAsync(m => m.CveMunicipios == munKey);
+                    if (mun != null && !string.IsNullOrEmpty(mun.Nombre))
+                    {
+                        munName = mun.Nombre;
+                    }
+                }
+
+                var result = new
+                {
+                    match = new
+                    {
+                        scorePuesto = matchScore.ScorePuesto,
+                        scoreOcupacion = matchScore.ScoreOcupacion,
+                        scoreExperiencia = matchScore.ScoreExperiencia,
+                        scoreActividades = matchScore.ScoreActividades,
+                        scoreCompetencias = matchScore.ScoreCompetencias,
+                        scoreEscolaridad = matchScore.ScoreEscolaridad,
+                        scoreTotal = matchScore.ScoreTotal
+                    },
+                    vacante = new
+                    {
+                        id = vac.CveVacante,
+                        noVacante = vac.NoVacante ?? $"VAC-{vac.CveVacante}",
+                        puestoOfrecido = vac.PuestoOfrecido,
+                        salario = vac.Salario ?? 0,
+                        empresa = new
+                        {
+                            nombre = vac.Empresa?.Nombre ?? "Empresa Registrada"
+                        },
+                        municipio = new
+                        {
+                            nombre = munName
+                        }
+                    }
+                };
+                
+                return Ok(result);
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new { error = "Ocurrió un error calculando el match." });
+            }
+        }
+
+        [HttpGet("buscadores/{id}/postulaciones")]
+        public async Task<IActionResult> GetPostulacionesForSeeker(int id)
+        {
+            var seeker = await _context.Solicitantes
+                .FirstOrDefaultAsync(s => s.CveSolicitante == id);
+
+            if (seeker == null)
+            {
+                return NotFound(new { error = "Buscador no encontrado." });
+            }
+
+            var result = new List<object>();
+            var observacionesData = new List<dynamic>();
+
+            using (var command = _context.Database.GetDbConnection().CreateCommand())
+            {
+                command.CommandText = "sp_Seguimiento_GetObservacionesPostulaciones";
+                command.CommandType = System.Data.CommandType.StoredProcedure;
+                var param = command.CreateParameter();
+                param.ParameterName = "@CveSolicitante";
+                param.Value = id;
+                command.Parameters.Add(param);
+
+                await _context.Database.OpenConnectionAsync();
+                using (var reader = await command.ExecuteReaderAsync())
+                {
+                    while (await reader.ReadAsync())
+                    {
+                        observacionesData.Add(new {
+                            CveObservacion = reader.GetInt32(0),
+                            Fecha = reader.IsDBNull(1) ? "" : reader.GetString(1),
+                            Observacion = reader.IsDBNull(2) ? "" : reader.GetString(2),
+                            CveAtencion = reader.IsDBNull(3) ? (int?)null : reader.GetInt32(3)
+                        });
+                    }
+                }
+
+                command.CommandText = "sp_Seguimiento_GetPostulacionesBuscador";
+                command.Parameters.Clear();
+                var param2 = command.CreateParameter();
+                param2.ParameterName = "@CveSolicitante";
+                param2.Value = id;
+                command.Parameters.Add(param2);
+
+                using (var reader = await command.ExecuteReaderAsync())
+                {
+                    while (await reader.ReadAsync())
+                    {
+                        var cveAtencion = reader.IsDBNull(8) ? (int?)null : reader.GetInt32(8);
+                        var cveEnvio = reader.GetInt32(0);
+
+                        var appObs = observacionesData
+                            .Where(o => o.CveAtencion == cveAtencion)
+                            .Select(o => new {
+                                id = o.CveObservacion,
+                                fecha = o.Fecha,
+                                observacion = o.Observacion
+                            }).ToList();
+
+                        result.Add(new
+                        {
+                            id = cveEnvio,
+                            cveVacante = reader.IsDBNull(1) ? (int?)null : reader.GetInt32(1),
+                            folio = $"POST-{id}-{reader[1]}",
+                            fechaEnvio = reader.IsDBNull(2) ? "" : reader.GetString(2),
+                            colocado = reader.IsDBNull(3) ? "N" : reader.GetString(3),
+                            status = reader.IsDBNull(4) ? 1 : reader.GetInt32(4),
+                            vacante = new
+                            {
+                                id = reader.IsDBNull(1) ? (int?)null : reader.GetInt32(1),
+                                noVacante = reader.IsDBNull(5) ? "" : reader.GetString(5),
+                                puestoOfrecido = reader.IsDBNull(6) ? "" : reader.GetString(6),
+                                empresa = new
+                                {
+                                    nombre = reader.IsDBNull(7) ? "" : reader.GetString(7)
+                                }
+                            },
+                            seguimientos = appObs
+                        });
+                    }
+                }
+            }
+
+            return Ok(result);
+        }
+
+        [HttpGet("seguimiento/vinculados")]
+        public async Task<IActionResult> GetBuscadoresVinculados([FromQuery] int? cveUnOperativa, [FromQuery] string? mesAtencion)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdClaim))
+            {
+                return Unauthorized(new { error = "No autorizado." });
+            }
+            int loggedInUserId = int.Parse(userIdClaim);
+            var loggedInUser = await _context.Users.FirstOrDefaultAsync(u => u.CveUser == loggedInUserId);
+            if (loggedInUser == null)
+            {
+                return NotFound(new { error = "Usuario no encontrado." });
+            }
+
+            int idRol = loggedInUser.IdRol ?? 2;
+            int? targetOfficeId = null;
+
+            if (idRol == 1) // Administrador
+            {
+                if (cveUnOperativa.HasValue && cveUnOperativa.Value > 0)
+                {
+                    targetOfficeId = cveUnOperativa.Value;
+                }
+            }
+            else // Consejero, Operador
+            {
+                targetOfficeId = loggedInUser.CveUnOperativa ?? 0;
+            }
+
+            int? filterYear = null;
+            int? filterMonth = null;
+            if (!string.IsNullOrEmpty(mesAtencion))
+            {
+                var parts = mesAtencion.Split('-');
+                if (parts.Length == 2 && int.TryParse(parts[0], out int y) && int.TryParse(parts[1], out int m))
+                {
+                    filterYear = y;
+                    filterMonth = m;
+                }
+            }
+
+            var query = _context.EnvioSeguimientos
+                .Include(e => e.Solicitante)
+                .Include(e => e.Vacante!)
+                    .ThenInclude(v => v.Empresa)
+                .Where(e => e.Status == 1 || e.Status == 2)
+                .AsQueryable();
+
+            if ((targetOfficeId.HasValue && targetOfficeId.Value > 0) || (filterYear.HasValue && filterMonth.HasValue))
+            {
+                var attentionQuery = _context.AtencionesSolicitante.AsQueryable();
+                if (targetOfficeId.HasValue && targetOfficeId.Value > 0)
+                {
+                    attentionQuery = attentionQuery.Where(a => a.CveUnOperativa == targetOfficeId.Value);
+                }
+                if (filterYear.HasValue && filterMonth.HasValue)
+                {
+                    attentionQuery = attentionQuery.Where(a => a.Fecha.HasValue && a.Fecha.Value.Year == filterYear.Value && a.Fecha.Value.Month == filterMonth.Value);
+                }
+
+                var seekerIds = await attentionQuery
+                    .Where(a => a.CveSolicitante.HasValue)
+                    .Select(a => a.CveSolicitante!.Value)
+                    .Distinct()
+                    .ToListAsync();
+
+                query = query.Where(e => seekerIds.Contains(e.CveSolicitante ?? 0));
+            }
+
+            var vinculados = await query
+                .OrderByDescending(e => e.CveEnvio)
+                .ToListAsync();
+
+            var cveAtenciones = vinculados.Where(v => v.CveAtencion.HasValue).Select(v => v.CveAtencion!.Value).Distinct().ToList();
+            var observaciones = await _context.SolicitantesObservacion
+                .Where(o => cveAtenciones.Contains(o.CveAtencion))
+                .OrderByDescending(o => o.CveObservacion)
+                .ToListAsync();
+
+            var diccionarioOcupaciones = await _context.DiccionarioOcupacion
+                .ToDictionaryAsync(d => d.CveOcupacion, d => $"{d.PuestosInclusivos} {d.DenominacionesNeutras}".Trim());
+
+            var result = vinculados
+                .Where(e => e.Solicitante != null)
+                .Select(e => {
+                    string? inclusiveTerms = null;
+                    if (e.Vacante != null && e.Vacante.CveOcupacion.HasValue && diccionarioOcupaciones.TryGetValue(e.Vacante.CveOcupacion.Value, out var terms))
+                    {
+                        inclusiveTerms = terms;
+                    }
+                    var matchScoreObj = (e.Solicitante != null && e.Vacante != null) ? EmpresasController.CalculateMatchScore(e.Vacante, e.Solicitante, inclusiveTerms) : null;
+                    return new
+                    {
+                        id = e.CveEnvio,
+                        fechaEnvio = e.FechaEnvio?.ToString("yyyy-MM-dd") ?? DateTime.Today.ToString("yyyy-MM-dd"),
+                        status = e.Status ?? 1,
+                        statusDesc = e.Status == 1 ? "Postulado" : e.Status == 2 ? "Entrevista" : "En Proceso",
+                        buscador = new
+                        {
+                            id = e.Solicitante!.CveSolicitante,
+                            nombre = e.Solicitante.Nombre ?? "",
+                            paterno = e.Solicitante.Paterno ?? "",
+                            materno = e.Solicitante.Materno ?? "",
+                            curp = e.Solicitante.Curp ?? "",
+                            telefono = e.Solicitante.Telefono ?? ""
+                        },
+                        vacante = new
+                        {
+                            id = e.CveVacante,
+                            noVacante = e.Vacante?.NoVacante ?? $"VAC-{e.CveVacante}",
+                            puestoOfrecido = e.Vacante?.PuestoOfrecido ?? "Puesto Confidencial",
+                            empresa = e.Vacante?.Empresa?.Nombre ?? "Empresa Confidencial"
+                        },
+                        match = matchScoreObj != null ? new
+                        {
+                            scorePuesto = matchScoreObj.ScorePuesto,
+                            scoreOcupacion = matchScoreObj.ScoreOcupacion,
+                            scoreExperiencia = matchScoreObj.ScoreExperiencia,
+                            scoreActividades = matchScoreObj.ScoreActividades,
+                            scoreCompetencias = matchScoreObj.ScoreCompetencias,
+                            scoreEscolaridad = matchScoreObj.ScoreEscolaridad,
+                            scoreTotal = matchScoreObj.ScoreTotal
+                        } : null,
+                        seguimientos = observaciones.Where(o => o.CveAtencion == e.CveAtencion).Select(o => new {
+                            id = o.CveObservacion,
+                            fecha = o.Fecha?.ToString("yyyy-MM-dd") ?? "",
+                            observacion = o.Observacion ?? "",
+                            cveUser = o.CveUser
+                        }).ToList()
+                    };
+                })
+                .ToList();
+
+            return Ok(result);
+        }
+
+        [HttpGet("seguimiento/sin-vinculacion")]
+        public async Task<IActionResult> GetBuscadoresSinVinculacion([FromQuery] int? cveUnOperativa, [FromQuery] string? mesAtencion)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdClaim))
+            {
+                return Unauthorized(new { error = "No autorizado." });
+            }
+            int loggedInUserId = int.Parse(userIdClaim);
+            var loggedInUser = await _context.Users.FirstOrDefaultAsync(u => u.CveUser == loggedInUserId);
+            if (loggedInUser == null)
+            {
+                return NotFound(new { error = "Usuario no encontrado." });
+            }
+
+            int idRol = loggedInUser.IdRol ?? 2;
+            int? targetOfficeId = null;
+
+            if (idRol == 1) // Administrador
+            {
+                if (cveUnOperativa.HasValue && cveUnOperativa.Value > 0)
+                {
+                    targetOfficeId = cveUnOperativa.Value;
+                }
+            }
+            else // Consejero, Operador
+            {
+                targetOfficeId = loggedInUser.CveUnOperativa ?? 0;
+            }
+
+            int? filterYear = null;
+            int? filterMonth = null;
+            if (!string.IsNullOrEmpty(mesAtencion))
+            {
+                var parts = mesAtencion.Split('-');
+                if (parts.Length == 2 && int.TryParse(parts[0], out int y) && int.TryParse(parts[1], out int m))
+                {
+                    filterYear = y;
+                    filterMonth = m;
+                }
+            }
+
+            var citedQuery = _context.AtencionesSolicitante
+                .Where(a => a.CveSolicitante.HasValue)
+                .AsQueryable();
+
+            if (targetOfficeId.HasValue && targetOfficeId.Value > 0)
+            {
+                citedQuery = citedQuery.Where(a => a.CveUnOperativa == targetOfficeId.Value);
+            }
+            if (filterYear.HasValue && filterMonth.HasValue)
+            {
+                citedQuery = citedQuery.Where(a => a.Fecha.HasValue && a.Fecha.Value.Year == filterYear.Value && a.Fecha.Value.Month == filterMonth.Value);
+            }
+
+            var citedSeekerIds = await citedQuery
+                .Select(a => a.CveSolicitante!.Value)
+                .Distinct()
+                .ToListAsync();
+
+            var linkedSeekerIds = await _context.EnvioSeguimientos
+                .Where(e => e.CveSolicitante.HasValue)
+                .Select(e => e.CveSolicitante!.Value)
+                .Distinct()
+                .ToListAsync();
+
+            var targetSeekerIds = citedSeekerIds.Except(linkedSeekerIds).ToList();
+
+            var seekers = await _context.Solicitantes
+                .Where(s => targetSeekerIds.Contains(s.CveSolicitante))
+                .ToListAsync();
+
+            var lastAppointmentsQuery = _context.AtencionesSolicitante
+                .Where(a => a.CveSolicitante.HasValue && targetSeekerIds.Contains(a.CveSolicitante.Value))
+                .AsQueryable();
+
+            if (targetOfficeId.HasValue && targetOfficeId.Value > 0)
+            {
+                lastAppointmentsQuery = lastAppointmentsQuery.Where(a => a.CveUnOperativa == targetOfficeId.Value);
+            }
+            if (filterYear.HasValue && filterMonth.HasValue)
+            {
+                lastAppointmentsQuery = lastAppointmentsQuery.Where(a => a.Fecha.HasValue && a.Fecha.Value.Year == filterYear.Value && a.Fecha.Value.Month == filterMonth.Value);
+            }
+
+            var lastAppointments = await lastAppointmentsQuery.ToListAsync();
+
+            var lastAppointmentsMap = lastAppointments
+                .GroupBy(a => a.CveSolicitante!.Value)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.OrderByDescending(a => a.Fecha).ThenByDescending(a => a.CveAtencion).FirstOrDefault()
+                );
+
+            var result = seekers.Select(s => {
+                var lastCita = lastAppointmentsMap.TryGetValue(s.CveSolicitante, out var cita) ? cita : null;
+                return new
+                {
+                    id = s.CveSolicitante,
+                    nombre = s.Nombre ?? "",
+                    paterno = s.Paterno ?? "",
+                    materno = s.Materno ?? "",
+                    curp = s.Curp ?? "",
+                    telefono = s.Telefono ?? "",
+                    email = s.Email ?? "",
+                    folio = s.Folio ?? "",
+                    ultimaCita = lastCita != null ? new {
+                        fecha = lastCita.Fecha?.ToString("yyyy-MM-dd") ?? "",
+                        hora = lastCita.Hora ?? "10:00 AM",
+                        estatus = lastCita.CveEstatusCita == 1 ? "Pendiente" : lastCita.CveEstatusCita == 2 ? "Atendido" : lastCita.CveEstatusCita == 3 ? "Cancelado" : "Pendiente"
+                    } : null
+                };
+            }).ToList();
+
+            return Ok(result);
+        }
+
+        public class RegisterPlacementRequest
+        {
+            public int EnvioId { get; set; }
+            public int? PuestoId { get; set; }
+            public decimal? SalarioReal { get; set; }
+            public string? Observaciones { get; set; }
+        }
+
+        public class RegisterFollowUpRequest
+        {
+            public int ColocacionId { get; set; }
+            public string EstatusLaboral { get; set; } = null!;
+            public string? Comentarios { get; set; }
+        }
+
+        [HttpGet("test-sp")]
+        [AllowAnonymous]
+        public async Task<IActionResult> TestSp()
+        {
+            var data = await _context.EnvioSeguimientos.Where(e => e.CveEnvio == 174523).Select(e => new { e.CveEnvio, e.Status, e.Cancelado }).ToListAsync();
+            return Ok(data);
+        }
+
+        [HttpGet("catalogos/viaseguimiento")]
+        public async Task<IActionResult> GetViaSeguimiento()
+        {
+            var list = new System.Collections.Generic.List<object>();
+            using (var command = _context.Database.GetDbConnection().CreateCommand())
+            {
+                command.CommandText = "SELECT CveViaSeguimiento, Descripcion FROM CatViaSeguimiento";
+                await _context.Database.OpenConnectionAsync();
+                using (var result = await command.ExecuteReaderAsync())
+                {
+                    while (await result.ReadAsync())
+                    {
+                        list.Add(new { 
+                            id = result.GetInt32(0), 
+                            descripcion = result.GetString(1) 
+                        });
+                    }
+                }
+                await _context.Database.CloseConnectionAsync();
+            }
+            return Ok(list);
+        }
+
+        [HttpGet("catalogos/clasificcausa")]
+        public async Task<IActionResult> GetClasificCausa([FromQuery] int tipoCausa = 1)
+        {
+            var list = new System.Collections.Generic.List<object>();
+            using (var command = _context.Database.GetDbConnection().CreateCommand())
+            {
+                command.CommandText = $"SELECT CveClasificCausa, Descripcion FROM CatClasificCausa WHERE CveTipoCausa = {tipoCausa}";
+                await _context.Database.OpenConnectionAsync();
+                using (var result = await command.ExecuteReaderAsync())
+                {
+                    while (await result.ReadAsync())
+                    {
+                        list.Add(new { 
+                            id = result.GetInt32(0), 
+                            descripcion = result.GetString(1) 
+                        });
+                    }
+                }
+                await _context.Database.CloseConnectionAsync();
+            }
+            return Ok(list);
+        }
+
+        [HttpGet("catalogos/causas")]
+        public async Task<IActionResult> GetCausas([FromQuery] int cveClasificCausa)
+        {
+            var list = new System.Collections.Generic.List<object>();
+            using (var command = _context.Database.GetDbConnection().CreateCommand())
+            {
+                command.CommandText = $"SELECT CveCausa, Descripcion FROM CatCausa WHERE CveClasificCausa = {cveClasificCausa}";
+                await _context.Database.OpenConnectionAsync();
+                using (var result = await command.ExecuteReaderAsync())
+                {
+                    while (await result.ReadAsync())
+                    {
+                        list.Add(new { 
+                            id = result.GetInt32(0), 
+                            descripcion = result.GetString(1) 
+                        });
+                    }
+                }
+                await _context.Database.CloseConnectionAsync();
+            }
+            return Ok(list);
+        }
+        
+        public class SeguimientoRequestDto
+        {
+            public int CveVacante { get; set; }
+            public int CveSolicitante { get; set; }
+            public int CveAtencion { get; set; }
+            public string Opcion { get; set; } = "";
+            public string? Observaciones { get; set; }
+            public string? Contacto { get; set; }
+            public int ViaSeg { get; set; }
+            public System.Collections.Generic.List<int>? CausasRechazoIds { get; set; }
+        }
+
+        [HttpPost("seguimiento/registrar")]
+        public async Task<IActionResult> RegistrarSeguimiento([FromBody] SeguimientoRequestDto request)
+        {
+            var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var userNameClaim = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Name)?.Value;
+            
+            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
+            {
+                return Unauthorized();
+            }
+
+            string safeUserName = userNameClaim ?? "System";
+            if (safeUserName.Length > 20) { safeUserName = safeUserName.Substring(0, 20); }
+
+            try 
+            {
+                string causasRechazoStr = "";
+                if (request.CausasRechazoIds != null && request.CausasRechazoIds.Count > 0)
+                {
+                    causasRechazoStr = string.Join(",", request.CausasRechazoIds);
+                }
+
+                var pCveEnvio = new Microsoft.Data.SqlClient.SqlParameter("@CveEnvio", request.CveAtencion); // Frontend sends Envio ID in CveAtencion
+                var pOpcion = new Microsoft.Data.SqlClient.SqlParameter("@Opcion", request.Opcion ?? "");
+                var pObservaciones = new Microsoft.Data.SqlClient.SqlParameter("@Observaciones", request.Observaciones ?? (object)DBNull.Value);
+                var pContacto = new Microsoft.Data.SqlClient.SqlParameter("@Contacto", request.Contacto ?? (object)DBNull.Value);
+                var pViaSeg = new Microsoft.Data.SqlClient.SqlParameter("@ViaSeg", request.ViaSeg);
+                var pUserId = new Microsoft.Data.SqlClient.SqlParameter("@UserId", userId);
+                var pUserName = new Microsoft.Data.SqlClient.SqlParameter("@UserName", safeUserName);
+                var pCausasRechazo = new Microsoft.Data.SqlClient.SqlParameter("@CausasRechazoIds", string.IsNullOrEmpty(causasRechazoStr) ? (object)DBNull.Value : causasRechazoStr);
+
+                await _context.Database.ExecuteSqlRawAsync(
+                    "EXEC sp_Seguimiento_RegistrarSeguimientoEnvio @CveEnvio, @Opcion, @Observaciones, @Contacto, @ViaSeg, @UserId, @UserName, @CausasRechazoIds",
+                    pCveEnvio, pOpcion, pObservaciones, pContacto, pViaSeg, pUserId, pUserName, pCausasRechazo
+                );
+
+            } 
+            catch (Exception ex) 
+            {
+                return StatusCode(500, new { error = ex.Message });
+            }
+
+            return Ok(new { success = true, message = "Seguimiento guardado exitosamente." });
+        }
+        public class UpdateCitaRequest
+        {
+            public DateTime Fecha { get; set; }
+            public int CveTipoCita { get; set; }
+            public int? CveOrigenAtencion { get; set; }
+            public int? CveEstatusCita { get; set; }
+            public int? CveUser { get; set; }
+            public int? CveUnOperativa { get; set; }
+        }
+
+        public class UpdateObservacionRequest
+        {
+            public string Observacion { get; set; } = "";
+        }
+    }
+}

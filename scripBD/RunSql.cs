@@ -1,0 +1,28 @@
+using System;
+using System.IO;
+using System.Text.RegularExpressions;
+using Microsoft.Data.SqlClient;
+
+class Program
+{
+    static void Main()
+    {
+        string connectionString = "Server=127.0.0.1,1422;integrated security=false;DataBase=dbempleos;Connect Timeout=30;User Id=empleos;Password=TRr3$}2J47Xpc_=};TrustServerCertificate=True;";
+        string script = File.ReadAllText("scripBD\\sprint27_crear_cita.sql");
+        string[] batches = Regex.Split(script, @"^\s*GO\s*$", RegexOptions.IgnoreCase | RegexOptions.Multiline);
+        
+        using (SqlConnection conn = new SqlConnection(connectionString))
+        {
+            conn.Open();
+            foreach (var batch in batches)
+            {
+                if (string.IsNullOrWhiteSpace(batch)) continue;
+                using (SqlCommand cmd = new SqlCommand(batch, conn))
+                {
+                    cmd.ExecuteNonQuery();
+                }
+            }
+        }
+        Console.WriteLine("SQL Executed Successfully.");
+    }
+}

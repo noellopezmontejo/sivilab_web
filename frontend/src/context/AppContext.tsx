@@ -1,0 +1,1290 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { api } from '../services/api';
+
+const AppContext = createContext<any>(null);
+
+export const AppProvider = ({ children }: { children: React.ReactNode }) => {
+  const [token, setToken] = useState<string>(() => localStorage.getItem('sivilab_token') || '');
+  const [userInfo, setUserInfo] = useState<{ id: number; rol: string; idRol?: number; nombre: string; email: string; tareas?: string[] } | null>(() => {
+    const saved = localStorage.getItem('sivilab_user');
+    return saved ? JSON.parse(saved) : null;
+  });
+  const [activeRole, setActiveRole] = useState<'VISITOR' | 'BUSCADOR' | 'EMPRESA' | 'CONSEJERO' | 'ESTADISTICA' | 'ADMIN'>(() => {
+    return (localStorage.getItem('sivilab_role') as any) || 'VISITOR';
+  });
+
+  // Estado del Modal de Login
+  const [showLoginModal, setShowLoginModal] = useState(false);
+  const [loginForm, setLoginForm] = useState({
+    username: '',
+    password: '',
+    type: 'internal' as 'internal' | 'buscador' | 'empresa'
+  });
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  const handleLoginSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loginForm.username.trim() || !loginForm.password.trim()) {
+      setLoginError('Por favor complete todos los campos.');
+      return;
+    }
+    setLoginLoading(true);
+    setLoginError(null);
+
+    api.login(loginForm.username, loginForm.password, loginForm.type)
+      .then((res) => {
+        setToken(res.accessToken);
+        localStorage.setItem('sivilab_token', res.accessToken);
+
+        const rawRole = res.user.rol.toUpperCase();
+        let mappedRole = rawRole as 'VISITOR' | 'BUSCADOR' | 'EMPRESA' | 'CONSEJERO' | 'ESTADISTICA' | 'ADMIN';
+        if (res.user.idRol === 1 || rawRole === 'ADMINISTRADOR') {
+          mappedRole = 'ADMIN';
+        } else if ((res.user.idRol && res.user.idRol >= 2 && res.user.idRol <= 6) || rawRole.includes('CONSEJERO') || rawRole === 'OPERADOR OFICINA') {
+          mappedRole = 'CONSEJERO';
+        }
+
+        const loggedUser = {
+          id: res.user.id,
+          rol: rawRole,
+          idRol: res.user.idRol,
+          nombre: res.user.nombre,
+          email: res.user.email,
+          cveUnOperativa: res.user.cveUnOperativa,
+          tareas: res.user.tareas || []
+        };
+
+        setUserInfo(loggedUser);
+        localStorage.setItem('sivilab_user', JSON.stringify(loggedUser));
+
+        setActiveRole(mappedRole);
+        localStorage.setItem('sivilab_role', mappedRole);
+
+        setShowLoginModal(false);
+        setLoginForm({ username: '', password: '', type: 'internal' });
+      })
+      .catch((err) => {
+        setLoginError(err.message || 'Error al iniciar sesión.');
+      })
+      .finally(() => {
+        setLoginLoading(false);
+      });
+  };
+
+  const handleAdminOtpSuccess = (data: { accessToken: string; user: any }) => {
+    setToken(data.accessToken);
+    localStorage.setItem('sivilab_token', data.accessToken);
+
+    const loggedUser = {
+      id: data.user.id,
+      rol: data.user.rol || 'INTERNAL',
+      idRol: data.user.idRol,
+      nombre: data.user.nombre,
+      email: data.user.email,
+      responsableId: data.user.responsableId,
+      tareas: data.user.tareas || []
+    };
+
+    setUserInfo(loggedUser);
+    localStorage.setItem('sivilab_user', JSON.stringify(loggedUser));
+
+    setShowLoginModal(false);
+    setLoginForm({ username: '', password: '', type: 'internal' });
+  };
+
+  const handleBuscadorOtpSuccess = (data: { accessToken: string; user: any; seekerProfile: any }) => {
+    setToken(data.accessToken);
+    localStorage.setItem('sivilab_token', data.accessToken);
+
+    const loggedUser = {
+      id: data.user.id,
+      rol: 'BUSCADOR',
+      nombre: (data.seekerProfile.nombre || '') + ' ' + (data.seekerProfile.paterno || ''),
+      email: data.seekerProfile.email || data.user.email
+    };
+
+    setUserInfo(loggedUser);
+    localStorage.setItem('sivilab_user', JSON.stringify(loggedUser));
+
+    setSeekerProfile(data.seekerProfile);
+
+    setActiveRole('BUSCADOR');
+    localStorage.setItem('sivilab_role', 'BUSCADOR');
+
+    setShowLoginModal(false);
+    setLoginForm({ username: '', password: '', type: 'internal' });
+  };
+
+  const handleRoleSwitch = (role: 'VISITOR' | 'BUSCADOR' | 'EMPRESA' | 'CONSEJERO' | 'ESTADISTICA' | 'ADMIN') => {
+    if (role === 'VISITOR') {
+      setActiveRole('VISITOR');
+      localStorage.setItem('sivilab_role', 'VISITOR');
+      setToken('');
+      setUserInfo(null);
+      localStorage.removeItem('sivilab_token');
+      localStorage.removeItem('sivilab_user');
+      localStorage.removeItem('sivilab_role');
+      return;
+    }
+
+    const currentToken = localStorage.getItem('sivilab_token');
+    if (currentToken && currentToken !== 'mock_jwt_token_for_sivilab_demo') {
+      setActiveRole(role);
+      localStorage.setItem('sivilab_role', role);
+      return;
+    }
+
+    // Si no hay sesión iniciada, forzamos login para el tipo de rol seleccionado
+    const targetType = role === 'BUSCADOR' ? 'buscador' : role === 'EMPRESA' ? 'empresa' : 'internal';
+    setLoginForm({ username: '', password: '', type: targetType });
+    setLoginError(null);
+    setShowLoginModal(true);
+  };
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      handleRoleSwitch('VISITOR');
+      setShowLoginModal(true);
+      setLoginError('Tu sesión ha expirado o es inválida. Por favor inicia sesión nuevamente.');
+    };
+    window.addEventListener('auth_unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('auth_unauthorized', handleUnauthorized);
+  }, []);
+  const handleDownloadReport = async (format: 'excel' | 'pdf') => {
+    try {
+      const response = await fetch(`http://localhost:5128/api/estadistica/export/${format}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (!response.ok) {
+        throw new Error('Fallo al descargar el reporte del servidor.');
+      }
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = format === 'excel' ? 'Sivilab_ReporteGeneral.xlsx' : 'Sivilab_ReporteEjecutivo.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      alert((err as Error).message);
+    }
+  };
+
+  const handleNavToRole = (targetRole: 'BUSCADOR' | 'EMPRESA' | 'CONSEJERO') => {
+    if (token) {
+      setActiveRole(targetRole);
+    } else {
+      const targetType = targetRole === 'BUSCADOR' ? 'buscador' : targetRole === 'EMPRESA' ? 'empresa' : 'internal';
+      setLoginForm({ username: '', password: '', type: targetType });
+      setLoginError(null);
+      setShowLoginModal(true);
+    }
+  };
+
+  // Estados para datos de la API
+  const [statsData, setStatsData] = useState({
+    totalBuscadores: '0',
+    totalVacantes: '0',
+    totalVacantesActivas: '0',
+    totalColocados: '0',
+    totalColocadosMes: '0',
+    tasaColocacion: '0%',
+    demoBasica: 0,
+    demoMedia: 0,
+    demoSuperior: 0,
+    colocacionesMensuales: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  });
+
+  useEffect(() => {
+    api.getKPIs().then((kpis: any) => {
+      setStatsData({
+        totalBuscadores: kpis.totalBuscadores?.toLocaleString() || '0',
+        totalVacantes: kpis.totalVacantes?.toLocaleString() || '0',
+        totalVacantesActivas: kpis.totalVacantesActivas?.toLocaleString() || '0',
+        totalColocados: kpis.totalColocados?.toLocaleString() || '0',
+        totalColocadosMes: kpis.totalColocadosMes?.toLocaleString() || '0',
+        tasaColocacion: `${kpis.tasaColocacion || 0}%`,
+        demoBasica: kpis.demoBasica || 0,
+        demoMedia: kpis.demoMedia || 0,
+        demoSuperior: kpis.demoSuperior || 0,
+        colocacionesMensuales: kpis.colocacionesMensuales || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      });
+    }).catch((err: any) => console.error("Error fetching KPIs:", err));
+  }, []);
+
+  const [seekerProfile, setSeekerProfile] = useState<any>(null);
+  const [seekerJobs, setSeekerJobs] = useState<any[]>([]);
+  const [seekerApplications, setSeekerApplications] = useState<any[]>([]);
+
+  const [companyVacancies, setCompanyVacancies] = useState<any[]>([]);
+  const [companyApplicants, setCompanyApplicants] = useState<any[]>([]);
+
+  const [empresaTab, setEmpresaTab] = useState<'ofertas' | 'perfil'>('ofertas');
+  const [companyProfile, setCompanyProfile] = useState(() => {
+    const saved = localStorage.getItem('sivilab_company_profile');
+    if (saved) return JSON.parse(saved);
+    return {
+      nombre: 'Logística de México S.A.',
+      rfc: 'LMX950412KH2',
+      folioSne: 'EMP-2409',
+      telefono: '55-1234-5678',
+      direccion: 'Av. Paseo de la Reforma 250, Juárez, CDMX',
+      sector: 'Logística y Transporte',
+      correo: 'contacto@logisticademexico.com',
+      contactoNombre: 'Juan Pérez',
+      contactoPuesto: 'Gerente de Recursos Humanos',
+      entrevistaNombre: 'Ana Gómez',
+      entrevistaPuesto: 'Coordinadora de Selección',
+      horarioEntrevista: '09:00 a 13:00',
+      diasEntrevista: 'Lunes a Viernes',
+      estado: 'Veracruz',
+      municipio: 'Coatzacoalcos',
+      colonia: 'Centro',
+      calleNum: 'Juárez 123',
+      telVacante: '921-123-4567',
+      correoVacante: 'reclutamiento@logisticademexico.com'
+    };
+  });
+
+  const [editingVacancyId, setEditingVacancyId] = useState<number | null>(null);
+
+  const [newVacancyForm, setNewVacancyForm] = useState<any>({
+    puestoOfrecido: '',
+    idOcupacion: 2281, // Por defecto programador
+    noPlazas: 1,
+    salario: 15000,
+    idEscolaridadMin: 5,
+    idEscolaridadMax: 5,
+    edadMin: 18,
+    edadMax: 60,
+    idMunicipio: 1,
+    idEstado: 30,
+    horarioDe: '09:00',
+    horarioA: '18:00',
+    habilidades: '',
+    modalidades: ['Presencial'] as string[],
+
+    // New detailed fields from screenshots
+    fechaRegistro: new Date().toISOString().split('T')[0],
+    folioSilap: '',
+    tipoVacante: 'Normal',
+    tipoContrato: 'Permanente',
+    turnoLaboral: 'Matutino',
+    causaOrigen: 'Nueva Creación',
+    escolaridad: 'Licenciatura / Ingeniería',
+    edoCivil: 'Indistinto',
+    genero: 'Indistinto',
+    licenciaManejo: 'No requerida',
+    cartilla: 'No requerida',
+    disponibilidadViajar: false,
+    disponibilidadRadicarFuera: false,
+    licenciaMotociclista: false,
+    pasaporte: false,
+
+    // Prestaciones y Actividades
+    prestacionesLey: true,
+    capacitacionEntrenamiento: false,
+    posibilidadesPlanta: false,
+    posibilidadesPromocion: false,
+    otrasPrestaciones: '',
+    vigencia: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    estatus: 1, // 1 = Vigente
+    experienciaPuesto: 'Ninguna',
+    describeOferta: '',
+    actividadesRealizar: '',
+    jornadaLaboral: 'Tiempo completo',
+    diasLaboralesTipo: 'Sólo algunos días',
+    diasSeleccionados: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
+    aclaracionesHorario: '',
+
+    // Empresa (will be set dynamically or defaulted)
+    empresaNombre: 'Logística de México S.A.',
+    empresaDireccion: 'Av. Paseo de la Reforma 250, Juárez, CDMX',
+    empresaTelefono: '55-1234-5678',
+    solicitaNombre: 'Juan Pérez',
+    solicitaPuesto: 'Gerente de Recursos Humanos',
+    entrevistaNombre: 'Ana Gómez',
+    entrevistaPuesto: 'Coordinadora de Selección',
+    horarioEntrevista: '09:00 a 13:00',
+    diasEntrevista: 'Lunes a Viernes',
+
+    // Ubicación Vacante
+    ubicacionCP: '',
+    ubicacionEstado: 30, // Veracruz
+    ubicacionMunicipio: 1, // Coatzacoalcos
+    ubicacionEstadoNombre: 'Veracruz',
+    ubicacionMunicipioNombre: 'Coatzacoalcos',
+    ubicacionColonia: 'Centro',
+    ubicacionNuevaColonia: '',
+    isNuevaColoniaChecked: false,
+    ubicacionCalleNum: 'Juárez 123',
+    ubicacionTelefono: '921-123-4567',
+    ubicacionCorreo: 'reclutamiento@logisticademexico.com',
+    ubicacionLocalidad: null as number | null,
+
+    // Inf Complementaria
+    comoEnteroSne: 'Redes Sociales',
+    discapacidades: [] as string[],
+    tipoDiscapacidadSeleccionada: 'Ninguna',
+    observaciones: ''
+  });
+  const [showNewVacancyModal, setShowNewVacancyModal] = useState(false);
+
+  const [counselorAppointments, setCounselorAppointments] = useState<any[]>([]);
+  const [citasFilterOffice, setCitasFilterOffice] = useState<number>(0);
+  const [citasFilterDateStart, setCitasFilterDateStart] = useState<string>(() => new Date().toISOString().split('T')[0]);
+  const [citasFilterDateEnd, setCitasFilterDateEnd] = useState<string>(() => new Date().toISOString().split('T')[0]);
+  const [currentSession, setCurrentSession] = useState<any>(null);
+  const [seguimientoVinculados, setSeguimientoVinculados] = useState<any[]>([]);
+  const [seguimientoSinVinculacion, setSeguimientoSinVinculacion] = useState<any[]>([]);
+  const [seguimientoFilterOffice, setSeguimientoFilterOffice] = useState<number>(0);
+  const [seguimientoFilterMonth, setSeguimientoFilterMonth] = useState<string>('');
+  const [sessionNotes, setSessionNotes] = useState<string>('');
+  const [sessionAtencionId, setSessionAtencionId] = useState<number | null>(null);
+  const [sessionRecommendations, setSessionRecommendations] = useState<any[]>([]);
+  const [sessionApplications, setSessionApplications] = useState<any[]>([]);
+
+  const [reportsData, setReportsData] = useState<any>(null);
+  const [allVacancies, setAllVacancies] = useState<any[]>([]);
+
+  // Estados y acciones del Buscador
+  const [showEditProfileModal, setShowEditProfileModal] = useState(false);
+  const [editProfileForm, setEditProfileForm] = useState({
+    nombre: '',
+    paterno: '',
+    materno: '',
+    telefono: '',
+    email: '',
+    cveOcupacion: '',
+    cveEscolaridad: 5,
+    ingresomensual: 15000,
+    cveEstado: 30,
+    cveMunicipio: 44,
+    habilidades: '',
+    habilidadesIds: [] as number[],
+    modalidades: [] as string[]
+  });
+
+  // Estados para Agendamiento de Citas
+  const [showNewCitaModal, setShowNewCitaModal] = useState(false);
+  const [citaForm, setCitaForm] = useState({
+    buscadorId: 0,
+    cveHorario: 1,
+    fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0], // tomorrow
+    cveOrigen: 1,
+    cveUserConsejero: 0,
+    cveUnOperativa: 1,
+    cveTipoCita: 1,
+    chkEvento: 0,
+    cveEvento: 0,
+    cveEstatus: 1,
+    observaciones: ''
+  });
+  const [buscadorSearch, setBuscadorSearch] = useState('');
+  const [buscadorSearchResults, setBuscadorSearchResults] = useState<any[]>([]);
+  const [availableCounselors, setAvailableCounselors] = useState<any[]>([]);
+  const [centrosAtencion, setCentrosAtencion] = useState<any[]>([]);
+  const [programasCitas, setProgramasCitas] = useState<any[]>([]);
+  const [eventosCitas, setEventosCitas] = useState<any[]>([]);
+  const [origenesCitas, setOrigenesCitas] = useState<any[]>([]);
+  const [estatusCitas, setEstatusCitas] = useState<any[]>([]);
+  const [consejeroTab, setConsejeroTab] = useState<'agenda' | 'asignar' | 'gestion' | 'seguimiento'>('agenda');
+
+  // Estados para gestión de expedientes por el Consejero (modo proxy)
+  const [consejeroSubView, setConsejeroSubView] = useState<'menu' | 'buscador' | 'empresa'>('menu');
+  const [proxyBuscador, setProxyBuscador] = useState<any>(null);
+  const [proxyBuscadorJobs, setProxyBuscadorJobs] = useState<any[]>([]);
+  const [proxyBuscadorApplications, setProxyBuscadorApplications] = useState<any[]>([]);
+  const [proxyBuscadorAppointments, setProxyBuscadorAppointments] = useState<any[]>([]);
+  const [proxyEmpresa, setProxyEmpresa] = useState<any>(null);
+  const [proxyEmpresaVacancies, setProxyEmpresaVacancies] = useState<any[]>([]);
+  const [proxyEmpresaApplicants, setProxyEmpresaApplicants] = useState<any[]>([]);
+  const [isLoadingProxyEmpresa, setIsLoadingProxyEmpresa] = useState(false);
+  const [isLoadingProxyBuscador, setIsLoadingProxyBuscador] = useState(false);
+  const [empresaSearch, setEmpresaSearch] = useState('');
+  const [empresaSearchResults, setEmpresaSearchResults] = useState<any[]>([]);
+  const [recentBuscadores, setRecentBuscadores] = useState<any[]>([]);
+  const [recentEmpresas, setRecentEmpresas] = useState<any[]>([]);
+
+  const handleSearchBuscadores = (query: string) => {
+    setBuscadorSearch(query);
+    if (query.trim().length >= 2) {
+      api.searchBuscadores(token, query).then(setBuscadorSearchResults);
+    } else {
+      setBuscadorSearchResults([]);
+    }
+  };
+
+  const handleSearchEmpresas = (query: string) => {
+    setEmpresaSearch(query);
+    if (query.trim().length >= 2) {
+      api.searchEmpresas(token, query).then(setEmpresaSearchResults);
+    } else {
+      setEmpresaSearchResults([]);
+    }
+  };
+
+  const handleSelectProxyBuscador = async (buscador: any) => {
+    setIsLoadingProxyBuscador(true);
+    setProxyBuscador(buscador);
+    setBuscadorSearch('');
+    setBuscadorSearchResults([]);
+    setConsejeroSubView('buscador');
+
+    try {
+      const [profileRes, jobsRes, appsRes, appointmentsRes] = await Promise.allSettled([
+        api.getSeekerProfileById(token, buscador.id),
+        api.getBuscadorRecommendedForConsejero(token, buscador.id),
+        api.getBuscadorPostulacionesForConsejero(token, buscador.id),
+        api.getCitas(token, { seekerId: buscador.id })
+      ]);
+
+      const profile = profileRes.status === 'fulfilled' ? profileRes.value : null;
+      const jobs = jobsRes.status === 'fulfilled' && Array.isArray(jobsRes.value) ? jobsRes.value : [];
+      const apps = appsRes.status === 'fulfilled' && Array.isArray(appsRes.value) ? appsRes.value : [];
+      const appointments = appointmentsRes.status === 'fulfilled' && Array.isArray(appointmentsRes.value) ? appointmentsRes.value : [];
+
+      setProxyBuscador(profile || buscador);
+      setProxyBuscadorJobs(jobs);
+      setProxyBuscadorApplications(apps);
+      setProxyBuscadorAppointments(appointments);
+    } catch (err) {
+      console.error("AppContext: Error loading proxy buscador details:", err);
+    } finally {
+      setIsLoadingProxyBuscador(false);
+    }
+  };
+
+  const handleSelectProxyEmpresa = async (empresa: any) => {
+    setIsLoadingProxyEmpresa(true);
+    setProxyEmpresa(empresa);
+    setEmpresaSearch('');
+    setEmpresaSearchResults([]);
+    setConsejeroSubView('empresa');
+
+    try {
+      const [fullProfileRes, vacantesRes, postulantesRes] = await Promise.allSettled([
+        api.getCompanyProfileById(token, empresa.id),
+        api.getEmpresaVacantesById(token, empresa.id),
+        api.getEmpresaPostulantesById(token, empresa.id)
+      ]);
+
+      const fullProfile = fullProfileRes.status === 'fulfilled' ? fullProfileRes.value : null;
+      const vacantes = vacantesRes.status === 'fulfilled' && Array.isArray(vacantesRes.value) ? vacantesRes.value : [];
+      const postulantes = postulantesRes.status === 'fulfilled' && Array.isArray(postulantesRes.value) ? postulantesRes.value : [];
+
+      setProxyEmpresa(fullProfile || empresa);
+      setProxyEmpresaVacancies(vacantes);
+      setProxyEmpresaApplicants(postulantes);
+    } catch (err) {
+      console.error("AppContext: Error loading proxy company details:", err);
+    } finally {
+      setIsLoadingProxyEmpresa(false);
+    }
+  };
+
+  const handleNavigateToManageBuscador = (buscadorId: number) => {
+    setConsejeroTab('gestion');
+    handleSelectProxyBuscador({ id: buscadorId });
+  };
+
+  const handleCreateCitaSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const targetBuscadorId = activeRole === 'BUSCADOR'
+      ? seekerProfile?.id
+      : citaForm.buscadorId;
+
+    if (!targetBuscadorId) {
+      alert('Por favor seleccione un buscador de empleo.');
+      return;
+    }
+
+    api.createCita(token, { ...citaForm, buscadorId: targetBuscadorId })
+      .then(() => {
+        alert('Cita registrada exitosamente.');
+        setShowNewCitaModal(false);
+        setBuscadorSearch('');
+        setBuscadorSearchResults([]);
+        // Reset form
+        setCitaForm({
+          buscadorId: 0,
+          cveHorario: 1,
+          fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+          cveOrigen: 1,
+          cveUserConsejero: 0,
+          cveUnOperativa: centrosAtencion[0]?.id || 1,
+          cveTipoCita: programasCitas[0]?.id || 1,
+          chkEvento: 0,
+          cveEvento: 0,
+          cveEstatus: 1,
+          observaciones: ''
+        });
+
+        // Si estamos en modo proxy de consejero, recargamos la lista proxy
+        if (activeRole === 'CONSEJERO' && proxyBuscador) {
+          api.getCitas(token, { seekerId: proxyBuscador.id }).then(setProxyBuscadorAppointments);
+        } else {
+          api.getCitas(token).then(setCounselorAppointments);
+        }
+      })
+      .catch((err) => {
+        console.error("Error creating appointment:", err);
+        alert(err.message || 'Error al programar la cita. Verifique los datos en la consola.');
+      });
+  };
+
+  useEffect(() => {
+    if (seekerProfile) {
+      setEditProfileForm({
+        ...seekerProfile,
+        nombre: seekerProfile.nombre || '',
+        paterno: seekerProfile.paterno || '',
+        materno: seekerProfile.materno || '',
+        telefono: seekerProfile.telefono || '',
+        email: seekerProfile.email || '',
+        cveOcupacion: seekerProfile.cveOcupacion || '',
+        cveEscolaridad: seekerProfile.cveEscolaridad || 5,
+        ingresomensual: seekerProfile.ingresomensual || 15000,
+        cveEstado: seekerProfile.cveEstado || 30,
+        cveMunicipio: seekerProfile.cveMunicipio || 44,
+        habilidades: seekerProfile.habilidades || '',
+        habilidadesIds: seekerProfile.habilidadesIds || [],
+        modalidades: seekerProfile.modalidades || []
+      });
+    }
+  }, [seekerProfile]);
+
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [appToastMessage, setAppToastMessage] = useState<{ title: string; text: string } | null>(null);
+
+  const showAppToast = (title: string, text: string) => {
+    setAppToastMessage({ title, text });
+    setTimeout(() => {
+      setAppToastMessage(null);
+    }, 4000);
+  };
+
+  const handleUpdateProfile = async () => {
+    if (!editProfileForm.nombre?.trim()) {
+      alert('Por favor introduzca su nombre.');
+      return;
+    }
+    setIsSavingProfile(true);
+    try {
+      await api.updateProfile(token, editProfileForm);
+      showAppToast('¡Información Guardada!', 'Tus datos del perfil se han actualizado exitosamente en el sistema.');
+      setShowEditProfileModal(false);
+      api.getBuscadorProfile(token).then(setSeekerProfile);
+      api.getRecommendedJobs(token).then(setSeekerJobs);
+    } catch (err: any) {
+      alert(err.message || 'Error al actualizar el perfil.');
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  // Estados y acciones de administración de usuarios
+  const [usersList, setUsersList] = useState<any[]>([]);
+  const [userSearchQuery, setUserSearchQuery] = useState('');
+  const [userTypeFilter, setUserTypeFilter] = useState('all');
+  const [showCreateUserModal, setShowCreateUserModal] = useState(false);
+  const [createUserForm, setCreateUserForm] = useState({
+    username: '',
+    password: '',
+    nombre: '',
+    paterno: '',
+    materno: '',
+    email: '',
+    userType: 'INTERNAL',
+    role: 'Consejero'
+  });
+  const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
+  const [resetPasswordForm, setResetPasswordForm] = useState({
+    id: 0,
+    userType: '',
+    username: '',
+    newPassword: ''
+  });
+
+  const handleCreateUser = () => {
+    if (!createUserForm.username.trim() || !createUserForm.password.trim() || !createUserForm.nombre.trim() || !createUserForm.email.trim()) {
+      alert('Por favor complete todos los campos obligatorios.');
+      return;
+    }
+    api.createUsuario(token, createUserForm).then(() => {
+      alert('Usuario registrado exitosamente.');
+      setShowCreateUserModal(false);
+      setCreateUserForm({ username: '', password: '', nombre: '', paterno: '', materno: '', email: '', userType: 'INTERNAL', role: 'Consejero' });
+      api.getUsuarios(token).then(setUsersList);
+    });
+  };
+
+  const handleToggleUserStatus = (userType: string, id: number, currentActive: boolean) => {
+    api.toggleUsuarioStatus(token, userType, id, !currentActive).then(() => {
+      alert('Estatus de usuario modificado.');
+      api.getUsuarios(token).then(setUsersList);
+    });
+  };
+
+  const handleResetPassword = () => {
+    if (!resetPasswordForm.newPassword.trim()) {
+      alert('Por favor ingrese la nueva contraseña.');
+      return;
+    }
+    api.resetUsuarioPassword(token, resetPasswordForm.userType, resetPasswordForm.id, resetPasswordForm.newPassword).then(() => {
+      alert('Contraseña restablecida correctamente.');
+      setShowResetPasswordModal(false);
+      setResetPasswordForm({ id: 0, userType: '', username: '', newPassword: '' });
+    });
+  };
+
+  // Acciones de la Empresa
+  const handleUpdatePostulacionEstatus = (canalizacionId: number, status: number) => {
+    api.updatePostulacionEstatus(token, canalizacionId, status).then(() => {
+      alert('Estatus de la postulación actualizado exitosamente.');
+      api.getPostulantes(token).then(setCompanyApplicants);
+      api.getKPIs().then(kpis => {
+        setStatsData(prev => ({ ...prev, totalBuscadores: kpis.totalBuscadores?.toLocaleString() || '0', totalVacantes: kpis.totalVacantes?.toLocaleString() || '0', totalVacantesActivas: kpis.totalVacantesActivas?.toLocaleString() || '0', totalColocados: kpis.totalColocados?.toLocaleString() || '0', totalColocadosMes: kpis.totalColocadosMes?.toLocaleString() || '0', tasaColocacion: `${kpis.tasaColocacion || 0}%`, demoBasica: kpis.demoBasica || 0, demoMedia: kpis.demoMedia || 0, demoSuperior: kpis.demoSuperior || 0, colocacionesMensuales: kpis.colocacionesMensuales || prev.colocacionesMensuales }));
+      });
+    });
+  };
+
+  const resetNewVacancyForm = () => {
+    setNewVacancyForm({
+      puestoOfrecido: '',
+      idClasificacionOcupacion: 1,
+      idOcupacion: 2281,
+      noPlazas: 1,
+      salario: 15000,
+      idEscolaridadMin: 5,
+      idEscolaridadMax: 5,
+      edadMin: 18,
+      edadMax: 60,
+      idMunicipio: 1,
+      idEstado: 30,
+      horarioDe: '09:00',
+      horarioA: '18:00',
+      habilidades: '',
+      modalidades: ['Presencial'] as string[],
+      fechaRegistro: new Date().toISOString().split('T')[0],
+      folioSilap: '',
+      tipoVacante: 'Normal',
+      tipoContrato: 'Permanente',
+      turnoLaboral: 'Matutino',
+      causaOrigen: 'Nueva Creación',
+      escolaridad: 'Licenciatura / Ingeniería',
+      edoCivil: 'Indistinto',
+      genero: 'Indistinto',
+      licenciaManejo: 'No requerida',
+      cartilla: 'No requerida',
+      disponibilidadViajar: false,
+      disponibilidadRadicarFuera: false,
+      licenciaMotociclista: false,
+      pasaporte: false,
+      prestacionesLey: true,
+      capacitacionEntrenamiento: false,
+      posibilidadesPlanta: false,
+      posibilidadesPromocion: false,
+      otrasPrestaciones: '',
+      vigencia: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      estatus: 1,
+      experienciaPuesto: 'Ninguna',
+      describeOferta: '',
+      actividadesRealizar: '',
+      jornadaLaboral: 'Tiempo completo',
+      diasLaboralesTipo: 'Sólo algunos días',
+      diasSeleccionados: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
+      aclaracionesHorario: '',
+      empresaNombre: companyProfile.nombre,
+      empresaDireccion: companyProfile.direccion,
+      empresaTelefono: companyProfile.telefono,
+      solicitaNombre: companyProfile.contactoNombre,
+      solicitaPuesto: companyProfile.contactoPuesto,
+      entrevistaNombre: companyProfile.entrevistaNombre,
+      entrevistaPuesto: companyProfile.entrevistaPuesto,
+      horarioEntrevista: companyProfile.horarioEntrevista,
+      diasEntrevista: companyProfile.diasEntrevista,
+      ubicacionCP: companyProfile.cp || companyProfile.codigoPostal || '',
+      ubicacionEstado: Number(companyProfile.cveEstados) || 30,
+      ubicacionMunicipio: Number(companyProfile.cveMunicipios) || 1,
+      ubicacionEstadoNombre: companyProfile.estado || 'Veracruz',
+      ubicacionMunicipioNombre: companyProfile.municipio || 'Coatzacoalcos',
+      ubicacionColonia: companyProfile.colonia || 'Centro',
+      ubicacionNuevaColonia: '',
+      isNuevaColoniaChecked: false,
+      ubicacionCalleNum: (companyProfile.calleNum || companyProfile.direccion || '') + (companyProfile.numExterior ? ' ' + companyProfile.numExterior : ''),
+      ubicacionTelefono: companyProfile.telVacante || companyProfile.telefono || '',
+      ubicacionCorreo: companyProfile.correoVacante || companyProfile.correo || companyProfile.email || '',
+      ubicacionLocalidad: Number(companyProfile.cveLocalidad) || null,
+      comoEnteroSne: 'Redes Sociales',
+      discapacidades: [] as string[],
+      tipoDiscapacidadSeleccionada: 'Ninguna',
+      observaciones: ''
+    });
+  };
+
+  const handleUpdateCompanyProfile = async (profile: any) => {
+    setCompanyProfile(profile);
+    localStorage.setItem('sivilab_company_profile', JSON.stringify(profile));
+
+    const payload = {
+      nombre: profile.nombre,
+      rfc: profile.rfc,
+      email: profile.correo,
+      telefono: profile.telefono,
+      password: profile.password || '123456',
+      cveEstados: Number(profile.cveEstados) || 30,
+      cveMunicipios: Number(profile.cveMunicipios) || 1,
+      cveLocalidad: Number(profile.cveLocalidad) || 1,
+      direccion: profile.direccion || '',
+      numExterior: profile.numExterior || '',
+      codigoPostal: profile.cp || profile.codigoPostal || '',
+      cveActividad: Number(profile.cveActividad) || 1,
+      cveNoTrab: Number(profile.cveNoTrab) || 1,
+      psServicio: profile.contactoNombre || '',
+      puestoPSS: profile.contactoPuesto || '',
+      entrevistador: profile.entrevistaNombre || '',
+      puestoEntr: profile.entrevistaPuesto || '',
+      horarioEntr: profile.horarioEntrevista || '',
+      diaEntr: profile.diasEntrevista || '',
+      folioSIISNE: profile.folioSne || profile.folioSIISNE || ''
+    };
+
+    try {
+      if (proxyEmpresa) {
+        await api.updateCompanyProfile(token, proxyEmpresa.id, payload);
+        // Refresh proxyEmpresa
+        const updated = await api.getCompanyProfileById(token, proxyEmpresa.id);
+        setProxyEmpresa(updated);
+      } else {
+        await api.updateOwnCompanyProfile(token, payload);
+      }
+    } catch (err: any) {
+      console.error("Error updating company profile:", err);
+      alert(err.message || "Error al actualizar la empresa en el servidor.");
+    }
+  };
+
+  const handleCreateVacante = () => {
+    if (!newVacancyForm.puestoOfrecido.trim()) {
+      alert('Por favor introduzca el puesto ofrecido.');
+      return;
+    }
+
+    const modalities: string[] = [];
+    if (newVacancyForm.disponibilidadViajar) modalities.push('Disponibilidad para Viajar');
+    if (newVacancyForm.disponibilidadRadicarFuera) modalities.push('Disponibilidad para Radicar Fuera');
+    if (newVacancyForm.licenciaMotociclista) modalities.push('Licencia de Motociclista');
+    if (newVacancyForm.pasaporte) modalities.push('Pasaporte');
+    modalities.push('Presencial');
+
+    const payload: any = {
+      puestoOfrecido: newVacancyForm.puestoOfrecido,
+      cveOcupacion: newVacancyForm.idOcupacion || 2281,
+      noPlazas: newVacancyForm.noPlazas,
+      salario: newVacancyForm.salario,
+      cveEscolaridadMin: newVacancyForm.idEscolaridadMin,
+      cveEscolaridadMax: newVacancyForm.idEscolaridadMax || 5,
+      cveEstado: newVacancyForm.ubicacionEstado || 30,
+      habilidades: [
+        newVacancyForm.habilidades,
+        ((newVacancyForm.competencias && newVacancyForm.competencias.length > 0)
+          ? `Competencias: ${newVacancyForm.competencias.join(', ')}`
+          : ((newVacancyForm.competenciasList && newVacancyForm.competenciasList.length > 0)
+            ? `Competencias: ${newVacancyForm.competenciasList.join(', ')}`
+            : '')),
+        (newVacancyForm.habilidadesList && newVacancyForm.habilidadesList.length > 0)
+          ? `Habilidades: ${newVacancyForm.habilidadesList.join(', ')}`
+          : ''
+      ].filter(Boolean).join('\n\n'),
+
+      competencias: (newVacancyForm.competencias || newVacancyForm.competenciasList || []).join(', '),
+      competenciasList: newVacancyForm.competencias || newVacancyForm.competenciasList || [],
+
+      folioSilap: newVacancyForm.folioSilap,
+      tipoVacante: newVacancyForm.tipoVacante,
+      tipoContrato: newVacancyForm.tipoContrato,
+      turnoLaboral: newVacancyForm.turnoLaboral,
+      causaOrigen: newVacancyForm.causaOrigen,
+      edoCivil: newVacancyForm.edoCivil,
+      genero: newVacancyForm.genero,
+      licenciaManejo: newVacancyForm.licenciaManejo,
+      cartilla: newVacancyForm.cartilla,
+      edadMin: newVacancyForm.edadMin,
+      edadMax: newVacancyForm.edadMax,
+      constanciaDocumento: newVacancyForm.constanciaDocumento || 'No cuenta con constancia',
+      documentoAcredita: newVacancyForm.constanciaDocumento || 'No cuenta con constancia',
+      idiomas: newVacancyForm.idiomasList || [],
+
+      prestacionesLey: newVacancyForm.prestacionesLey,
+      capacitacionEntrenamiento: newVacancyForm.capacitacionEntrenamiento,
+      posibilidadesPlanta: newVacancyForm.posibilidadesPlanta,
+      posibilidadesPromocion: newVacancyForm.posibilidadesPromocion,
+      otrasPrestaciones: newVacancyForm.otrasPrestaciones || '',
+      describeOferta: newVacancyForm.describeOferta || '',
+      resumenOferta: newVacancyForm.describeOferta || '',
+      actividadesRealizar: newVacancyForm.actividadesRealizar || '',
+      aclaracionesHorario: newVacancyForm.aclaracionesHorario || '',
+      observaciones: newVacancyForm.observaciones || '',
+
+      solicitaNombre: newVacancyForm.solicitaNombre,
+      solicitaPuesto: newVacancyForm.solicitaPuesto,
+      entrevistaNombre: newVacancyForm.entrevistaNombre,
+      entrevistaPuesto: newVacancyForm.entrevistaPuesto,
+      horarioEntrevista: (newVacancyForm.horarioDe && newVacancyForm.horarioA) ? `${newVacancyForm.horarioDe} - ${newVacancyForm.horarioA}` : newVacancyForm.horarioEntrevista || '',
+      diasEntrevista: (newVacancyForm.diasSeleccionados && newVacancyForm.diasSeleccionados.length > 0) ? newVacancyForm.diasSeleccionados.join(', ') : (newVacancyForm.diasLaboralesTipo || newVacancyForm.diasEntrevista || ''),
+      diasLaboralesTipo: newVacancyForm.diasLaboralesTipo || 'Lunes a Viernes',
+
+      ubicacionCalleNum: newVacancyForm.ubicacionCalleNum,
+      ubicacionTelefono: newVacancyForm.ubicacionTelefono,
+      ubicacionCorreo: newVacancyForm.ubicacionCorreo,
+      comoEnteroSne: newVacancyForm.comoEnteroSne,
+      discapacidades: newVacancyForm.discapacidades,
+      vigencia: newVacancyForm.vigencia,
+      estatus: newVacancyForm.estatus,
+      experienciaPuesto: newVacancyForm.experienciaPuesto,
+      cpUbicacion: newVacancyForm.ubicacionCP ? parseInt(newVacancyForm.ubicacionCP) || null : null,
+      cveLocalidad: newVacancyForm.ubicacionLocalidad
+    };
+
+    const isProxyMode = activeRole === 'CONSEJERO' && proxyEmpresa;
+    if (isProxyMode) {
+      payload.cveEmpresa = proxyEmpresa.id;
+    }
+
+    if (editingVacancyId) {
+      api.updateVacante(token, editingVacancyId, payload).then(() => {
+        alert('Vacante actualizada con éxito ante el Servicio Nacional de Empleo.');
+        setShowNewVacancyModal(false);
+        setEditingVacancyId(null);
+        resetNewVacancyForm();
+        if (isProxyMode) {
+          api.getEmpresaVacantesById(token, proxyEmpresa.id).then(setProxyEmpresaVacancies);
+        } else {
+          api.getVacantes(token).then(setCompanyVacancies);
+        }
+      }).catch(err => alert(err.message || 'Error al actualizar la vacante.'));
+    } else {
+      api.createVacante(token, payload).then(() => {
+        alert('Vacante registrada con éxito ante el Servicio Nacional de Empleo.');
+        setShowNewVacancyModal(false);
+        resetNewVacancyForm();
+        if (isProxyMode) {
+          api.getEmpresaVacantesById(token, proxyEmpresa.id).then(setProxyEmpresaVacancies);
+        } else {
+          api.getVacantes(token).then(setCompanyVacancies);
+        }
+      }).catch(err => alert(err.message || 'Error al registrar la vacante.'));
+    }
+  };
+
+  const handleCancelVacante = async (vacanteId: number, cancelData: { fechaCancelacion?: string; usuarioCancelacion?: string; motivoCancelacion: string }) => {
+    const isProxyMode = activeRole === 'CONSEJERO' && proxyEmpresa;
+    try {
+      await api.cancelVacante(token, vacanteId, cancelData);
+      alert('Oferta de Empleo cancelada exitosamente.');
+      if (isProxyMode) {
+        const vacs = await api.getEmpresaVacantesById(token, proxyEmpresa.id);
+        setProxyEmpresaVacancies(vacs);
+      } else {
+        const vacs = await api.getVacantes(token);
+        setCompanyVacancies(vacs);
+      }
+    } catch (err: any) {
+      alert(err.message || 'Error al cancelar la vacante.');
+    }
+  };
+
+  const handleReactivarVacante = async (vacanteId: number, reactivarData: { usuario: string }) => {
+    const isProxyMode = activeRole === 'CONSEJERO' && proxyEmpresa;
+    try {
+      await api.reactivarVacante(token, vacanteId, reactivarData);
+      alert('Oferta de Empleo reactivada exitosamente.');
+      if (isProxyMode) {
+        const vacs = await api.getEmpresaVacantesById(token, proxyEmpresa.id);
+        setProxyEmpresaVacancies(vacs);
+      } else {
+        const vacs = await api.getVacantes(token);
+        setCompanyVacancies(vacs);
+      }
+    } catch (err: any) {
+      alert(err.message || 'Error al reactivar la vacante.');
+    }
+  };
+
+  // Acciones del Consejero
+  const handleStartAttention = (buscadorId: number, citaId: number) => {
+    api.startAttention(token, buscadorId, citaId).then((res) => {
+      setCurrentSession({
+        ...res,
+        citaId
+      });
+      setSessionAtencionId(res.atencionId);
+      setSessionNotes(res.historial?.[0]?.comentarios || '');
+      api.getBuscadorRecommendedForConsejero(token, buscadorId).then(setSessionRecommendations);
+      api.getBuscadorPostulacionesForConsejero(token, buscadorId).then(setSessionApplications);
+      handleNavigateToManageBuscador(buscadorId);
+    });
+  };
+
+  const handleFinalizeAttention = (citaId?: number) => {
+    if (citaId) {
+      api.updateCitaEstatus(token, citaId, 'Atendido').then(() => {
+        alert('Atención del buscador finalizada y expediente registrado.');
+        setCurrentSession(null);
+        setSessionAtencionId(null);
+        setSessionNotes('');
+        setSessionRecommendations([]);
+        setSessionApplications([]);
+        api.getCitas(token).then(setCounselorAppointments);
+        api.getKPIs().then(kpis => {
+          setStatsData(prev => ({ ...prev, totalBuscadores: kpis.totalBuscadores?.toLocaleString() || '0', totalVacantes: kpis.totalVacantes?.toLocaleString() || '0', totalVacantesActivas: kpis.totalVacantesActivas?.toLocaleString() || '0', totalColocados: kpis.totalColocados?.toLocaleString() || '0', totalColocadosMes: kpis.totalColocadosMes?.toLocaleString() || '0', tasaColocacion: `${kpis.tasaColocacion || 0}%`, demoBasica: kpis.demoBasica || 0, demoMedia: kpis.demoMedia || 0, demoSuperior: kpis.demoSuperior || 0, colocacionesMensuales: kpis.colocacionesMensuales || prev.colocacionesMensuales }));
+        });
+      });
+    } else {
+      setCurrentSession(null);
+      setSessionAtencionId(null);
+      setSessionNotes('');
+      setSessionRecommendations([]);
+      setSessionApplications([]);
+    }
+  };
+
+  // Cargar estadísticas iniciales
+  useEffect(() => {
+    api.getKPIs().then(kpis => {
+      setStatsData(prev => ({ ...prev, totalBuscadores: kpis.totalBuscadores?.toLocaleString() || '0', totalVacantes: kpis.totalVacantes?.toLocaleString() || '0', totalVacantesActivas: kpis.totalVacantesActivas?.toLocaleString() || '0', totalColocados: kpis.totalColocados?.toLocaleString() || '0', totalColocadosMes: kpis.totalColocadosMes?.toLocaleString() || '0', tasaColocacion: `${kpis.tasaColocacion || 0}%`, demoBasica: kpis.demoBasica || 0, demoMedia: kpis.demoMedia || 0, demoSuperior: kpis.demoSuperior || 0, colocacionesMensuales: kpis.colocacionesMensuales || prev.colocacionesMensuales }));
+    });
+  }, []);
+
+  // Resetear filtros al cambiar de rol
+  useEffect(() => {
+    setCitasFilterOffice(0);
+    const today = new Date().toISOString().split('T')[0];
+    setCitasFilterDateStart(today);
+    setCitasFilterDateEnd(today);
+  }, [activeRole]);
+
+  // Cargar citas de forma reactiva según los filtros
+  useEffect(() => {
+    if (!token || activeRole === 'VISITOR') return;
+    if (activeRole !== 'CONSEJERO' && activeRole !== 'BUSCADOR') return;
+
+    const filters: any = {};
+    if (activeRole === 'CONSEJERO') {
+      if (citasFilterOffice > 0) filters.cveUnOperativa = citasFilterOffice;
+      if (citasFilterDateStart) filters.fechaInicio = citasFilterDateStart;
+      if (citasFilterDateEnd) filters.fechaFin = citasFilterDateEnd;
+    }
+
+    api.getCitas(token, filters)
+      .then(setCounselorAppointments)
+      .catch(e => {
+        console.error("Error loading appointments:", e);
+        setCounselorAppointments([]);
+      });
+  }, [activeRole, token, citasFilterOffice, citasFilterDateStart, citasFilterDateEnd]);
+
+  // Cargar datos según el rol activo
+  useEffect(() => {
+    if (!token || activeRole === 'VISITOR') {
+      setSeekerProfile(null);
+      setSeekerJobs([]);
+      setSeekerApplications([]);
+      setCompanyVacancies([]);
+      setCompanyApplicants([]);
+      setCounselorAppointments([]);
+      setAllVacancies([]);
+      setReportsData(null);
+      setUsersList([]);
+      setSessionRecommendations([]);
+      setSessionApplications([]);
+      return;
+    }
+
+    // Cargar catálogos para el agendamiento de citas
+    api.getCentrosAtencion(token).then(setCentrosAtencion).catch(e => console.error("Error loading centers", e));
+    api.getProgramasCitas(token).then(setProgramasCitas).catch(e => console.error("Error loading programs", e));
+    api.getOrigenesCitas(token).then(setOrigenesCitas).catch(e => console.error("Error loading origins", e));
+    api.getEstatusCitas(token).then(setEstatusCitas).catch(e => console.error("Error loading status", e));
+
+    if (activeRole === 'BUSCADOR') {
+      api.getBuscadorProfile(token).then(setSeekerProfile);
+      api.getRecommendedJobs(token).then(setSeekerJobs);
+      api.getPostulaciones(token).then(setSeekerApplications);
+    } else if (activeRole === 'EMPRESA') {
+      if (proxyEmpresa) {
+        api.getEmpresaVacantesById(token, proxyEmpresa.id || proxyEmpresa.cveEmpresa).then(setCompanyVacancies).catch(e => console.error(e));
+        api.getEmpresaPostulantesById(token, proxyEmpresa.id || proxyEmpresa.cveEmpresa).then(setCompanyApplicants).catch(e => console.error(e));
+      } else {
+        api.getCompanyProfile(token)
+          .then(profile => {
+            if (profile) {
+              const mapped = {
+                id: profile.cveEmpresa,
+                nombre: profile.nombre || '',
+                rfc: profile.rfc || '',
+                correo: profile.email || '',
+                telefono: profile.telefono || '',
+                password: profile.password || '',
+                cveEstados: profile.cveEstados || 30,
+                cveMunicipios: profile.cveMunicipios || 1,
+                cveLocalidad: profile.cveLocalidad || 1,
+                direccion: profile.direccion || '',
+                numExterior: profile.numExterior || '',
+                cp: profile.codigoPostal || '',
+                codigoPostal: profile.codigoPostal || '',
+                cveActividad: profile.cveActividad || 1,
+                cveNoTrab: profile.cveNoTrab || 1,
+                contactoNombre: profile.psServicio || '',
+                contactoPuesto: profile.puestoPSS || '',
+                entrevistaNombre: profile.entrevistador || '',
+                entrevistaPuesto: profile.puestoEntr || '',
+                horarioEntrevista: profile.horarioEntr || '',
+                diasEntrevista: profile.diaEntr || '',
+                folioSne: profile.folioSIISNE || '',
+                folioSIISNE: profile.folioSIISNE || '',
+                estado: profile.estado || '',
+                municipio: profile.municipio || '',
+                colonia: profile.colonia || ''
+              };
+              setCompanyProfile(mapped);
+              localStorage.setItem('sivilab_company_profile', JSON.stringify(mapped));
+            }
+          })
+          .catch(e => console.error("Error loading own company profile:", e));
+        api.getVacantes(token).then(setCompanyVacancies).catch(e => console.error(e));
+        api.getPostulantes(token).then(setCompanyApplicants).catch(e => console.error(e));
+      }
+    } else if (activeRole === 'CONSEJERO') {
+      api.getVacantes(token).then(setAllVacancies).catch(e => console.error(e));
+      api.getRecentBuscadores(token).then(setRecentBuscadores).catch(e => console.error(e));
+      api.getRecentEmpresas(token).then(setRecentEmpresas).catch(e => console.error(e));
+      setCurrentSession(null);
+      setSessionRecommendations([]);
+      setSessionApplications([]);
+    } else if (activeRole === 'ESTADISTICA') {
+      api.getReports(token).then(setReportsData).catch(e => console.error(e));
+    } else if (activeRole === 'ADMIN') {
+      api.getUsuarios(token).then(setUsersList).catch(e => console.error(e));
+    }
+  }, [activeRole, token, proxyEmpresa]);
+
+  // Sync companyProfile and fetch vacancies when proxyEmpresa changes
+  useEffect(() => {
+    if (proxyEmpresa) {
+      setCompanyProfile({
+        id: proxyEmpresa.cveEmpresa || proxyEmpresa.id,
+        nombre: proxyEmpresa.nombre || proxyEmpresa.razonSocial || '',
+        rfc: proxyEmpresa.rfc || '',
+        correo: proxyEmpresa.email || proxyEmpresa.correo || '',
+        telefono: proxyEmpresa.telefono || '',
+        password: proxyEmpresa.password || '',
+        cveEstados: proxyEmpresa.cveEstados || 30,
+        cveMunicipios: proxyEmpresa.cveMunicipios || 1,
+        cveLocalidad: proxyEmpresa.cveLocalidad || 1,
+        direccion: proxyEmpresa.direccion || '',
+        numExterior: proxyEmpresa.numExterior || '',
+        cp: proxyEmpresa.codigoPostal || proxyEmpresa.cp || '',
+        codigoPostal: proxyEmpresa.codigoPostal || proxyEmpresa.cp || '',
+        cveActividad: proxyEmpresa.cveActividad || 1,
+        cveNoTrab: proxyEmpresa.cveNoTrab || 1,
+        contactoNombre: proxyEmpresa.psServicio || '',
+        contactoPuesto: proxyEmpresa.puestoPSS || '',
+        entrevistaNombre: proxyEmpresa.entrevistador || '',
+        entrevistaPuesto: proxyEmpresa.puestoEntr || '',
+        horarioEntrevista: proxyEmpresa.horarioEntr || '',
+        diasEntrevista: proxyEmpresa.diaEntr || '',
+        folioSne: proxyEmpresa.folioSIISNE || '',
+        folioSIISNE: proxyEmpresa.folioSIISNE || '',
+        estado: proxyEmpresa.estado || '',
+        municipio: proxyEmpresa.municipio || '',
+        colonia: proxyEmpresa.colonia || ''
+      });
+      api.getEmpresaVacantesById(token, proxyEmpresa.id || proxyEmpresa.cveEmpresa).then(setCompanyVacancies).catch(e => console.error(e));
+      api.getEmpresaPostulantesById(token, proxyEmpresa.id || proxyEmpresa.cveEmpresa).then(setCompanyApplicants).catch(e => console.error(e));
+    } else {
+      const saved = localStorage.getItem('sivilab_company_profile');
+      if (saved) {
+        setCompanyProfile(JSON.parse(saved));
+      } else {
+        setCompanyProfile({
+          nombre: 'Logística de México S.A.',
+          rfc: 'LMX950412KH2',
+          folioSne: 'EMP-2409',
+          telefono: '55-1234-5678',
+          direccion: 'Av. Paseo de la Reforma 250, Juárez, CDMX',
+          sector: 'Logística y Transporte',
+          correo: 'contacto@logisticademexico.com',
+          contactoNombre: 'Juan Pérez',
+          contactoPuesto: 'Gerente de Recursos Humanos',
+          entrevistaNombre: 'Ana Gómez',
+          entrevistaPuesto: 'Coordinadora de Selección',
+          horarioEntrevista: '09:00 a 13:00',
+          diasEntrevista: 'Lunes a Viernes',
+          estado: 'Veracruz',
+          municipio: 'Coatzacoalcos',
+          colonia: 'Centro',
+          calleNum: 'Juárez 123',
+          telVacante: '921-123-4567',
+          correoVacante: 'reclutamiento@logisticademexico.com'
+        });
+      }
+      if (token && activeRole === 'EMPRESA') {
+        api.getVacantes(token).then(setCompanyVacancies).catch(e => console.error(e));
+        api.getPostulantes(token).then(setCompanyApplicants).catch(e => console.error(e));
+      }
+    }
+  }, [proxyEmpresa, token, activeRole]);
+
+  const refreshSeguimientoData = (officeId?: number, monthStr?: string) => {
+    if (!token || activeRole !== 'CONSEJERO') return;
+    const targetOffice = officeId !== undefined ? officeId : seguimientoFilterOffice;
+    const targetMonth = monthStr !== undefined ? monthStr : seguimientoFilterMonth;
+    api.getSeguimientoVinculados(token, targetOffice, targetMonth).then(setSeguimientoVinculados).catch(e => console.error("Error refreshing vinculados:", e));
+    api.getSeguimientoSinVinculacion(token, targetOffice, targetMonth).then(setSeguimientoSinVinculacion).catch(e => console.error("Error refreshing sin vinculacion:", e));
+  };
+
+  // Cargar eventos dinámicamente según el centro de atención y programa elegidos
+  useEffect(() => {
+    if (!token || activeRole === 'VISITOR') return;
+
+    api.getEventosCitas(token, citaForm.cveUnOperativa, citaForm.cveTipoCita)
+      .then(setEventosCitas)
+      .catch(e => console.error("Error loading events dynamically", e));
+  }, [token, activeRole, citaForm.cveUnOperativa, citaForm.cveTipoCita]);
+
+  // Cargar consejeros dinámicamente según el centro de atención elegido
+  useEffect(() => {
+    if (!token || activeRole === 'VISITOR') return;
+    if (activeRole !== 'CONSEJERO' && activeRole !== 'BUSCADOR') return;
+
+    api.getConsejerosEmpleo(token, citaForm.cveUnOperativa)
+      .then((counselors) => {
+        setAvailableCounselors(counselors || []);
+        if (counselors && counselors.length > 0) {
+          const exists = counselors.some(c => c.id === citaForm.cveUserConsejero);
+          if (!exists) {
+            setCitaForm(prev => ({ ...prev, cveUserConsejero: 0 }));
+          }
+        } else {
+          setCitaForm(prev => ({ ...prev, cveUserConsejero: 0 }));
+        }
+      })
+      .catch(e => {
+        console.error("Error loading counselors dynamically", e);
+        setAvailableCounselors([]);
+        setCitaForm(prev => ({ ...prev, cveUserConsejero: 0 }));
+      });
+  }, [token, activeRole, citaForm.cveUnOperativa]);
+
+  return (
+    <AppContext.Provider value={{
+      token, setToken,
+      userInfo, setUserInfo,
+      activeRole, setActiveRole,
+      showLoginModal, setShowLoginModal,
+      loginForm, setLoginForm,
+      loginError, setLoginError,
+      loginLoading, setLoginLoading,
+      handleLoginSubmit,
+      handleBuscadorOtpSuccess,
+      handleAdminOtpSuccess,
+      handleRoleSwitch,
+      handleDownloadReport,
+      handleNavToRole,
+      statsData, setStatsData,
+      seekerProfile, setSeekerProfile,
+      seekerJobs, setSeekerJobs,
+      seekerApplications, setSeekerApplications,
+      companyVacancies, setCompanyVacancies,
+      companyApplicants, setCompanyApplicants,
+      newVacancyForm, setNewVacancyForm,
+      showNewVacancyModal, setShowNewVacancyModal,
+      counselorAppointments, setCounselorAppointments,
+      citasFilterOffice, setCitasFilterOffice,
+      citasFilterDateStart, setCitasFilterDateStart,
+      citasFilterDateEnd, setCitasFilterDateEnd,
+      currentSession, setCurrentSession,
+      sessionNotes, setSessionNotes,
+      sessionAtencionId, setSessionAtencionId,
+      sessionRecommendations, setSessionRecommendations,
+      sessionApplications, setSessionApplications,
+      reportsData, setReportsData,
+      allVacancies, setAllVacancies,
+      showEditProfileModal, setShowEditProfileModal,
+      editProfileForm, setEditProfileForm,
+      showNewCitaModal, setShowNewCitaModal,
+      citaForm, setCitaForm,
+      buscadorSearch, setBuscadorSearch,
+      buscadorSearchResults, setBuscadorSearchResults,
+      availableCounselors, setAvailableCounselors,
+      centrosAtencion, setCentrosAtencion,
+      programasCitas, setProgramasCitas,
+      eventosCitas, setEventosCitas,
+      origenesCitas, setOrigenesCitas,
+      estatusCitas, setEstatusCitas,
+      consejeroTab, setConsejeroTab,
+      consejeroSubView, setConsejeroSubView,
+      proxyBuscador, setProxyBuscador,
+      proxyBuscadorJobs, setProxyBuscadorJobs,
+      proxyBuscadorApplications, setProxyBuscadorApplications,
+      proxyBuscadorAppointments, setProxyBuscadorAppointments,
+      proxyEmpresa, setProxyEmpresa,
+      proxyEmpresaVacancies, setProxyEmpresaVacancies,
+      proxyEmpresaApplicants, setProxyEmpresaApplicants,
+      empresaSearch, setEmpresaSearch,
+      empresaSearchResults, setEmpresaSearchResults,
+      recentBuscadores, setRecentBuscadores,
+      recentEmpresas, setRecentEmpresas,
+      handleSearchBuscadores,
+      handleSearchEmpresas,
+      handleSelectProxyBuscador,
+      handleSelectProxyEmpresa,
+      isLoadingProxyEmpresa,
+      isLoadingProxyBuscador,
+      handleNavigateToManageBuscador,
+      handleCreateCitaSubmit,
+      handleUpdateProfile,
+      isSavingProfile,
+      appToastMessage,
+      usersList, setUsersList,
+      userSearchQuery, setUserSearchQuery,
+      userTypeFilter, setUserTypeFilter,
+      showCreateUserModal, setShowCreateUserModal,
+      createUserForm, setCreateUserForm,
+      showResetPasswordModal, setShowResetPasswordModal,
+      resetPasswordForm, setResetPasswordForm,
+      handleCreateUser,
+      handleToggleUserStatus,
+      handleResetPassword,
+      handleUpdatePostulacionEstatus,
+      editingVacancyId, setEditingVacancyId,
+      handleCancelVacante,
+      handleReactivarVacante,
+      handleCreateVacante,
+      handleStartAttention,
+      empresaTab,
+      setEmpresaTab,
+      companyProfile,
+      setCompanyProfile,
+      handleUpdateCompanyProfile,
+      resetNewVacancyForm,
+      handleFinalizeAttention,
+      seguimientoVinculados, setSeguimientoVinculados,
+      seguimientoSinVinculacion, setSeguimientoSinVinculacion,
+      refreshSeguimientoData,
+      seguimientoFilterOffice, setSeguimientoFilterOffice,
+      seguimientoFilterMonth, setSeguimientoFilterMonth
+    }}>
+      {children}
+    </AppContext.Provider>
+  );
+};
+
+export const useAppContext = () => useContext(AppContext);
+
