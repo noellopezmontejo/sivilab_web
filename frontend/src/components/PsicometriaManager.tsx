@@ -1,19 +1,34 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
-import { FileText, Award, BarChart2, Shield, Upload, Download, Trash2, CheckCircle, AlertCircle, Sparkles } from 'lucide-react';
+import { FileText, Award, BarChart2, Shield, Upload, Download, Trash2, CheckCircle, AlertCircle, Sparkles, Copy, Check, Info, X, HelpCircle, Key, Mail, ExternalLink } from 'lucide-react';
 
 interface PsicometriaManagerProps {
   token: string;
   seekerId: number;
+  candidateName?: string;
+  candidateCurp?: string;
+  candidateEmail?: string;
+  candidateFolio?: string;
   onSaved?: () => void;
   canSave?: boolean;
 }
 
-export const PsicometriaManager: React.FC<PsicometriaManagerProps> = ({ token, seekerId, onSaved, canSave = true }) => {
+export const PsicometriaManager: React.FC<PsicometriaManagerProps> = ({ 
+  token, 
+  seekerId, 
+  candidateName = '',
+  candidateCurp = '',
+  candidateEmail = '',
+  candidateFolio = '',
+  onSaved, 
+  canSave = true 
+}) => {
   const [activeSubTab, setActiveSubTab] = useState<'terman' | 'zavic' | 'lifo' | 'valpar'>('terman');
   const [loading, setLoading] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string; tipoPrueba?: string } | null>(null);
+  const [copiedSuccess, setCopiedSuccess] = useState(false);
+  const [showManualInstructions, setShowManualInstructions] = useState(false);
 
   // TERMAN State
   const [termanData, setTermanData] = useState({
@@ -205,6 +220,48 @@ export const PsicometriaManager: React.FC<PsicometriaManagerProps> = ({ token, s
     }
   };
 
+  const generateInstructionsText = (tipo = activeSubTab.toUpperCase()) => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
+    return `*INSTRUCCIONES PARA REALIZAR TU PRUEBA PSICOMÉTRICA EN SIVILAB*
+Estimado/a ${candidateName || 'Candidato/a'}:
+Se ha registrado y habilitado tu evaluación psicométrica (${tipo}) en el Sistema de Bolsa de Trabajo (SIVILAB). Para completarla, sigue estos sencillos pasos:
+
+1. Ingresa al portal oficial:
+   ${origin}/login
+
+2. En la pantalla de inicio de sesión, selecciona la pestaña:
+   👉 "Buscador de Empleo"
+
+3. Captura tus credenciales registradas:
+   • Correo Electrónico: ${candidateEmail || 'Tu correo registrado'}
+   • Clave CURP: ${candidateCurp || 'Tu CURP oficial'}
+
+4. Se enviará un Código de Verificación (OTP) de 6 dígitos a tu correo electrónico. Ingrésalo en pantalla para acceder de manera segura.
+
+5. Dentro de tu panel de bienvenida, localiza la sección:
+   👉 "Mis Evaluaciones Psicométricas Asignadas"
+
+6. Haz clic en el botón "Realizar Prueba" correspondiente a la prueba ${tipo}.
+
+*Recomendaciones importantes:*
+- Realiza la prueba desde una computadora o tablet con conexión a internet estable.
+- Lee con atención las instrucciones y ejemplos de cada serie antes de responder.
+- Contesta de manera honesta y continua en un espacio libre de distracciones.
+- Al terminar, tus resultados se calificarán e integrarán automáticamente a tu expediente para mejorar tus oportunidades de empleo.
+
+Atentamente:
+Servicio Nacional de Empleo / SIVILAB`;
+  };
+
+  const handleCopyInstructions = (tipo?: string) => {
+    const text = generateInstructionsText(tipo || activeSubTab.toUpperCase());
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(text);
+      setCopiedSuccess(true);
+      setTimeout(() => setCopiedSuccess(false), 3000);
+    }
+  };
+
   // Save TERMAN
   const handleSaveTerman = async () => {
     setSaving(true);
@@ -224,7 +281,7 @@ export const PsicometriaManager: React.FC<PsicometriaManagerProps> = ({ token, s
         }
       };
       await api.savePsicometria(token, seekerId, payload);
-      setMessage({ type: 'success', text: 'Evaluación TERMAN guardada exitosamente.' });
+      setMessage({ type: 'success', text: 'Evaluación TERMAN guardada exitosamente.', tipoPrueba: 'TERMAN' });
       if (onSaved) onSaved();
     } catch (err: any) {
       setMessage({ type: 'error', text: 'Error al guardar TERMAN: ' + (err.message || 'Error de conexión') });
@@ -250,7 +307,7 @@ export const PsicometriaManager: React.FC<PsicometriaManagerProps> = ({ token, s
         }
       };
       await api.savePsicometria(token, seekerId, payload);
-      setMessage({ type: 'success', text: 'Evaluación ZAVIC de Valores e Intereses guardada exitosamente.' });
+      setMessage({ type: 'success', text: 'Evaluación ZAVIC de Valores e Intereses guardada exitosamente.', tipoPrueba: 'ZAVIC' });
       if (onSaved) onSaved();
     } catch (err: any) {
       setMessage({ type: 'error', text: 'Error al guardar ZAVIC: ' + (err.message || 'Error de conexión') });
@@ -276,7 +333,7 @@ export const PsicometriaManager: React.FC<PsicometriaManagerProps> = ({ token, s
         }
       };
       await api.savePsicometria(token, seekerId, payload);
-      setMessage({ type: 'success', text: 'Evaluación LIFO de Estilos de Trabajo guardada exitosamente.' });
+      setMessage({ type: 'success', text: 'Evaluación LIFO de Estilos de Trabajo guardada exitosamente.', tipoPrueba: 'LIFO' });
       if (onSaved) onSaved();
     } catch (err: any) {
       setMessage({ type: 'error', text: 'Error al guardar LIFO: ' + (err.message || 'Error de conexión') });
@@ -389,7 +446,7 @@ export const PsicometriaManager: React.FC<PsicometriaManagerProps> = ({ token, s
         interpretacionProfesional: valparData.interpretacion
       };
       await api.savePsicometria(token, seekerId, payload);
-      setMessage({ type: 'success', text: 'Información y observaciones de VALPAR guardadas.' });
+      setMessage({ type: 'success', text: 'Información y observaciones de VALPAR guardadas exitosamente.', tipoPrueba: 'VALPAR' });
       if (onSaved) onSaved();
     } catch (err: any) {
       setMessage({ type: 'error', text: 'Error al guardar VALPAR: ' + (err.message || 'Error') });
@@ -456,15 +513,130 @@ export const PsicometriaManager: React.FC<PsicometriaManagerProps> = ({ token, s
         >
           <FileText className="w-4 h-4" /> VALPAR (Documento)
         </button>
+
+        <button
+          type="button"
+          onClick={() => setShowManualInstructions(prev => !prev)}
+          className={`ml-auto text-[11px] font-bold px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs border ${
+            showManualInstructions
+              ? 'bg-[#611232] text-white border-[#611232]'
+              : 'text-[#611232] hover:text-[#4d0e28] bg-amber-50 hover:bg-amber-100 border-amber-200/80'
+          }`}
+          title="Ver o copiar las instrucciones que se deben proporcionar al candidato para ingresar al sistema"
+        >
+          <HelpCircle className={`w-3.5 h-3.5 ${showManualInstructions ? 'text-amber-300' : 'text-[#bc955c]'}`} />
+          <span>{showManualInstructions ? 'Ocultar Guía de Acceso' : 'Guía de Acceso para el Buscador'}</span>
+        </button>
       </div>
 
-      {/* Notifications */}
-      {message && (
-        <div className={`p-3 rounded text-xs font-bold flex items-center gap-2 ${
-          message.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+      {/* Notifications / Candidate Access Instructions */}
+      {(message || showManualInstructions) && (
+        <div className={`p-4 rounded-xl text-xs flex flex-col gap-3 transition-all ${
+          message?.type === 'error'
+            ? 'bg-rose-50 text-rose-800 border border-rose-200'
+            : 'bg-emerald-50/90 text-emerald-950 border border-emerald-300 shadow-sm'
         }`}>
-          {message.type === 'success' ? <CheckCircle className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-          {message.text}
+          {/* Header */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-bold text-sm">
+              {message?.type === 'error' ? (
+                <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+              ) : (
+                <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+              )}
+              <span>
+                {message ? message.text : `Guía de Acceso al Sistema para ${candidateName || 'el Buscador de Empleo'}`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setMessage(null);
+                setShowManualInstructions(false);
+              }}
+              className="text-slate-400 hover:text-slate-600 p-1 rounded hover:bg-black/5 cursor-pointer"
+              title="Cerrar notificación"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Structured Instructions Card */}
+          {message?.type !== 'error' && (
+            <div className="bg-white p-3.5 rounded-lg border border-emerald-200/80 shadow-xs space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                <div>
+                  <span className="font-extrabold text-[#611232] text-xs uppercase tracking-wider flex items-center gap-1.5">
+                    <Info className="w-4 h-4 text-[#bc955c]" />
+                    Instrucciones para que el candidato ingrese a realizar su evaluación
+                  </span>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Proporcione estas indicaciones al buscador de empleo para que ingrese desde su computadora, tablet o celular.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCopyInstructions(message?.tipoPrueba || activeSubTab.toUpperCase())}
+                  className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] uppercase tracking-wider px-3.5 py-1.5 rounded-md transition-all flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0 self-start sm:self-auto"
+                >
+                  {copiedSuccess ? <Check className="w-3.5 h-3.5 text-emerald-200" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedSuccess ? '¡Instrucciones Copiadas!' : 'Copiar Guía para el Candidato'}
+                </button>
+              </div>
+
+              {/* Grid of Steps */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] text-slate-700 font-medium">
+                <div className="space-y-1 bg-slate-50/80 p-2.5 rounded-lg border border-slate-200/70">
+                  <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                    <span className="w-4 h-4 rounded-full bg-[#611232] text-white flex items-center justify-center text-[9px] font-mono">1</span>
+                    Portal de Ingreso
+                  </div>
+                  <p className="text-slate-600 pl-5 text-[11px] leading-relaxed">
+                    El buscador debe ingresar al portal oficial <strong className="font-mono text-[#611232]">{window.location.origin}/login</strong> y seleccionar la pestaña <span className="font-bold text-slate-800">"Buscador de Empleo"</span>.
+                  </p>
+                </div>
+
+                <div className="space-y-1 bg-slate-50/80 p-2.5 rounded-lg border border-slate-200/70">
+                  <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                    <span className="w-4 h-4 rounded-full bg-[#611232] text-white flex items-center justify-center text-[9px] font-mono">2</span>
+                    Autenticación por Correo y CURP
+                  </div>
+                  <p className="text-slate-600 pl-5 text-[11px] leading-relaxed">
+                    Capturar su Correo {candidateEmail ? <strong className="font-mono text-slate-800">({candidateEmail})</strong> : 'registrado'} y CURP {candidateCurp ? <strong className="font-mono text-slate-800">({candidateCurp})</strong> : 'oficial'}. Recibirá un código OTP de 6 dígitos en su correo para iniciar sesión.
+                  </p>
+                </div>
+
+                <div className="space-y-1 bg-slate-50/80 p-2.5 rounded-lg border border-slate-200/70">
+                  <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                    <span className="w-4 h-4 rounded-full bg-[#611232] text-white flex items-center justify-center text-[9px] font-mono">3</span>
+                    Módulo de Evaluaciones Asignadas
+                  </div>
+                  <p className="text-slate-600 pl-5 text-[11px] leading-relaxed">
+                    Dentro de su panel de inicio, desplazarse al apartado <span className="font-bold text-slate-800">"Mis Evaluaciones Psicométricas Asignadas"</span>.
+                  </p>
+                </div>
+
+                <div className="space-y-1 bg-slate-50/80 p-2.5 rounded-lg border border-slate-200/70">
+                  <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                    <span className="w-4 h-4 rounded-full bg-[#611232] text-white flex items-center justify-center text-[9px] font-mono">4</span>
+                    Aplicación y Calificación en Expediente
+                  </div>
+                  <p className="text-slate-600 pl-5 text-[11px] leading-relaxed">
+                    Dar clic en <strong className="text-emerald-700">"Realizar Prueba"</strong> ({message?.tipoPrueba || activeSubTab.toUpperCase()}). Al contestar y finalizar, los puntajes se calculan y guardan automáticamente en su expediente.
+                  </p>
+                </div>
+              </div>
+
+              {/* Tips bar */}
+              <div className="bg-amber-50/70 border border-amber-200/70 rounded-md p-2 flex items-center justify-between text-[10px] text-amber-900 font-medium">
+                <span className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#bc955c] shrink-0" />
+                  <strong>Recomendación:</strong> Sugiera al candidato realizar la prueba en un ambiente tranquilo, sin distracciones y con conexión a internet continua.
+                </span>
+                <span className="hidden sm:inline font-mono text-[#611232] font-bold">SIVILAB SNE</span>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

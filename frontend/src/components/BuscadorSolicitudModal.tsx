@@ -3,6 +3,8 @@ import { FileText as FileIcon, PlusCircle as PlusIcon, CheckCircle as CheckIcon,
 import { api } from '../services/api';
 import { InclusiveJobTitleInput } from './InclusiveJobTitleInput';
 
+import { useAppContext } from '../context/AppContext';
+
 interface BuscadorSolicitudModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -13,36 +15,6 @@ interface BuscadorSolicitudModalProps {
   isBuscadorView?: boolean;
 }
 
-const EXPERIENCIA_LABELS: Record<number, string> = {
-  1: 'Sin experiencia / Menos de 6 meses',
-  2: '6 meses a 1 año',
-  3: '1 a 2 años',
-  4: '3 a 5 años',
-  5: 'Más de 5 años'
-};
-
-const LISTA_COMPETENCIAS = [
-  'Autonomía',
-  'Razonamiento Lógico-Matemático',
-  'Negociación',
-  'Pensamiento crítico',
-  'Trabajo en equipo',
-  'Motivación',
-  'Proactividad',
-  'Liderazgo',
-  'Orientación a resultados',
-  'Orientación al cliente',
-  'Compromiso',
-  'Creatividad e innovación',
-  'Calidad en el trabajo',
-  'Aprendizaje constante',
-  'Adaptación al cambio',
-  'Tolerancia a la presión',
-  'Mejora continua',
-  'Análisis y solución de problemas',
-  'Planeación estratégica',
-  'Comunicación'
-];
 
 const ExpandableText: React.FC<{ text: string; maxLength?: number }> = ({ text, maxLength = 120 }) => {
   const [expanded, setExpanded] = useState(false);
@@ -91,6 +63,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
   onSolicitudUpdated,
   isBuscadorView = false
 }) => {
+  const { catalogs } = useAppContext();
   const [solicitudes, setSolicitudes] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
@@ -268,7 +241,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
     }
 
     const rawText = sol.conocimientoyHabilidades || sol.ConocimientoyHabilidades || '';
-    const foundCompetencias = LISTA_COMPETENCIAS.filter(c => rawText.toLowerCase().includes(c.toLowerCase()));
+    const foundCompetencias = catalogs.competencias.map((c: any) => c.descripcion).filter((c: string) => rawText.toLowerCase().includes(c.toLowerCase()));
     setSelectedCompetencias(foundCompetencias);
 
     let foundHab: string[] = [];
@@ -876,11 +849,9 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                   onChange={(e) => handleInputChange('cveExperiencia', Number(e.target.value))}
                   className="p-2.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#4a90e2] font-semibold text-slate-800"
                 >
-                  <option value={1}>Sin experiencia / Menos de 6 meses</option>
-                  <option value={2}>6 meses a 1 año</option>
-                  <option value={3}>1 a 2 años</option>
-                  <option value={4}>3 a 5 años</option>
-                  <option value={5}>Más de 5 años</option>
+                  {catalogs.experiencias.map((exp: any) => (
+                    <option key={exp.id} value={exp.id}>{exp.descripcion}</option>
+                  ))}
                 </select>
               </div>
 
@@ -934,7 +905,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                         className="bg-transparent text-xs text-slate-600 font-semibold focus:outline-none cursor-pointer border-none py-1 min-w-[180px]"
                       >
                         <option value="">+ Seleccionar competencia...</option>
-                        {LISTA_COMPETENCIAS.filter(c => !selectedCompetencias.includes(c)).map((c) => (
+                        {catalogs.competencias.map((c: any) => c.descripcion).filter((c: string) => !selectedCompetencias.includes(c)).map((c: string) => (
                           <option key={c} value={c}>
                             {c}
                           </option>
@@ -1059,10 +1030,9 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                   onChange={(e) => handleInputChange('cveTurno', Number(e.target.value))}
                   className="p-2.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#4a90e2]"
                 >
-                  <option value={1}>Matutino</option>
-                  <option value={2}>Vespertino</option>
-                  <option value={3}>Nocturno</option>
-                  <option value={4}>Mixto / Rolar Turnos</option>
+                  {catalogs.turnos.map((t: any) => (
+                    <option key={t.id} value={t.id}>{t.descripcion}</option>
+                  ))}
                 </select>
               </div>
 
@@ -1296,7 +1266,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                   <div className="grid grid-cols-1 gap-3">
                     {experienciasList.map((exp) => {
                       const isActiva = exp.esActivoEnSolicitud || exp.EsActivoEnSolicitud;
-                      const expLabel = EXPERIENCIA_LABELS[exp.cveExperiencia || exp.CveExperiencia] || 'Sin experiencia';
+                      const expLabel = catalogs.experiencias.find((e: any) => e.id === (exp.cveExperiencia || exp.CveExperiencia))?.descripcion || 'Sin experiencia';
 
                       return (
                         <div

@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { User, GraduationCap, Users, Briefcase, FileText } from 'lucide-react';
+import { User, GraduationCap, Users, Briefcase, FileText, Download, Upload, Trash2, Sparkles, CheckCircle, AlertCircle, Save } from 'lucide-react';
 import { api } from '../services/api';
 import { InclusiveJobTitleInput } from './InclusiveJobTitleInput';
-import { PsicometriaManager } from './PsicometriaManager';
 import { useAppContext } from '../context/AppContext';
 
 interface RichTextEditorProps {
@@ -151,21 +150,49 @@ interface BuscadorProfileFormProps {
 }
 
 export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formData, setFormData, token, isBuscadorView }) => {
-  const { userInfo } = useAppContext();
-  
-  const hasPermission = (tarea: string) => {
-    // Si es Buscador externo viendo su propio perfil y se le permite (depende de reglas del negocio, por ahora falsy si es explícito)
-    // Pero si es interno SNE, checar sus permisos
-    if (userInfo?.idRol === 1) return true;
-    return userInfo?.tareas?.includes(tarea) ?? false;
-  };
-
-  const canViewEvaluaciones = isBuscadorView ? false : (hasPermission('EVALUACIONES_VER') || hasPermission('EVALUACIONES_GUARDAR'));
-  const canSaveEvaluaciones = isBuscadorView ? false : hasPermission('EVALUACIONES_GUARDAR');
-
+  const { catalogs } = useAppContext();
   const [activeTab, setActiveTab] = useState('datos');
   const [isSavingSol, setIsSavingSol] = useState(false);
   const [solMessage, setSolMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
+
+  // Perfilamiento State: Consulta y Descarga de Documentos PDF
+  const [psicometriaList, setPsicometriaList] = useState<any[]>([]);
+  const [selectedTestType, setSelectedTestType] = useState<string>('TERMAN');
+  const [dictamenText, setDictamenText] = useState<string>('');
+  const [loadingPsico, setLoadingPsico] = useState<boolean>(false);
+
+  const loadPsicometria = async () => {
+    const sId = formData.cveSolicitante || formData.id;
+    if (!token || !sId) return;
+    try {
+      setLoadingPsico(true);
+      const res = await api.getPsicometria(token, sId);
+      if (Array.isArray(res)) {
+        setPsicometriaList(res);
+        // Seleccionar por defecto la primera prueba que tenga documento PDF adjunto
+        const currentHasDoc = res.some((p: any) => p.tipoPrueba?.toUpperCase() === selectedTestType.toUpperCase() && p.documentoUrl);
+        if (!currentHasDoc) {
+          const firstWithDoc = res.find((p: any) => !!p.documentoUrl);
+          if (firstWithDoc?.tipoPrueba) {
+            setSelectedTestType(firstWithDoc.tipoPrueba.toUpperCase());
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Error al cargar psicometria:', err);
+    } finally {
+      setLoadingPsico(false);
+    }
+  };
+
+  useEffect(() => {
+    loadPsicometria();
+  }, [token, formData.cveSolicitante, formData.id]);
+
+  useEffect(() => {
+    const current = psicometriaList.find(p => p.tipoPrueba?.toUpperCase() === selectedTestType.toUpperCase());
+    setDictamenText(current?.interpretacionProfesional || formData.dictamenPerfilamiento || '');
+  }, [selectedTestType, psicometriaList]);
   const [catClasificacionOcupaciones, setCatClasificacionOcupaciones] = useState<any[]>([]);
   const [catDetalleOcupaciones, setDetalleOcupaciones] = useState<any[]>([]);
   const [catEstados, setCatEstados] = useState<any[]>([]);
@@ -617,7 +644,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
         >
           <Briefcase className="w-4 h-4" /> Abriendo Espacios
         </button>
-        {canViewEvaluaciones && (
+        {!isBuscadorView && (
           <button
             onClick={() => setActiveTab('perfilamiento')}
             className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'perfilamiento' ? 'bg-[#bc955c] text-white' : 'text-slate-600 hover:bg-slate-200'
@@ -923,14 +950,9 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                 className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
               >
                 <option value={0}>-- Seleccionar --</option>
-                <option value={1}>Sabe Leer y Escribir</option>
-                <option value={2}>Primaria</option>
-                <option value={3}>Secundaria</option>
-                <option value={4}>Preparatoria / Bachillerato</option>
-                <option value={5}>Carrera Técnica</option>
-                <option value={6}>Licenciatura / Profesional</option>
-                <option value={7}>Maestría</option>
-                <option value={8}>Doctorado</option>
+                {catalogs.escolaridad.map((e: any) => (
+                  <option key={e.id} value={e.id}>{e.descripcion}</option>
+                ))}
               </select>
             </div>
 
@@ -1162,16 +1184,9 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                     className="p-2.5 border border-slate-300 rounded bg-white font-semibold focus:outline-none focus:border-[#4a90e2]"
                   >
                     <option value="">Selecciona...</option>
-                    <option value="Inglés">Inglés</option>
-                    <option value="Francés">Francés</option>
-                    <option value="Alemán">Alemán</option>
-                    <option value="Italiano">Italiano</option>
-                    <option value="Portugués">Portugués</option>
-                    <option value="Chino Mandarín">Chino Mandarín</option>
-                    <option value="Japonés">Japonés</option>
-                    <option value="Ruso">Ruso</option>
-                    <option value="Lengua Indígena">Lengua Indígena (Tzotzil, Tzeltal, Ch'ol, etc.)</option>
-                    <option value="Otro">Otro</option>
+                    {catalogs.idiomas.map((idioma: any) => (
+                      <option key={idioma.id} value={idioma.descripcion}>{idioma.descripcion}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -1186,10 +1201,9 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                     className="p-2.5 border border-slate-300 rounded bg-white font-semibold focus:outline-none focus:border-[#4a90e2]"
                   >
                     <option value="">Selecciona nivel...</option>
-                    <option value="Básico">Básico</option>
-                    <option value="Intermedio">Intermedio</option>
-                    <option value="Avanzado">Avanzado</option>
-                    <option value="Nativo / Fluido">Nativo / Fluido</option>
+                    {catalogs.idiomaNiveles.map((n: any) => (
+                      <option key={n.id} value={n.descripcion}>{n.descripcion}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -1582,69 +1596,139 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
           </div>
         )}
 
-        {/* PERFILAMIENTO */}
-        {activeTab === 'perfilamiento' && (
-          <div className="flex flex-col gap-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded border border-slate-200">
-              <div className="flex flex-col gap-1">
-                <label className="text-slate-700 font-bold uppercase text-[10px]">Estatus de Perfilamiento General</label>
-                <select value={formData.cvePerfilamiento || 0} onChange={(e) => handleInputChange('cvePerfilamiento', Number(e.target.value))} className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]">
-                  <option value={0}>-- Ninguna Pruebas Previas --</option>
-                  <option value={1}>VALPAR Aplicado</option>
-                  <option value={2}>Batería Psicométrica (TERMAN / ZIVAC / LIFO)</option>
-                  <option value={3}>Evaluación Integral Completa</option>
-                </select>
+        {/* PERFILAMIENTO: CONSULTA Y DESCARGA DE DOCUMENTOS PDF */}
+        {!isBuscadorView && activeTab === 'perfilamiento' && (
+          <div className="flex flex-col gap-5 animate-fade-in">
+            {/* Cabecera Informativa */}
+            <div className="bg-gradient-to-r from-slate-50 to-[#bc955c]/10 p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="bg-[#611232] text-white p-2.5 rounded-lg shadow-sm">
+                  <FileText className="w-5 h-5 text-amber-200" />
+                </div>
+                <div>
+                  <h4 className="text-slate-800 font-extrabold text-sm uppercase tracking-wide">
+                    Documentos de Evaluación y Resultados Psicométricos
+                  </h4>
+                  <p className="text-slate-500 text-xs mt-0.5">
+                    Consulte y descargue los archivos oficiales en formato PDF registrados en el expediente del candidato.
+                  </p>
+                </div>
               </div>
 
-              {formData.cvePerfilamiento > 0 && (
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-700 font-bold uppercase text-[10px]">Dictamen Global</label>
-                  <div className="flex items-center gap-4 mt-2">
-                    <label className="flex items-center gap-1.5 cursor-pointer text-xs">
-                      <input
-                        type="radio"
-                        name="estatusPerf"
-                        checked={formData.cveEstatusPerfilamiento === 1}
-                        onChange={() => handleInputChange('cveEstatusPerfilamiento', 1)}
-                        className="text-[#6f1827] focus:ring-[#6f1827] w-4 h-4"
-                      />
-                      <span className="text-emerald-700 font-extrabold">Apto para Colocación</span>
-                    </label>
-                    <label className="flex items-center gap-1.5 cursor-pointer text-xs">
-                      <input
-                        type="radio"
-                        name="estatusPerf"
-                        checked={formData.cveEstatusPerfilamiento === 2}
-                        onChange={() => handleInputChange('cveEstatusPerfilamiento', 2)}
-                        className="text-[#6f1827] focus:ring-[#6f1827] w-4 h-4"
-                      />
-                      <span className="text-rose-700 font-extrabold">Requiere Taller / Capacitación</span>
-                    </label>
-                  </div>
-                </div>
+              {loadingPsico && (
+                <span className="text-xs text-slate-400 font-semibold flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 border-2 border-[#611232] border-t-transparent rounded-full animate-spin"></span>
+                  Cargando...
+                </span>
               )}
             </div>
 
-            {/* PERFILAMIENTO (PSICOMETRÍA) */}
-            {activeTab === 'perfilamiento' && canViewEvaluaciones && (
-              <div className="h-full">
-                <div className="bg-[#f0f9ff] border border-[#bce0fd] p-4 rounded-lg mb-6 shadow-xs flex items-start gap-4">
-                  <div className="bg-[#4a90e2] text-white p-2.5 rounded-full shadow-sm mt-0.5">
-                    <FileText className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-[#005c9e] font-bold text-base mb-1">Módulo de Perfilamiento Laboral</h4>
-                    <p className="text-slate-600 text-xs leading-relaxed max-w-4xl font-medium">
-                      Este módulo es de uso exclusivo para profesionales de consejería de empleo. Los resultados registrados aquí ayudan a determinar el perfil cognitivo, valoral y de comportamiento del buscador.
-                    </p>
-                  </div>
-                </div>
+            {/* Selector de Pruebas (TERMAN, ZAVIC, LIFO, VALPAR) */}
+            <div className="flex items-center gap-2 border-b border-slate-200 pb-3 flex-wrap">
+              <span className="text-xs font-bold text-slate-700 uppercase tracking-wide mr-1">Prueba:</span>
+              {(['TERMAN', 'ZAVIC', 'LIFO', 'VALPAR'] as const).map(tipo => {
+                const item = psicometriaList.find(p => p.tipoPrueba?.toUpperCase() === tipo);
+                const hasDoc = !!item?.documentoUrl;
+                const isSelected = selectedTestType === tipo;
+                return (
+                  <button
+                    key={tipo}
+                    type="button"
+                    onClick={() => setSelectedTestType(tipo)}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
+                      isSelected
+                        ? 'bg-[#611232] text-white border-[#611232] shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span>{tipo}</span>
+                    {hasDoc ? (
+                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold ${
+                        isSelected ? 'bg-emerald-500 text-white' : 'bg-emerald-100 text-emerald-800'
+                      }`}>
+                        PDF
+                      </span>
+                    ) : (
+                      <span className={`text-[9px] ${isSelected ? 'text-white/60' : 'text-slate-400'}`}>
+                        Sin PDF
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
 
-                <PsicometriaManager token={token} seekerId={formData.cveSolicitante || formData.id} canSave={canSaveEvaluaciones} />
-              </div>
-            )}
+            {/* Espacio Exclusivo de Visualización y Descarga del Documento PDF */}
+            {(() => {
+              const currentItem = psicometriaList.find(p => p.tipoPrueba?.toUpperCase() === selectedTestType.toUpperCase());
+              const docUrl = currentItem?.documentoUrl;
+              const docNombre = currentItem?.documentoNombre || `Resultado_${selectedTestType}.pdf`;
+
+              return (
+                <div className="space-y-4">
+                  {docUrl ? (
+                    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+                      {/* Barra Superior con Botón de Descarga */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-emerald-50/80 border-b border-emerald-200 gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="bg-emerald-600 text-white p-2 rounded-lg shadow-2xs">
+                            <FileText className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <span className="font-bold text-slate-800 text-xs block font-mono">
+                              {docNombre}
+                            </span>
+                            <span className="text-emerald-700 text-[11px] font-semibold flex items-center gap-1.5 mt-0.5">
+                              <CheckCircle className="w-3.5 h-3.5" /> Documento Oficial de {selectedTestType} disponible para descarga
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Botón Descargar PDF */}
+                        <a
+                          href={docUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          download={docNombre}
+                          className="bg-[#175247] hover:bg-[#0f3830] text-white font-bold px-4 py-2 rounded-lg text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm shrink-0"
+                          title={`Descargar archivo PDF de ${selectedTestType}`}
+                        >
+                          <Download className="w-4 h-4 text-emerald-200" />
+                          <span>Descargar PDF</span>
+                        </a>
+                      </div>
+
+                      {/* Visor PDF embebido */}
+                      <div className="w-full h-[580px] bg-slate-100">
+                        <iframe
+                          src={`${docUrl}#toolbar=1`}
+                          className="w-full h-full border-none"
+                          title={`Resultado ${selectedTestType}`}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    /* Estado Vacío: Sin Documento (Sin botones ni cajas de subida) */
+                    <div className="bg-white p-8 rounded-xl border border-dashed border-slate-300 text-center flex flex-col items-center justify-center gap-2 shadow-2xs">
+                      <div className="bg-slate-100 p-3 rounded-full text-slate-400 mb-1">
+                        <FileText className="w-8 h-8" />
+                      </div>
+                      <h5 className="font-bold text-slate-700 text-sm">
+                        No hay documento PDF cargado para {selectedTestType}
+                      </h5>
+                      <p className="text-slate-500 text-xs max-w-md leading-relaxed">
+                        Actualmente no se encuentra adjunto ningún archivo PDF formal de resultados para esta evaluación en el expediente.
+                      </p>
+                    </div>
+                  )}
+
+                </div>
+              );
+            })()}
           </div>
         )}
+
+
 
       </div>
     </div>

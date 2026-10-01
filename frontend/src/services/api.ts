@@ -34,7 +34,12 @@ async function fetchApi<T>(
 export const api = {
   assetsUrl: API_BASE_URL.replace('/api', ''),
   // 1. Estadísticas y KPIs
-  async getKPIs() {
+  async getKPIs(token?: string) {
+    if (token) {
+      return fetchApi<any>('/estadistica/kpis', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+    }
     return fetchApi<any>('/estadistica/kpis');
   },
 
@@ -43,6 +48,89 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` }
     });
   },
+
+  // 1.2 Gamificación
+  async getGamificationProfile(token: string) {
+    return fetchApi<any>('/gamificacion/me', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async getGamificationLeaderboard(token: string) {
+    return fetchApi<any[]>('/gamificacion/leaderboard', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async getAdminGamificacionStats(token: string, params?: { startDate?: string; endDate?: string; activo?: string }) {
+    let query = '';
+    if (params) {
+      const urlParams = new URLSearchParams();
+      if (params.startDate) urlParams.append('startDate', params.startDate);
+      if (params.endDate) urlParams.append('endDate', params.endDate);
+      if (params.activo) urlParams.append('activo', params.activo);
+      query = '?' + urlParams.toString();
+    }
+    return fetchApi<any>(`/gamificacion/admin/consejeros${query}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  // 1.3 Notificaciones
+  async getNotificacionesConsejero(token: string) {
+    return fetchApi<any[]>('/notificaciones/consejeros', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async markNotificacionLeida(token: string, id: number) {
+    return fetchApi<any>(`/notificaciones/consejeros/${id}/leer`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  // 1.5 Catálogos Generales
+  async getCatPaises() {
+    return fetchApi<any[]>('/catalogos-generales/paises');
+  },
+  async getCatEscolaridad() {
+    return fetchApi<any[]>('/catalogos-generales/escolaridad');
+  },
+  async getCatSituacionMigratoria() {
+    return fetchApi<any[]>('/catalogos-generales/situacion-migratoria');
+  },
+  async getCatCompetencias() {
+    return fetchApi<any[]>('/catalogos-generales/competencias');
+  },
+  async getCatExperiencias() {
+    return fetchApi<any[]>('/catalogos-generales/experiencia');
+  },
+  async getCatIdiomas() {
+    return fetchApi<any[]>('/catalogos-generales/idiomas');
+  },
+  async getCatIdiomaNiveles() {
+    return fetchApi<any[]>('/catalogos-generales/idioma-niveles');
+  },
+  async getCatDiscapacidades() {
+    return fetchApi<any[]>('/catalogos-generales/discapacidades');
+  },
+  async getCatTipoVacantes() {
+    return fetchApi<any[]>('/catalogos-generales/tipo-vacante');
+  },
+  async getCatOrigenVacantes() {
+    return fetchApi<any[]>('/catalogos-generales/origen-vacante');
+  },
+  async getCatTurnos() {
+    return fetchApi<any[]>('/catalogos-generales/turnos');
+  },
+  async getCatTipoContratos() {
+    return fetchApi<any[]>('/catalogos-generales/tipo-contrato');
+  },
+  async getCatConstancias() {
+    return fetchApi<any[]>('/catalogos-generales/constancia-documento');
+  },
+  async getCatExperienciaPuestos() {
+    return fetchApi<any[]>('/catalogos-generales/experiencia-puesto');
+  },
+
 
   // 2. Autenticación
   async requestAdminCode(email: string) {
@@ -168,6 +256,44 @@ export const api = {
       throw new Error(errText || 'Error al actualizar el perfil.');
     }
     return await response.json();
+  },
+
+  async getBuscadorByCurp(token: string, curp: string) {
+    return fetchApi<any>(`/buscadores/curp/${curp}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async createBuscadorPreRegistro(token: string, data: any) {
+    const sanitizeNum = (val: any) => {
+      if (val === '' || val === null || val === undefined) return null;
+      const num = Number(val);
+      return isNaN(num) ? null : num;
+    };
+
+    const payload = {
+      ...data,
+      cveNacionalidad: sanitizeNum(data.cveNacionalidad),
+      cvePaisOrigen: sanitizeNum(data.cvePaisOrigen),
+      cveSituacionMigratoria: sanitizeNum(data.cveSituacionMigratoria),
+      cveSexo: sanitizeNum(data.cveSexo),
+      cveEscolaridad: sanitizeNum(data.cveEscolaridad)
+    };
+
+    const response = await fetch(`${API_BASE_URL}/buscadores/preregistro`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(errorText || 'Error al registrar candidato');
+    }
+    return response.json();
   },
 
   async updateBuscador(token: string, id: number, data: any) {
@@ -538,13 +664,14 @@ export const api = {
   },
 
   // 5. Consejero
-  async getCitas(token: string, filters?: { cveUnOperativa?: number; fechaInicio?: string; fechaFin?: string; seekerId?: number }) {
+  async getCitas(token: string, filters?: { cveUnOperativa?: number; fechaInicio?: string; fechaFin?: string; seekerId?: number; cveConsejeroAsignado?: number }) {
     const params = new URLSearchParams();
     if (filters) {
-      if (filters.cveUnOperativa) params.append('cveUnOperativa', filters.cveUnOperativa.toString());
+      if (filters.cveUnOperativa !== undefined) params.append('cveUnOperativa', filters.cveUnOperativa.toString());
       if (filters.fechaInicio) params.append('fechaInicio', filters.fechaInicio);
       if (filters.fechaFin) params.append('fechaFin', filters.fechaFin);
-      if (filters.seekerId) params.append('seekerId', filters.seekerId.toString());
+      if (filters.seekerId !== undefined) params.append('seekerId', filters.seekerId.toString());
+      if (filters.cveConsejeroAsignado !== undefined) params.append('cveConsejero', filters.cveConsejeroAsignado.toString());
     }
     const query = params.toString() ? `?${params.toString()}` : '';
     return fetchApi<any[]>(`/consejeros/citas${query}`, {
@@ -631,14 +758,14 @@ export const api = {
     });
   },
 
-  async updateCitaEstatus(token: string, citaId: number, estatus: string) {
+  async updateCitaEstatus(token: string, citaId: number, estatus: string, observaciones?: string) {
     const response = await fetch(`${API_BASE_URL}/consejeros/citas/status`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`
       },
-      body: JSON.stringify({ citaId, estatus })
+      body: JSON.stringify({ citaId, estatus, observaciones })
     });
     if (!response.ok) {
       const errText = await response.text();
@@ -798,13 +925,59 @@ export const api = {
       let friendlyMessage = err.message;
       if (err.message && err.message.includes('{')) {
         try {
-          const jsonStr = err.message.substring(err.message.indexOf('{'));
-          const parsed = JSON.parse(jsonStr);
+          const parsed = JSON.parse(err.message.substring(err.message.indexOf('{')));
           if (parsed.error) friendlyMessage = parsed.error;
-        } catch (e) {}
+        } catch {}
       }
       throw new Error(friendlyMessage);
     }
+  },
+
+  // 6. Call Center
+  async registrarLlamada(token: string, payload: {
+    tipoAtencion: string;
+    solicitanteId?: number;
+    citaId?: number;
+    vacanteId?: number;
+    duracionMinutos?: number;
+    observaciones?: string;
+  }) {
+    const response = await fetch(`${API_BASE_URL}/callcenter/registrar-llamada`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al registrar llamada.');
+    }
+    return await response.json();
+  },
+
+  async getCallCenterCitasList(token: string, consejeroCapturaId?: number, consejeroCanalizadoId?: number, fechaInicio?: string, fechaFin?: string) {
+    const params = new URLSearchParams();
+    if (consejeroCapturaId) params.append('consejeroCapturaId', consejeroCapturaId.toString());
+    if (consejeroCanalizadoId) params.append('consejeroCanalizadoId', consejeroCanalizadoId.toString());
+    if (fechaInicio) params.append('fechaInicio', fechaInicio);
+    if (fechaFin) params.append('fechaFin', fechaFin);
+    const query = params.toString() ? `?${params.toString()}` : '';
+    
+    return fetchApi<any>(`/callcenter/citas-list${query}`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+  },
+
+  async getCallCenterEstadisticas(token: string, fechaInicio?: string, fechaFin?: string) {
+    const params = new URLSearchParams();
+    if (fechaInicio) params.append('fechaInicio', fechaInicio);
+    if (fechaFin) params.append('fechaFin', fechaFin);
+    const query = params.toString() ? `?${params.toString()}` : '';
+    return fetchApi<any>(`/callcenter/estadisticas${query}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
   },
 
   async getTalonCanalizacion(token: string, envioId: number) {
@@ -872,6 +1045,22 @@ export const api = {
     return response.json();
   },
 
+  async createObservacionCita(token: string, citaId: number, data: { observacion: string }) {
+    const response = await fetch(`${API_BASE_URL}/consejeros/citas/${citaId}/observaciones`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || 'Failed to create observacion');
+    }
+    return response.json();
+  },
+
   async updateObservacion(token: string, observacionId: number, data: { observacion: string }) {
     const response = await fetch(`${API_BASE_URL}/consejeros/observaciones/${observacionId}`, {
       method: 'PUT',
@@ -895,6 +1084,30 @@ export const api = {
 
     const queryStr = params.toString();
     const url = queryStr ? `/consejeros/seguimiento/sin-vinculacion?${queryStr}` : '/consejeros/seguimiento/sin-vinculacion';
+    return fetchApi<any[]>(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getSeguimientoCitadosSinAtencion(token: string, cveUnOperativa?: number, mesAtencion?: string) {
+    const params = new URLSearchParams();
+    if (cveUnOperativa && cveUnOperativa > 0) params.append('cveUnOperativa', cveUnOperativa.toString());
+    if (mesAtencion) params.append('mesAtencion', mesAtencion);
+
+    const queryStr = params.toString();
+    const url = queryStr ? `/consejeros/seguimiento/citados-sin-atencion?${queryStr}` : '/consejeros/seguimiento/citados-sin-atencion';
+    return fetchApi<any[]>(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getSeguimientoMas1MesSinVinculacion(token: string, cveUnOperativa?: number, mesAtencion?: string) {
+    const params = new URLSearchParams();
+    if (cveUnOperativa && cveUnOperativa > 0) params.append('cveUnOperativa', cveUnOperativa.toString());
+    if (mesAtencion) params.append('mesAtencion', mesAtencion);
+
+    const queryStr = params.toString();
+    const url = queryStr ? `/consejeros/seguimiento/mas-1-mes-sin-vinculacion?${queryStr}` : '/consejeros/seguimiento/mas-1-mes-sin-vinculacion';
     return fetchApi<any[]>(url, {
       headers: { Authorization: `Bearer ${token}` }
     });
@@ -1557,5 +1770,45 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify({ estatus })
     });
+  },
+
+  // ==========================================
+  // API endpoints para Memorandums y Atencion Ciudadana
+  // ==========================================
+  async getMemorandums(token: string) {
+    return fetchApi<any[]>('/callcenter/memorandums', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async createMemorandum(token: string, data: any) {
+    return fetchApi<any>('/callcenter/memorandums', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data)
+    });
+  },
+  async updateMemorandumStatus(token: string, id: number, estatus: number) {
+    return fetchApi<any>(`/callcenter/memorandums/${id}/estatus`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(estatus)
+    });
+  },
+  async getAtencionesByMemo(token: string, memoId: number) {
+    return fetchApi<any[]>(`/callcenter/memorandums/${memoId}/atenciones`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async saveAtencionCiudadana(token: string, data: any) {
+    return fetchApi<any>('/callcenter/memorandums/atenciones', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data)
+    });
+  },
+  downloadMemorandumPdfUrl(memoId: number) {
+    return `${API_BASE_URL}/callcenter/memorandums/${memoId}/pdf`;
   }
 };

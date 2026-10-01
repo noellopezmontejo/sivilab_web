@@ -115,11 +115,11 @@ export const AdminOtpLoginForm: React.FC<AdminOtpLoginFormProps> = ({ onSuccess,
             >
               {loading ? (
                 <>
-                  <RefreshCw className="w-4 h-4 animate-spin" /> Verificando...
+                  <RefreshCw className="w-4 h-4 animate-spin" /> <span>Verificando...</span>
                 </>
               ) : (
                 <>
-                  Enviar Código <ArrowRight className="w-4 h-4" />
+                  <span>Enviar Código</span> <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
@@ -162,11 +162,11 @@ export const AdminOtpLoginForm: React.FC<AdminOtpLoginFormProps> = ({ onSuccess,
             >
               {loading ? (
                 <>
-                  <RefreshCw className="w-4 h-4 animate-spin" /> Autenticando...
+                  <RefreshCw className="w-4 h-4 animate-spin" /> <span>Autenticando...</span>
                 </>
               ) : (
                 <>
-                  <CheckCircle2 className="w-4 h-4" /> Entrar al Panel
+                  <CheckCircle2 className="w-4 h-4" /> <span>Entrar al Panel</span>
                 </>
               )}
             </button>

@@ -18,71 +18,56 @@ export default function LandingView() {
   const isInternal = ['CONSEJERO', 'ADMIN', 'ESTADISTICA'].includes(activeRole);
 
   const stats = [
-    { label: 'Buscadores Registrados', value: statsData.totalBuscadores, icon: Users, change: 'En el año actual', color: 'text-gob-dark-wine bg-[#f5f5f7] border-gob-border' },
-    { label: 'Vacantes Registradas', value: statsData.totalVacantes, icon: Briefcase, change: `${statsData.totalVacantesActivas} Al día de hoy`, color: 'text-gob-dark-wine bg-[#f5f5f7] border-gob-border' },
-    { label: 'Colocaciones Certificadas', value: statsData.totalColocados, icon: CheckCircle2, change: `${statsData.totalColocadosMes} en este mes`, color: 'text-gob-wine bg-[#f5f5f7] border-gob-border' },
-    { label: 'Tasa de Colocación PAE', value: statsData.tasaColocacion, icon: TrendingUp, change: 'En el año actual', color: 'text-gob-text bg-[#f5f5f7] border-gob-border' }
+    { label: 'Buscadores Registrados', value: statsData.totalBuscadores, icon: Users, change: 'En este mes', color: 'text-gob-dark-wine bg-[#f5f5f7] border-gob-border' },
+    { label: 'Vacantes Registradas', value: statsData.totalVacantes, icon: Briefcase, change: 'En este mes', color: 'text-gob-dark-wine bg-[#f5f5f7] border-gob-border' },
+    { label: 'Colocaciones Certificadas', value: statsData.totalColocados, icon: CheckCircle2, change: 'En este mes', color: 'text-gob-wine bg-[#f5f5f7] border-gob-border' },
+    { label: 'Tasa de Colocación PAE', value: statsData.tasaColocacion, icon: TrendingUp, change: 'En este mes', color: 'text-gob-text bg-[#f5f5f7] border-gob-border' }
   ];
 
   return (
     <div className="space-y-16 animate-fade-in">
 
-      {/* HERO SECTION - GRÁFICA BASE V3 */}
-      <div className="max-w-3xl mx-auto space-y-6">
-        <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#611232] leading-tight pb-4 border-b border-gob-border">
-          Servicio Nacional de Empleo Chiapas
-        </h1>
-        <p className="text-sm sm:text-base text-gob-text leading-relaxed font-normal">
-          Regístrate como buscador de trabajo o como empresa empleadora para acceder de manera gratuita a los programas de vinculación, citas de consejería y colocación formal del Servicio Nacional de Empleo.
-        </p>
-
-        {/* BARRA DE BÚSQUEDA INTEGRADA (Estilo gob.mx v3) */}
-        <div className="bg-white p-3 rounded border border-gob-border shadow-sm flex flex-col sm:flex-row gap-3">
-          <div className="flex-1 flex items-center gap-2 px-3">
-            <Search className="w-5 h-5 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Puesto, ocupación o clave..."
-              className="w-full bg-transparent border-none outline-none text-sm text-gob-text placeholder:text-slate-400 font-medium"
-            />
+      {/* HERO SECTION - PREMIUM */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#611232] via-[#7a163e] to-[#3a0a1e] p-10 sm:p-16 shadow-xl mb-12">
+        <div className="relative z-10 max-w-4xl mx-auto text-center space-y-6">
+          <div className="inline-flex items-center justify-center px-4 py-1.5 rounded-full bg-white/10 border border-white/20 text-white/90 text-[10px] font-bold uppercase tracking-widest mb-2 backdrop-blur-sm">
+            Portal Oficial de Empleo
           </div>
-          <div className="h-px sm:h-8 w-full sm:w-px bg-slate-200"></div>
-          <div className="flex items-center gap-2 px-3">
-            <MapPin className="w-5 h-5 text-slate-400" />
-            <select className="bg-transparent text-sm text-slate-600 border-none outline-none cursor-pointer font-medium">
-              <option value="all">Todo el Estado</option>
-              <option value="1">Zona Centro</option>
-              <option value="2">Zona Norte</option>
-              <option value="3">Zona Sur</option>
-            </select>
-          </div>
-          {/* Botón Primario Azul Oficial Gob.mx v3 (#4A90E2) */}
-          <button className="bg-[#4a90e2] hover:bg-[#357abd] text-white font-bold text-xs uppercase tracking-wider px-6 py-3 rounded transition-all duration-200 flex items-center justify-center gap-2">
-            Buscar Trabajo <ArrowRight className="w-4 h-4" />
-          </button>
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight text-white leading-tight">
+            Servicio Nacional de Empleo <span className="text-[#bc955c] block sm:inline">Chiapas</span>
+          </h1>
+          <p className="text-base sm:text-lg text-white/80 leading-relaxed font-medium max-w-2xl mx-auto">
+            Regístrate como buscador de trabajo o como empresa empleadora para acceder de manera gratuita a los programas de vinculación, citas de consejería y colocación formal.
+          </p>
+        </div>
+        {/* Decoraciones de fondo */}
+        <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none opacity-30">
+          <div className="absolute -top-[50%] -right-[10%] w-[70%] h-[200%] bg-gradient-to-l from-[#bc955c]/30 to-transparent transform rotate-12 blur-3xl"></div>
+          <div className="absolute -bottom-[50%] -left-[10%] w-[70%] h-[200%] bg-gradient-to-r from-white/10 to-transparent transform -rotate-12 blur-3xl"></div>
         </div>
       </div>
 
       {/* SECCIÓN DE WIDGETS DE ESTADÍSTICAS */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
         {stats.map((stat, i) => (
           <div
             key={i}
-            className="gob-card p-6 hover:bg-slate-50/50 transition-all duration-200 group"
+            className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-[#bc955c]/40 transition-all duration-300 group relative overflow-hidden"
           >
-            <div className="flex justify-between items-start">
+            <div className="absolute -right-4 -top-4 w-16 h-16 bg-slate-50 rounded-full transition-transform group-hover:scale-150"></div>
+            <div className="relative z-10 flex justify-between items-start">
               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                 {stat.label}
               </span>
-              <div className="p-2 bg-slate-100 rounded text-[#9d2449]">
+              <div className="p-2.5 bg-slate-50 group-hover:bg-[#bc955c]/10 rounded-xl text-[#9d2449] group-hover:text-[#bc955c] transition-colors">
                 <stat.icon className="w-5 h-5" />
               </div>
             </div>
-            <div className="mt-4 space-y-1">
-              <h3 className="text-3xl font-extrabold text-[#611232] tracking-tight">
+            <div className="relative z-10 mt-6 space-y-1">
+              <h3 className="text-3xl font-black text-slate-800 tracking-tight group-hover:text-[#611232] transition-colors">
                 {stat.value}
               </h3>
-              <span className="text-xs font-bold text-slate-400 block font-mono">
+              <span className="text-[10px] font-bold text-slate-400 block uppercase tracking-wide">
                 {stat.change}
               </span>
             </div>
@@ -92,70 +77,84 @@ export default function LandingView() {
 
       {!isInternal ? (
         /* SECCIÓN EXPLICATIVA DE SERVICIOS (Para usuarios públicos/empresas/buscadores) */
-        <div className="bg-[#f5f5f7] rounded-lg p-8 border border-gob-border">
-          <h2 className="text-xl font-extrabold text-center text-[#611232] mb-2">
-            Trámites del Portal de Empleo
-          </h2>
-          <p className="text-xs text-center text-slate-500 mb-8 max-w-lg mx-auto">
-            Selecciona la opción requerida para iniciar tu postulación o registro.
-          </p>
+        <div className="py-4">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl font-black text-[#611232] mb-5 tracking-tight">
+              Trámites del Portal de Empleo
+            </h2>
+            <div className="h-1.5 w-24 bg-gradient-to-r from-[#611232] to-[#bc955c] mx-auto rounded-full mb-6"></div>
+            <p className="text-sm sm:text-base text-slate-500 max-w-xl mx-auto font-medium leading-relaxed">
+              Selecciona la opción requerida para iniciar tu postulación o registro de manera ágil, segura y totalmente gratuita.
+            </p>
+          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {/* BUSCADOR CARD */}
-            <div className="gob-card p-6 flex flex-col justify-between group hover:border-[#4a90e2] transition-all duration-200">
-              <div className="space-y-4">
-                <div className="w-12 h-12 rounded bg-[#9d2449]/5 flex items-center justify-center border border-[#9d2449]/15 text-[#9d2449]">
-                  <Users className="w-6 h-6" />
+            <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm hover:shadow-2xl hover:-translate-y-2 hover:border-[#bc955c]/50 transition-all duration-500 flex flex-col justify-between group relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-[#bc955c]/10 to-transparent rounded-bl-full -mr-8 -mt-8 transition-transform duration-500 group-hover:scale-150"></div>
+              <div className="space-y-6 relative z-10">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#611232] to-[#9d2449] flex items-center justify-center text-white shadow-lg shadow-[#611232]/20 group-hover:rotate-6 transition-transform duration-300">
+                  <Users className="w-8 h-8" />
                 </div>
-                <h3 className="text-lg font-bold text-[#611232] group-hover:text-[#4a90e2] transition-colors">Buscador de Trabajo</h3>
-                <p className="text-xs text-gob-text leading-relaxed font-normal">
-                  Crea tu perfil laboral, postúlate de forma gratuita a vacantes y agenda citas con consejeros autorizados.
-                </p>
+                <div>
+                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#611232] transition-colors mb-3">Buscador de Trabajo</h3>
+                  <p className="text-sm text-slate-500 leading-relaxed font-medium">
+                    Crea tu perfil laboral, postúlate de forma gratuita a vacantes y agenda citas con consejeros autorizados para acelerar tu contratación.
+                  </p>
+                </div>
               </div>
               <button
                 onClick={() => handleNavToRole('BUSCADOR')}
-                className="mt-6 text-xs font-bold text-[#4a90e2] hover:text-[#357abd] flex items-center gap-1.5 transition-colors uppercase tracking-wider cursor-pointer"
+                className="mt-10 bg-slate-50 hover:bg-[#611232] text-[#611232] hover:text-white border border-slate-200 hover:border-[#611232] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
               >
-                Ingresar al Portal <ChevronRight className="w-4 h-4" />
+                <span>Ingresar al Portal</span>
+                <ArrowRight className="w-5 h-5 transform group-hover:translate-x-1 transition-transform" />
               </button>
             </div>
 
             {/* EMPRESA CARD */}
-            <div className="gob-card p-6 flex flex-col justify-between group hover:border-[#4a90e2] transition-all duration-200">
-              <div className="space-y-4">
-                <div className="w-12 h-12 rounded bg-[#9d2449]/5 flex items-center justify-center border border-[#9d2449]/15 text-[#9d2449]">
-                  <Building2 className="w-6 h-6" />
+            <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm hover:shadow-2xl hover:-translate-y-2 hover:border-[#bc955c]/50 transition-all duration-500 flex flex-col justify-between group relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-[#175247]/10 to-transparent rounded-bl-full -mr-8 -mt-8 transition-transform duration-500 group-hover:scale-150"></div>
+              <div className="space-y-6 relative z-10">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#175247] to-[#20695b] flex items-center justify-center text-white shadow-lg shadow-[#175247]/20 group-hover:rotate-6 transition-transform duration-300">
+                  <Building2 className="w-8 h-8" />
                 </div>
-                <h3 className="text-lg font-bold text-[#611232] group-hover:text-[#4a90e2] transition-colors">Portal Empresas</h3>
-                <p className="text-xs text-gob-text leading-relaxed font-normal">
-                  Registra tu empresa, publica vacantes autorizadas y gestiona candidatos para tus ofertas laborales.
-                </p>
+                <div>
+                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#175247] transition-colors mb-3">Portal Empresas</h3>
+                  <p className="text-sm text-slate-500 leading-relaxed font-medium">
+                    Registra tu empresa, publica vacantes autorizadas y gestiona candidatos para tus ofertas laborales de forma centralizada y eficiente.
+                  </p>
+                </div>
               </div>
               <button
                 onClick={() => handleNavToRole('EMPRESA')}
-                className="mt-6 text-xs font-bold text-[#4a90e2] hover:text-[#357abd] flex items-center gap-1.5 transition-colors uppercase tracking-wider cursor-pointer"
+                className="mt-10 bg-slate-50 hover:bg-[#175247] text-[#175247] hover:text-white border border-slate-200 hover:border-[#175247] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
               >
-                Publicar Vacantes <ChevronRight className="w-4 h-4" />
+                <span>Publicar Vacantes</span>
+                <ArrowRight className="w-5 h-5 transform group-hover:translate-x-1 transition-transform" />
               </button>
             </div>
 
             {/* CONSEJERÍA CARD */}
-            <div className="gob-card p-6 flex flex-col justify-between group hover:border-[#4a90e2] transition-all duration-200">
-              <div className="space-y-4">
-                <div className="w-12 h-12 rounded bg-[#9d2449]/5 flex items-center justify-center border border-[#9d2449]/15 text-[#9d2449]">
-                  <Calendar className="w-6 h-6" />
+            <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm hover:shadow-2xl hover:-translate-y-2 hover:border-[#bc955c]/50 transition-all duration-500 flex flex-col justify-between group relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-amber-500/10 to-transparent rounded-bl-full -mr-8 -mt-8 transition-transform duration-500 group-hover:scale-150"></div>
+              <div className="space-y-6 relative z-10">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#bc955c] to-[#d4b078] flex items-center justify-center text-white shadow-lg shadow-[#bc955c]/20 group-hover:rotate-6 transition-transform duration-300">
+                  <Calendar className="w-8 h-8" />
                 </div>
-                <h3 className="text-lg font-bold text-[#611232] group-hover:text-[#4a90e2] transition-colors">Consejería Laboral</h3>
-                <p className="text-xs text-gob-text leading-relaxed font-normal">
-                  Atención diaria, asignación de expedientes, registro de notas de sesiones y vinculaciones rápidas a vacantes.
-                </p>
+                <div>
+                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#bc955c] transition-colors mb-3">Consejería Laboral</h3>
+                  <p className="text-sm text-slate-500 leading-relaxed font-medium">
+                    Atención diaria, asignación de expedientes, registro de notas de sesiones y vinculaciones rápidas a vacantes (Acceso exclusivo a personal).
+                  </p>
+                </div>
               </div>
               <button
                 onClick={() => handleNavToRole('CONSEJERO')}
-                className="mt-6 text-xs font-bold text-[#4a90e2] hover:text-[#357abd] flex items-center gap-1.5 transition-colors uppercase tracking-wider cursor-pointer"
+                className="mt-10 bg-slate-50 hover:bg-[#bc955c] text-[#bc955c] hover:text-white border border-slate-200 hover:border-[#bc955c] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
               >
-                Módulo de Atención <ChevronRight className="w-4 h-4" />
+                <span>Módulo de Atención</span>
+                <ArrowRight className="w-5 h-5 transform group-hover:translate-x-1 transition-transform" />
               </button>
             </div>
 

@@ -87,29 +87,32 @@ namespace Sivilab.WebApi.Controllers
                 var evaluador = User.Identity?.Name;
 
                 var sql = @"EXEC sp_Psicometria_Guardar 
-                    @CveSolicitante = @p0, 
-                    @TipoPrueba = @p1, 
-                    @FechaAplicacion = @p2, 
-                    @Coeficiente = @p3, 
-                    @RangoResultado = @p4, 
-                    @InterpretacionProfesional = @p5, 
-                    @DocumentoUrl = @p6, 
-                    @DocumentoNombre = @p7, 
-                    @EvaluadorUser = @p8, 
-                    @PuntajesJson = @p9";
+                    @CveSolicitante = @CveSolicitante, 
+                    @TipoPrueba = @TipoPrueba, 
+                    @FechaAplicacion = @FechaAplicacion, 
+                    @Coeficiente = @Coeficiente, 
+                    @RangoResultado = @RangoResultado, 
+                    @InterpretacionProfesional = @InterpretacionProfesional, 
+                    @DocumentoUrl = @DocumentoUrl, 
+                    @DocumentoNombre = @DocumentoNombre, 
+                    @EvaluadorUser = @EvaluadorUser, 
+                    @PuntajesJson = @PuntajesJson";
 
-                await _context.Database.ExecuteSqlRawAsync(sql, 
-                    dto.CveSolicitante, 
-                    dto.TipoPrueba, 
-                    dto.FechaAplicacion,
-                    dto.Coeficiente ?? (object)DBNull.Value,
-                    dto.RangoResultado ?? (object)DBNull.Value,
-                    dto.InterpretacionProfesional ?? (object)DBNull.Value,
-                    dto.DocumentoUrl ?? (object)DBNull.Value,
-                    dto.DocumentoNombre ?? (object)DBNull.Value,
-                    evaluador ?? (object)DBNull.Value,
-                    dto.PuntajesJsonRaw ?? (object)DBNull.Value
-                );
+                var parameters = new[]
+                {
+                    new SqlParameter("@CveSolicitante", dto.CveSolicitante),
+                    new SqlParameter("@TipoPrueba", dto.TipoPrueba),
+                    new SqlParameter("@FechaAplicacion", (object?)dto.FechaAplicacion ?? DBNull.Value),
+                    new SqlParameter("@Coeficiente", (object?)dto.Coeficiente ?? DBNull.Value),
+                    new SqlParameter("@RangoResultado", (object?)dto.RangoResultado ?? DBNull.Value),
+                    new SqlParameter("@InterpretacionProfesional", (object?)dto.InterpretacionProfesional ?? DBNull.Value),
+                    new SqlParameter("@DocumentoUrl", (object?)dto.DocumentoUrl ?? DBNull.Value),
+                    new SqlParameter("@DocumentoNombre", (object?)dto.DocumentoNombre ?? DBNull.Value),
+                    new SqlParameter("@EvaluadorUser", (object?)evaluador ?? DBNull.Value),
+                    new SqlParameter("@PuntajesJson", (object?)dto.PuntajesJsonRaw ?? DBNull.Value)
+                };
+
+                await _context.Database.ExecuteSqlRawAsync(sql, parameters);
 
                 return Ok(dto);
             }
@@ -159,19 +162,22 @@ namespace Sivilab.WebApi.Controllers
                 var evaluador = User.Identity?.Name;
 
                 var saveSql = @"EXEC sp_Psicometria_Guardar 
-                    @CveSolicitante = @p0, 
-                    @TipoPrueba = @p1, 
-                    @DocumentoUrl = @p2, 
-                    @DocumentoNombre = @p3,
-                    @EvaluadorUser = @p4";
+                    @CveSolicitante = @CveSolicitante, 
+                    @TipoPrueba = @TipoPrueba, 
+                    @DocumentoUrl = @DocumentoUrl, 
+                    @DocumentoNombre = @DocumentoNombre,
+                    @EvaluadorUser = @EvaluadorUser";
 
-                await _context.Database.ExecuteSqlRawAsync(saveSql, 
-                    seekerId, 
-                    cleanTipo, 
-                    fileUrl,
-                    file.FileName,
-                    evaluador ?? (object)DBNull.Value
-                );
+                var uploadParameters = new[]
+                {
+                    new SqlParameter("@CveSolicitante", seekerId),
+                    new SqlParameter("@TipoPrueba", cleanTipo),
+                    new SqlParameter("@DocumentoUrl", (object?)fileUrl ?? DBNull.Value),
+                    new SqlParameter("@DocumentoNombre", (object?)file.FileName ?? DBNull.Value),
+                    new SqlParameter("@EvaluadorUser", (object?)evaluador ?? DBNull.Value)
+                };
+
+                await _context.Database.ExecuteSqlRawAsync(saveSql, uploadParameters);
 
                 return Ok(new { url = fileUrl, nombre = file.FileName, dto });
             }

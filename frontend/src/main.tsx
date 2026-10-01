@@ -7,7 +7,13 @@ import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter basename="/sivilab">
+    <BrowserRouter 
+      basename="/sivilab"
+      future={{
+        v7_startTransition: true,
+        v7_relativeSplatPath: true,
+      }}
+    >
       <Toaster richColors position="top-right" />
       <App />
     </BrowserRouter>

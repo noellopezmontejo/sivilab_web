@@ -62,7 +62,7 @@ BEGIN
     -- Insertar observaciones si fueron enviadas
     IF @Observaciones IS NOT NULL AND RTRIM(LTRIM(@Observaciones)) <> ''
     BEGIN
-        INSERT INTO [dbo].[SolicitantesObservacion] (
+        INSERT INTO [dbo].[SolicitanteObservacion] (
             [CveAtencion],
             [CveSolicitante],
             [Fecha],

@@ -16,29 +16,6 @@ import { api } from '../services/api';
 import { useAppContext } from '../context/AppContext';
 import { InclusiveJobTitleInput } from './InclusiveJobTitleInput';
 
-const LISTA_COMPETENCIAS = [
-  'Autonomía',
-  'Razonamiento Lógico-Matemático',
-  'Negociación',
-  'Pensamiento crítico',
-  'Trabajo en equipo',
-  'Motivación',
-  'Proactividad',
-  'Liderazgo',
-  'Orientación a resultados',
-  'Orientación al cliente',
-  'Compromiso',
-  'Creatividad e innovación',
-  'Calidad en el trabajo',
-  'Aprendizaje constante',
-  'Adaptación al cambio',
-  'Tolerancia a la presión',
-  'Mejora continua',
-  'Análisis y solución de problemas',
-  'Planeación estratégica',
-  'Comunicación'
-];
-
 interface VacanteFormModalProps {
   isReadOnly?: boolean;
 }
@@ -53,7 +30,8 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
     companyProfile,
     editingVacancyId,
     userInfo,
-    token
+    token,
+    catalogs
   } = useAppContext();
 
   const [habilidadInput, setHabilidadInput] = useState<string>('');
@@ -380,10 +358,9 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           value={newVacancyForm.tipoVacante}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, tipoVacante: e.target.value })}
                         >
-                          <option value="Normal">Normal</option>
-                          <option value="Temporal">Temporal</option>
-                          <option value="Capacitación">Capacitación mixta</option>
-                          <option value="Prácticas">Prácticas profesionales</option>
+                          {catalogs.tipoVacantes.map((t: any) => (
+                            <option key={t.id} value={t.descripcion}>{t.descripcion}</option>
+                          ))}
                         </select>
                       </div>
                       <div className="flex flex-col gap-1">
@@ -393,11 +370,9 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           value={newVacancyForm.tipoContrato}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, tipoContrato: e.target.value })}
                         >
-                          <option value="Permanente">Permanente</option>
-                          <option value="Por Tiempo Determinado">Por Tiempo Determinado</option>
-                          <option value="Por Obra Determinada">Por Obra Determinada</option>
-                          <option value="Honorarios">Honorarios</option>
-                          <option value="Otro">Otro</option>
+                          {catalogs.tipoContratos.map((t: any) => (
+                            <option key={t.id} value={t.descripcion}>{t.descripcion}</option>
+                          ))}
                         </select>
                       </div>
                       <div className="flex flex-col gap-1">
@@ -407,12 +382,9 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           value={newVacancyForm.causaOrigen}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, causaOrigen: e.target.value })}
                         >
-                          <option value="Nueva Creación">Nueva Creación</option>
-                          <option value="Vacante por Renuncia">Vacante por Renuncia</option>
-                          <option value="Incremento de Producción">Incremento de Producción</option>
-                          <option value="Incapacidad">Incapacidad</option>
-                          <option value="Jubilación">Jubilación</option>
-                          <option value="Otra">Otra</option>
+                          {catalogs.origenVacantes.map((o: any) => (
+                            <option key={o.id} value={o.descripcion}>{o.descripcion}</option>
+                          ))}
                         </select>
                       </div>
                     </div>
@@ -530,12 +502,9 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           value={newVacancyForm.idEscolaridadMin}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, idEscolaridadMin: parseInt(e.target.value) || 5 })}
                         >
-                          <option value="1">Primaria</option>
-                          <option value="2">Secundaria</option>
-                          <option value="3">Preparatoria / Bachillerato</option>
-                          <option value="4">Técnico Superior</option>
-                          <option value="5">Licenciatura / Profesional</option>
-                          <option value="6">Maestría / Doctorado</option>
+                          {catalogs.escolaridad.map((e: any) => (
+                            <option key={e.id} value={e.id}>{e.descripcion}</option>
+                          ))}
                         </select>
                       </div>
                       <div className="flex flex-col gap-1">
@@ -545,13 +514,9 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           value={newVacancyForm.constanciaDocumento || 'No cuenta con constancia'}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, constanciaDocumento: e.target.value })}
                         >
-                          <option value="No cuenta con constancia">No cuenta con constancia</option>
-                          <option value="Constancia">Constancia</option>
-                          <option value="Certificado">Certificado</option>
-                          <option value="Título">Título</option>
-                          <option value="Cédula Profesional">Cédula Profesional</option>
-                          <option value="Carta Pasante">Carta Pasante</option>
-                          <option value="Boleta de Calificaciones">Boleta de Calificaciones</option>
+                          {catalogs.constancias.map((c: any) => (
+                            <option key={c.id} value={c.descripcion}>{c.descripcion}</option>
+                          ))}
                         </select>
                       </div>
                     </div>
@@ -567,11 +532,9 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           value={newVacancyForm.experienciaPuesto}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, experienciaPuesto: e.target.value })}
                         >
-                          <option value="Ninguna">Ninguna / Prácticas</option>
-                          <option value="6 meses - 1 año">6 meses - 1 año</option>
-                          <option value="1 - 2 años">1 - 2 años</option>
-                          <option value="2 - 5 años">2 - 5 años</option>
-                          <option value="Más de 5 años">Más de 5 años</option>
+                          {catalogs.experienciaPuestos.map((e: any) => (
+                            <option key={e.id} value={e.descripcion}>{e.descripcion}</option>
+                          ))}
                         </select>
                       </div>
 
@@ -640,16 +603,9 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                             className="p-2.5 border border-gob-border rounded bg-white text-slate-800 focus:outline-none focus:border-[#4a90e2]"
                           >
                             <option value="">Selecciona...</option>
-                            <option value="Inglés">Inglés</option>
-                            <option value="Francés">Francés</option>
-                            <option value="Alemán">Alemán</option>
-                            <option value="Italiano">Italiano</option>
-                            <option value="Portugués">Portugués</option>
-                            <option value="Chino Mandarín">Chino Mandarín</option>
-                            <option value="Japonés">Japonés</option>
-                            <option value="Ruso">Ruso</option>
-                            <option value="Lengua Indígena">Lengua Indígena (Tzotzil, Tzeltal, Ch'ol, etc.)</option>
-                            <option value="Otro">Otro</option>
+                            {catalogs.idiomas.map((idioma: any) => (
+                              <option key={idioma.id} value={idioma.descripcion}>{idioma.descripcion}</option>
+                            ))}
                           </select>
                         </div>
 
@@ -664,10 +620,9 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                             className="p-2.5 border border-gob-border rounded bg-white text-slate-800 focus:outline-none focus:border-[#4a90e2]"
                           >
                             <option value="">Selecciona nivel...</option>
-                            <option value="Básico">Básico</option>
-                            <option value="Intermedio">Intermedio</option>
-                            <option value="Avanzado">Avanzado</option>
-                            <option value="Nativo / Fluido">Nativo / Fluido</option>
+                            {catalogs.idiomaNiveles.map((n: any) => (
+                              <option key={n.id} value={n.descripcion}>{n.descripcion}</option>
+                            ))}
                           </select>
                         </div>
 
@@ -805,7 +760,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                             className="bg-transparent text-xs text-slate-600 font-semibold focus:outline-none cursor-pointer border-none py-1 min-w-[180px]"
                           >
                             <option value="">+ Seleccionar competencia...</option>
-                            {LISTA_COMPETENCIAS.filter(c => !(newVacancyForm.competencias || newVacancyForm.competenciasList || []).includes(c)).map((c) => (
+                            {catalogs.competencias.map((c: any) => c.descripcion).filter((c: string) => !(newVacancyForm.competencias || newVacancyForm.competenciasList || []).includes(c)).map((c: string) => (
                               <option key={c} value={c}>
                                 {c}
                               </option>

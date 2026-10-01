@@ -38,11 +38,29 @@ namespace Sivilab.WebApi.Controllers
         {
             try
             {
+                int? cveUnOperativa = null;
+                if (User.Identity != null && User.Identity.IsAuthenticated)
+                {
+                    var claim = User.Claims.FirstOrDefault(c => c.Type == "CveUnOperativa");
+                    if (claim != null && int.TryParse(claim.Value, out int parsed))
+                    {
+                        cveUnOperativa = parsed;
+                    }
+                }
+
                 // Ejecutar el Stored Procedure creado para las estadísticas en tiempo real del año
                 using (var command = _context.Database.GetDbConnection().CreateCommand())
                 {
                     command.CommandText = "[dbo].[sp_GetKPIsDelAnio]";
                     command.CommandType = CommandType.StoredProcedure;
+
+                    if (cveUnOperativa.HasValue)
+                    {
+                        var param = command.CreateParameter();
+                        param.ParameterName = "@CveUnOperativa";
+                        param.Value = cveUnOperativa.Value;
+                        command.Parameters.Add(param);
+                    }
 
                     if (command.Connection.State != ConnectionState.Open)
                     {
@@ -53,12 +71,12 @@ namespace Sivilab.WebApi.Controllers
                     {
                         if (await reader.ReadAsync())
                         {
-                            return Ok(new
+                            var anioKpis = new
                             {
                                 totalBuscadores = reader.GetInt32(reader.GetOrdinal("totalBuscadores")),
                                 totalVacantes = reader.GetInt32(reader.GetOrdinal("totalVacantes")),
                                 totalVacantesActivas = reader.GetInt32(reader.GetOrdinal("totalVacantesActivas")),
-                                totalColocados = reader.GetInt32(reader.GetOrdinal("totalColocados")),
+                                totalColocados = reader.GetInt32(reader.GetOrdinal("totalColocadosMes")), // Using the month data since SP returns it in totalColocadosMes
                                 totalColocadosMes = reader.GetInt32(reader.GetOrdinal("totalColocadosMes")),
                                 tasaColocacion = reader.GetDecimal(reader.GetOrdinal("tasaColocacion")),
                                 
@@ -82,11 +100,12 @@ namespace Sivilab.WebApi.Controllers
                                     reader.GetInt32(reader.GetOrdinal("colNov")),
                                     reader.GetInt32(reader.GetOrdinal("colDic"))
                                 }
-                            });
+                            };
+                            return Ok(anioKpis);
                         }
                     }
+                    return BadRequest(new { error = "No se pudieron calcular los KPIs" });
                 }
-                return BadRequest(new { error = "No se pudieron calcular los KPIs" });
             }
             catch (Exception ex)
             {

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, Fragment } from 'react';
 import { api } from '../services/api';
 import { useAppContext } from '../context/AppContext';
-import { LogOut, CheckCircle2, CheckCircle, ChevronRight, Briefcase, FileText, Settings, User, Award, Shield, BarChart2, Play, Printer, Zap, Info, PanelLeftClose, PanelLeftOpen, Clock, Building2 } from 'lucide-react';
+import { LogOut, CheckCircle2, CheckCircle, ChevronRight, Briefcase, FileText, Settings, User, Award, Shield, BarChart2, Play, Printer, Zap, Info, PanelLeftClose, PanelLeftOpen, Clock, Building2, Calendar, Sparkles, MapPin, Mail, Phone } from 'lucide-react';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
 import { BuscadorQuestionnaireModal } from '../components/BuscadorQuestionnaireModal';
 import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
@@ -37,11 +37,45 @@ export default function BuscadorView() {
     setNewVacancyForm
   } = useAppContext();
 
+  const [activeTab, setActiveTab] = useState<'perfil' | 'recomendaciones' | 'evaluaciones' | 'postulaciones'>('perfil');
   const [activeQuestionnaire, setActiveQuestionnaire] = useState<'TERMAN' | 'ZAVIC' | 'LIFO' | null>(null);
   const [completedTests, setCompletedTests] = useState<Record<string, boolean>>({});
   const [premiumMessage, setPremiumMessage] = useState<string | null>(null);
 
   const seekerId = Number(seekerProfile?.cveSolicitante || seekerProfile?.id || 0);
+
+  const handleOpenGenerarCvModal = async () => {
+    const sId = seekerProfile?.id || seekerProfile?.cveSolicitante;
+    if (token && sId) {
+      try {
+        const solicitudes = await api.getSolicitudes(token, sId);
+        const activeSol = solicitudes.find((s: any) => s.estatus === 1) || solicitudes[0] || null;
+        setCvActiveSolicitud(activeSol);
+      } catch {
+        setCvActiveSolicitud(null);
+      }
+
+      try {
+        const esc = await api.getEscuelas(token);
+        const car = await api.getCarreras(token);
+        setCvCatEscuelas(esc || []);
+        setCvCatCarreras(car || []);
+      } catch {}
+    }
+    setShowGenerarCvModal(true);
+  };
+
+  const formatSalaryMXN = (val: any): string => {
+    if (val === null || val === undefined || val === '') return '$0.00 MXN';
+    const num = typeof val === 'number' ? val : parseFloat(String(val).replace(/[^0-9.-]+/g, ''));
+    if (isNaN(num) || num <= 0) return '$0.00 MXN';
+    return `${new Intl.NumberFormat('es-MX', {
+      style: 'currency',
+      currency: 'MXN',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(num)} MXN`;
+  };
 
   useEffect(() => {
     if (token && seekerId) {
@@ -70,6 +104,9 @@ export default function BuscadorView() {
   const [showSeguimientoModal, setShowSeguimientoModal] = useState(false);
   const [seguimientoCandidatoInfo, setSeguimientoCandidatoInfo] = useState<any>(null);
   
+  const [postulacionConfirm, setPostulacionConfirm] = useState<any>(null);
+  const [postulacionSuccessData, setPostulacionSuccessData] = useState<any>(null);
+
   // States for new features
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
@@ -107,373 +144,561 @@ export default function BuscadorView() {
     }
   };
 
-  return (
-    <div className="space-y-8 animate-fade-in gob-card p-8 bg-white text-left">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-6 border-b border-gob-border">
-        <div>
-          <h2 className="text-2xl font-bold text-[#611232]">
-            {seekerProfile ? `${seekerProfile.nombre} ${seekerProfile.paterno || ''} ${seekerProfile.materno || ''}` : 'Buscador de Empleo'}
-          </h2>
-          <p className="text-xs text-slate-500 font-mono mt-1">
-            CURP: {seekerProfile?.curp || 'RAML890312HCSMRL02'} | Folio SIVILAB: {seekerProfile?.folio || 'SIV-2026-9482'}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {/* Botón Solicitud (Verde si Activa / Naranja-Marrón si Inactiva) */}
-          <button
-            onClick={() => setShowSolicitudModal(true)}
-            className={`font-bold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded cursor-pointer transition-all shadow-xs flex items-center gap-1.5 border ${
-              hasActiveSolicitud
-                ? 'bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-800'
-                : 'bg-amber-800 hover:bg-amber-900 text-white border-amber-900'
-            }`}
-            title="Ver y gestionar solicitudes de empleo"
-          >
-            <FileText className="w-3.5 h-3.5 text-white" />
-            {hasActiveSolicitud ? (
-              <>
-                <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
-                Solicitud Activa
-              </>
-            ) : (
-              <>
-                <span className="w-2 h-2 rounded-full bg-amber-300"></span>
-                Sin Solicitud Activa
-              </>
-            )}
-          </button>
-          <button 
-            onClick={async () => {
-              const seekerId = seekerProfile?.id || seekerProfile?.cveSolicitante;
-              if (token && seekerId) {
-                try {
-                  const solicitudes = await api.getSolicitudes(token, seekerId);
-                  const activeSol = solicitudes.find((s: any) => s.estatus === 1) || solicitudes[0] || null;
-                  setCvActiveSolicitud(activeSol);
-                } catch {
-                  setCvActiveSolicitud(null);
-                }
+  const activeSol = seekerSolicitudes?.find((s: any) => s?.estatus === 1 || s?.Estatus === 1);
+  const pSol = activeSol?.puestoSol || activeSol?.PuestoSol || activeSol?.PUESTO_SOL;
+  const ocu = activeSol?.ocupacionDesc || activeSol?.OcupacionDesc || seekerProfile?.ocupacionPrincipal?.descripcion || seekerProfile?.ocupacion || 'Sin Ocupación Registrada';
+  const seekerAppointments = (counselorAppointments || []).filter((c: any) => c.cveSolicitante === seekerId || c.buscadorId === seekerId);
 
-                try {
-                  const esc = await api.getEscuelas(token);
-                  const car = await api.getCarreras(token);
-                  setCvCatEscuelas(esc || []);
-                  setCvCatCarreras(car || []);
-                } catch {}
-              }
-              setShowGenerarCvModal(true);
-            }}
-            className="px-3 py-1.5 text-xs font-bold bg-[#175247] text-white hover:bg-[#0f3830] transition-colors rounded border border-emerald-600/30 cursor-pointer uppercase tracking-wider shadow-sm flex items-center gap-1.5"
-            title="Generar e imprimir tu Curriculum Vitae en formato oficial"
-          >
-            <Printer className="w-3.5 h-3.5 text-white" />
-            Generar CV BT
-          </button>
-          <button 
-            onClick={() => setShowEditProfileModal(true)}
-            className="px-3 py-1.5 text-xs font-bold bg-[#6f1827] text-white hover:bg-[#53111d] transition-colors rounded border border-[#6f1827] cursor-pointer uppercase tracking-wider shadow-sm"
-          >
-            Ver Perfil
-          </button>
+  return (
+    <div className="space-y-0 animate-fade-in text-left">
+      {/* Cabecera del Buscador (Mismo estilo que el panel de consejero) */}
+      <div className="bg-white rounded-t-lg border border-b-0 border-slate-300 px-4 py-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#611232] animate-pulse"></span>
+            <span className="text-xs font-black uppercase tracking-wider text-[#611232]">
+              Portal del Buscador de Empleo
+            </span>
+            <span className="text-slate-300 font-bold">|</span>
+            <span className="text-xs font-bold text-slate-800">
+              {seekerProfile ? `${seekerProfile.nombre} ${seekerProfile.paterno || ''} ${seekerProfile.materno || ''}` : 'Buscador de Empleo'}
+            </span>
+          </div>
+          <div className="flex items-center gap-3 text-[11px] text-slate-500 font-mono">
+            <span>Folio: <strong className="text-slate-800">{seekerProfile?.folio || seekerProfile?.cveSolicitante || seekerProfile?.id || '—'}</strong></span>
+            <span>•</span>
+            <span>CURP: <strong className="text-slate-800">{seekerProfile?.curp || '—'}</strong></span>
+          </div>
         </div>
       </div>
 
-      {/* Grid de Contenido */}
-      <div className={`grid grid-cols-1 gap-8 ${isSidebarCollapsed ? 'lg:grid-cols-1' : 'lg:grid-cols-3'}`}>
-        
-        {/* Resumen del Perfil */}
-        {!isSidebarCollapsed && (
-        <div className="bg-[#f5f5f7] p-6 rounded border border-gob-border space-y-6">
-          <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider border-b border-gob-border pb-2">Perfil del Candidato</h3>
-          <div className="space-y-4 text-xs font-medium">
-            <div>
-              <span className="text-slate-400 block text-[10px] font-bold uppercase">Puesto de Interés</span>
-              <span className="text-slate-800 font-bold">
-                {(() => {
-                  const activeSol = seekerSolicitudes?.find(s => s?.estatus === 1 || s?.Estatus === 1);
-                  const pSol = activeSol?.puestoSol || activeSol?.PuestoSol || activeSol?.PUESTO_SOL;
-                  const ocu = activeSol?.ocupacionDesc || activeSol?.OcupacionDesc || seekerProfile?.ocupacionPrincipal?.descripcion || seekerProfile?.ocupacion || 'Sin Ocupación Registrada';
-                  return pSol ? (
-                    <>{pSol} <span className="text-slate-500 font-normal">| {ocu}</span></>
-                  ) : (
-                    <>{ocu}</>
-                  );
-                })()}
-              </span>
-            </div>
-            <div>
-              <span className="text-slate-400 block text-[10px] font-bold uppercase">Escolaridad</span>
-              <span className="text-slate-700">{seekerProfile?.escolaridad?.descripcion || '—'}</span>
-            </div>
-            <div>
-              <span className="text-slate-400 block text-[10px] font-bold uppercase">Municipio</span>
-              <span className="text-slate-700">{seekerProfile?.municipio?.nombre || '—'}</span>
-            </div>
-            <div>
-              <span className="text-slate-400 block text-[10px] font-bold uppercase">Email</span>
-              <span className="text-[#611232] lowercase">{seekerProfile?.email || 'N/D'}</span>
-            </div>
-            <div>
-              <span className="text-slate-400 block text-[10px] font-bold uppercase">Teléfono</span>
-              <span className="text-slate-700">{seekerProfile?.telefono || 'N/D'}</span>
-            </div>
-          </div>
+      {/* TAB HEADERS DEL BUSCADOR (Mismo estilo y comportamiento que el panel de consejero) */}
+      <div className="flex border-b border-slate-300 gap-1 overflow-x-auto bg-slate-50/50 px-2 pt-1 border-x border-slate-300">
+        {/* Pestaña: Perfil */}
+        <button
+          type="button"
+          onClick={() => setActiveTab('perfil')}
+          className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg border border-b-0 cursor-pointer transition-all inline-flex items-center gap-2 relative -mb-px shrink-0 ${
+            activeTab === 'perfil'
+              ? 'bg-white text-[#611232] border-slate-300 border-b-white z-10'
+              : 'bg-slate-100 text-slate-500 border-transparent hover:bg-slate-200 hover:text-slate-700'
+          }`}
+        >
+          <User className={`w-4 h-4 ${activeTab === 'perfil' ? 'text-[#611232]' : 'text-slate-400'}`} />
+          <span>Perfil</span>
+        </button>
 
-          <div className="pt-4 border-t border-gob-border">
-            <button
-              onClick={() => {
-                setCitaForm({
-                  buscadorId: seekerProfile?.id || 0,
-                  cveHorario: 1,
-                  fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
-                  cveOrigen: 1,
-                  cveUserConsejero: 0,
-                  cveUnOperativa: centrosAtencion[0]?.id || 1,
-                  cveTipoCita: programasCitas[0]?.id || 1,
-                  chkEvento: 0,
-                  cveEvento: 0,
-                  cveEstatus: 1,
-                  observaciones: ''
-                });
-                setShowNewCitaModal(true);
-              }}
-              className="mt-3 bg-[#6f1827] hover:bg-[#58131e] text-white text-[10px] font-bold uppercase tracking-wider py-1.5 px-3 rounded cursor-pointer transition-colors w-full text-center"
-            >
-              Agendar Nueva Cita
-            </button>
+        {/* Pestaña: Recomendaciones de Empleo */}
+        <button
+          type="button"
+          onClick={() => setActiveTab('recomendaciones')}
+          className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg border border-b-0 cursor-pointer transition-all inline-flex items-center gap-2 relative -mb-px shrink-0 ${
+            activeTab === 'recomendaciones'
+              ? 'bg-white text-[#611232] border-slate-300 border-b-white z-10'
+              : 'bg-slate-100 text-slate-500 border-transparent hover:bg-slate-200 hover:text-slate-700'
+          }`}
+        >
+          <Zap className={`w-4 h-4 ${activeTab === 'recomendaciones' ? 'text-[#611232]' : 'text-slate-400'}`} />
+          <span>Recomendaciones de Empleo</span>
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+            activeTab === 'recomendaciones' ? 'bg-[#611232]/10 text-[#611232]' : 'bg-slate-200 text-slate-600'
+          }`}>
+            {seekerJobs?.length || 0}
+          </span>
+        </button>
+
+        {/* Pestaña: Evaluaciones */}
+        <button
+          type="button"
+          onClick={() => setActiveTab('evaluaciones')}
+          className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg border border-b-0 cursor-pointer transition-all inline-flex items-center gap-2 relative -mb-px shrink-0 ${
+            activeTab === 'evaluaciones'
+              ? 'bg-white text-[#611232] border-slate-300 border-b-white z-10'
+              : 'bg-slate-100 text-slate-500 border-transparent hover:bg-slate-200 hover:text-slate-700'
+          }`}
+        >
+          <Award className={`w-4 h-4 ${activeTab === 'evaluaciones' ? 'text-[#611232]' : 'text-slate-400'}`} />
+          <span>Evaluaciones</span>
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+            activeTab === 'evaluaciones' ? 'bg-[#611232]/10 text-[#611232]' : 'bg-slate-200 text-slate-600'
+          }`}>
+            {Object.values(completedTests).filter(Boolean).length}/3
+          </span>
+        </button>
+
+        {/* Pestaña: Postulaciones */}
+        <button
+          type="button"
+          onClick={() => setActiveTab('postulaciones')}
+          className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg border border-b-0 cursor-pointer transition-all inline-flex items-center gap-2 relative -mb-px shrink-0 ${
+            activeTab === 'postulaciones'
+              ? 'bg-white text-[#611232] border-slate-300 border-b-white z-10'
+              : 'bg-slate-100 text-slate-500 border-transparent hover:bg-slate-200 hover:text-slate-700'
+          }`}
+        >
+          <FileText className={`w-4 h-4 ${activeTab === 'postulaciones' ? 'text-[#611232]' : 'text-slate-400'}`} />
+          <span>Postulaciones</span>
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+            activeTab === 'postulaciones' ? 'bg-[#611232]/10 text-[#611232]' : 'bg-slate-200 text-slate-600'
+          }`}>
+            {seekerApplications?.length || 0}
+          </span>
+        </button>
+      </div>
+
+      {/* CONTENIDO DEL PANEL DEL BUSCADOR */}
+      <div className="bg-white border border-t-0 border-slate-300 rounded-b-lg p-6 shadow-xs min-h-[520px]">
+        {/* 1. CONTENIDO: PERFIL */}
+        {activeTab === 'perfil' && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-3">
+              <div>
+                <h4 className="text-sm font-bold text-[#611232] uppercase tracking-wider flex items-center gap-2">
+                  <User className="w-4 h-4 text-[#611232]" />
+                  Expediente y Perfil Laboral del Candidato
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Información general registrada en el sistema de Bolsa de Trabajo SNE
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                {/* Botón Solicitud (Activa / Inactiva) */}
+                <button
+                  type="button"
+                  onClick={() => setShowSolicitudModal(true)}
+                  className={`font-bold text-xs uppercase tracking-wider px-3 py-1.5 rounded-lg cursor-pointer transition-all shadow-xs flex items-center gap-1.5 border shrink-0 ${
+                    hasActiveSolicitud
+                      ? 'bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-800'
+                      : 'bg-amber-800 hover:bg-amber-900 text-white border-amber-900'
+                  }`}
+                  title="Ver y gestionar solicitudes de empleo"
+                >
+                  <FileText className="w-3.5 h-3.5 text-white" />
+                  {hasActiveSolicitud ? (
+                    <>
+                      <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+                      Solicitud
+                    </>
+                  ) : (
+                    <>
+                      <span className="w-2 h-2 rounded-full bg-amber-300"></span>
+                      Sin Solicitud
+                    </>
+                  )}
+                </button>
+
+                {/* Botón Generar CV */}
+                <button
+                  type="button"
+                  onClick={handleOpenGenerarCvModal}
+                  className="bg-[#175247] hover:bg-[#0f3830] text-white font-bold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg cursor-pointer transition-colors shadow-xs flex items-center gap-1.5 border border-emerald-600/30 shrink-0"
+                  title="Generar e imprimir Curriculum Vitae de Bolsa de Trabajo"
+                >
+                  <Printer className="w-3.5 h-3.5 text-white" />
+                  Generar CV
+                </button>
+
+                {/* Botón Perfil */}
+                <button
+                  type="button"
+                  onClick={() => setShowEditProfileModal(true)}
+                  className="bg-[#6f1827] hover:bg-[#53111d] text-white font-bold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg cursor-pointer transition-colors shadow-xs flex items-center gap-1.5 shrink-0"
+                  title="Editar o consultar tu perfil de candidato"
+                >
+                  <User className="w-3.5 h-3.5 text-amber-200" />
+                  Perfil
+                </button>
+
+                {/* Botón Agendar Cita */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCitaForm({
+                      buscadorId: seekerProfile?.id || 0,
+                      cveHorario: 1,
+                      fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+                      cveOrigen: 1,
+                      cveUserConsejero: 0,
+                      cveUnOperativa: centrosAtencion[0]?.id || 1,
+                      cveTipoCita: programasCitas[0]?.id || 1,
+                      chkEvento: 0,
+                      cveEvento: 0,
+                      cveEstatus: 1,
+                      observaciones: ''
+                    });
+                    setShowNewCitaModal(true);
+                  }}
+                  className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg cursor-pointer transition-colors shadow-xs flex items-center gap-1.5 shrink-0"
+                  title="Agendar una nueva cita con un consejero de empleo"
+                >
+                  <Calendar className="w-3.5 h-3.5 text-purple-200" />
+                  Agendar Cita
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {/* Tarjeta: Datos Generales */}
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                <h5 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-200 pb-1.5">
+                  Datos de Contacto y Ubicación
+                </h5>
+                <div className="space-y-2 text-xs">
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold uppercase">CURP</span>
+                    <span className="font-mono font-bold text-slate-800">{seekerProfile?.curp || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold uppercase">Folio de Solicitante</span>
+                    <span className="font-mono text-slate-800">{seekerProfile?.folio || seekerProfile?.cveSolicitante || seekerProfile?.id || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold uppercase">Municipio</span>
+                    <span className="text-slate-700 font-medium">{seekerProfile?.municipio?.nombre || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold uppercase">Email</span>
+                    <span className="text-slate-700 font-medium">{seekerProfile?.email || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold uppercase">Teléfono</span>
+                    <span className="text-slate-700 font-medium">{seekerProfile?.telefono || '—'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tarjeta: Perfil Laboral */}
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                <h5 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-200 pb-1.5">
+                  Perfil y Preferencias de Empleo
+                </h5>
+                <div className="space-y-2 text-xs">
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold uppercase">Puesto de Interés</span>
+                    <span className="text-slate-800 font-bold block">
+                      {pSol ? (
+                        <>{pSol} <span className="text-slate-500 font-normal">| {ocu}</span></>
+                      ) : (
+                        ocu
+                      )}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold uppercase">Escolaridad</span>
+                    <span className="text-slate-700 font-medium">{seekerProfile?.escolaridad?.descripcion || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold uppercase">Estatus de Solicitud</span>
+                    <span className={`inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold ${
+                      hasActiveSolicitud ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                    }`}>
+                      {hasActiveSolicitud ? 'Solicitud Activa en Bolsa' : 'Sin Solicitud Activa'}
+                    </span>
+                  </div>
+                  {activeSol?.salario ? (
+                    <div>
+                      <span className="text-slate-400 block text-[9px] font-bold uppercase">Salario Deseado</span>
+                      <span className="text-emerald-700 font-bold font-mono">{formatSalaryMXN(activeSol.salario)}</span>
+                    </div>
+                  ) : null}
+                  {(activeSol?.viajar || activeSol?.radicar) ? (
+                    <div>
+                      <span className="text-slate-400 block text-[9px] font-bold uppercase">Disponibilidad</span>
+                      <span className="text-slate-700 font-medium">
+                        Viajar: {activeSol.viajar === 'S' || activeSol.viajar === 1 ? 'Sí' : 'No'} • Radicar: {activeSol.radicar === 'S' || activeSol.radicar === 1 ? 'Sí' : 'No'}
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
+              {/* Tarjeta: Habilidades y Citas */}
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                <h5 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-200 pb-1.5">
+                  Habilidades y Citas Programadas
+                </h5>
+                <div className="space-y-3 text-xs">
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold uppercase mb-1">Habilidades y Competencias</span>
+                    <p className="text-slate-700 leading-relaxed bg-white p-2.5 rounded border border-slate-200 text-xs">
+                      {activeSol?.conocimientoyHabilidades || seekerProfile?.conocimientoyHabilidades || 'Sin habilidades adicionales registradas en la solicitud.'}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold uppercase mb-1">Citas con Consejero</span>
+                    {seekerAppointments.length > 0 ? (
+                      <div className="bg-white p-2.5 rounded border border-slate-200 space-y-1">
+                        <span className="font-bold text-[#611232] block">
+                          {seekerAppointments.length} cita(s) registrada(s)
+                        </span>
+                        <span className="text-[11px] text-slate-600">
+                          Próxima: {seekerAppointments[0]?.fecha ? new Date(seekerAppointments[0].fecha).toLocaleDateString() : 'Programada'}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="bg-white p-2.5 rounded border border-slate-200 text-slate-500 italic text-[11px]">
+                        No tienes citas programadas actualmente.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
         )}
 
-        {/* Recomendaciones de Empleo del Motor de Matching */}
-        <div className={`${isSidebarCollapsed ? '' : 'lg:col-span-2'} space-y-6 transition-all duration-300`}>
-          <div className="flex justify-between items-center">
-            <h3 className="text-lg font-bold text-[#611232] flex items-center gap-3">
-              <button
-                onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-                className="p-1.5 hover:bg-slate-100 rounded text-slate-500 transition-colors border border-transparent hover:border-slate-200 cursor-pointer"
-                title={isSidebarCollapsed ? "Mostrar Perfil" : "Ocultar Perfil"}
-              >
-                {isSidebarCollapsed ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
-              </button>
-              Recomendaciones de Empleo
-            </h3>
-            <span className="text-[10px] font-bold text-[#bc955c] bg-[#bc955c]/10 px-2 py-0.5 rounded border border-[#bc955c]/20 uppercase tracking-wider font-mono">SNE Matching</span>
-          </div>
-
-          <div className="space-y-4">
-            {seekerJobs && seekerJobs.length > 0 ? (
-              <div className="overflow-hidden rounded border border-gob-border bg-white shadow-sm max-h-64 overflow-y-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead className="sticky top-0 z-10 bg-slate-50">
-                    <tr className="text-slate-500 border-b border-gob-border font-bold uppercase tracking-wider text-[9px]">
-                      <th className="p-3">Vacante / Empresa</th>
-                      <th className="p-3">Detalles</th>
-                      <th className="p-3">Match</th>
-                      <th className="p-3 text-right">Acciones</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {seekerJobs.map((rec: any, i: number) => {
-                      const scoreTotal = rec.match?.scoreTotal ?? rec.score ?? 0;
-                      const matchBg = scoreTotal >= 85 ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : scoreTotal >= 70 ? 'bg-blue-100 text-blue-800 border-blue-300' : scoreTotal >= 50 ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-slate-100 text-slate-700 border-slate-300';
-                      
-                      return (
-                        <tr key={i} className="hover:bg-slate-50 transition-colors">
-                          <td className="p-3">
-                            <p className="font-bold text-slate-800">{rec.vacante?.puestoOfrecido}</p>
-                            <p className="text-[9px] text-slate-500 font-mono mt-0.5">{rec.vacante?.empresa?.nombre}</p>
-                          </td>
-                          <td className="p-3 font-mono text-[9px] text-slate-500">
-                            <div>${rec.vacante?.salario?.toLocaleString()}</div>
-                            <div className="mt-0.5">{rec.vacante?.municipio?.nombre}</div>
-                          </td>
-                          <td className="p-3">
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold font-mono border ${matchBg}`}>
-                              ⚡ {scoreTotal}% MATCH
-                            </span>
-                          </td>
-                          <td className="p-3 text-right space-x-1.5 flex justify-end items-center">
-                            <button
-                              onClick={() => handleViewVacancyDetails(rec.vacante?.id)}
-                              className="text-[9px] bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold uppercase px-2 py-1.5 rounded transition-colors inline-flex items-center gap-1 shadow-sm"
-                              title="Ver detalles de la vacante"
-                            >
-                              <FileText className="w-3 h-3 text-slate-500" />
-                              Detalles
-                            </button>
-                            <button
-                              onClick={() => setViewingMatchDetails(rec)}
-                              className="text-[9px] font-bold uppercase bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2.5 py-1.5 rounded cursor-pointer transition-colors shadow-sm inline-flex items-center gap-1"
-                              title="Ver desglose de compatibilidad"
-                            >
-                              <Info className="w-3 h-3" />
-                              Desglose
-                            </button>
-                            <button 
-                              onClick={() => {
-                                if (scoreTotal < 50) {
-                                  if (!window.confirm(`Tu porcentaje de compatibilidad con esta vacante es de apenas ${scoreTotal}%. ¿Estás seguro de que deseas postularte de todos modos?`)) {
-                                    return;
-                                  }
-                                }
-                                // Obtener configuración
-                                fetch('http://localhost:5128/api/Configuracion/mensaje-postulacion', {
-                                  headers: { 'Authorization': `Bearer ${token}` }
-                                })
-                                  .then(r => r.json())
-                                  .then(data => {
-                                    const msg = data.mensajePostulacion || '¡Te has postulado con éxito a esta vacante!';
-                                    const enabled = data.habilitarPostulacion !== false; // por defecto true
-                                    
-                                    if (enabled) {
-                                      api.postularse(token, rec.vacante?.id).then(() => {
-                                        setPremiumMessage(msg);
-                                        api.getPostulaciones(token).then(setSeekerApplications);
-                                      }).catch(() => {
-                                        setPremiumMessage('Hubo un error al intentar postularte.');
-                                      });
-                                    } else {
-                                      // Mostrar mensaje sin postular realmente
-                                      setPremiumMessage(msg);
-                                    }
-                                  })
-                                  .catch(() => {
-                                    // Failsafe
-                                    api.postularse(token, rec.vacante?.id).then(() => {
-                                      setPremiumMessage('¡Te has postulado con éxito a esta vacante! Nuestro equipo revisará tu perfil en breve.');
-                                      api.getPostulaciones(token).then(setSeekerApplications);
-                                    });
-                                  });
-                              }}
-                              className="text-[9px] font-bold uppercase bg-[#175247] hover:bg-[#0f3830] text-white border border-[#175247] px-2.5 py-1.5 rounded cursor-pointer transition-colors shadow-sm inline-flex items-center gap-1"
-                            >
-                              <Zap className="w-3 h-3 text-emerald-300" />
-                              Postularme
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+        {/* 2. CONTENIDO: RECOMENDACIONES DE EMPLEO */}
+        {activeTab === 'recomendaciones' && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-3">
+              <div>
+                <h4 className="text-sm font-bold text-[#611232] uppercase tracking-wider flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-[#611232]" />
+                  Recomendaciones de Empleo del Motor de Matching SNE
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Vacantes ordenadas por porcentaje de afinidad con tu perfil laboral, escolaridad y competencias
+                </p>
               </div>
-            ) : (
-              <p className="text-xs text-slate-400 italic py-8 text-center bg-slate-50 border border-dashed rounded">
-                No se encontraron vacantes recomendadas para tu perfil.
-              </p>
-            )}
-          </div>
-
-          {/* Mis Evaluaciones Psicométricas Asignadas */}
-          <div className="pt-6 border-t border-slate-200 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#611232] uppercase tracking-wider">Mis Evaluaciones Psicométricas Asignadas</h3>
-              <span className="text-[10px] text-slate-400 font-bold uppercase">Portal de Evaluación</span>
+              <span className="text-[10px] font-bold text-[#bc955c] bg-[#bc955c]/10 px-2.5 py-1 rounded border border-[#bc955c]/20 uppercase tracking-wider font-mono self-start sm:self-auto">
+                SNE Matching Engine
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {seekerJobs && seekerJobs.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {seekerJobs.map((rec: any, i: number) => {
+                  const scoreTotal = rec.match?.scoreTotal ?? rec.score ?? 0;
+                  const matchBg = scoreTotal >= 85 ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : scoreTotal >= 70 ? 'bg-blue-100 text-blue-800 border-blue-300' : scoreTotal >= 50 ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-slate-100 text-slate-700 border-slate-300';
+                  
+                  return (
+                    <div key={i} className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs hover:shadow-md hover:border-[#175247]/50 transition-all flex flex-col justify-between group">
+                      <div>
+                        <div className="flex flex-col sm:flex-row justify-between items-start mb-3 border-b border-slate-100 pb-3 gap-3">
+                          <div className="flex-1 min-w-0">
+                            <span className={`px-2.5 py-1 text-[11px] font-extrabold font-mono rounded border shadow-2xs inline-flex items-center gap-1 mb-2 ${matchBg}`}>
+                              ⚡ {scoreTotal}% MATCH
+                            </span>
+                            <h4 className="text-base font-black text-slate-800 uppercase leading-tight group-hover:text-[#175247] transition-colors">
+                              {rec.vacante?.puestoOfrecido}
+                            </h4>
+                            <p className="text-xs text-slate-500 font-bold mt-1 uppercase tracking-wide truncate">
+                              {rec.vacante?.empresa?.nombre}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-col gap-2 shrink-0 w-full sm:w-auto">
+                            <button 
+                              type="button"
+                              onClick={() => setPostulacionConfirm({ vacancy: rec.vacante, compatibilityScore: scoreTotal })}
+                              className="w-full sm:w-auto justify-center text-[10px] font-bold uppercase bg-[#175247] hover:bg-[#0f3830] text-white border border-[#175247] px-4 py-2 rounded-md cursor-pointer transition-colors shadow-sm inline-flex items-center gap-1.5"
+                            >
+                              <Zap className="w-3.5 h-3.5 text-emerald-300" />
+                              Postularme
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setViewingMatchDetails(rec)}
+                              className="w-full sm:w-auto justify-center text-[10px] font-bold uppercase bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-4 py-2 rounded-md cursor-pointer transition-colors shadow-sm inline-flex items-center gap-1.5"
+                              title="Ver desglose de compatibilidad"
+                            >
+                              <Info className="w-3.5 h-3.5" />
+                              Desglose
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-100 mb-2 text-center">
+                          <div>
+                            <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider mb-0.5">Salario Neto</p>
+                            <p className="font-bold text-emerald-700 text-xs font-mono">{formatSalaryMXN(rec.vacante?.salario)}</p>
+                          </div>
+                          <div>
+                            <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider mb-0.5">Ubicación</p>
+                            <p className="font-bold text-slate-700 text-xs truncate" title={rec.vacante?.municipio?.nombre}>{rec.vacante?.municipio?.nombre || '—'}</p>
+                          </div>
+                          <div>
+                            <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider mb-0.5">Plazas</p>
+                            <p className="font-bold text-slate-700 text-xs">{rec.vacante?.plazas || 1}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="p-12 text-center bg-slate-50 border border-dashed border-slate-200 rounded-xl space-y-2">
+                <Briefcase className="w-10 h-10 text-slate-300 mx-auto" />
+                <h5 className="font-bold text-slate-700 text-sm">No se encontraron vacantes recomendadas por el momento</h5>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  Te sugerimos completar tus evaluaciones psicométricas y actualizar tu puesto de interés para que el motor de compatibilidad encuentre mejores opciones.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 3. CONTENIDO: EVALUACIONES PSICOMÉTRICAS */}
+        {activeTab === 'evaluaciones' && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-3">
+              <div>
+                <h4 className="text-sm font-bold text-[#611232] uppercase tracking-wider flex items-center gap-2">
+                  <Award className="w-4 h-4 text-[#611232]" />
+                  Mis Evaluaciones Psicométricas Asignadas
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Responde las pruebas oficiales para integrar tu perfil cognitivo, valoral y laboral a tu expediente
+                </p>
+              </div>
+              <span className="text-[10px] text-slate-500 font-bold uppercase bg-slate-100 border border-slate-200 px-3 py-1 rounded-md">
+                {Object.values(completedTests).filter(Boolean).length} de 3 Completadas
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {[
-                { type: 'TERMAN' as const, title: 'Prueba TERMAN', desc: '10 Series de Capacidad Cognitiva', icon: Award, color: 'border-blue-200 bg-blue-50/50' },
-                { type: 'ZAVIC' as const, title: 'Prueba ZAVIC', desc: 'Perfil de Valores e Intereses', icon: Shield, color: 'border-emerald-200 bg-emerald-50/50' },
-                { type: 'LIFO' as const, title: 'Prueba LIFO', desc: 'Estilos de Trabajo y Estrés', icon: BarChart2, color: 'border-purple-200 bg-purple-50/50' }
+                { type: 'TERMAN' as const, title: 'Escala TERMAN-MERRILL', desc: '10 Series de Capacidad Cognitiva y Razonamiento Lógico', icon: Award, color: 'border-blue-200 bg-blue-50/40' },
+                { type: 'ZAVIC' as const, title: 'Evaluación ZAVIC', desc: 'Perfil de Valores Éticos e Intereses Organizacionales', icon: Shield, color: 'border-emerald-200 bg-emerald-50/40' },
+                { type: 'LIFO' as const, title: 'Prueba LIFO', desc: 'Estilos de Trabajo, Liderazgo y Reacción bajo Estrés', icon: BarChart2, color: 'border-purple-200 bg-purple-50/40' }
               ].map(test => {
                 const IconComponent = test.icon;
                 const isDone = completedTests[test.type];
                 return (
-                  <div key={test.type} className={`p-4 rounded-lg border ${test.color} flex flex-col justify-between gap-3 shadow-sm`}>
+                  <div key={test.type} className={`p-5 rounded-xl border ${test.color} flex flex-col justify-between gap-4 shadow-xs`}>
                     <div className="flex items-start justify-between">
-                      <div className="p-2 bg-white rounded border border-slate-200 shadow-xs">
-                        <IconComponent className="w-5 h-5 text-[#611232]" />
+                      <div className="p-2.5 bg-white rounded-lg border border-slate-200 shadow-2xs">
+                        <IconComponent className="w-6 h-6 text-[#611232]" />
                       </div>
                       {isDone ? (
-                        <span className="px-2 py-0.5 text-[9px] font-extrabold bg-emerald-100 text-emerald-800 rounded border border-emerald-300 uppercase">
-                          Completada ✓
+                        <span className="px-2.5 py-1 text-[10px] font-extrabold bg-emerald-100 text-emerald-800 rounded-full border border-emerald-300 uppercase inline-flex items-center gap-1">
+                          <CheckCircle className="w-3 h-3" /> Completada
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 text-[9px] font-extrabold bg-amber-100 text-amber-800 rounded border border-amber-300 uppercase">
+                        <span className="px-2.5 py-1 text-[10px] font-extrabold bg-amber-100 text-amber-800 rounded-full border border-amber-300 uppercase">
                           Pendiente
                         </span>
                       )}
                     </div>
                     <div>
-                      <h4 className="font-extrabold text-slate-800 text-xs">{test.title}</h4>
-                      <p className="text-[10px] text-slate-500 font-medium mt-0.5">{test.desc}</p>
+                      <h4 className="font-extrabold text-slate-800 text-sm">{test.title}</h4>
+                      <p className="text-xs text-slate-600 mt-1 leading-relaxed">{test.desc}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveQuestionnaire(test.type)}
-                      className={`w-full py-2 px-3 rounded text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs ${
+                      className={`w-full py-2.5 px-4 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs ${
                         isDone
                           ? 'bg-slate-200 hover:bg-slate-300 text-slate-700'
-                          : 'bg-[#611232] hover:bg-[#4d0e28] text-white'
+                          : 'bg-[#611232] hover:bg-[#4d0e28] text-white shadow-sm'
                       }`}
                     >
-                      <Play className="w-3.5 h-3.5" /> {isDone ? 'Volver a Responder' : 'Responder Prueba'}
+                      <Play className="w-3.5 h-3.5" />
+                      {isDone ? 'Volver a Responder' : 'Responder Prueba'}
                     </button>
                   </div>
                 );
               })}
             </div>
-          </div>
 
-          {/* Historial de Postulaciones */}
-          <div className="pt-6 border-t border-slate-200 space-y-4">
-            <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wider">Tus Postulaciones Recientes</h3>
-            <div className="space-y-3">
-              {seekerApplications && seekerApplications.length > 0 ? (
-                <div className="overflow-hidden rounded border border-slate-200 bg-white shadow-sm max-h-64 overflow-y-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead className="sticky top-0 z-10 bg-slate-50">
-                      <tr className="text-slate-500 border-b border-slate-200 font-bold uppercase tracking-wider text-[9px]">
-                        <th className="p-3">Vacante / Empresa</th>
-                        <th className="p-3">Fecha</th>
-                        <th className="p-3">Estatus</th>
-                        <th className="p-3 text-right">Acciones</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {seekerApplications.map((app: any) => (
-                        <tr key={app.id} className="hover:bg-slate-50 transition-colors">
-                          <td className="p-3">
-                            <p className="font-bold text-slate-800">{app.vacante?.puestoOfrecido}</p>
-                            <p className="text-[9px] text-slate-500 mt-0.5">{app.vacante?.empresa?.nombre}</p>
-                          </td>
-                          <td className="p-3 font-mono text-[9px] text-slate-500">
-                            <div>Postulado: {new Date(app.fechaEnvio).toLocaleDateString()}</div>
-                            <div className="mt-0.5">Folio: {app.folio}</div>
-                          </td>
-                          <td className="p-3">
-                            {app.status === 1 && <span className="px-2 py-0.5 text-[9px] font-bold bg-blue-100 text-blue-700 rounded border border-blue-200">POSTULADO</span>}
-                            {app.status === 2 && <span className="px-2 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-700 rounded border border-amber-200">ENTREVISTA</span>}
-                            {app.status === 4 && <span className="px-2 py-0.5 text-[9px] font-bold bg-emerald-100 text-emerald-700 rounded border border-emerald-200">COLOCADO</span>}
-                            {app.status === 5 && <span className="px-2 py-0.5 text-[9px] font-bold bg-rose-100 text-rose-700 rounded border border-rose-200">RECHAZADO</span>}
-                          </td>
-                          <td className="p-3 text-right">
-                            <button
-                              onClick={() => {
-                                setSeguimientoCandidatoInfo(app);
-                                setShowSeguimientoModal(true);
-                              }}
-                              className="text-[9px] font-bold uppercase bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded transition-colors shadow-sm inline-flex items-center gap-1.5"
-                            >
-                              <FileText className="w-3.5 h-3.5 text-[#bc955c]" />
-                              Seguimiento
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+            {/* Tarjeta de Recomendaciones */}
+            <div className="bg-amber-50/80 border border-amber-200/80 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-amber-900">
+              <div className="flex items-center gap-3">
+                <Sparkles className="w-5 h-5 text-[#bc955c] shrink-0" />
+                <div>
+                  <strong className="block font-bold">Recomendación para la aplicación de tus pruebas:</strong>
+                  <p className="text-[11px] text-amber-800 mt-0.5">
+                    Responde cada evaluación en un espacio tranquilo, sin interrupciones y con conexión a internet estable. Al finalizar, los resultados se guardarán automáticamente en tu expediente de Bolsa de Trabajo.
+                  </p>
                 </div>
-              ) : (
-                <p className="text-xs text-slate-400 italic text-center py-4">No tienes postulaciones registradas.</p>
-              )}
+              </div>
+              <span className="font-mono text-[#611232] font-black text-xs shrink-0 bg-white/80 px-2.5 py-1 rounded border border-amber-200">
+                SIVILAB SNE
+              </span>
             </div>
           </div>
+        )}
 
-        </div>
+        {/* 4. CONTENIDO: POSTULACIONES */}
+        {activeTab === 'postulaciones' && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-3">
+              <div>
+                <h4 className="text-sm font-bold text-[#611232] uppercase tracking-wider flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-[#611232]" />
+                  Historial de Postulaciones y Seguimiento
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Consulta el estado actual de tus vinculaciones y la bitácora de seguimiento de consejería
+                </p>
+              </div>
+              <span className="text-[10px] text-slate-500 font-bold uppercase bg-slate-100 border border-slate-200 px-3 py-1 rounded-md">
+                {seekerApplications?.length || 0} Postulación(es)
+              </span>
+            </div>
 
+            {seekerApplications && seekerApplications.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {seekerApplications.map((app: any) => (
+                  <div key={app.id} className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs hover:shadow-md hover:border-slate-300 transition-all flex flex-col justify-between">
+                    <div>
+                      <div className="flex justify-between items-start mb-2 gap-2">
+                        <h4 className="font-black text-slate-800 text-sm uppercase leading-tight truncate">
+                          {app.vacante?.puestoOfrecido || app.noVacante}
+                        </h4>
+                        <div>
+                          {app.status === 1 && <span className="px-2.5 py-0.5 text-[9px] font-bold bg-blue-100 text-blue-800 rounded border border-blue-200 uppercase">Postulado</span>}
+                          {app.status === 2 && <span className="px-2.5 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-800 rounded border border-amber-200 uppercase">Entrevista</span>}
+                          {app.status === 4 && <span className="px-2.5 py-0.5 text-[9px] font-bold bg-emerald-100 text-emerald-800 rounded border border-emerald-200 uppercase">Colocado</span>}
+                          {app.status === 5 && <span className="px-2.5 py-0.5 text-[9px] font-bold bg-rose-100 text-rose-800 rounded border border-rose-200 uppercase">Rechazado</span>}
+                        </div>
+                      </div>
+                      <p className="text-xs text-slate-500 font-bold uppercase">{app.vacante?.empresa?.nombre || 'Empresa No Especificada'}</p>
+                      <p className="text-[10px] font-mono text-slate-400 mt-1">
+                        Postulado: {new Date(app.fechaEnvio).toLocaleDateString()} • Folio: {app.folio || app.id}
+                      </p>
+                    </div>
+
+                    <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between">
+                      <span className="text-[11px] text-slate-500 font-medium">
+                        {app.seguimientos?.length || 0} nota(s) de bitácora
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSeguimientoCandidatoInfo(app);
+                          setShowSeguimientoModal(true);
+                        }}
+                        className="text-[10px] font-bold uppercase bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-md transition-colors shadow-2xs inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-[#bc955c]" />
+                        Ver Seguimiento
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-12 text-center bg-slate-50 border border-dashed border-slate-200 rounded-xl space-y-3">
+                <FileText className="w-10 h-10 text-slate-300 mx-auto" />
+                <h5 className="font-bold text-slate-700 text-sm">Aún no tienes postulaciones registradas</h5>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  Explora las opciones en la pestaña de Recomendaciones de Empleo y postúlate a las vacantes que se ajusten a tu perfil.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('recomendaciones')}
+                  className="bg-[#175247] hover:bg-[#0f3830] text-white text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-lg transition-colors cursor-pointer shadow-sm inline-flex items-center gap-1.5 mt-2"
+                >
+                  <Zap className="w-3.5 h-3.5 text-emerald-200" />
+                  Ver Recomendaciones
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* MODAL SEGUIMIENTO SOLO LECTURA */}
@@ -978,6 +1203,119 @@ export default function BuscadorView() {
                 className="bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs uppercase px-5 py-2 rounded transition-all cursor-pointer"
               >
                 Cerrar Desglose
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DE CONFIRMACIÓN DE POSTULACIÓN */}
+      {postulacionConfirm && !postulacionSuccessData && (
+        <div className="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4 backdrop-blur-sm">
+          <div className="bg-white rounded shadow-2xl w-full max-w-lg overflow-hidden animate-slide-up border-t-4 border-[#175247]">
+            <div className="p-6">
+              <div className="flex items-center gap-3 mb-4 text-[#175247]">
+                <Briefcase className="w-8 h-8" />
+                <h3 className="text-xl font-bold uppercase">Confirmar Postulación</h3>
+              </div>
+              
+              <div className="bg-slate-50 p-4 rounded border border-slate-200 mb-6">
+                <p className="font-bold text-lg text-slate-800 mb-1">{postulacionConfirm.vacancy?.ocupacion || postulacionConfirm.vacancy?.puestoOfrecido}</p>
+                <p className="text-sm font-bold text-slate-600 mb-2">{postulacionConfirm.vacancy?.empresa?.razonSocial || postulacionConfirm.vacancy?.empresa?.nombre || 'Empresa Confidencial'}</p>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-slate-500">Salario Neto: <span className="font-bold text-emerald-700 font-mono">{formatSalaryMXN(postulacionConfirm.vacancy?.salarioNeto || postulacionConfirm.vacancy?.salario)}</span></span>
+                  <span className="text-slate-500">Plazas: <span className="font-bold">{postulacionConfirm.vacancy?.plazas || 1}</span></span>
+                </div>
+              </div>
+
+              {postulacionConfirm.compatibilityScore !== undefined && postulacionConfirm.compatibilityScore < 50 && (
+                <div className="bg-amber-50 border border-amber-200 p-3 rounded mb-6 text-xs text-amber-800 font-bold">
+                  ⚡ Tu porcentaje de compatibilidad con esta vacante es de apenas {postulacionConfirm.compatibilityScore}%. ¿Estás seguro de que deseas postularte de todos modos?
+                </div>
+              )}
+
+              <p className="text-sm text-slate-600 mb-6 text-center font-bold">
+                ¿Estás seguro que deseas vincularte a esta vacante?
+              </p>
+
+              <div className="flex gap-3 justify-end">
+                <button
+                  onClick={() => setPostulacionConfirm(null)}
+                  className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold uppercase rounded border border-slate-300 transition-colors cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={() => {
+                    api.postularse(token, postulacionConfirm.vacancy.id)
+                      .then((res) => {
+                        setPostulacionSuccessData({ envioId: res.envioId });
+                        api.getPostulaciones(token).then(setSeekerApplications);
+                      })
+                      .catch(() => {
+                        setPostulacionSuccessData({ envioId: 0, error: true });
+                      });
+                  }}
+                  className="px-4 py-2 bg-[#175247] hover:bg-[#0f3830] text-white text-xs font-bold uppercase rounded transition-colors cursor-pointer flex items-center gap-2 shadow-sm"
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  Sí, estoy seguro
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DE ÉXITO DE POSTULACIÓN / CARTA DE ENVÍO */}
+      {postulacionSuccessData && (
+        <div className="fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-4 backdrop-blur-sm overflow-y-auto">
+          <div className="bg-white rounded-lg shadow-2xl w-full max-w-4xl my-8 overflow-hidden animate-scale-in border-t-8 border-[#175247]">
+            <div className="p-6 text-center border-b border-slate-100 bg-[#f8faf9]">
+              <div className="w-16 h-16 bg-[#175247] rounded-full flex items-center justify-center mx-auto mb-4 text-white shadow-lg shadow-emerald-900/20">
+                <CheckCircle className="w-8 h-8" />
+              </div>
+              <h2 className="text-3xl font-black text-[#175247] uppercase tracking-tight mb-2">¡Postulación Exitosa!</h2>
+              <p className="text-lg text-slate-700 font-medium">
+                Has sido vinculado a la vacante <span className="font-bold">"{postulacionConfirm?.vacancy?.ocupacion || postulacionConfirm?.vacancy?.puestoOfrecido}"</span>
+              </p>
+              
+              <div className="mt-6 bg-amber-50 border-2 border-amber-200 p-4 rounded-lg inline-block text-left shadow-sm">
+                <div className="flex gap-3">
+                  <Info className="w-6 h-6 text-amber-600 flex-shrink-0" />
+                  <div>
+                    <h4 className="font-bold text-amber-900 text-base mb-1">INSTRUCCIONES IMPORTANTES</h4>
+                    <p className="text-sm text-amber-800 leading-relaxed font-medium">
+                      Debes concertar una cita con la empresa para tu entrevista. Imprime o descarga esta carta de presentación y llévala contigo el día de tu cita. El consejero que te atendió ha sido notificado para dar seguimiento a tu caso.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-6 bg-slate-100">
+              {postulacionSuccessData.error ? (
+                <p className="text-red-500 font-bold text-center">Hubo un error al generar la carta de envío.</p>
+              ) : (
+                <div className="bg-white p-4 shadow-sm rounded-lg border border-slate-200 h-[60vh] overflow-hidden relative">
+                   <iframe
+                      src={`http://localhost:5128/api/Formatos/CartaEnvio/${postulacionSuccessData.envioId}`}
+                      className="w-full h-full border-0"
+                      title="Carta de Envío"
+                    />
+                </div>
+              )}
+            </div>
+
+            <div className="p-5 bg-white border-t border-slate-200 flex justify-end">
+              <button
+                onClick={() => {
+                  setPostulacionSuccessData(null);
+                  setPostulacionConfirm(null);
+                }}
+                className="px-6 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold uppercase rounded transition-all cursor-pointer shadow-md"
+              >
+                Cerrar y Continuar
               </button>
             </div>
           </div>

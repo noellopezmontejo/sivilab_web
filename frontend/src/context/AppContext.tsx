@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { api } from '../services/api';
 
 const AppContext = createContext<any>(null);
@@ -9,7 +9,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     const saved = localStorage.getItem('sivilab_user');
     return saved ? JSON.parse(saved) : null;
   });
-  const [activeRole, setActiveRole] = useState<'VISITOR' | 'BUSCADOR' | 'EMPRESA' | 'CONSEJERO' | 'ESTADISTICA' | 'ADMIN'>(() => {
+  const [activeRole, setActiveRole] = useState<'VISITOR' | 'BUSCADOR' | 'EMPRESA' | 'CONSEJERO' | 'ESTADISTICA' | 'ADMIN' | 'CALL_CENTER'>(() => {
     return (localStorage.getItem('sivilab_role') as any) || 'VISITOR';
   });
 
@@ -18,7 +18,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [loginForm, setLoginForm] = useState({
     username: '',
     password: '',
-    type: 'internal' as 'internal' | 'buscador' | 'empresa'
+    type: '' as '' | 'internal' | 'buscador' | 'empresa'
   });
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
@@ -38,9 +38,11 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         localStorage.setItem('sivilab_token', res.accessToken);
 
         const rawRole = res.user.rol.toUpperCase();
-        let mappedRole = rawRole as 'VISITOR' | 'BUSCADOR' | 'EMPRESA' | 'CONSEJERO' | 'ESTADISTICA' | 'ADMIN';
+        let mappedRole = rawRole as 'VISITOR' | 'BUSCADOR' | 'EMPRESA' | 'CONSEJERO' | 'ESTADISTICA' | 'ADMIN' | 'CALL_CENTER';
         if (res.user.idRol === 1 || rawRole === 'ADMINISTRADOR') {
           mappedRole = 'ADMIN';
+        } else if (rawRole === 'CALL CENTER' || rawRole === 'CALL_CENTER') {
+          mappedRole = 'CALL_CENTER';
         } else if ((res.user.idRol && res.user.idRol >= 2 && res.user.idRol <= 6) || rawRole.includes('CONSEJERO') || rawRole === 'OPERADOR OFICINA') {
           mappedRole = 'CONSEJERO';
         }
@@ -62,7 +64,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         localStorage.setItem('sivilab_role', mappedRole);
 
         setShowLoginModal(false);
-        setLoginForm({ username: '', password: '', type: 'internal' });
+        setLoginForm({ username: '', password: '', type: '' });
       })
       .catch((err) => {
         setLoginError(err.message || 'Error al iniciar sesión.');
@@ -90,7 +92,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     localStorage.setItem('sivilab_user', JSON.stringify(loggedUser));
 
     setShowLoginModal(false);
-    setLoginForm({ username: '', password: '', type: 'internal' });
+    setLoginForm({ username: '', password: '', type: '' });
   };
 
   const handleBuscadorOtpSuccess = (data: { accessToken: string; user: any; seekerProfile: any }) => {
@@ -116,7 +118,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     setLoginForm({ username: '', password: '', type: 'internal' });
   };
 
-  const handleRoleSwitch = (role: 'VISITOR' | 'BUSCADOR' | 'EMPRESA' | 'CONSEJERO' | 'ESTADISTICA' | 'ADMIN') => {
+  const handleRoleSwitch = (role: 'VISITOR' | 'BUSCADOR' | 'EMPRESA' | 'CONSEJERO' | 'ESTADISTICA' | 'ADMIN' | 'CALL_CENTER') => {
     if (role === 'VISITOR') {
       setActiveRole('VISITOR');
       localStorage.setItem('sivilab_role', 'VISITOR');
@@ -199,7 +201,18 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   });
 
   useEffect(() => {
-    api.getKPIs().then((kpis: any) => {
+    // Evitar el 'flash' de datos globales previos reseteando temporalmente mientras carga
+    setStatsData(prev => ({
+      ...prev,
+      totalBuscadores: '0',
+      totalVacantes: '0',
+      totalVacantesActivas: '0',
+      totalColocados: '0',
+      totalColocadosMes: '0',
+      tasaColocacion: '0%',
+    }));
+
+    api.getKPIs(token).then((kpis: any) => {
       setStatsData({
         totalBuscadores: kpis.totalBuscadores?.toLocaleString() || '0',
         totalVacantes: kpis.totalVacantes?.toLocaleString() || '0',
@@ -213,11 +226,102 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         colocacionesMensuales: kpis.colocacionesMensuales || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
       });
     }).catch((err: any) => console.error("Error fetching KPIs:", err));
-  }, []);
+  }, [token]);
 
   const [seekerProfile, setSeekerProfile] = useState<any>(null);
   const [seekerJobs, setSeekerJobs] = useState<any[]>([]);
   const [seekerApplications, setSeekerApplications] = useState<any[]>([]);
+
+  // Catálogos dinámicos
+  const [catalogs, setCatalogs] = useState<{
+    competencias: any[];
+    experiencias: any[];
+    idiomas: any[];
+    idiomaNiveles: any[];
+    discapacidades: any[];
+    tipoVacantes: any[];
+    origenVacantes: any[];
+    turnos: any[];
+    tipoContratos: any[];
+    constancias: any[];
+    experienciaPuestos: any[];
+    paises: any[];
+    escolaridad: any[];
+    situacionMigratoria: any[];
+  }>({
+    competencias: [],
+    experiencias: [],
+    idiomas: [],
+    idiomaNiveles: [],
+    discapacidades: [],
+    tipoVacantes: [],
+    origenVacantes: [],
+    turnos: [],
+    tipoContratos: [],
+    constancias: [],
+    experienciaPuestos: [],
+    paises: [],
+    escolaridad: [],
+    situacionMigratoria: []
+  });
+
+  const loadCatalogs = async () => {
+    try {
+      const [
+        competencias,
+        experiencias,
+        idiomas,
+        idiomaNiveles,
+        discapacidades,
+        tipoVacantes,
+        origenVacantes,
+        turnos,
+        tipoContratos,
+        constancias,
+        experienciaPuestos,
+        paises,
+        escolaridad,
+        situacionMigratoria
+      ] = await Promise.all([
+        api.getCatCompetencias().catch(() => []),
+        api.getCatExperiencias().catch(() => []),
+        api.getCatIdiomas().catch(() => []),
+        api.getCatIdiomaNiveles().catch(() => []),
+        api.getCatDiscapacidades().catch(() => []),
+        api.getCatTipoVacantes().catch(() => []),
+        api.getCatOrigenVacantes().catch(() => []),
+        api.getCatTurnos().catch(() => []),
+        api.getCatTipoContratos().catch(() => []),
+        api.getCatConstancias().catch(() => []),
+        api.getCatExperienciaPuestos().catch(() => []),
+        api.getCatPaises().catch(() => []),
+        api.getCatEscolaridad().catch(() => []),
+        api.getCatSituacionMigratoria().catch(() => [])
+      ]);
+      setCatalogs({
+        competencias,
+        experiencias,
+        idiomas,
+        idiomaNiveles,
+        discapacidades,
+        tipoVacantes,
+        origenVacantes,
+        turnos,
+        tipoContratos,
+        constancias,
+        experienciaPuestos,
+        paises,
+        escolaridad,
+        situacionMigratoria
+      });
+    } catch (e) {
+      console.error('Error loading catalogs:', e);
+    }
+  };
+
+  useEffect(() => {
+    loadCatalogs();
+  }, []);
 
   const [companyVacancies, setCompanyVacancies] = useState<any[]>([]);
   const [companyApplicants, setCompanyApplicants] = useState<any[]>([]);
@@ -335,11 +439,14 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
 
   const [counselorAppointments, setCounselorAppointments] = useState<any[]>([]);
   const [citasFilterOffice, setCitasFilterOffice] = useState<number>(0);
+  const [citasFilterConsejero, setCitasFilterConsejero] = useState<number | undefined>(undefined);
   const [citasFilterDateStart, setCitasFilterDateStart] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [citasFilterDateEnd, setCitasFilterDateEnd] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [currentSession, setCurrentSession] = useState<any>(null);
   const [seguimientoVinculados, setSeguimientoVinculados] = useState<any[]>([]);
   const [seguimientoSinVinculacion, setSeguimientoSinVinculacion] = useState<any[]>([]);
+  const [seguimientoSinAtencion, setSeguimientoSinAtencion] = useState<any[]>([]);
+  const [seguimientoMas1MesSinVinculacion, setSeguimientoMas1MesSinVinculacion] = useState<any[]>([]);
   const [seguimientoFilterOffice, setSeguimientoFilterOffice] = useState<number>(0);
   const [seguimientoFilterMonth, setSeguimientoFilterMonth] = useState<string>('');
   const [sessionNotes, setSessionNotes] = useState<string>('');
@@ -348,6 +455,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [sessionApplications, setSessionApplications] = useState<any[]>([]);
 
   const [reportsData, setReportsData] = useState<any>(null);
+  const [gamificationProfile, setGamificationProfile] = useState<any>(null);
+  const [gamificationLeaderboard, setGamificationLeaderboard] = useState<any[]>([]);
   const [allVacancies, setAllVacancies] = useState<any[]>([]);
 
   // Estados y acciones del Buscador
@@ -391,7 +500,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [eventosCitas, setEventosCitas] = useState<any[]>([]);
   const [origenesCitas, setOrigenesCitas] = useState<any[]>([]);
   const [estatusCitas, setEstatusCitas] = useState<any[]>([]);
-  const [consejeroTab, setConsejeroTab] = useState<'agenda' | 'asignar' | 'gestion' | 'seguimiento'>('agenda');
+  const [consejeroTab, setConsejeroTab] = useState<'dashboard' | 'agenda' | 'asignar' | 'gestion' | 'seguimiento' | 'atencion-ciudadana'>('agenda');
 
   // Estados para gestión de expedientes por el Consejero (modo proxy)
   const [consejeroSubView, setConsejeroSubView] = useState<'menu' | 'buscador' | 'empresa'>('menu');
@@ -406,25 +515,61 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [isLoadingProxyBuscador, setIsLoadingProxyBuscador] = useState(false);
   const [empresaSearch, setEmpresaSearch] = useState('');
   const [empresaSearchResults, setEmpresaSearchResults] = useState<any[]>([]);
-  const [recentBuscadores, setRecentBuscadores] = useState<any[]>([]);
-  const [recentEmpresas, setRecentEmpresas] = useState<any[]>([]);
+  const [recentBuscadores, setRecentBuscadores] = useState<any[]>(() => {
+    try {
+      const saved = localStorage.getItem('sivilab_recent_buscadores');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [recentEmpresas, setRecentEmpresas] = useState<any[]>(() => {
+    try {
+      const saved = localStorage.getItem('sivilab_recent_empresas');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
 
+  const searchBuscadorReqId = useRef<number>(0);
   const handleSearchBuscadores = (query: string) => {
     setBuscadorSearch(query);
-    if (query.trim().length >= 2) {
-      api.searchBuscadores(token, query).then(setBuscadorSearchResults);
-    } else {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
       setBuscadorSearchResults([]);
+      return;
     }
+    const currentId = ++searchBuscadorReqId.current;
+    api.searchBuscadores(token, trimmed).then(res => {
+      if (currentId === searchBuscadorReqId.current) {
+        setBuscadorSearchResults(Array.isArray(res) ? res : []);
+      }
+    }).catch(() => {
+      if (currentId === searchBuscadorReqId.current) {
+        setBuscadorSearchResults([]);
+      }
+    });
   };
 
+  const searchEmpresaReqId = useRef<number>(0);
   const handleSearchEmpresas = (query: string) => {
     setEmpresaSearch(query);
-    if (query.trim().length >= 2) {
-      api.searchEmpresas(token, query).then(setEmpresaSearchResults);
-    } else {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
       setEmpresaSearchResults([]);
+      return;
     }
+    const currentId = ++searchEmpresaReqId.current;
+    api.searchEmpresas(token, trimmed).then(res => {
+      if (currentId === searchEmpresaReqId.current) {
+        setEmpresaSearchResults(Array.isArray(res) ? res : []);
+      }
+    }).catch(() => {
+      if (currentId === searchEmpresaReqId.current) {
+        setEmpresaSearchResults([]);
+      }
+    });
   };
 
   const handleSelectProxyBuscador = async (buscador: any) => {
@@ -433,6 +578,23 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     setBuscadorSearch('');
     setBuscadorSearchResults([]);
     setConsejeroSubView('buscador');
+
+    setRecentBuscadores(prev => {
+      const filtered = prev.filter(b => (b.id || b.cveSolicitante) !== (buscador.id || buscador.cveSolicitante));
+      const next = [buscador, ...filtered].slice(0, 8);
+      try {
+        localStorage.setItem('sivilab_recent_buscadores', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+
+    if (activeRole === 'CALL_CENTER') {
+      api.registrarLlamada(token, {
+        tipoAtencion: 'Perfil Candidato',
+        solicitanteId: buscador.id,
+        observaciones: 'Consulta de perfil'
+      }).catch(err => console.error("Error registrando llamada:", err));
+    }
 
     try {
       const [profileRes, jobsRes, appsRes, appointmentsRes] = await Promise.allSettled([
@@ -464,6 +626,22 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     setEmpresaSearch('');
     setEmpresaSearchResults([]);
     setConsejeroSubView('empresa');
+
+    setRecentEmpresas(prev => {
+      const filtered = prev.filter(e => (e.id || e.cveEmpresa) !== (empresa.id || empresa.cveEmpresa));
+      const next = [empresa, ...filtered].slice(0, 8);
+      try {
+        localStorage.setItem('sivilab_recent_empresas', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+
+    if (activeRole === 'CALL_CENTER') {
+      api.registrarLlamada(token, {
+        tipoAtencion: 'Perfil Empresa',
+        observaciones: 'Consulta de perfil de empresa'
+      }).catch(err => console.error("Error registrando llamada:", err));
+    }
 
     try {
       const [fullProfileRes, vacantesRes, postulantesRes] = await Promise.allSettled([
@@ -504,8 +682,20 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     api.createCita(token, { ...citaForm, buscadorId: targetBuscadorId })
-      .then(() => {
+      .then((res: any) => {
         alert('Cita registrada exitosamente.');
+        
+        window.dispatchEvent(new CustomEvent('on_cita_created', { detail: res.id }));
+
+        if (activeRole === 'CALL_CENTER') {
+          api.registrarLlamada(token, {
+            tipoAtencion: 'Generacion Cita',
+            solicitanteId: targetBuscadorId,
+            citaId: res.id || undefined, // Asumiendo que createCita devuelve el ID
+            observaciones: 'Cita generada'
+          }).catch(err => console.error("Error registrando llamada:", err));
+        }
+
         setShowNewCitaModal(false);
         setBuscadorSearch('');
         setBuscadorSearchResults([]);
@@ -647,7 +837,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     api.updatePostulacionEstatus(token, canalizacionId, status).then(() => {
       alert('Estatus de la postulación actualizado exitosamente.');
       api.getPostulantes(token).then(setCompanyApplicants);
-      api.getKPIs().then(kpis => {
+      api.getKPIs(token).then(kpis => {
         setStatsData(prev => ({ ...prev, totalBuscadores: kpis.totalBuscadores?.toLocaleString() || '0', totalVacantes: kpis.totalVacantes?.toLocaleString() || '0', totalVacantesActivas: kpis.totalVacantesActivas?.toLocaleString() || '0', totalColocados: kpis.totalColocados?.toLocaleString() || '0', totalColocadosMes: kpis.totalColocadosMes?.toLocaleString() || '0', tasaColocacion: `${kpis.tasaColocacion || 0}%`, demoBasica: kpis.demoBasica || 0, demoMedia: kpis.demoMedia || 0, demoSuperior: kpis.demoSuperior || 0, colocacionesMensuales: kpis.colocacionesMensuales || prev.colocacionesMensuales }));
       });
     });
@@ -941,7 +1131,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         setSessionRecommendations([]);
         setSessionApplications([]);
         api.getCitas(token).then(setCounselorAppointments);
-        api.getKPIs().then(kpis => {
+        api.getKPIs(token).then(kpis => {
           setStatsData(prev => ({ ...prev, totalBuscadores: kpis.totalBuscadores?.toLocaleString() || '0', totalVacantes: kpis.totalVacantes?.toLocaleString() || '0', totalVacantesActivas: kpis.totalVacantesActivas?.toLocaleString() || '0', totalColocados: kpis.totalColocados?.toLocaleString() || '0', totalColocadosMes: kpis.totalColocadosMes?.toLocaleString() || '0', tasaColocacion: `${kpis.tasaColocacion || 0}%`, demoBasica: kpis.demoBasica || 0, demoMedia: kpis.demoMedia || 0, demoSuperior: kpis.demoSuperior || 0, colocacionesMensuales: kpis.colocacionesMensuales || prev.colocacionesMensuales }));
         });
       });
@@ -954,16 +1144,12 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  // Cargar estadísticas iniciales
-  useEffect(() => {
-    api.getKPIs().then(kpis => {
-      setStatsData(prev => ({ ...prev, totalBuscadores: kpis.totalBuscadores?.toLocaleString() || '0', totalVacantes: kpis.totalVacantes?.toLocaleString() || '0', totalVacantesActivas: kpis.totalVacantesActivas?.toLocaleString() || '0', totalColocados: kpis.totalColocados?.toLocaleString() || '0', totalColocadosMes: kpis.totalColocadosMes?.toLocaleString() || '0', tasaColocacion: `${kpis.tasaColocacion || 0}%`, demoBasica: kpis.demoBasica || 0, demoMedia: kpis.demoMedia || 0, demoSuperior: kpis.demoSuperior || 0, colocacionesMensuales: kpis.colocacionesMensuales || prev.colocacionesMensuales }));
-    });
-  }, []);
+  
 
   // Resetear filtros al cambiar de rol
   useEffect(() => {
     setCitasFilterOffice(0);
+    setCitasFilterConsejero(undefined);
     const today = new Date().toISOString().split('T')[0];
     setCitasFilterDateStart(today);
     setCitasFilterDateEnd(today);
@@ -972,11 +1158,15 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   // Cargar citas de forma reactiva según los filtros
   useEffect(() => {
     if (!token || activeRole === 'VISITOR') return;
-    if (activeRole !== 'CONSEJERO' && activeRole !== 'BUSCADOR') return;
+    if (activeRole !== 'CONSEJERO' && activeRole !== 'BUSCADOR' && activeRole !== 'CALL_CENTER' && activeRole !== 'ADMIN') return;
 
     const filters: any = {};
-    if (activeRole === 'CONSEJERO') {
-      if (citasFilterOffice > 0) filters.cveUnOperativa = citasFilterOffice;
+    if (activeRole === 'CONSEJERO' || activeRole === 'CALL_CENTER' || activeRole === 'ADMIN') {
+      filters.cveUnOperativa = citasFilterOffice !== undefined ? citasFilterOffice : 0;
+      
+      const defaultConsejero = (userInfo?.idRol && userInfo?.idRol >= 2 && userInfo?.idRol <= 4) ? userInfo?.id : 0;
+      filters.cveConsejeroAsignado = citasFilterConsejero !== undefined ? citasFilterConsejero : defaultConsejero;
+      
       if (citasFilterDateStart) filters.fechaInicio = citasFilterDateStart;
       if (citasFilterDateEnd) filters.fechaFin = citasFilterDateEnd;
     }
@@ -987,7 +1177,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         console.error("Error loading appointments:", e);
         setCounselorAppointments([]);
       });
-  }, [activeRole, token, citasFilterOffice, citasFilterDateStart, citasFilterDateEnd]);
+  }, [activeRole, token, citasFilterOffice, citasFilterConsejero, citasFilterDateStart, citasFilterDateEnd, userInfo]);
 
   // Cargar datos según el rol activo
   useEffect(() => {
@@ -1000,6 +1190,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       setCounselorAppointments([]);
       setAllVacancies([]);
       setReportsData(null);
+      setGamificationProfile(null);
+      setGamificationLeaderboard([]);
       setUsersList([]);
       setSessionRecommendations([]);
       setSessionApplications([]);
@@ -1060,10 +1252,12 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         api.getVacantes(token).then(setCompanyVacancies).catch(e => console.error(e));
         api.getPostulantes(token).then(setCompanyApplicants).catch(e => console.error(e));
       }
-    } else if (activeRole === 'CONSEJERO') {
+    } else if (activeRole === 'CONSEJERO' || activeRole === 'COORDINADOR') {
       api.getVacantes(token).then(setAllVacancies).catch(e => console.error(e));
       api.getRecentBuscadores(token).then(setRecentBuscadores).catch(e => console.error(e));
       api.getRecentEmpresas(token).then(setRecentEmpresas).catch(e => console.error(e));
+      api.getGamificationProfile(token).then(setGamificationProfile).catch(e => console.error(e));
+      api.getGamificationLeaderboard(token).then(setGamificationLeaderboard).catch(e => console.error(e));
       setCurrentSession(null);
       setSessionRecommendations([]);
       setSessionApplications([]);
@@ -1142,11 +1336,14 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   }, [proxyEmpresa, token, activeRole]);
 
   const refreshSeguimientoData = (officeId?: number, monthStr?: string) => {
-    if (!token || activeRole !== 'CONSEJERO') return;
+    if (!token || (activeRole !== 'CONSEJERO' && activeRole !== 'CALL_CENTER')) return;
     const targetOffice = officeId !== undefined ? officeId : seguimientoFilterOffice;
     const targetMonth = monthStr !== undefined ? monthStr : seguimientoFilterMonth;
     api.getSeguimientoVinculados(token, targetOffice, targetMonth).then(setSeguimientoVinculados).catch(e => console.error("Error refreshing vinculados:", e));
     api.getSeguimientoSinVinculacion(token, targetOffice, targetMonth).then(setSeguimientoSinVinculacion).catch(e => console.error("Error refreshing sin vinculacion:", e));
+    api.getSeguimientoMas1MesSinVinculacion(token, targetOffice, targetMonth).then(setSeguimientoMas1MesSinVinculacion).catch(e => console.error("Error refreshing mas 1 mes sin vinculacion:", e));
+    
+    api.getSeguimientoCitadosSinAtencion(token, targetOffice, targetMonth).then(setSeguimientoSinAtencion).catch(e => console.error("Error refreshing citados sin atencion:", e));
   };
 
   // Cargar eventos dinámicamente según el centro de atención y programa elegidos
@@ -1161,7 +1358,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   // Cargar consejeros dinámicamente según el centro de atención elegido
   useEffect(() => {
     if (!token || activeRole === 'VISITOR') return;
-    if (activeRole !== 'CONSEJERO' && activeRole !== 'BUSCADOR') return;
+    if (activeRole !== 'CONSEJERO' && activeRole !== 'BUSCADOR' && activeRole !== 'CALL_CENTER') return;
 
     api.getConsejerosEmpleo(token, citaForm.cveUnOperativa)
       .then((counselors) => {
@@ -1207,6 +1404,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       showNewVacancyModal, setShowNewVacancyModal,
       counselorAppointments, setCounselorAppointments,
       citasFilterOffice, setCitasFilterOffice,
+      citasFilterConsejero, setCitasFilterConsejero,
       citasFilterDateStart, setCitasFilterDateStart,
       citasFilterDateEnd, setCitasFilterDateEnd,
       currentSession, setCurrentSession,
@@ -1215,6 +1413,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       sessionRecommendations, setSessionRecommendations,
       sessionApplications, setSessionApplications,
       reportsData, setReportsData,
+      gamificationProfile, setGamificationProfile,
+      gamificationLeaderboard, setGamificationLeaderboard,
       allVacancies, setAllVacancies,
       showEditProfileModal, setShowEditProfileModal,
       editProfileForm, setEditProfileForm,
@@ -1277,9 +1477,12 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       handleFinalizeAttention,
       seguimientoVinculados, setSeguimientoVinculados,
       seguimientoSinVinculacion, setSeguimientoSinVinculacion,
+      seguimientoSinAtencion, setSeguimientoSinAtencion,
+      seguimientoMas1MesSinVinculacion, setSeguimientoMas1MesSinVinculacion,
       refreshSeguimientoData,
       seguimientoFilterOffice, setSeguimientoFilterOffice,
-      seguimientoFilterMonth, setSeguimientoFilterMonth
+      seguimientoFilterMonth, setSeguimientoFilterMonth,
+      catalogs, loadCatalogs
     }}>
       {children}
     </AppContext.Provider>

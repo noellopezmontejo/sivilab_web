@@ -797,6 +797,21 @@ namespace Sivilab.WebApi.Controllers
             var alreadyApplied = await _context.EnvioSeguimientos.AnyAsync(e => e.CveVacante == id && e.CveSolicitante == request.SeekerId);
             if (alreadyApplied) return BadRequest(new { error = "El candidato ya está vinculado o postulado a esta vacante." });
 
+            var atencion = new AtencionSolicitante
+            {
+                CveSolicitante = request.SeekerId,
+                CveUser = 1, // System fallback
+                Consejera = "Portal Empresa",
+                Fecha = DateTime.Today,
+                FechaRegistro = DateTime.Now,
+                Hora = DateTime.Now.ToString("HH:mm"),
+                CveEstatusCita = 2, // Atendido
+                CveTipoCita = 1,
+                CveExpediente = 1
+            };
+            _context.AtencionesSolicitante.Add(atencion);
+            await _context.SaveChangesAsync();
+
             var envio = new EnvioSeguimiento
             {
                 CveSolicitante = request.SeekerId,
@@ -805,7 +820,8 @@ namespace Sivilab.WebApi.Controllers
                 FechaEnvio = DateTime.Today,
                 FechaEnvio_dt = DateTime.Today,
                 Colocado = "N",
-                Status = 1 // Postulado / Canalizado por SNE
+                Status = 1, // Postulado / Canalizado por SNE
+                CveAtencion = atencion.CveAtencion
             };
 
             _context.EnvioSeguimientos.Add(envio);

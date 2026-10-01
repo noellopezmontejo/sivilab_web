@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate, useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   Briefcase,
-  ChevronRight
+  ChevronRight,
+  Plus
 } from 'lucide-react';
 
 import { AppProvider, useAppContext } from './context/AppContext';
@@ -21,6 +22,11 @@ import BuzonBueView from './views/BuzonBueView';
 import { BuscadorOtpLoginForm } from './components/BuscadorOtpLoginForm';
 import { AdminOtpLoginForm } from './components/AdminOtpLoginForm';
 import { api } from './services/api';
+import { NotificacionesWidget } from './components/NotificacionesWidget';
+import { BuscadorSearchSelector } from './components/BuscadorSearchSelector';
+import ReactQuill from 'react-quill-new';
+import 'react-quill-new/dist/quill.snow.css';
+import { NuevoBuscadorModal } from './components/NuevoBuscadorModal';
 
 function AppContent() {
   const {
@@ -63,6 +69,8 @@ function AppContent() {
     setEmpresaTab
   } = useAppContext();
 
+  const [showNuevoBuscadorModal, setShowNuevoBuscadorModal] = useState(false);
+
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -90,6 +98,8 @@ function AppContent() {
           navigate('/estadistica');
         } else if (activeRole === 'ADMIN') {
           navigate('/admin');
+        } else if (activeRole === 'CALL_CENTER') {
+          navigate('/callcenter');
         }
       }
     }
@@ -122,7 +132,7 @@ function AppContent() {
             </button>
 
             {/* Botón de Buscador */}
-            {(userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || userInfo?.rol === 'BUSCADOR') && (
+            {!userInfo?.rol?.includes('CALL CENTER') && (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || userInfo?.rol === 'BUSCADOR') && (
               <button
                 onClick={() => {
                   if (activeRole !== 'BUSCADOR') {
@@ -143,7 +153,7 @@ function AppContent() {
             )}
 
             {/* Botón de Empresa */}
-            {(userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || userInfo?.rol === 'EMPRESA') && (
+            {!userInfo?.rol?.includes('CALL CENTER') && (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || userInfo?.rol === 'EMPRESA') && (
               <button
                 onClick={() => {
                   if (activeRole !== 'EMPRESA') {
@@ -163,7 +173,7 @@ function AppContent() {
               </button>
             )}
             {/* Botón de Panel Consejero */}
-            {(userInfo?.idRol === 1 || (userInfo?.idRol ?? 0) >= 2 || userInfo?.rol?.includes('CONSEJERO') || userInfo?.rol === 'OPERADOR OFICINA' || userInfo?.rol === 'ADMIN') && (
+            {(userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || (userInfo?.rol?.includes('CONSEJERO') && !userInfo?.rol?.includes('CALL CENTER'))) && (
               <button
                 onClick={() => {
                   if (activeRole !== 'CONSEJERO') {
@@ -183,8 +193,29 @@ function AppContent() {
               </button>
             )}
 
+            {/* Botón de Call Center */}
+            {(userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || userInfo?.rol?.includes('CALL CENTER')) && (
+              <button
+                onClick={() => {
+                  if (activeRole !== 'CALL_CENTER') {
+                    handleRoleSwitch('CALL_CENTER');
+                  }
+                  navigate('/callcenter');
+                }}
+                className={`px-3 py-1.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer relative ${location.pathname === '/callcenter'
+                  ? 'bg-white text-[#6f1827] shadow-md scale-[1.02]'
+                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                  }`}
+              >
+                {location.pathname === '/callcenter' && (
+                  <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
+                )}
+                Call Center
+              </button>
+            )}
+
             {/* Botón de Panel Estadística */}
-            {(userInfo?.idRol === 1 || (userInfo?.idRol ?? 0) >= 2 || userInfo?.rol?.includes('CONSEJERO') || userInfo?.rol === 'OPERADOR OFICINA' || userInfo?.rol === 'ADMIN' || userInfo?.rol === 'ESTADISTICA') && (
+            {!userInfo?.rol?.includes('CALL CENTER') && (userInfo?.idRol === 1 || (userInfo?.idRol ?? 0) >= 2 || userInfo?.rol?.includes('CONSEJERO') || userInfo?.rol === 'OPERADOR OFICINA' || userInfo?.rol === 'ADMIN' || userInfo?.rol === 'ESTADISTICA') && (
               <button
                 onClick={() => {
                   if (activeRole !== 'ESTADISTICA') {
@@ -203,9 +234,10 @@ function AppContent() {
                 Estadística
               </button>
             )}
-            {/* Botón de Eventos (Visible para todos autenticados) */}
-            <button
-              onClick={() => {
+            {/* Botón de Eventos (Visible para todos autenticados excepto Call Center) */}
+            {!userInfo?.rol?.includes('CALL CENTER') && (
+              <button
+                onClick={() => {
                 navigate('/eventos');
               }}
               className={`px-3 py-1.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer relative ${location.pathname === '/eventos'
@@ -217,7 +249,8 @@ function AppContent() {
                 <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
               )}
               Eventos
-            </button>
+              </button>
+            )}
 
 
             {/* Botón de Panel Admin (Solo Administradores) */}
@@ -287,8 +320,11 @@ function AppContent() {
                   <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                 </svg>
               </div>
-              {/* Username / Logout */}
-              <div className="flex flex-col text-left">
+              {/* Notificaciones & Username / Logout */}
+              <div className="flex items-center gap-4">
+                <NotificacionesWidget />
+                
+                <div className="flex flex-col text-left">
                 <span className="text-xs font-extrabold uppercase tracking-wide leading-none">{userInfo?.nombre || 'Operador'}</span>
                 {userInfo?.rol && (
                   <span className="text-[9px] text-[#bc955c] font-bold uppercase tracking-wider mt-0.5 leading-none line-clamp-1 max-w-[200px]" title={userInfo.rol}>
@@ -303,6 +339,7 @@ function AppContent() {
                 </button>
               </div>
             </div>
+            </div>
           ) : null}
         </div>
       </div>
@@ -312,7 +349,7 @@ function AppContent() {
 
       {/* BREADCRUMBS OFICIALES (Migas de Pan) */}
       <div className="bg-[#f5f5f7] border-b border-gob-border px-6 py-2">
-        <div className="max-w-7xl mx-auto w-full text-[10px] sm:text-xs text-slate-500 flex items-center gap-1.5 font-medium">
+        <div className="w-full text-[10px] sm:text-xs text-slate-500 flex items-center gap-1.5 font-medium">
           <Link to="/" className="hover:text-gob-wine">Inicio</Link>
           <ChevronRight className="w-3 h-3" />
           <Link to="/" className="hover:text-gob-wine">Trámites</Link>
@@ -322,8 +359,8 @@ function AppContent() {
       </div>
 
       {/* 2. SUBHEADER DE LA APLICACIÓN SIVILAB */}
-      <header className="bg-white border-b border-gob-border px-6 py-6 shadow-sm">
-        <div className="max-w-7xl mx-auto w-full flex flex-col md:flex-row items-center justify-between gap-4">
+      <header className="bg-white border-b border-gob-border px-6 py-5 shadow-sm">
+        <div className="w-full flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="bg-[#9d2449] p-2.5 rounded border border-[#bc955c]/20">
               <Briefcase className="w-5.5 h-5.5 text-white" />
@@ -345,8 +382,8 @@ function AppContent() {
         </div>
       </header>
 
-      {/* CONTENIDO PRINCIPAL CON RUTAS PROTEGIDAS */}
-      <main className="flex-1 max-w-7xl mx-auto w-full px-6 py-12 relative z-10">
+      {/* CONTENIDO PRINCIPAL CON RUTAS PROTEGIDAS (OCUPA EL 100% DEL CONTENEDOR PADRE) */}
+      <main className="flex-1 w-full px-6 py-8 relative z-10">
         <Routes>
           <Route path="/" element={
             token ? <LandingView /> : <LoginView />
@@ -385,6 +422,7 @@ function AppContent() {
             )
           } />
           <Route path="/consejero" element={token && activeRole === 'CONSEJERO' ? <ConsejeroView /> : <Navigate to="/" replace />} />
+          <Route path="/callcenter" element={token && activeRole === 'CALL_CENTER' ? <ConsejeroView /> : <Navigate to="/" replace />} />
           <Route path="/estadistica" element={token && activeRole === 'ESTADISTICA' ? <EstadisticaView /> : <Navigate to="/" replace />} />
           <Route path="/eventos" element={token ? <EventosView /> : <Navigate to="/" replace />} />
           <Route path="/admin" element={token && activeRole === 'ADMIN' ? <AdminView /> : <Navigate to="/" replace />} />
@@ -399,12 +437,16 @@ function AppContent() {
       {/* MODAL AGENDAR CITA */}
       {showNewCitaModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in text-slate-800 text-left">
-          <div className="bg-white rounded shadow-2xl border border-gob-border max-w-lg w-full p-6 relative">
-            <div className="flex justify-between items-center border-b border-gob-border pb-3 mb-4">
-              <h3 className="text-sm font-bold text-[#6f1827] uppercase tracking-wider flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-[#bc955c]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
+          <div className="bg-white rounded-xl shadow-2xl border-0 max-w-2xl w-full relative overflow-hidden flex flex-col max-h-[90vh]">
+            
+            {/* Header con Gradiente Institucional */}
+            <div className="bg-gradient-to-r from-[#611232] to-[#bc955c] p-5 flex justify-between items-center shrink-0">
+              <h3 className="text-sm font-extrabold text-white uppercase tracking-wider flex items-center gap-2.5">
+                <div className="bg-white/20 p-1.5 rounded-lg">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-amber-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </div>
                 {activeRole === 'BUSCADOR' ? 'Agendar Nueva Cita' : 'Registrar Cita Externa'}
               </h3>
               <button
@@ -414,252 +456,258 @@ function AppContent() {
                   setBuscadorSearch('');
                   setBuscadorSearchResults([]);
                 }}
-                className="text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                className="text-white/80 hover:text-white hover:bg-white/10 p-1.5 rounded-full transition-colors cursor-pointer"
               >
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
 
-            <form onSubmit={handleCreateCitaSubmit} className="space-y-4 text-xs font-semibold">
+            {/* Formulario scrolleable */}
+            <div className="flex-1 overflow-y-auto p-6 bg-slate-50/50">
+              <form onSubmit={handleCreateCitaSubmit} className="space-y-5 text-xs font-semibold">
 
-              {/* Vista Consejero: Buscar y Seleccionar un Solicitante */}
-              {activeRole === 'CONSEJERO' && (
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-slate-500 uppercase text-[10px]">Buscar Solicitante de Empleo</label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={buscadorSearch}
-                      onChange={(e) => handleSearchBuscadores(e.target.value)}
-                      className="w-full p-2.5 border border-gob-border rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 bg-white"
-                      placeholder="Escriba Nombre, CURP o Folio..."
-                    />
-
-                    {buscadorSearchResults.length > 0 && (
-                      <div className="absolute left-0 right-0 mt-1 bg-white border border-gob-border rounded shadow-lg max-h-48 overflow-y-auto z-50">
-                        {buscadorSearchResults.map((seeker: any) => (
+                {/* Vista Consejero o Call Center: Buscar y Seleccionar un Solicitante */}
+                {(activeRole === 'CONSEJERO' || activeRole === 'CALL_CENTER') && (
+                  <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                    <div className="flex justify-between items-center mb-1.5">
+                      <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider ml-0.5 block">Buscar Solicitante de Empleo</label>
+                      <button
+                        type="button"
+                        onClick={() => setShowNuevoBuscadorModal(true)}
+                        className="text-white bg-[#611232] hover:bg-[#7e1c3a] font-extrabold text-[9px] uppercase tracking-wider px-2.5 py-1 rounded cursor-pointer transition-all flex items-center gap-1 shadow-sm"
+                      >
+                        <Plus className="w-3 h-3" />
+                        Nuevo Buscador
+                      </button>
+                    </div>
+                    {citaForm.buscadorId === 0 ? (
+                      <BuscadorSearchSelector
+                        placeholder="Escriba Nombre(s), Apellidos, CURP o Folio para buscar..."
+                        showRecent={true}
+                        onSelect={(seeker) => {
+                          setCitaForm({ ...citaForm, buscadorId: seeker.id || seeker.cveSolicitante });
+                        }}
+                      />
+                    ) : null}
+                    {citaForm.buscadorId > 0 && (
+                      <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-3 rounded-lg flex justify-between items-center text-xs font-bold shadow-2xs mt-2">
+                        <div className="flex items-center gap-2.5">
+                          <svg className="w-5 h-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                          </svg>
+                          <span>Solicitante seleccionado correctamente.</span>
                           <button
-                            key={seeker.id}
                             type="button"
                             onClick={() => {
-                              setCitaForm({ ...citaForm, buscadorId: seeker.id });
-                              setBuscadorSearch(`${seeker.nombre} ${seeker.paterno} ${seeker.materno} (${seeker.curp})`);
-                              setBuscadorSearchResults([]);
+                              handleNavigateToManageBuscador(citaForm.buscadorId);
+                              setShowNewCitaModal(false);
                             }}
-                            className="w-full text-left p-2.5 hover:bg-slate-50 border-b border-slate-100 last:border-0 text-slate-700 transition-colors text-xs flex flex-col gap-0.5 cursor-pointer"
+                            className="bg-[#175247] hover:bg-[#0f3830] text-white text-[9px] uppercase tracking-wider px-3 py-1.5 rounded transition-all cursor-pointer shadow-sm ml-2"
                           >
-                            <span className="font-bold">{seeker.nombre} {seeker.paterno} {seeker.materno}</span>
-                            <span className="text-[10px] text-slate-500 font-mono">CURP: {seeker.curp} | Folio: {seeker.folio}</span>
+                            Gestionar Perfil
                           </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  {citaForm.buscadorId > 0 && (
-                    <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-2.5 rounded flex justify-between items-center text-[11px] font-medium mt-1">
-                      <div className="flex items-center gap-2">
-                        <span>Solicitante seleccionado.</span>
+                        </div>
                         <button
                           type="button"
                           onClick={() => {
-                            handleNavigateToManageBuscador(citaForm.buscadorId);
-                            setShowNewCitaModal(false);
+                            setCitaForm({ ...citaForm, buscadorId: 0 });
+                            setBuscadorSearch('');
                           }}
-                          className="bg-[#4a90e2] hover:bg-[#357abd] text-white font-bold text-[9px] uppercase px-2.5 py-1 rounded transition-all cursor-pointer"
+                          className="text-emerald-700 hover:text-emerald-950 font-extrabold underline cursor-pointer px-2"
                         >
-                          Gestionar
+                          Cambiar
                         </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCitaForm({ ...citaForm, buscadorId: 0 });
-                          setBuscadorSearch('');
-                        }}
-                        className="text-emerald-700 hover:text-emerald-950 font-bold underline cursor-pointer"
-                      >
-                        Cambiar
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+                  </div>
+                )}
 
-              {/* Vista Buscador: Mostrar información de su propio perfil pre-cargado */}
-              {activeRole === 'BUSCADOR' && seekerProfile && (
-                <div className="bg-slate-50 border border-gob-border p-3 rounded text-[11px] text-slate-700 flex flex-col gap-1">
-                  <span className="text-slate-500 uppercase text-[9px]">Solicitante</span>
-                  <span className="font-bold text-slate-800 text-xs">
-                    {seekerProfile.nombre} {seekerProfile.paterno} {seekerProfile.materno}
-                  </span>
-                  <span className="font-mono text-slate-500">CURP: {seekerProfile.curp}</span>
-                </div>
-              )}
+                {/* Vista Buscador: Mostrar información de su propio perfil pre-cargado */}
+                {activeRole === 'BUSCADOR' && seekerProfile && (
+                  <div className="bg-white p-4 border border-slate-200 rounded-xl shadow-sm flex flex-col gap-1.5">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Cita para el Solicitante:</span>
+                    <span className="font-extrabold text-slate-800 text-sm">
+                      {seekerProfile.nombre} {seekerProfile.paterno} {seekerProfile.materno}
+                    </span>
+                    <span className="font-mono text-slate-500 text-xs">CURP: {seekerProfile.curp}</span>
+                  </div>
+                )}
 
-              {/* 1. Centro de Atención */}
-              <div className="flex flex-col gap-1">
-                <label className="text-slate-500 uppercase text-[10px]">Centro de Atención</label>
-                <select
-                  value={citaForm.cveUnOperativa}
-                  onChange={(e) => setCitaForm({ ...citaForm, cveUnOperativa: Number(e.target.value) })}
-                  className="p-2.5 border border-gob-border rounded focus:outline-none focus:border-[#4a90e2] bg-white text-slate-800"
-                  required
-                >
-                  {centrosAtencion.map((c: any) => (
-                    <option key={c.id} value={c.id}>{c.nombre}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* 2. Programa */}
-              <div className="flex flex-col gap-1">
-                <label className="text-slate-500 uppercase text-[10px]">Programa</label>
-                <select
-                  value={citaForm.cveTipoCita}
-                  onChange={(e) => setCitaForm({ ...citaForm, cveTipoCita: Number(e.target.value) })}
-                  className="p-2.5 border border-gob-border rounded focus:outline-none focus:border-[#4a90e2] bg-white text-slate-800"
-                  required
-                >
-                  {programasCitas.map((p: any) => (
-                    <option key={p.id} value={p.id}>{p.descripcion}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* 3. Fecha Cita */}
-              <div className="flex flex-col gap-1">
-                <label className="text-slate-500 uppercase text-[10px]">Fecha Cita</label>
-                <input
-                  type="date"
-                  value={citaForm.fecha}
-                  onChange={(e) => setCitaForm({ ...citaForm, fecha: e.target.value })}
-                  className="p-2.5 border border-gob-border rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 bg-white font-sans"
-                  min={new Date().toISOString().split('T')[0]}
-                  required
-                />
-              </div>
-
-              {/* 4. Consejero */}
-              <div className="flex flex-col gap-1">
-                <label className="text-slate-500 uppercase text-[10px]">Consejero</label>
-                <select
-                  value={citaForm.cveUserConsejero}
-                  onChange={(e) => setCitaForm({ ...citaForm, cveUserConsejero: Number(e.target.value) })}
-                  className="p-2.5 border border-gob-border rounded focus:outline-none focus:border-[#4a90e2] bg-white text-slate-800"
-                >
-                  {availableCounselors.length > 0 ? (
-                    <>
-                      <option value="0">-- Seleccione Consejero --</option>
-                      {availableCounselors.map((c: any) => (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  {/* 1. Centro de Atención */}
+                  <div className="flex flex-col">
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider ml-0.5 mb-1.5 block">Centro de Atención</label>
+                    <select
+                      value={citaForm.cveUnOperativa}
+                      onChange={(e) => setCitaForm({ ...citaForm, cveUnOperativa: Number(e.target.value) })}
+                      className="w-full p-2.5 border border-slate-300 rounded-lg focus:outline-none focus:border-[#bc955c] focus:ring-1 focus:ring-[#bc955c] bg-white text-slate-700 shadow-2xs transition-all"
+                      required
+                    >
+                      {centrosAtencion.map((c: any) => (
                         <option key={c.id} value={c.id}>{c.nombre}</option>
                       ))}
-                    </>
-                  ) : (
-                    <option value="0"></option>
-                  )}
-                </select>
-              </div>
+                    </select>
+                  </div>
 
-              {/* 5. Participa en un evento (Checkbox) */}
-              <div className="flex items-center gap-2 py-1">
-                <input
-                  type="checkbox"
-                  id="modalChkEvento"
-                  checked={citaForm.chkEvento === 1}
-                  onChange={(e) => setCitaForm({ ...citaForm, chkEvento: e.target.checked ? 1 : 0, cveEvento: e.target.checked ? (eventosCitas[0]?.id || 0) : 0 })}
-                  className="h-4 w-4 text-[#6f1827] border-gob-border rounded focus:ring-[#6f1827]"
-                />
-                <label htmlFor="modalChkEvento" className="text-slate-650 font-semibold text-xs">Participa en un evento</label>
-              </div>
+                  {/* 2. Programa */}
+                  <div className="flex flex-col">
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider ml-0.5 mb-1.5 block">Programa</label>
+                    <select
+                      value={citaForm.cveTipoCita}
+                      onChange={(e) => setCitaForm({ ...citaForm, cveTipoCita: Number(e.target.value) })}
+                      className="w-full p-2.5 border border-slate-300 rounded-lg focus:outline-none focus:border-[#bc955c] focus:ring-1 focus:ring-[#bc955c] bg-white text-slate-700 shadow-2xs transition-all"
+                      required
+                    >
+                      {programasCitas.map((p: any) => (
+                        <option key={p.id} value={p.id}>{p.descripcion}</option>
+                      ))}
+                    </select>
+                  </div>
 
-              {/* 6. Evento */}
-              <div className="flex flex-col gap-1">
-                <label className="text-slate-500 uppercase text-[10px]">Evento</label>
-                <select
-                  value={citaForm.cveEvento || 0}
-                  onChange={(e) => setCitaForm({ ...citaForm, cveEvento: Number(e.target.value) })}
-                  disabled={citaForm.chkEvento === 0}
-                  className={`p-2.5 border border-gob-border rounded focus:outline-none focus:border-[#4a90e2] bg-white text-slate-800 ${citaForm.chkEvento === 0 ? 'bg-slate-50 text-slate-400 cursor-not-allowed border-dashed' : ''
-                    }`}
-                >
-                  <option value="0">-- Seleccione Evento --</option>
-                  {eventosCitas.map((ev: any) => (
-                    <option key={ev.id} value={ev.id}>{ev.descripcion}</option>
-                  ))}
-                </select>
-              </div>
+                  {/* 3. Fecha Cita */}
+                  <div className="flex flex-col">
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider ml-0.5 mb-1.5 block">Fecha de la Cita</label>
+                    <input
+                      type="date"
+                      value={citaForm.fecha}
+                      onChange={(e) => setCitaForm({ ...citaForm, fecha: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-lg focus:outline-none focus:border-[#bc955c] focus:ring-1 focus:ring-[#bc955c] text-slate-700 bg-white font-sans shadow-2xs transition-all"
+                      min={new Date().toISOString().split('T')[0]}
+                      required
+                    />
+                  </div>
 
-              {/* 7. Origen Cita */}
-              <div className="flex flex-col gap-1">
-                <label className="text-slate-500 uppercase text-[10px]">Origen Cita</label>
-                <select
-                  value={citaForm.cveOrigen}
-                  onChange={(e) => setCitaForm({ ...citaForm, cveOrigen: Number(e.target.value) })}
-                  className="p-2.5 border border-gob-border rounded focus:outline-none focus:border-[#4a90e2] bg-white text-slate-800"
-                  required
-                >
-                  {origenesCitas.map((o: any) => (
-                    <option key={o.id} value={o.id}>{o.descripcion}</option>
-                  ))}
-                </select>
-              </div>
+                  {/* 4. Consejero */}
+                  <div className="flex flex-col">
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider ml-0.5 mb-1.5 block">Consejero Asignado</label>
+                    <select
+                      value={citaForm.cveUserConsejero}
+                      onChange={(e) => setCitaForm({ ...citaForm, cveUserConsejero: Number(e.target.value) })}
+                      className="w-full p-2.5 border border-slate-300 rounded-lg focus:outline-none focus:border-[#bc955c] focus:ring-1 focus:ring-[#bc955c] bg-white text-slate-700 shadow-2xs transition-all"
+                    >
+                      {availableCounselors.length > 0 ? (
+                        <>
+                          <option value="0">-- Seleccione Consejero --</option>
+                          {availableCounselors.map((c: any) => (
+                            <option key={c.id} value={c.id}>{c.nombre}</option>
+                          ))}
+                        </>
+                      ) : (
+                        <option value="0">Sin consejeros disponibles</option>
+                      )}
+                    </select>
+                  </div>
 
-              {/* 8. Estatus */}
-              <div className="flex flex-col gap-1">
-                <label className="text-slate-500 uppercase text-[10px]">Estatus:</label>
-                <select
-                  value={citaForm.cveEstatus}
-                  onChange={(e) => setCitaForm({ ...citaForm, cveEstatus: Number(e.target.value) })}
-                  className="p-2.5 border border-gob-border rounded focus:outline-none focus:border-[#4a90e2] bg-white text-slate-800"
-                  required
-                >
-                  {estatusCitas.map((es: any) => (
-                    <option key={es.id} value={es.id}>{es.descripcion}</option>
-                  ))}
-                </select>
-              </div>
+                  {/* 5. Origen Cita */}
+                  <div className="flex flex-col">
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider ml-0.5 mb-1.5 block">Modalidad u Origen</label>
+                    <select
+                      value={citaForm.cveOrigen}
+                      onChange={(e) => setCitaForm({ ...citaForm, cveOrigen: Number(e.target.value) })}
+                      className="w-full p-2.5 border border-slate-300 rounded-lg focus:outline-none focus:border-[#bc955c] focus:ring-1 focus:ring-[#bc955c] bg-white text-slate-700 shadow-2xs transition-all"
+                      required
+                    >
+                      {origenesCitas.map((o: any) => (
+                        <option key={o.id} value={o.id}>{o.descripcion}</option>
+                      ))}
+                    </select>
+                  </div>
 
-              {/* 9. Seguimiento de Atención */}
-              <div className="flex flex-col gap-1">
-                <label className="text-slate-500 uppercase text-[10px]">Seguimiento de Atención</label>
-                <textarea
-                  value={citaForm.observaciones}
-                  onChange={(e) => setCitaForm({ ...citaForm, observaciones: e.target.value })}
-                  className="p-2.5 border border-gob-border rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 bg-white min-h-[90px] font-sans"
-                  placeholder="Escriba los comentarios o seguimiento..."
-                />
-              </div>
+                  {/* 6. Estatus */}
+                  <div className="flex flex-col">
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider ml-0.5 mb-1.5 block">Estatus Inicial</label>
+                    <select
+                      value={citaForm.cveEstatus}
+                      onChange={(e) => setCitaForm({ ...citaForm, cveEstatus: Number(e.target.value) })}
+                      className="w-full p-2.5 border border-slate-300 rounded-lg focus:outline-none focus:border-[#bc955c] focus:ring-1 focus:ring-[#bc955c] bg-white text-slate-700 shadow-2xs transition-all"
+                      required
+                    >
+                      {estatusCitas.map((es: any) => (
+                        <option key={es.id} value={es.id}>{es.descripcion}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
 
-              {/* Botones */}
-              <div className="flex justify-end gap-3 pt-4 border-t border-gob-border mt-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowNewCitaModal(false);
-                    setBuscadorSearch('');
-                    setBuscadorSearchResults([]);
-                  }}
-                  className="border border-gob-border hover:bg-slate-50 font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer text-slate-650 bg-white"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="bg-[#6f1827] hover:bg-[#53111d] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm"
-                >
-                  Confirmar Cita
-                </button>
-              </div>
-            </form>
+                {/* Zona de Eventos */}
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="modalChkEvento"
+                      checked={citaForm.chkEvento === 1}
+                      onChange={(e) => setCitaForm({ ...citaForm, chkEvento: e.target.checked ? 1 : 0, cveEvento: e.target.checked ? (eventosCitas[0]?.id || 0) : 0 })}
+                      className="h-4 w-4 text-[#611232] border-slate-300 rounded focus:ring-[#611232] cursor-pointer"
+                    />
+                    <label htmlFor="modalChkEvento" className="text-slate-700 font-extrabold text-xs cursor-pointer select-none">La cita está vinculada a un evento especial</label>
+                  </div>
+
+                  <div className={`transition-all overflow-hidden ${citaForm.chkEvento === 1 ? 'max-h-24 opacity-100' : 'max-h-0 opacity-0'}`}>
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider ml-0.5 mb-1.5 block">Seleccione el Evento</label>
+                    <select
+                      value={citaForm.cveEvento || 0}
+                      onChange={(e) => setCitaForm({ ...citaForm, cveEvento: Number(e.target.value) })}
+                      disabled={citaForm.chkEvento === 0}
+                      className={`w-full p-2.5 border rounded-lg focus:outline-none focus:border-[#bc955c] focus:ring-1 focus:ring-[#bc955c] text-slate-700 transition-all ${
+                        citaForm.chkEvento === 0 ? 'bg-slate-50 border-dashed border-slate-200 text-slate-400' : 'bg-white border-slate-300 shadow-2xs'
+                      }`}
+                    >
+                      <option value="0">-- Seleccione Evento --</option>
+                      {eventosCitas.map((ev: any) => (
+                        <option key={ev.id} value={ev.id}>{ev.descripcion}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* 9. Seguimiento de Atención */}
+                <div className="flex flex-col">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider ml-0.5 mb-1.5 block">Observaciones o Seguimiento (Opcional)</label>
+                    <div className="bg-white rounded-lg border border-slate-300 focus-within:border-[#bc955c] focus-within:ring-1 focus-within:ring-[#bc955c] overflow-hidden shadow-2xs pb-2 [&_.ql-toolbar]:border-none [&_.ql-toolbar]:border-b [&_.ql-toolbar]:border-slate-200 [&_.ql-container]:border-none [&_.ql-container]:min-h-[120px] [&_.ql-editor]:text-xs [&_.ql-editor]:font-sans">
+                      <ReactQuill 
+                        theme="snow"
+                        value={citaForm.observaciones}
+                        onChange={(val) => setCitaForm({ ...citaForm, observaciones: val })}
+                        className="font-sans text-xs"
+                        placeholder="Escriba aquí los comentarios adicionales para el consejero..."
+                      />
+                    </div>
+                </div>
+
+                {/* Botones de Acción */}
+                <div className="flex justify-end gap-3 pt-5 border-t border-slate-200 mt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowNewCitaModal(false);
+                      setBuscadorSearch('');
+                      setBuscadorSearchResults([]);
+                    }}
+                    className="bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 hover:text-slate-800 font-extrabold text-xs uppercase tracking-wider px-5 py-2.5 rounded-lg transition-all cursor-pointer shadow-sm"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="bg-[#611232] hover:bg-[#7e1c3a] text-white font-extrabold text-xs uppercase tracking-wider px-6 py-2.5 rounded-lg transition-all cursor-pointer shadow-md flex items-center gap-2"
+                  >
+                    <span>Confirmar Cita</span>
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                    </svg>
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}
 
       {/* LOGO BANNER (GOBIERNO DE MÉXICO, TRABAJO, SNE) */}
       <div className="bg-white py-6 border-t border-slate-200 mt-auto">
-        <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-center md:justify-between items-center gap-8">
+        <div className="w-full px-6 flex flex-col md:flex-row justify-center md:justify-between items-center gap-8">
           {/* Logo Izquierdo */}
           <div className="flex items-center">
             <img
@@ -682,7 +730,7 @@ function AppContent() {
 
       {/* PIE DE PÁGINA PREMIUM (Rojo/Vino #6f1827) */}
       <footer className="bg-[#6f1827] text-white py-4 px-6 border-t border-white/10">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4 text-xs font-semibold">
+        <div className="w-full flex flex-col sm:flex-row justify-between items-center gap-4 text-xs font-semibold">
           {/* Links */}
           <div className="flex flex-wrap justify-center sm:justify-start gap-x-6 gap-y-2">
             <a href="#" className="hover:text-white/80 hover:underline transition-all">
@@ -705,6 +753,19 @@ function AppContent() {
           </div>
         </div>
       </footer>
+
+      {showNuevoBuscadorModal && (
+        <NuevoBuscadorModal
+          onClose={() => setShowNuevoBuscadorModal(false)}
+          onSuccess={(nuevoId) => {
+            setShowNuevoBuscadorModal(false);
+            // Optionally auto-select the new buscador for the cita form if needed:
+            if (showNewCitaModal) {
+              setCitaForm(prev => ({ ...prev, buscadorId: nuevoId }));
+            }
+          }}
+        />
+      )}
 
     </div>
   );

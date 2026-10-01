@@ -21,6 +21,7 @@ namespace Sivilab.Core.DTOs
         public string? PuntajesJsonRaw { get; set; }
 
         // Propiedad dinámica que se envía al Frontend
+        [System.ComponentModel.DataAnnotations.Schema.NotMapped]
         public object? Puntajes
         {
             get

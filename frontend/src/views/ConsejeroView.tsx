@@ -1,8 +1,8 @@
-import React, { useState, useEffect, Fragment } from 'react';
+﻿import React, { useState, useEffect, Fragment } from 'react';
 import { api } from '../services/api';
 import { toast } from 'sonner';
 import { useAppContext } from '../context/AppContext';
-import { User, LogOut, CheckCircle2, ChevronRight, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2 } from 'lucide-react';
+import { User, LogOut, CheckCircle2, ChevronRight, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield } from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
 import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
@@ -10,6 +10,12 @@ import { VacanteFormModal } from '../components/VacanteFormModal';
 import { TalonControlModal } from '../components/TalonControlModal';
 import InscribirEventoModal from '../components/InscribirEventoModal';
 import ExpedienteBuscadorModal from '../components/ExpedienteBuscadorModal';
+import { SeguimientoCandidato } from '../components/SeguimientoCandidato';
+import { PsicometriaManager } from '../components/PsicometriaManager';
+import { BuscadorSearchSelector } from '../components/BuscadorSearchSelector';
+import { NuevoBuscadorModal } from '../components/NuevoBuscadorModal';
+import { EmpresaSearchSelector } from '../components/EmpresaSearchSelector';
+import { ConsejeroDashboard } from '../components/ConsejeroDashboard';
 import CitaExpedienteModal from '../components/CitaExpedienteModal';
 
 
@@ -419,6 +425,7 @@ export default function ConsejeroView() {
   
   // --- Edit Buscador Profile (Proxy) ---
   const [showEditBuscadorModal, setShowEditBuscadorModal] = useState(false);
+  const [showNewBuscadorModal, setShowNewBuscadorModal] = useState(false);
   const [editBuscadorForm, setEditBuscadorForm] = useState<any>({
     nombre: '',
     paterno: '',
@@ -441,6 +448,7 @@ export default function ConsejeroView() {
   const [cvActiveSolicitud, setCvActiveSolicitud] = useState<any>(null);
   const [cvCatEscuelas, setCvCatEscuelas] = useState<any[]>([]);
   const [cvCatCarreras, setCvCatCarreras] = useState<any[]>([]);
+  const [buscadorProxyTab, setBuscadorProxyTab] = useState<'perfil' | 'ofertas' | 'eventos' | 'solicitud' | 'evaluaciones' | 'seguimiento'>('perfil');
 
   // Expediente Buscador State
   const [showExpedienteModal, setShowExpedienteModal] = useState(false);
@@ -1135,12 +1143,23 @@ export default function ConsejeroView() {
       )}
 
         <div className="space-y-6">
-          {/* Tab Navigation for Counselor */}
-          <div className="flex border-b border-gob-border pb-px gap-6">
+          {/* Menú de Pestañas Superiores (Tabstrip Premium) */}
+          <div className="bg-white p-2 rounded-xl shadow-sm border border-slate-200 mb-6 flex flex-wrap gap-2 items-center justify-start">
+              <button
+                onClick={() => setConsejeroTab('dashboard')}
+                className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 ${
+                  consejeroTab === 'dashboard'
+                    ? 'bg-gradient-to-r from-[#bc955c] to-[#d4af37] text-white shadow-md transform scale-[1.02]'
+                    : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#bc955c]'
+                }`}
+              >
+                <Award className={`w-4 h-4 ${consejeroTab === 'dashboard' ? 'text-white' : 'text-slate-400'}`} />
+                Dashboard Gamificación
+              </button>
 
-            <button
-              onClick={() => {
-                setConsejeroTab('agenda');
+              <button
+                onClick={() => {
+                  setConsejeroTab('agenda');
                 setCitaForm({
                   buscadorId: 0,
                   cveHorario: 1,
@@ -1156,14 +1175,16 @@ export default function ConsejeroView() {
                 });
                 handleSearchBuscadores('');
               }}
-              className={`pb-2.5 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all ${
+              className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 ${
                 consejeroTab === 'agenda'
-                  ? 'border-[#6f1827] text-[#6f1827] font-extrabold'
-                  : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
+                  ? 'bg-gradient-to-r from-[#6f1827] to-[#8c1c40] text-white shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#6f1827]'
               }`}
             >
+              <Calendar className={`w-4 h-4 ${consejeroTab === 'agenda' ? 'text-white' : 'text-slate-400'}`} />
               Bandeja de Citas
             </button>
+            
             <button
               onClick={() => {
                 setConsejeroTab('asignar');
@@ -1182,14 +1203,16 @@ export default function ConsejeroView() {
                 });
                 handleSearchBuscadores('');
               }}
-              className={`pb-2.5 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all ${
+              className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 ${
                 consejeroTab === 'asignar'
-                  ? 'border-[#6f1827] text-[#6f1827] font-extrabold'
-                  : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
+                  ? 'bg-gradient-to-r from-[#6f1827] to-[#8c1c40] text-white shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#6f1827]'
               }`}
             >
+              <CalendarPlus className={`w-4 h-4 ${consejeroTab === 'asignar' ? 'text-white' : 'text-slate-400'}`} />
               Asignación de Citas
             </button>
+            
             <button
               onClick={() => {
                 setConsejeroTab('gestion');
@@ -1197,33 +1220,39 @@ export default function ConsejeroView() {
                 handleSearchBuscadores('');
                 handleSearchEmpresas('');
               }}
-              className={`pb-2.5 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all ${
+              className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 ${
                 consejeroTab === 'gestion'
-                  ? 'border-[#4a90e2] text-[#4a90e2] font-extrabold'
-                  : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
+                  ? 'bg-gradient-to-r from-[#4a90e2] to-[#357abd] text-white shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#4a90e2]'
               }`}
             >
+              <FolderOpen className={`w-4 h-4 ${consejeroTab === 'gestion' ? 'text-white' : 'text-slate-400'}`} />
               Gestión de Expedientes
             </button>
+            
             {hasPermission('SEGUIMIENTO_CANDIDATOS') && (
               <button
                 onClick={() => {
                   setConsejeroTab('seguimiento');
                 }}
-                className={`pb-2.5 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all ${
+                className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 ${
                   consejeroTab === 'seguimiento'
-                    ? 'border-[#8c1c40] text-[#8c1c40] font-extrabold'
-                    : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
+                    ? 'bg-gradient-to-r from-[#8c1c40] to-[#b02350] text-white shadow-md transform scale-[1.02]'
+                    : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#8c1c40]'
                 }`}
               >
+                <Activity className={`w-4 h-4 ${consejeroTab === 'seguimiento' ? 'text-white' : 'text-slate-400'}`} />
                 Seguimiento
               </button>
             )}
           </div>
 
+
           {/* TAB CONTENT */}
-        <div className="mt-8">
-          {consejeroTab === 'agenda' ? (
+          <div className="mt-8">
+            {consejeroTab === 'dashboard' ? (
+              <ConsejeroDashboard />
+            ) : consejeroTab === 'agenda' ? (
             /* Citas Programadas View */
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-fade-in">
               {/* List of Citas */}
@@ -1927,62 +1956,38 @@ export default function ConsejeroView() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Tarjeta Buscador */}
                     {hasPermission('ADMIN_BUSCADORES') && (
-                      <div className="bg-[#f5f5f7] p-6 rounded border border-gob-border space-y-4">
-                        <div className="flex items-center gap-3 border-b border-gob-border pb-3">
-                          <span className="flex items-center justify-center w-9 h-9 rounded bg-[#6f1827]/10 text-[#6f1827]">
-                            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                            </svg>
-                          </span>
-                          <div>
-                            <h3 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">Gestionar Buscador</h3>
-                            <p className="text-[10px] text-slate-400 mt-0.5">Editar perfil, ver recomendaciones y postulaciones</p>
+                      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow space-y-5">
+                        <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+                          <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-[#6f1827]/10 to-[#6f1827]/5 text-[#6f1827] border border-[#6f1827]/20 shadow-inner">
+                            <User size={18} strokeWidth={1.5} />
                           </div>
+                          <div className="flex-1">
+                            <h3 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">Gestionar Candidato</h3>
+                            <p className="text-[10px] text-slate-500 mt-0.5">Búsqueda rápida y registro de nuevos perfiles</p>
+                          </div>
+                          
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowNewBuscadorModal(true);
+                            }}
+                            className="bg-gradient-to-r from-[#6f1827] to-[#8c1c40] hover:from-[#5a1320] hover:to-[#731633] text-white font-bold text-[10px] uppercase tracking-wider px-4 py-2 rounded-lg cursor-pointer flex items-center gap-1.5 shadow-md hover:shadow-lg transition-all ml-auto shrink-0 transform hover:scale-[1.02]"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            Nuevo Candidato
+                          </button>
                         </div>
-                        <div className="relative">
-                          <input
-                            type="text"
-                            placeholder="Buscar por nombre, CURP o folio…"
-                            value={buscadorSearch}
-                            onChange={(e) => handleSearchBuscadores(e.target.value)}
-                            className="w-full border border-gob-border rounded px-3 py-2.5 text-xs font-medium focus:outline-none focus:border-[#6f1827] bg-white placeholder:text-slate-400 text-slate-800"
+                        
+                        <div className="pt-2">
+                          <BuscadorSearchSelector
+                            placeholder="Buscar candidato por nombre, apellidos, CURP o folio."
+                            showRecent={true}
+                            onSelect={(b) => handleSelectProxyBuscador(b)}
                           />
-                          {buscadorSearchResults.length > 0 && (
-                            <ul className="absolute z-20 w-full bg-white border border-gob-border rounded shadow-xl mt-1 divide-y divide-slate-100 max-h-48 overflow-y-auto">
-                              {buscadorSearchResults.map((b: any) => (
-                                <li
-                                  key={b.id}
-                                  className="px-3 py-2.5 cursor-pointer hover:bg-[#6f1827]/5 transition-colors"
-                                  onClick={() => handleSelectProxyBuscador(b)}
-                                >
-                                  <p className="text-xs font-bold text-slate-800">{b.nombre} {b.paterno} {b.materno}</p>
-                                  <p className="text-[10px] text-slate-500 font-mono">CURP: {b.curp} | Folio: {b.folio || b.cveSolicitante || b.id}</p>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
                         </div>
-                        <p className="text-[10px] text-slate-400 italic">Escribe al menos 2 caracteres para buscar</p>
-                        {recentBuscadores.length > 0 && (
-                          <div className="pt-3 border-t border-gob-border mt-3">
-                            <p className="text-[10px] font-bold text-[#611232] uppercase mb-2">Últimos registros</p>
-                            <div className="flex flex-wrap gap-2">
-                              {recentBuscadores.map((b: any) => (
-                                <button
-                                  key={b.id}
-                                  onClick={() => handleSelectProxyBuscador(b)}
-                                  className="bg-white border border-[#6f1827]/30 rounded-full px-3 py-1 text-[10px] font-semibold text-slate-700 hover:bg-[#6f1827] hover:text-white transition-colors flex items-center gap-1 shadow-sm"
-                                >
-                                  <span className="w-1.5 h-1.5 rounded-full bg-[#6f1827] inline-block mr-0.5"></span>
-                                  {b.nombre} {b.paterno}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
                       </div>
                     )}
-
+                    
                     {/* Tarjeta Empresa */}
                     {hasPermission('ADMIN_EMPRESAS') && (
                       <div className="bg-[#f5f5f7] p-6 rounded border border-gob-border space-y-4">
@@ -2032,452 +2037,313 @@ export default function ConsejeroView() {
                             Nueva Empresa
                           </button>
                         </div>
-                        <div className="relative">
-                          <input
-                            type="text"
-                            placeholder="Buscar por nombre o RFC…"
-                            value={empresaSearch}
-                            onChange={(e) => handleSearchEmpresas(e.target.value)}
-                            className="w-full border border-gob-border rounded px-3 py-2.5 text-xs font-medium focus:outline-none focus:border-[#4a90e2] bg-white placeholder:text-slate-400 text-slate-800"
+                        <div className="pt-2">
+                          <EmpresaSearchSelector
+                            placeholder="Buscar empresa por Razón Social, Nombre Comercial o RFC..."
+                            showRecent={true}
+                            onSelect={(emp) => handleSelectProxyEmpresa(emp)}
                           />
-                          {empresaSearchResults.length > 0 && (
-                            <ul className="absolute z-20 w-full bg-white border border-gob-border rounded shadow-xl mt-1 divide-y divide-slate-100 max-h-56 overflow-y-auto">
-                              {empresaSearchResults.map((emp: any) => (
-                                <li
-                                  key={emp.id}
-                                  className="px-4 py-3 cursor-pointer hover:bg-[#4a90e2]/5 transition-colors flex justify-between items-center gap-4 text-left"
-                                  onClick={() => handleSelectProxyEmpresa(emp)}
-                                >
-                                  <div className="min-w-0 flex-1">
-                                    <p className="text-xs font-bold text-slate-800 truncate">{emp.razonSocial}</p>
-                                    <p className="text-[10px] text-slate-500 font-mono mt-0.5">RFC: {emp.rfc} | Tel: {emp.telefono || 'Sin Teléfono'}</p>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleSelectProxyEmpresa(emp);
-                                    }}
-                                    className="bg-[#4a90e2] hover:bg-[#357abd] text-white text-[9px] uppercase tracking-wider font-extrabold px-2.5 py-1.5 rounded cursor-pointer flex items-center gap-1 shrink-0 shadow-sm"
-                                  >
-                                    <Settings className="w-3.5 h-3.5" />
-                                    Gestionar
-                                  </button>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
                         </div>
-                        <p className="text-[10px] text-slate-400 italic">Escribe al menos 2 caracteres para buscar</p>
-                        {recentEmpresas.length > 0 && (
-                          <div className="pt-3 border-t border-gob-border mt-3">
-                            <p className="text-[10px] font-bold text-[#4a90e2] uppercase mb-2">Con actividad reciente</p>
-                            <div className="flex flex-wrap gap-2">
-                              {recentEmpresas.map((emp: any) => (
-                                <button
-                                  key={emp.id}
-                                  onClick={() => handleSelectProxyEmpresa(emp)}
-                                  className="bg-white border border-[#4a90e2]/30 rounded-full px-3 py-1 text-[10px] font-semibold text-slate-700 hover:bg-[#4a90e2] hover:text-white transition-colors flex items-center gap-1 shadow-sm max-w-[200px] truncate block"
-                                  title={emp.nombre || emp.razonSocial}
-                                >
-                                  <span className="w-1.5 h-1.5 rounded-full bg-[#4a90e2] shrink-0 mr-0.5"></span>
-                                  <span className="truncate">{emp.nombre || emp.razonSocial}</span>
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
                       </div>
                     )}
                   </div>
                 </div>
               )}
 
-              {/* ── SUB-VISTA BUSCADOR (proxy) ── */}
+                            {/* <!-- SUB-VISTA BUSCADOR (proxy) --> */}
               {consejeroSubView === 'buscador' && proxyBuscador && (
                 <div className="space-y-6 animate-fade-in text-slate-800">
-                  {/* Header */}
-                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 p-4 bg-[#6f1827]/5 rounded border border-[#6f1827]/20">
-                    <div>
-                      <span className="px-2 py-0.5 text-[9px] font-bold bg-[#bc955c]/10 text-[#a57f2c] rounded border border-[#bc955c]/20 uppercase tracking-wider font-mono">
-                        Modo Gestión Consejero
-                      </span>
-                      <h3 className="text-lg font-bold text-[#611232] mt-1">
-                        {proxyBuscador.nombre} {proxyBuscador.paterno || ''} {proxyBuscador.materno || ''}
-                      </h3>
-                      <p className="text-[10px] text-slate-500 font-mono">
-                        CURP: {proxyBuscador.curp || '—'} | Folio: {proxyBuscador.folio || proxyBuscador.cveSolicitante || proxyBuscador.id || '—'}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {/* Botón Solicitud (Activa / Inactiva) */}
-                      <button
-                        onClick={() => setShowSolicitudModal(true)}
-                        className={`font-bold text-[10px] uppercase tracking-wider px-3.5 py-1.5 rounded cursor-pointer transition-all shadow-xs flex items-center gap-1.5 border ${
-                          hasActiveSolicitud
-                            ? 'bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-800'
-                            : 'bg-amber-800 hover:bg-amber-900 text-white border-amber-900'
-                        }`}
-                        title="Ver y gestionar solicitudes de empleo del candidato"
-                      >
-                        <FileText className="w-3.5 h-3.5 text-white" />
-                        {hasActiveSolicitud ? (
-                          <>
-                            <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
-                            Solicitud Activa
-                          </>
-                        ) : (
-                          <>
-                            <span className="w-2 h-2 rounded-full bg-amber-300"></span>
-                            Sin Solicitud Activa
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        onClick={async () => {
-                          const seekerId = proxyBuscador.id || proxyBuscador.cveSolicitante;
-                          try {
-                            const fullProfile = await api.getBuscadorProfileById(token, seekerId);
-                            setEditBuscadorForm({ ...proxyBuscador, ...fullProfile });
-                          } catch {
-                            setEditBuscadorForm({ ...proxyBuscador });
-                          }
-
-                          try {
-                            const solicitudes = await api.getSolicitudes(token, seekerId);
-                            const activeSol = solicitudes.find((s: any) => s.estatus === 1) || solicitudes[0] || null;
-                            setCvActiveSolicitud(activeSol);
-                          } catch {
-                            setCvActiveSolicitud(null);
-                          }
-
-                          try {
-                            const esc = await api.getEscuelas(token);
-                            const car = await api.getCarreras(token);
-                            setCvCatEscuelas(esc || []);
-                            setCvCatCarreras(car || []);
-                          } catch {}
-
-                          setShowGenerarCvModal(true);
-                        }}
-                        className="bg-[#175247] hover:bg-[#0f3830] text-white font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors shadow-sm flex items-center gap-1.5 border border-emerald-600/30"
-                        title="Generar e imprimir Curriculum Vitae de Bolsa de Trabajo"
-                      >
-                        <Printer className="w-3.5 h-3.5 text-white" />
-                        Generar CV BT
-                      </button>
-                      <button
-                        onClick={async () => {
-                          try {
-                            const fullProfile = await api.getBuscadorProfileById(token, proxyBuscador.id);
-                            setEditBuscadorForm({ ...proxyBuscador, ...fullProfile });
-                          } catch {
-                            setEditBuscadorForm({ ...proxyBuscador });
-                          }
-                          setShowEditBuscadorModal(true);
-                        }}
-                        className="bg-[#6f1827] hover:bg-[#53111d] text-white font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors shadow-sm"
-                      >
-                        Editar Perfil
-                      </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowExpedienteModal(true)}
-                          className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors shadow-sm flex items-center gap-1"
-                          title="Ver expediente del buscador"
-                        >
-                          <FileText className="w-3 h-3 text-purple-200" />
-                          Ver Expediente
-                        </button>
-                      <button
-                        onClick={() => setMatchingBuscadorModal(true)}
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors shadow-sm flex items-center gap-1"
-                        title="Abrir panel de emparejamiento con todas las vacantes"
-                      >
-                        <Zap className="w-3 h-3 text-emerald-200" />
-                        Match Vacantes
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowInscribirEventoModal(true)}
-                        className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors shadow-sm flex items-center gap-1"
-                        title="Inscribir candidato a un evento de empleo"
-                      >
-                        <Calendar className="w-3 h-3 text-indigo-200" />
-                        Inscribir a Evento
-                      </button>
+                    {/* Header Minimalista (Botón Regresar) */}
+                    <div className="flex justify-between items-center bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
+                      <div>
+                        <span className="px-2 py-0.5 text-[9px] font-bold bg-[#bc955c]/10 text-[#a57f2c] rounded border border-[#bc955c]/20 uppercase tracking-wider font-mono">
+                          Modo Gestión Consejero
+                        </span>
+                        <h3 className="text-lg font-bold text-[#611232] mt-1">
+                          {proxyBuscador.nombre} {proxyBuscador.paterno || ''} {proxyBuscador.materno || ''}
+                        </h3>
+                        <p className="text-[10px] text-slate-500 font-mono">
+                          CURP: {proxyBuscador.curp || '-'} | Folio: {proxyBuscador.folio || proxyBuscador.cveSolicitante || proxyBuscador.id || '-'}
+                        </p>
+                      </div>
                       <button
                         onClick={() => { setConsejeroSubView('menu'); }}
-                        className="border border-gob-border hover:bg-slate-100 text-slate-655 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors flex items-center gap-1 bg-white"
+                        className="bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors flex items-center gap-1 border border-slate-300"
                       >
-                        ← Volver al Menú
+                        <ArrowLeft className="w-3 h-3" />
+                        Regresar
                       </button>
                     </div>
-                  </div>
 
-                  {/* Grid de contenido del Buscador */}
-                  <div className={`grid grid-cols-1 ${isBuscadorSidebarCollapsed ? 'lg:grid-cols-1' : 'lg:grid-cols-3'} gap-6`}>
-                    {/* Perfil */}
-                    {!isBuscadorSidebarCollapsed && (
-                    <div className="bg-[#f5f5f7] p-5 rounded border border-gob-border space-y-6 lg:col-span-1">
-                      <div>
-                        <h4 className="text-[10px] font-bold text-slate-600 uppercase tracking-wider border-b border-gob-border pb-2 mb-4">Perfil del Candidato</h4>
-                        <div className="space-y-3 text-xs font-medium">
-                          <div>
-                            <span className="text-slate-400 block text-[10px] font-bold uppercase">Puesto de Interés</span>
-                            <span className="text-slate-800 font-bold">
-                              {(() => {
-                                const activeSol = seekerSolicitudes?.find(s => s?.estatus === 1 || s?.Estatus === 1);
-                                const pSol = activeSol?.puestoSol || activeSol?.PuestoSol || activeSol?.PUESTO_SOL;
-                                const ocu = activeSol?.ocupacionDesc || activeSol?.OcupacionDesc || proxyBuscador?.ocupacionPrincipal?.descripcion || proxyBuscador?.ocupacion || 'Sin Ocupación Registrada';
-                                return pSol ? (
-                                  <>{pSol} <span className="text-slate-500 font-normal">| {ocu}</span></>
-                                ) : (
-                                  <>{ocu}</>
-                                );
-                              })()}
-                            </span>
+                    {/* Navegación Tabstrip */}
+                    <div className="flex items-center gap-1 bg-white p-1.5 rounded-lg border border-slate-200 overflow-x-auto shadow-sm">
+                      {[
+                        { id: 'perfil', label: 'Perfil', icon: User },
+                        { id: 'ofertas', label: 'Ofertas (Match)', icon: Zap },
+                        { id: 'eventos', label: 'Eventos', icon: Calendar },
+                        { id: 'solicitud', label: 'Solicitud Activa', icon: FileText },
+                        { id: 'evaluaciones', label: 'Psicometría', icon: Shield },
+                        { id: 'seguimiento', label: 'Seguimiento', icon: BarChart2 }
+                      ].map(tab => (
+                        <button
+                          key={tab.id}
+                          onClick={() => setBuscadorProxyTab(tab.id as any)}
+                          className={`flex items-center gap-2 px-4 py-2.5 rounded-md font-bold text-[11px] uppercase tracking-wider transition-all whitespace-nowrap ${
+                            buscadorProxyTab === tab.id
+                              ? 'bg-[#6f1827] text-white shadow-md transform scale-[1.02]'
+                              : 'text-slate-600 hover:bg-slate-50 hover:text-[#6f1827]'
+                          }`}
+                        >
+                          <tab.icon size={14} className={buscadorProxyTab === tab.id ? 'text-white' : 'text-slate-400'} />
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* CONTENIDO TABS */}
+                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm min-h-[500px]">
+                    
+                    {/* TAB 1: PERFIL (Acciones + Grid de Datos) */}
+                    {buscadorProxyTab === 'perfil' && (
+                      <div className="animate-fade-in space-y-6">
+                        {/* Seccion 1: Botones de Acción Superiores */}
+                        <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200">
+                          <div className="flex items-center gap-3 border-b border-slate-200 pb-4 mb-5">
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#bc955c]/10 to-[#bc955c]/5 text-[#bc955c] flex items-center justify-center border border-[#bc955c]/20 shadow-inner">
+                              <Sparkles size={18} strokeWidth={1.5} />
+                            </div>
+                            <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">Acciones de Gestión</h4>
                           </div>
-                          <div>
-                            <span className="text-slate-400 block text-[10px] font-bold uppercase">Escolaridad</span>
-                            <span className="text-slate-700">{proxyBuscador.escolaridad?.descripcion || '—'}</span>
+                          
+                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <button
+                              onClick={async () => {
+                                try {
+                                  const fullProfile = await api.getBuscadorProfileById(token, proxyBuscador.id);
+                                  setEditBuscadorForm({ ...proxyBuscador, ...fullProfile });
+                                } catch {
+                                  setEditBuscadorForm({ ...proxyBuscador });
+                                }
+                                setShowEditBuscadorModal(true);
+                              }}
+                              className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-200 hover:shadow-md transition-all group"
+                            >
+                              <div className="w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white flex items-center justify-center transition-colors">
+                                <User size={20} />
+                              </div>
+                              <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Editar Perfil</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setShowExpedienteModal(true)}
+                              className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-purple-50 hover:border-purple-200 hover:shadow-md transition-all group"
+                            >
+                              <div className="w-12 h-12 rounded-full bg-purple-100 text-purple-600 group-hover:bg-purple-600 group-hover:text-white flex items-center justify-center transition-colors">
+                                <FileText size={20} />
+                              </div>
+                              <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Expediente</span>
+                            </button>
+
+                            <button
+                              onClick={async () => {
+                                const seekerId = proxyBuscador.id || proxyBuscador.cveSolicitante;
+                                try {
+                                  const fullProfile = await api.getBuscadorProfileById(token, seekerId);
+                                  setEditBuscadorForm({ ...proxyBuscador, ...fullProfile });
+                                } catch {
+                                  setEditBuscadorForm({ ...proxyBuscador });
+                                }
+                                try {
+                                  const solicitudes = await api.getSolicitudes(token, seekerId);
+                                  const activeSol = solicitudes.find((s: any) => s.estatus === 1) || solicitudes[0] || null;
+                                  setCvActiveSolicitud(activeSol);
+                                } catch {
+                                  setCvActiveSolicitud(null);
+                                }
+                                try {
+                                  const esc = await api.getEscuelas(token);
+                                  const car = await api.getCarreras(token);
+                                  setCvCatEscuelas(esc || []);
+                                  setCvCatCarreras(car || []);
+                                } catch {}
+                                setShowGenerarCvModal(true);
+                              }}
+                              className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-200 hover:shadow-md transition-all group"
+                            >
+                              <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center transition-colors">
+                                <Printer size={20} />
+                              </div>
+                              <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Generar CV BT</span>
+                            </button>
+                            
+                            <button
+                              onClick={() => {
+                                setCitaForm({
+                                  buscadorId: proxyBuscador?.id || 0,
+                                  cveHorario: 1,
+                                  fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+                                  cveOrigen: 1,
+                                  cveUserConsejero: userInfo?.id || 0,
+                                  cveUnOperativa: centrosAtencion[0]?.id || 1,
+                                  cveTipoCita: programasCitas[0]?.id || 1,
+                                  chkEvento: 0,
+                                  cveEvento: 0,
+                                  cveEstatus: 1,
+                                  observaciones: ''
+                                });
+                                handleSearchBuscadores(`${proxyBuscador.nombre} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`);
+                                setShowNewCitaModal(true);
+                              }}
+                              className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:shadow-md transition-all group"
+                            >
+                              <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 group-hover:bg-rose-600 group-hover:text-white flex items-center justify-center transition-colors">
+                                <CalendarPlus size={20} />
+                              </div>
+                              <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Agendar Cita</span>
+                            </button>
                           </div>
-                          <div>
-                            <span className="text-slate-400 block text-[10px] font-bold uppercase">Municipio</span>
-                            <span className="text-slate-700">{proxyBuscador.municipio?.nombre || '—'}</span>
+                        </div>
+
+                        {/* Seccion 2: Datos del Perfil (Debajo de los botones) */}
+                        <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200">
+                          <div className="flex items-center gap-3 border-b border-slate-200 pb-4 mb-5">
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6f1827]/10 to-[#6f1827]/5 text-[#6f1827] flex items-center justify-center border border-[#6f1827]/10 shadow-inner">
+                              <User size={18} strokeWidth={1.5} />
+                            </div>
+                            <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">Perfil del Candidato</h4>
                           </div>
-                          <div>
-                            <span className="text-slate-400 block text-[10px] font-bold uppercase">Email</span>
-                            <span className="text-slate-700">{proxyBuscador.email || '—'}</span>
-                          </div>
-                          <div>
-                            <span className="text-slate-400 block text-[10px] font-bold uppercase">Teléfono</span>
-                            <span className="text-slate-700">{proxyBuscador.telefono || '—'}</span>
-                          </div>
-                          <div>
-                            <span className="text-slate-400 block text-[10px] font-bold uppercase">Habilidades</span>
-                            <span className="text-slate-700">{proxyBuscador.habilidades || '—'}</span>
+                          
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs font-medium">
+                            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col justify-center">
+                              <span className="text-[#bc955c] block text-[9px] font-extrabold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                <Briefcase size={12} /> Puesto de Interés
+                              </span>
+                              <span className="text-slate-800 font-bold text-sm">
+                                {(() => {
+                                  const activeSol = seekerSolicitudes?.find(s => s?.estatus === 1 || s?.Estatus === 1);
+                                  const pSol = activeSol?.puestoSol || activeSol?.PuestoSol || activeSol?.PUESTO_SOL;
+                                  const ocu = activeSol?.ocupacionDesc || activeSol?.OcupacionDesc || proxyBuscador?.ocupacionPrincipal?.descripcion || proxyBuscador?.ocupacion || 'Sin Ocupación Registrada';
+                                  return pSol ? (
+                                    <>{pSol} <span className="text-slate-400 font-normal text-xs block mt-0.5">{ocu}</span></>
+                                  ) : (
+                                    <>{ocu}</>
+                                  );
+                                })()}
+                              </span>
+                            </div>
+
+                            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col justify-center">
+                              <span className="text-[#bc955c] block text-[9px] font-extrabold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                <GraduationCap size={12} /> Escolaridad
+                              </span>
+                              <span className="text-slate-700 font-bold text-sm">{proxyBuscador.escolaridad?.descripcion || '—'}</span>
+                            </div>
+
+                            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col justify-center">
+                              <span className="text-[#bc955c] block text-[9px] font-extrabold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                <MapPin size={12} /> Municipio
+                              </span>
+                              <span className="text-slate-700 font-bold text-sm">{proxyBuscador.municipio?.nombre || '—'}</span>
+                            </div>
+
+                            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col justify-center">
+                              <span className="text-[#bc955c] block text-[9px] font-extrabold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                <Mail size={12} /> Email
+                              </span>
+                              <span className="text-slate-700 font-bold text-sm truncate" title={proxyBuscador.email}>{proxyBuscador.email || '—'}</span>
+                            </div>
+
+                            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col justify-center">
+                              <span className="text-[#bc955c] block text-[9px] font-extrabold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                <Phone size={12} /> Teléfono
+                              </span>
+                              <span className="text-slate-700 font-bold text-sm">{proxyBuscador.telefono || '—'}</span>
+                            </div>
+
+                            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col justify-center">
+                              <span className="text-[#bc955c] block text-[9px] font-extrabold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                <Award size={12} /> Habilidades
+                              </span>
+                              <span className="text-slate-700 font-bold text-sm truncate" title={proxyBuscador.habilidades}>{proxyBuscador.habilidades || '—'}</span>
+                            </div>
                           </div>
                         </div>
                       </div>
-
-                      {/* Citas Programadas del Candidato (dentro de su expediente) */}
-                      <div className="pt-4 border-t border-gob-border">
-                        <h4 className="text-sm font-bold text-[#13322e] uppercase tracking-wider mb-4">Citas Programadas</h4>
-
-                        <button
-                          onClick={() => {
-                            setCitaForm({
-                              buscadorId: proxyBuscador?.id || 0,
-                              cveHorario: 1,
-                              fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
-                              cveOrigen: 1,
-                              cveUserConsejero: userInfo?.id || 0,
-                              cveUnOperativa: centrosAtencion[0]?.id || 1,
-                              cveTipoCita: programasCitas[0]?.id || 1,
-                              chkEvento: 0,
-                              cveEvento: 0,
-                              cveEstatus: 1,
-                              observaciones: ''
-                            });
-                            handleSearchBuscadores(`${proxyBuscador.nombre} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`);
-                            setShowNewCitaModal(true);
-                          }}
-                          className="mt-3 bg-[#6f1827] hover:bg-[#58131e] text-white text-[10px] font-bold uppercase tracking-wider py-1.5 px-3 rounded cursor-pointer transition-colors w-full text-center"
-                        >
-                          Agendar Nueva Cita
-                        </button>
+                    )}
+                    
+                    {/* TAB 2: OFERTAS MATCH */}
+                    {buscadorProxyTab === 'ofertas' && (
+                      <div className="animate-fade-in flex flex-col items-center justify-center py-10">
+                         <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4">
+                           <Zap size={28} />
+                         </div>
+                         <h4 className="text-lg font-bold text-slate-700 mb-2">Motor de Emparejamiento</h4>
+                         <p className="text-slate-500 text-sm text-center max-w-md mb-6">Encuentra las mejores vacantes compatibles con el perfil de este candidato.</p>
+                         <button
+                            onClick={() => setMatchingBuscadorModal(true)}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider px-6 py-3 rounded-lg shadow-md transition-all flex items-center gap-2"
+                          >
+                            <Zap size={16} />
+                            Ejecutar Match con Vacantes
+                          </button>
                       </div>
-                    </div>
                     )}
 
-                    {/* Vacantes Recomendadas */}
-                    <div className={`${isBuscadorSidebarCollapsed ? 'lg:col-span-1' : 'lg:col-span-2'} bg-[#f5f5f7] p-5 rounded border border-gob-border space-y-4 relative`}>
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-gob-border pb-3 mb-4 gap-3">
-                        <h4 className="text-[10px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap">
-                          Vacantes Recomendadas por el Sistema ({proxyBuscadorJobs.length})
-                        </h4>
-                        
-                        <div className="flex-1 flex items-center max-w-sm ml-auto mr-4 relative">
-                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5" />
-                          <input
-                            type="text"
-                            placeholder="Buscar vacante por Folio o ID (ej. VAC-123)"
-                            className="w-full text-xs border border-slate-300 rounded-l py-1.5 pl-8 pr-3 outline-none focus:border-gob-rojo transition-colors"
-                            value={vacancyFolioSearch}
-                            onChange={(e) => setVacancyFolioSearch(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && handleSearchSpecificVacancy()}
-                          />
-                          <button
-                            onClick={handleSearchSpecificVacancy}
-                            disabled={isSearchingFolio || !vacancyFolioSearch.trim()}
-                            className="bg-gob-rojo hover:bg-gob-rojo-dark text-white px-3 py-1.5 rounded-r text-[10px] font-bold uppercase transition-colors disabled:opacity-50"
+                    {/* TAB 3: EVENTOS */}
+                    {buscadorProxyTab === 'eventos' && (
+                      <div className="animate-fade-in flex flex-col items-center justify-center py-10">
+                         <div className="w-16 h-16 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mb-4">
+                           <Calendar size={28} />
+                         </div>
+                         <h4 className="text-lg font-bold text-slate-700 mb-2">Eventos de Empleo</h4>
+                         <p className="text-slate-500 text-sm text-center max-w-md mb-6">Inscribe al candidato en ferias de empleo o talleres presenciales/virtuales.</p>
+                         <button
+                            onClick={() => setShowInscribirEventoModal(true)}
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs uppercase tracking-wider px-6 py-3 rounded-lg shadow-md transition-all flex items-center gap-2"
                           >
-                            {isSearchingFolio ? '...' : 'Buscar'}
+                            <Calendar size={16} />
+                            Inscribir a Evento
                           </button>
-                        </div>
+                      </div>
+                    )}
 
-                        <button
-                          onClick={() => setIsBuscadorSidebarCollapsed(!isBuscadorSidebarCollapsed)}
-                          className="bg-white border border-gob-border py-1 px-2.5 rounded flex items-center justify-center gap-2 shadow-sm text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors self-start sm:self-auto"
-                          title={isBuscadorSidebarCollapsed ? "Expandir perfil lateral" : "Ocultar perfil lateral"}
-                        >
-                          {isBuscadorSidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
-                          <span className="text-[9px] font-bold uppercase tracking-wide">{isBuscadorSidebarCollapsed ? 'Expandir Perfil' : 'Ocultar Perfil'}</span>
-                        </button>
+                    {/* TAB 4: SOLICITUD ACTIVA */}
+                    {buscadorProxyTab === 'solicitud' && (
+                      <div className="animate-fade-in flex flex-col items-center justify-center py-10">
+                         <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mb-4">
+                           <FileText size={28} />
+                         </div>
+                         <h4 className="text-lg font-bold text-slate-700 mb-2">Solicitudes de Empleo</h4>
+                         <p className="text-slate-500 text-sm text-center max-w-md mb-6">Gestiona las solicitudes de empleo activas e inactivas del candidato.</p>
+                         <button
+                            onClick={() => setShowSolicitudModal(true)}
+                            className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs uppercase tracking-wider px-6 py-3 rounded-lg shadow-md transition-all flex items-center gap-2"
+                          >
+                            <FileText size={16} />
+                            Gestionar Solicitudes
+                          </button>
                       </div>
-                      <div>
-                        {proxyBuscadorJobs.length > 0 ? (
-                          <div className="overflow-hidden rounded border border-gob-border bg-white shadow-sm max-h-64 overflow-y-auto">
-                            <table className="w-full text-left border-collapse text-xs">
-                              <thead className="sticky top-0 z-10 bg-slate-50">
-                                <tr className="text-slate-500 border-b border-gob-border font-bold uppercase tracking-wider text-[9px]">
-                                  <th className="p-3">Vacante / Empresa</th>
-                                  <th className="p-3">Detalles</th>
-                                  <th className="p-3">Match</th>
-                                  <th className="p-3 text-right">Acciones</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-100">
-                                {proxyBuscadorJobs.map((rec: any, i: number) => {
-                                  const scoreTotal = rec.match?.scoreTotal ?? rec.score ?? 0;
-                                  const matchBg = scoreTotal >= 85 ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : scoreTotal >= 70 ? 'bg-blue-100 text-blue-800 border-blue-300' : scoreTotal >= 50 ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-slate-100 text-slate-700 border-slate-300';
-                                  
-                                  return (
-                                    <tr key={i} className="hover:bg-slate-50 transition-colors">
-                                      <td className="p-3">
-                                        <p className="font-bold text-slate-800">{rec.vacante?.puestoOfrecido}</p>
-                                        <p className="text-[9px] text-slate-500 font-mono mt-0.5">{rec.vacante?.empresa?.nombre}</p>
-                                      </td>
-                                      <td className="p-3 font-mono text-[9px] text-slate-500">
-                                        <div>${rec.vacante?.salario?.toLocaleString()}</div>
-                                        <div className="mt-0.5">{rec.vacante?.municipio?.nombre}</div>
-                                      </td>
-                                      <td className="p-3">
-                                        <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold font-mono border ${matchBg}`}>
-                                          ⚡ {scoreTotal}% MATCH
-                                        </span>
-                                      </td>
-                                      <td className="p-3 text-right space-x-1.5 flex justify-end">
-                                        <button
-                                          onClick={() => setViewingMatchDetails({ ...rec, buscador: proxyBuscador })}
-                                          className="text-[9px] font-bold uppercase bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2.5 py-1.5 rounded cursor-pointer transition-colors shadow-sm inline-flex items-center gap-1"
-                                          title="Ver desglose completo de compatibilidad"
-                                        >
-                                          <Info className="w-3 h-3" />
-                                          Desglose
-                                        </button>
-                                        <button
-                                          onClick={() => handleOpenVacancyDetails({ id: rec.cveVacante || rec.vacante?.cveVacante || rec.vacante?.id })}
-                                          className="text-[9px] bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold uppercase px-2 py-1.5 rounded transition-colors inline-flex items-center gap-1 shadow-sm"
-                                          title="Ver detalles de la vacante"
-                                        >
-                                          <FileText className="w-3 h-3 text-slate-500" />
-                                          Detalles
-                                        </button>
-                                        <button
-                                          onClick={() => {
-                                            api.canalizarManual(token, proxyBuscador.id, rec.vacante?.id).then((res) => {
-                                              toast.success(`Canalización registrada: ${rec.vacante?.puestoOfrecido}`);
-                                              if (res.envioId) {
-                                                setPrintEnvioId(res.envioId);
-                                              }
-                                            }).catch((err) => toast.error(err.message || 'Ocurrió un error al canalizar al buscador.'));
-                                          }}
-                                          className="text-[9px] font-bold uppercase bg-[#6f1827] hover:bg-[#53111d] text-white px-3 py-1.5 rounded cursor-pointer transition-colors shadow-sm"
-                                        >
-                                          Postular
-                                        </button>
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
-                          </div>
-                        ) : (
-                          <p className="text-xs text-slate-400 italic text-center py-6">Sin recomendaciones disponibles para este candidato.</p>
-                        )}
-                      </div>
+                    )}
 
-                      {/* Historial de Postulaciones */}
-                      <div className="pt-2">
-                        <h4 className="text-[10px] font-bold text-slate-600 uppercase tracking-wider border-b border-gob-border pb-2 mb-3">
-                          Historial de Postulaciones ({proxyBuscadorApplications.length})
-                        </h4>
-                        {proxyBuscadorApplications.length > 0 ? (
-                          <div className="overflow-hidden rounded border border-gob-border bg-white shadow-sm max-h-64 overflow-y-auto">
-                            <table className="w-full text-left border-collapse text-xs">
-                              <thead className="sticky top-0 z-10 bg-slate-50">
-                                <tr className="text-slate-500 border-b border-gob-border font-bold uppercase tracking-wider text-[9px]">
-                                  <th className="p-3">Vacante / Empresa</th>
-                                  <th className="p-3">Fecha</th>
-                                  <th className="p-3">Estatus</th>
-                                  <th className="p-3 text-right">Acciones</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-100">
-                                {proxyBuscadorApplications.map((app: any, i: number) => (
-                                  <tr key={i} className="hover:bg-slate-50 transition-colors">
-                                    <td className="p-3">
-                                      <p className="font-bold text-slate-800">{app.vacante?.puestoOfrecido || app.noVacante}</p>
-                                      <p className="text-[9px] text-slate-500 font-mono mt-0.5">{app.vacante?.empresa?.nombre || '—'}</p>
-                                    </td>
-                                    <td className="p-3 font-mono text-[9px] text-slate-500">
-                                      <div>Envío: {app.fechaEnvio}</div>
-                                      {(app.colocado === 'S' || app.status === 4) && app.FechaCol && (
-                                        <div className="text-green-600 mt-0.5">Colocación: {app.FechaCol}</div>
-                                      )}
-                                      {app.FechaRechazo && (
-                                        <div className="text-red-600 mt-0.5">Rechazo: {app.FechaRechazo}</div>
-                                      )}
-                                    </td>
-                                    <td className="p-3">
-                                      <span className={`px-2 py-0.5 rounded text-[9px] font-bold ${app.colocado === 'S' || app.status === 4 ? 'bg-green-100 text-green-700 border border-green-200' : app.status === 5 ? 'bg-red-100 text-red-700 border border-red-200' : (app.status === 3 || app.FechaRechazo) ? 'bg-orange-100 text-orange-700 border border-orange-200' : 'bg-slate-100 text-slate-500 border border-slate-200'}`}>
-                                        {app.colocado === 'S' || app.status === 4 ? 'Colocado' : app.status === 5 ? 'Cancelado' : (app.status === 3 || app.FechaRechazo) ? 'Rechazado' : 'En Proceso'}
-                                      </span>
-                                    </td>
-                                    <td className="p-3 text-right space-x-1">
-                                        <button
-                                          onClick={() => handleOpenVacancyDetails({ id: app.cveVacante || app.vacante?.cveVacante || app.vacante?.id })}
-                                          className="text-[9px] bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold uppercase px-2 py-1 rounded transition-colors inline-flex items-center gap-1 shadow-sm"
-                                          title="Ver detalles de la vacante"
-                                        >
-                                          Detalles
-                                        </button>
-                                        <button
-                                          onClick={() => {
-                                            setPrintEnvioId(app.id || app.cveEnvio || app.CveEnvio);
-                                          }}
-                                          className="text-[9px] bg-[#611232] border border-[#611232] hover:bg-[#4a0d25] text-white font-bold uppercase px-2 py-1 rounded transition-colors inline-flex items-center gap-1 shadow-sm"
-                                          title="Imprimir Carta de Envío"
-                                        >
-                                          Imprimir
-                                        </button>
-                                      <button 
-                                        type="button"
-                                        onClick={() => handleOpenSeguimiento(app)}
-                                        className="bg-slate-50 hover:bg-slate-100 text-slate-600 font-bold text-[9px] uppercase px-2 py-1 rounded transition-colors border border-slate-200 cursor-pointer"
-                                      >
-                                        Seguimiento
-                                      </button>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        ) : (
-                          <p className="text-xs text-slate-400 italic text-center py-6">Sin postulaciones registradas.</p>
-                        )}
+                    {/* TAB 5: EVALUACIONES PSICOMÉTRICAS */}
+                    {buscadorProxyTab === 'evaluaciones' && (
+                      <div className="animate-fade-in">
+                        <PsicometriaManager token={token} seekerId={proxyBuscador.id || proxyBuscador.cveSolicitante} />
                       </div>
+                    )}
+                    
+                    {/* TAB 6: SEGUIMIENTO */}
+                    {buscadorProxyTab === 'seguimiento' && (
+                      <div className="animate-fade-in">
+                        <SeguimientoCandidato token={token} seekerId={proxyBuscador.id || proxyBuscador.cveSolicitante} />
+                      </div>
+                    )}
                     </div>
-                  </div>
                 </div>
               )}
 
-              {/* ── SUB-VISTA EMPRESA (proxy) ── */}
+{/* ── SUB-VISTA EMPRESA (proxy) ── */}
               {consejeroSubView === 'empresa' && proxyEmpresa && (
                 <div className="space-y-6 animate-fade-in text-slate-800">
                   {/* Header */}
@@ -3068,6 +2934,15 @@ export default function ConsejeroView() {
       )}
 
       {/* MODAL EDITAR PERFIL BUSCADOR POR CONSEJERO */}
+      {showNewBuscadorModal && (
+        <NuevoBuscadorModal 
+          onClose={() => setShowNewBuscadorModal(false)}
+          onSuccess={(nuevoId) => {
+             setShowNewBuscadorModal(false);
+          }}
+        />
+      )}
+
       {showEditBuscadorModal && proxyBuscador && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-2 md:p-4 animate-fade-in text-slate-800 text-left">
           <div className="bg-white rounded-lg border border-gob-border w-[95vw] max-w-5xl flex flex-col p-4 md:p-6 space-y-4 shadow-xl h-[95vh] md:h-[85vh]">
@@ -5865,3 +5740,10 @@ export default function ConsejeroView() {
     </div>
   );
 }
+
+
+
+
+
+
+

@@ -20,7 +20,7 @@ namespace Sivilab.Infrastructure.Services
             _config = config;
         }
 
-        public string GenerateAccessToken(UsuarioActivo usuario, IEnumerable<string> roles)
+        public string GenerateAccessToken(UsuarioActivo usuario, IEnumerable<string> roles, int? cveUnOperativa = null, string? sessionId = null)
         {
             var claims = new List<Claim>
             {
@@ -33,6 +33,16 @@ namespace Sivilab.Infrastructure.Services
             if (usuario.AsociadoId.HasValue)
             {
                 claims.Add(new Claim("AsociadoId", usuario.AsociadoId.Value.ToString()));
+            }
+
+            if (cveUnOperativa.HasValue)
+            {
+                claims.Add(new Claim("CveUnOperativa", cveUnOperativa.Value.ToString()));
+            }
+
+            if (!string.IsNullOrEmpty(sessionId))
+            {
+                claims.Add(new Claim("SessionId", sessionId));
             }
 
             foreach (var role in roles)

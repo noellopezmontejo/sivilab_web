@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { XCircle, Edit2, CheckCircle2, FileText, Calendar, Clock, User, Building } from 'lucide-react';
+import { XCircle, Edit2, CheckCircle2, FileText, Calendar, Clock, User, Building, Send } from 'lucide-react';
+import ReactQuill from 'react-quill-new';
+import 'react-quill-new/dist/quill.snow.css';
 import { useAppContext } from '../context/AppContext';
 import { api } from '../services/api';
 
-export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion, onUpdateCita }: any) {
+export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion, onUpdateCita, onCreateObservacion }: any) {
   const { userInfo, origenesCitas, programasCitas, estatusCitas, token, centrosAtencion } = useAppContext();
   
   const [consejeros, setConsejeros] = useState<any[]>([]);
@@ -11,14 +13,22 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
   const [editObservacionId, setEditObservacionId] = useState<number | null>(null);
   const [editObservacionText, setEditObservacionText] = useState("");
 
+  const [isAddingObservacion, setIsAddingObservacion] = useState(false);
+  const [newObservacionText, setNewObservacionText] = useState("");
+
   const [isEditingCita, setIsEditingCita] = useState(false);
+  const [editCurp, setEditCurp] = useState(cita.buscador?.curp || "");
+  const [isSearchingCurp, setIsSearchingCurp] = useState(false);
+  const [candidateName, setCandidateName] = useState("");
+
   const [editCitaForm, setEditCitaForm] = useState({
     fecha: cita.fecha ? cita.fecha.split('T')[0] : '',
     cveTipoCita: cita.cveTipoCita || 1,
     cveOrigenAtencion: cita.cveOrigenAtencion || 1,
     cveEstatusCita: cita.cveEstatusCita || 1,
     cveUser: cita.consejero?.id || '',
-    cveUnOperativa: cita.cveUnOperativa || 1
+    cveUnOperativa: cita.cveUnOperativa || 1,
+    cveSolicitante: cita.cveSolicitante || cita.buscador?.id || null
   });
 
   React.useEffect(() => {
@@ -28,8 +38,11 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
       cveOrigenAtencion: cita.cveOrigenAtencion || 1,
       cveEstatusCita: cita.cveEstatusCita || 1,
       cveUser: cita.consejero?.id || '',
-      cveUnOperativa: cita.cveUnOperativa || 1
+      cveUnOperativa: cita.cveUnOperativa || 1,
+      cveSolicitante: cita.cveSolicitante || cita.buscador?.id || null
     });
+    setEditCurp(cita.buscador?.curp || "");
+    setCandidateName("");
   }, [cita]);
 
   React.useEffect(() => {
@@ -51,11 +64,42 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
     }
   };
 
+  const handleAddObservacion = async () => {
+    if (!newObservacionText.trim()) return;
+    try {
+      await onCreateObservacion(cita.id, newObservacionText);
+      setIsAddingObservacion(false);
+      setNewObservacionText("");
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   const handleSaveCita = async () => {
     try {
       await onUpdateCita(cita.id, editCitaForm);
     } finally {
       setIsEditingCita(false);
+    }
+  };
+
+  const handleSearchCandidate = async () => {
+    if (editCurp.length !== 18) return;
+    setIsSearchingCurp(true);
+    setCandidateName("");
+    try {
+      const data = await api.searchBuscadores(token, editCurp);
+      if (data && data.length > 0) {
+        const found = data[0];
+        setEditCitaForm({...editCitaForm, cveSolicitante: found.id || found.cveSolicitante});
+        setCandidateName(`${found.nombre} ${found.paterno} ${found.materno || ''}`);
+      } else {
+        setCandidateName("CURP no encontrada.");
+      }
+    } catch (err) {
+      setCandidateName("Error al buscar.");
+    } finally {
+      setIsSearchingCurp(false);
     }
   };
 
@@ -143,6 +187,31 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
                       {consejeros.map((c: any) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                     </select>
                   </div>
+                  <div className="flex flex-col gap-1 border-t border-slate-100 pt-3 mt-1">
+                    <label className="text-xs text-slate-500 uppercase font-bold">Candidato (Expediente) - CURP</label>
+                    <div className="flex gap-2">
+                      <input 
+                        type="text" 
+                        value={editCurp} 
+                        onChange={(e) => setEditCurp(e.target.value.toUpperCase())}
+                        maxLength={18}
+                        placeholder="VEE097..."
+                        className="p-2 border border-slate-300 rounded text-sm focus:border-[#bc955c] focus:outline-none flex-1 font-mono uppercase" 
+                      />
+                      <button 
+                        onClick={handleSearchCandidate}
+                        disabled={isSearchingCurp || editCurp.length !== 18}
+                        className="px-3 py-1.5 text-xs bg-slate-700 text-white font-bold rounded hover:bg-slate-800 disabled:opacity-50 transition-colors"
+                      >
+                        {isSearchingCurp ? "..." : "Buscar"}
+                      </button>
+                    </div>
+                    {candidateName && (
+                      <span className={`text-[10px] font-bold px-2 py-1 rounded mt-1 ${candidateName.includes('no encontrada') || candidateName.includes('Error') ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                        {candidateName.includes('no encontrada') || candidateName.includes('Error') ? '❌' : '✓'} {candidateName}
+                      </span>
+                    )}
+                  </div>
                   <div className="flex justify-end gap-2 mt-2">
                     <button onClick={() => setIsEditingCita(false)} className="px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-100 rounded">Cancelar</button>
                     <button onClick={handleSaveCita} className="px-3 py-1.5 text-xs bg-[#bc955c] text-white rounded hover:bg-[#a07c4c]">Guardar</button>
@@ -173,7 +242,7 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
             </div>
 
             {/* Información del Consejero y Buscador */}
-            <div className="space-y-6">
+            <div className="space-y-4">
               <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
                 <h3 className="font-bold text-slate-800 flex items-center gap-2 mb-4 pb-2 border-b border-slate-100">
                   <User size={18} className="text-[#bc955c]" />
@@ -185,25 +254,89 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
                 </div>
               </div>
 
-              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
-                <h3 className="font-bold text-slate-800 flex items-center gap-2 mb-4 pb-2 border-b border-slate-100">
-                  <Building size={18} className="text-[#bc955c]" />
-                  Consejero Asignado
-                </h3>
-                <div className="space-y-2 text-sm">
-                  <p><span className="text-slate-500 font-medium">Nombre:</span> <strong className="text-[#6f1827]">{cita.consejero?.nombre}</strong></p>
-                  <p><span className="text-slate-500 font-medium">Email:</span> <span className="text-slate-700">{cita.consejero?.email}</span></p>
+              {/* Consejero Asignado y Quien Realizó en fila */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                  <h3 className="font-bold text-slate-800 flex items-center gap-2 mb-4 pb-2 border-b border-slate-100">
+                    <Building size={18} className="text-[#4a90e2]" />
+                    Consejero Asignado
+                  </h3>
+                  <div className="space-y-2 text-sm">
+                    <p><span className="text-slate-500 font-medium">Nombre:</span> <strong className="text-[#6f1827]">{cita.consejero?.nombre || '—'}</strong></p>
+                    <p><span className="text-slate-500 font-medium">Email:</span> <span className="text-slate-700">{cita.consejero?.email || '—'}</span></p>
+                  </div>
                 </div>
+
+                {cita.creadoPor && (
+                  <div className="bg-amber-50/60 rounded-xl shadow-sm border border-amber-200 p-5">
+                    <h3 className="font-bold text-amber-900 flex items-center gap-2 mb-4 pb-2 border-b border-amber-200">
+                      <Send size={18} className="text-[#bc955c]" />
+                      Realizó la Cita
+                    </h3>
+                    <div className="space-y-2 text-sm">
+                      <p><span className="text-amber-700 font-medium">Nombre:</span> <strong className="text-amber-900">{cita.creadoPor.nombre}</strong></p>
+                      <p><span className="text-amber-700 font-medium">Usuario:</span> <span className="font-mono text-amber-800 bg-amber-100 px-1 rounded text-xs uppercase">{cita.creadoPor.userName}</span></p>
+                      {cita.creadoPor.rol && (
+                        <p><span className="text-amber-700 font-medium">Rol:</span> <span className="text-amber-800 uppercase text-xs font-bold">{cita.creadoPor.rol}</span></p>
+                      )}
+                      {cita.fechaCanalizado && (
+                        <p><span className="text-amber-700 font-medium">Fecha registro:</span> <span className="text-amber-800 text-xs font-mono">{cita.fechaCanalizado}</span></p>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
           {/* Historial de Observaciones */}
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
-            <h3 className="font-bold text-slate-800 flex items-center gap-2 mb-4 pb-2 border-b border-slate-100">
-              <Clock size={18} className="text-[#bc955c]" />
-              Historial de Observaciones
-            </h3>
+            <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-100">
+              <h3 className="font-bold text-slate-800 flex items-center gap-2">
+                <Clock size={18} className="text-[#bc955c]" />
+                Seguimiento / Observaciones
+              </h3>
+              {!isAddingObservacion && (
+                <button
+                  onClick={() => setIsAddingObservacion(true)}
+                  className="px-3 py-1.5 bg-[#bc955c] hover:bg-[#a07c4c] text-white text-xs font-bold rounded-md shadow-sm transition-colors flex items-center gap-1"
+                >
+                  <FileText size={14} />
+                  Agregar Seguimiento
+                </button>
+              )}
+            </div>
+
+            {isAddingObservacion && (
+              <div className="mb-6 p-4 bg-[#bc955c]/5 border border-[#bc955c]/20 rounded-lg">
+                <h4 className="text-xs font-bold text-[#bc955c] uppercase mb-2">Nuevo Seguimiento</h4>
+                <ReactQuill 
+                  value={newObservacionText}
+                  onChange={setNewObservacionText}
+                  theme="snow"
+                  className="bg-white"
+                  placeholder="Escribe el seguimiento aquí..."
+                />
+                <div className="flex justify-end gap-2 mt-3">
+                  <button 
+                    onClick={() => {
+                      setIsAddingObservacion(false);
+                      setNewObservacionText("");
+                    }}
+                    className="px-3 py-1.5 text-xs text-slate-600 bg-slate-100 hover:bg-slate-200 rounded font-medium transition-colors"
+                  >
+                    Cancelar
+                  </button>
+                  <button 
+                    onClick={handleAddObservacion}
+                    className="px-4 py-1.5 text-xs bg-[#611232] text-white rounded hover:bg-[#6f1827] font-bold transition-colors flex items-center gap-1 shadow-sm"
+                  >
+                    <Send size={14} />
+                    Guardar
+                  </button>
+                </div>
+              </div>
+            )}
             
             {(!cita.observacionesList || cita.observacionesList.length === 0) ? (
               <div className="text-center py-6 text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">
@@ -238,11 +371,12 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
                       
                       {editObservacionId === obs.id ? (
                         <div className="mt-2">
-                          <textarea 
+                          <ReactQuill 
                             value={editObservacionText}
-                            onChange={(e) => setEditObservacionText(e.target.value)}
-                            className="w-full text-sm p-3 rounded-lg border border-amber-300 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none resize-none bg-white min-h-[100px]"
-                            placeholder="Escribe la observación..."
+                            onChange={setEditObservacionText}
+                            theme="snow"
+                            className="bg-white"
+                            placeholder="Escribe el seguimiento / observación..."
                           />
                           <div className="flex justify-end gap-2 mt-3">
                             <button 
@@ -261,9 +395,10 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
                           </div>
                         </div>
                       ) : (
-                        <p className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
-                          {obs.texto}
-                        </p>
+                        <div 
+                          className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed quill-content [&_p]:m-0 [&_ul]:pl-4 [&_ul]:list-disc [&_ol]:pl-4 [&_ol]:list-decimal"
+                          dangerouslySetInnerHTML={{ __html: obs.texto }}
+                        />
                       )}
                     </div>
                   );

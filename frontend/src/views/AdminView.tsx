@@ -7,6 +7,7 @@ import { ConfiguracionPortalModal } from '../components/ConfiguracionPortalModal
 import { SmtpConfigModal } from '../components/SmtpConfigModal';
 import { GestorTareasRol } from '../components/GestorTareasRol';
 import { UsuarioFormModal } from '../components/UsuarioFormModal';
+import { AdminGamificacionModal } from '../components/AdminGamificacionModal';
 import Swal from 'sweetalert2';
 
 export default function AdminView() {
@@ -36,6 +37,7 @@ export default function AdminView() {
   const [showConfigPortalModal, setShowConfigPortalModal] = useState(false);
   const [showSmtpModal, setShowSmtpModal] = useState(false);
   const [showGestorTareasModal, setShowGestorTareasModal] = useState(false);
+  const [showAdminGamificacionModal, setShowAdminGamificacionModal] = useState(false);
   const [userFormState, setUserFormState] = useState<{isOpen: boolean, mode: 'create' | 'edit' | 'migrate', user?: any}>({ isOpen: false, mode: 'create' });
 
   const hasPermission = (tarea: string) => {
@@ -100,6 +102,15 @@ export default function AdminView() {
                 className="bg-white p-4 rounded border border-gob-border hover:border-[#4a90e2] hover:bg-slate-50 transition-all text-xs font-bold uppercase tracking-wider text-left text-slate-600 cursor-pointer col-span-2 sm:col-span-1"
               >
                 🛡️ Gestor Tareas y Roles
+              </button>
+            )}
+            {hasPermission('ADMIN_CATALOGOS') && (
+              <button 
+                onClick={() => setShowAdminGamificacionModal(true)}
+                className="bg-white p-4 rounded border border-gob-border hover:border-[#b38e5d] hover:bg-[#b38e5d]/10 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#8c1c40] cursor-pointer col-span-2 shadow-sm flex items-center justify-between"
+              >
+                <span>🏆 Progreso de Gamificación (Consejeros)</span>
+                <span className="text-[10px] bg-[#8c1c40] text-white px-2 py-0.5 rounded font-mono">NUEVO</span>
               </button>
             )}
             {hasPermission('ADMIN_CATALOGOS') && (
@@ -193,6 +204,13 @@ export default function AdminView() {
       {showGestorTareasModal && (
         <GestorTareasRol
           onClose={() => setShowGestorTareasModal(false)}
+        />
+      )}
+
+      {showAdminGamificacionModal && (
+        <AdminGamificacionModal
+          token={token || ''}
+          onClose={() => setShowAdminGamificacionModal(false)}
         />
       )}
 

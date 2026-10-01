@@ -10,6 +10,8 @@ using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
 using Sivilab.Core.Entities;
 using Sivilab.Infrastructure.Data;
+using Dapper;
+using System.Data;
 
 namespace Sivilab.WebApi.Controllers
 {
@@ -30,6 +32,24 @@ namespace Sivilab.WebApi.Controllers
         }
 
         // Requests / DTOs
+        public class CreateBuscadorPreRegistroRequest
+        {
+            public int? Id { get; set; }
+            public string? Curp { get; set; }
+            public string? Rfc { get; set; }
+            public DateTime? Fechanac { get; set; }
+            public decimal? CveSexo { get; set; }
+            public decimal? CveEscolaridad { get; set; }
+            public string? Email { get; set; }
+            public string? Telefono { get; set; }
+            public decimal? CveNacionalidad { get; set; }
+            public int? CvePaisOrigen { get; set; }
+            public int? CveSituacionMigratoria { get; set; }
+            public string Nombre { get; set; } = null!;
+            public string? Paterno { get; set; }
+            public string? Materno { get; set; }
+        }
+
         public class UpdateProfileRequest
         {
             public string Nombre { get; set; } = null!;
@@ -411,6 +431,66 @@ namespace Sivilab.WebApi.Controllers
             TriggerBackgroundScoreRecalculation(seekerId, request.HabilidadesIds ?? new List<int>(), request.Modalidades ?? new List<string>());
 
             return Ok(new { message = "Perfil actualizado exitosamente." });
+        }
+
+        [AllowAnonymous]
+        [HttpGet("curp/{curp}")]
+        public async Task<IActionResult> GetBuscadorByCurp(string curp)
+        {
+            if (string.IsNullOrWhiteSpace(curp))
+                return BadRequest("La CURP es requerida.");
+
+            using var connection = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+            var parameters = new Dapper.DynamicParameters();
+            parameters.Add("@Curp", curp);
+
+            var result = await connection.QueryFirstOrDefaultAsync<dynamic>("sp_GetSolicitanteByCurp", parameters, commandType: System.Data.CommandType.StoredProcedure);
+
+            if (result == null)
+            {
+                return NotFound(new { message = "CURP no encontrada." });
+            }
+
+            return Ok(result);
+        }
+
+        [AllowAnonymous]
+        [HttpPost("preregistro")]
+        public async Task<IActionResult> CreatePreRegistro([FromBody] CreateBuscadorPreRegistroRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Nombre))
+                return BadRequest("El nombre es requerido.");
+
+            using var connection = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+            var parameters = new Dapper.DynamicParameters();
+            parameters.Add("@Curp", request.Curp);
+            parameters.Add("@Paterno", request.Paterno);
+            parameters.Add("@Materno", request.Materno);
+            parameters.Add("@Nombre", request.Nombre);
+            parameters.Add("@CveNacionalidad", request.CveNacionalidad);
+            parameters.Add("@CvePaisOrigen", request.CvePaisOrigen);
+            parameters.Add("@CveSituacionMigratoria", request.CveSituacionMigratoria);
+            parameters.Add("@Fechanac", request.Fechanac);
+            parameters.Add("@Rfc", request.Rfc);
+            parameters.Add("@CveSexo", request.CveSexo);
+            parameters.Add("@CveEscolaridad", request.CveEscolaridad);
+            parameters.Add("@Email", request.Email);
+            parameters.Add("@Telefono", request.Telefono);
+            
+            if (request.Id.HasValue && request.Id.Value > 0)
+            {
+                parameters.Add("@CveSolicitante", request.Id.Value);
+                await connection.ExecuteAsync("sp_UpdateSolicitantePreRegistro", parameters, commandType: System.Data.CommandType.StoredProcedure);
+                return Ok(new { success = true, id = request.Id.Value, message = "Candidato actualizado correctamente." });
+            }
+            else
+            {
+                parameters.Add("@Folio", null); // Opcional, podría generarse
+                parameters.Add("@NewId", dbType: System.Data.DbType.Int32, direction: System.Data.ParameterDirection.Output);
+                await connection.ExecuteAsync("sp_InsertSolicitantePreRegistro", parameters, commandType: System.Data.CommandType.StoredProcedure);
+                int newId = parameters.Get<int>("@NewId");
+                return Ok(new { success = true, id = newId, message = "Candidato registrado correctamente." });
+            }
         }
 
         [HttpPut("{id}")]
@@ -970,6 +1050,21 @@ namespace Sivilab.WebApi.Controllers
                 return BadRequest(new { error = "Ya se ha postulado previamente a esta vacante." });
             }
 
+            var atencion = new AtencionSolicitante
+            {
+                CveSolicitante = seekerId,
+                CveUser = 1, // System fallback
+                Consejera = "Portal Buscador",
+                Fecha = DateTime.Today,
+                FechaRegistro = DateTime.Now,
+                Hora = DateTime.Now.ToString("HH:mm"),
+                CveEstatusCita = 2, // Atendido
+                CveTipoCita = 1,
+                CveExpediente = 1
+            };
+            _context.AtencionesSolicitante.Add(atencion);
+            await _context.SaveChangesAsync();
+
             var application = new EnvioSeguimiento
             {
                 CveSolicitante = seekerId,
@@ -977,13 +1072,34 @@ namespace Sivilab.WebApi.Controllers
                 NoVacante = vacancy.NoVacante,
                 FechaEnvio = DateTime.Today,
                 Colocado = "N",
-                Status = 1 // Postulado
+                Status = 1, // Postulado
+                CveAtencion = atencion.CveAtencion
             };
 
             _context.EnvioSeguimientos.Add(application);
             await _context.SaveChangesAsync();
 
-            return Ok(new { message = "Postulación registrada con éxito en el SNE." });
+            // Notify original counselor
+            var seekerRecord = await _context.Solicitantes.FindAsync(seekerId);
+            if (seekerRecord != null && !string.IsNullOrEmpty(seekerRecord.user_name))
+            {
+                var counselorUser = await _context.Users.FirstOrDefaultAsync(u => u.UserName == seekerRecord.user_name);
+                if (counselorUser != null)
+                {
+                    var notif = new Sivilab.Core.Entities.NotificacionConsejero
+                    {
+                        CveUser = counselorUser.CveUser,
+                        Mensaje = $"El candidato {seekerRecord.Nombre} {seekerRecord.Paterno} se ha postulado a la vacante '{vacancy.PuestoOfrecido}' de la empresa '{vacancy.Empresa?.Nombre}'.",
+                        Fecha = DateTime.Now,
+                        Leida = false,
+                        Enlace = $"/admin?printEnvioId={application.CveEnvio}"
+                    };
+                    _context.NotificacionesConsejeros.Add(notif);
+                    await _context.SaveChangesAsync();
+                }
+            }
+
+            return Ok(new { message = "Postulación registrada con éxito en el SNE.", envioId = application.CveEnvio });
         }
 
         [HttpGet("recientes")]

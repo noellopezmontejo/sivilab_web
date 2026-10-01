@@ -120,7 +120,17 @@ namespace Sivilab.WebApi.Controllers
                 roles.Add("Buscador");
             }
 
-            var accessToken = _tokenService.GenerateAccessToken(usuario, roles);
+            int? cveUnOperativa = null;
+            if (usuario.UserType == "INTERNAL" && usuario.AsociadoId.HasValue)
+            {
+                var userEntity = await _context.Users.FirstOrDefaultAsync(u => u.CveUser == usuario.AsociadoId.Value);
+                if (userEntity != null)
+                {
+                    cveUnOperativa = userEntity.CveUnOperativa;
+                }
+            }
+
+            var accessToken = _tokenService.GenerateAccessToken(usuario, roles, cveUnOperativa);
             var refreshTokenString = _tokenService.GenerateRefreshToken();
 
             var tokenEntity = new RefreshToken
@@ -212,7 +222,17 @@ namespace Sivilab.WebApi.Controllers
                     roles.Add("Empresa");
                 }
 
-                var newAccessToken = _tokenService.GenerateAccessToken(usuario, roles);
+                int? cveUnOperativa = null;
+                if (usuario.UserType == "INTERNAL" && usuario.AsociadoId.HasValue)
+                {
+                    var userEntity = await _context.Users.FirstOrDefaultAsync(u => u.CveUser == usuario.AsociadoId.Value);
+                    if (userEntity != null)
+                    {
+                        cveUnOperativa = userEntity.CveUnOperativa;
+                    }
+                }
+
+                var newAccessToken = _tokenService.GenerateAccessToken(usuario, roles, cveUnOperativa);
                 var newRefreshTokenString = _tokenService.GenerateRefreshToken();
 
                 var newRefreshTokenEntity = new RefreshToken
@@ -419,7 +439,7 @@ namespace Sivilab.WebApi.Controllers
             };
 
             var roles = new List<string> { "Buscador" };
-            var accessToken = _tokenService.GenerateAccessToken(usuario, roles);
+            var accessToken = _tokenService.GenerateAccessToken(usuario, roles, null);
             var refreshTokenString = _tokenService.GenerateRefreshToken();
 
             _otpStore.TryRemove(key, out _);

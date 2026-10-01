@@ -131,11 +131,11 @@ export const BuscadorOtpLoginForm: React.FC<BuscadorOtpLoginFormProps> = ({ onSu
             >
               {loading ? (
                 <>
-                  <RefreshCw className="w-4 h-4 animate-spin" /> Verificando...
+                  <RefreshCw className="w-4 h-4 animate-spin" /> <span>Verificando...</span>
                 </>
               ) : (
                 <>
-                  Enviar Código <ArrowRight className="w-4 h-4" />
+                  <span>Enviar Código</span> <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
@@ -178,11 +178,11 @@ export const BuscadorOtpLoginForm: React.FC<BuscadorOtpLoginFormProps> = ({ onSu
             >
               {loading ? (
                 <>
-                  <RefreshCw className="w-4 h-4 animate-spin" /> Autenticando...
+                  <RefreshCw className="w-4 h-4 animate-spin" /> <span>Autenticando...</span>
                 </>
               ) : (
                 <>
-                  <CheckCircle2 className="w-4 h-4" /> Ingresar al Portal
+                  <CheckCircle2 className="w-4 h-4" /> <span>Ingresar al Portal</span>
                 </>
               )}
             </button>

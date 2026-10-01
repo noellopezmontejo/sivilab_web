@@ -7,8 +7,8 @@ class Program
 {
     static void Main()
     {
-        string connectionString = "Server=127.0.0.1,1422;integrated security=false;DataBase=dbempleos;Connect Timeout=30;User Id=empleos;Password=TRr3$}2J47Xpc_=};TrustServerCertificate=True;";
-        string script = File.ReadAllText(@"d:\2026\VisualCode\SivilabWeb\scripBD\sprint27_crear_cita.sql");
+        string connectionString = "Server=201.98.76.220;integrated security=false;DataBase=dbempleos;Connect Timeout=30;User Id=empleos;Password=TRr3$}2J47Xpc_=};TrustServerCertificate=True;Application Name=SivilabWeb;";
+        string script = File.ReadAllText(@"d:\2026\VisualCode\SivilabWeb\scripBD\sprint40_buscar_buscadores.sql");
         string[] batches = Regex.Split(script, @"^\s*GO\s*$", RegexOptions.IgnoreCase | RegexOptions.Multiline);
         
         using (SqlConnection conn = new SqlConnection(connectionString))

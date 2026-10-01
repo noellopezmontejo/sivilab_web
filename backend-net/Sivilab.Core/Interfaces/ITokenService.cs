@@ -6,7 +6,7 @@ namespace Sivilab.Core.Interfaces
 {
     public interface ITokenService
     {
-        string GenerateAccessToken(UsuarioActivo usuario, IEnumerable<string> roles);
+        string GenerateAccessToken(UsuarioActivo usuario, IEnumerable<string> roles, int? cveUnOperativa = null, string? sessionId = null);
         string GenerateRefreshToken();
         ClaimsPrincipal? GetPrincipalFromExpiredToken(string token);
     }

@@ -46,7 +46,8 @@ namespace Sivilab.Core.Services
 
                 mailMessage.To.Add(destinatario);
 
-                await client.SendMailAsync(mailMessage);
+                using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(10));
+                await client.SendMailAsync(mailMessage, cts.Token);
             }
             catch (Exception ex)
             {

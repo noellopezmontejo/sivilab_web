@@ -247,6 +247,7 @@ namespace Sivilab.WebApi.Controllers
                     nombre = c.Consejero.Nombre ?? c.Consejero.UserName,
                     email = c.Consejero.Email ?? ""
                 } : null,
+                consejeroEnvio = !string.IsNullOrEmpty(c.Consejera) ? c.Consejera : "Sistema",
                 cveUnOperativa = c.CveUnOperativa,
                 cveTipoCita = c.CveTipoCita,
                 cveOrigenAtencion = c.CveOrigenAtencion,
@@ -319,6 +320,31 @@ namespace Sivilab.WebApi.Controllers
             );
 
             return Ok(new { message = "Cita actualizada correctamente." });
+        }
+
+        [HttpPost("citas/{id}/observaciones")]
+        public async Task<IActionResult> AddObservacionCita(int id, [FromBody] UpdateObservacionRequest request)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (userIdClaim == null || !int.TryParse(userIdClaim, out int cveUser))
+            {
+                return Unauthorized(new { error = "Usuario no autenticado o token inválido." });
+            }
+
+            try
+            {
+                await _context.Database.ExecuteSqlRawAsync(
+                    "EXEC sp_RegistrarObservacionCita @CveAtencion = {0}, @Observacion = {1}",
+                    id, request.Observacion
+                );
+
+                return Ok(new { success = true, message = "Observación agregada correctamente a la cita." });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al registrar observación: {ex.Message}");
+                return StatusCode(500, new { error = "Ocurrió un error al intentar agregar la observación." });
+            }
         }
 
         [HttpPut("observaciones/{id}")]
