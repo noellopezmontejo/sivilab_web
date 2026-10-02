@@ -19,6 +19,7 @@ namespace Sivilab.Core.Entities
         public int? CveEstado { get; set; }
         public int? CveMunicipio { get; set; }
         public int? CveLocalidad { get; set; }
+        public int? CveUnOpertiva { get; set; }
         public string? Habilidades { get; set; }
         public string? Competencias { get; set; }
         public string? DiasLaboralesTipo { get; set; }

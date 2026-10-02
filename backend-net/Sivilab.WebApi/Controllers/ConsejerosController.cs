@@ -1045,6 +1045,7 @@ namespace Sivilab.WebApi.Controllers
                             id = vac.CveVacante,
                             noVacante = vac.NoVacante ?? $"VAC-{vac.CveVacante}",
                             puestoOfrecido = vac.PuestoOfrecido,
+                              cveUnOperativa = vac.CveUnOpertiva,
                             salario = vac.Salario ?? 0,
                             empresa = new
                             {
@@ -1121,6 +1122,7 @@ namespace Sivilab.WebApi.Controllers
                         id = vac.CveVacante,
                         noVacante = vac.NoVacante ?? $"VAC-{vac.CveVacante}",
                         puestoOfrecido = vac.PuestoOfrecido,
+                              cveUnOperativa = vac.CveUnOpertiva,
                         salario = vac.Salario ?? 0,
                         empresa = new
                         {
