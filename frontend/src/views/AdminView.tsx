@@ -8,6 +8,7 @@ import { SmtpConfigModal } from '../components/SmtpConfigModal';
 import { GestorTareasRol } from '../components/GestorTareasRol';
 import { UsuarioFormModal } from '../components/UsuarioFormModal';
 import { AdminGamificacionModal } from '../components/AdminGamificacionModal';
+import { AdminPoliticasModal } from '../components/AdminPoliticasModal';
 import Swal from 'sweetalert2';
 
 export default function AdminView() {
@@ -38,6 +39,7 @@ export default function AdminView() {
   const [showSmtpModal, setShowSmtpModal] = useState(false);
   const [showGestorTareasModal, setShowGestorTareasModal] = useState(false);
   const [showAdminGamificacionModal, setShowAdminGamificacionModal] = useState(false);
+  const [showAdminPoliticasModal, setShowAdminPoliticasModal] = useState(false);
   const [userFormState, setUserFormState] = useState<{isOpen: boolean, mode: 'create' | 'edit' | 'migrate', user?: any}>({ isOpen: false, mode: 'create' });
 
   const hasPermission = (tarea: string) => {
@@ -90,6 +92,13 @@ export default function AdminView() {
             >
               ⚙️ Config. del Portal
             </button>
+            <button 
+              onClick={() => setShowAdminPoliticasModal(true)}
+              className="bg-white p-4 rounded border border-gob-border hover:border-[#4a90e2] hover:bg-slate-50 transition-all text-xs font-bold uppercase tracking-wider text-left text-slate-600 cursor-pointer col-span-2 sm:col-span-1"
+            >
+              📝 Editar Políticas (HTML)
+            </button>
+
             <button 
               onClick={() => setShowSmtpModal(true)}
               className="bg-white p-4 rounded border border-gob-border hover:border-[#4a90e2] hover:bg-slate-50 transition-all text-xs font-bold uppercase tracking-wider text-left text-slate-600 cursor-pointer col-span-2 sm:col-span-1"
@@ -435,6 +444,16 @@ export default function AdminView() {
           </div>
         </div>
       )}
-    </div>
+    
+      {showAdminPoliticasModal && (
+        <AdminPoliticasModal onClose={() => setShowAdminPoliticasModal(false)} />
+      )}
+
+
+      {showAdminPoliticasModal && (
+        <AdminPoliticasModal onClose={() => setShowAdminPoliticasModal(false)} />
+      )}
+
+</div>
   );
 }

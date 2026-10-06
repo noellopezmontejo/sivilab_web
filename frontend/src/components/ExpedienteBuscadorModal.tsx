@@ -105,6 +105,16 @@ export default function ExpedienteBuscadorModal({ token, buscadorId, buscadorNom
   const handleDownloadPDF = async () => {
     setIsExporting(true);
     try {
+      
+      // Workaround for html2canvas oklch crash (usually caused by Sonner)
+      const oklchFixStyles = [];
+      document.querySelectorAll('style').forEach(s => {
+        if (s.innerHTML.includes('oklch')) {
+          oklchFixStyles.push({ el: s, nextSibling: s.nextSibling, parent: s.parentNode });
+          s.parentNode.removeChild(s);
+        }
+      });
+
       const element = document.getElementById('pdf-content-wrapper');
       
       const opt = {
@@ -119,6 +129,18 @@ export default function ExpedienteBuscadorModal({ token, buscadorId, buscadorNom
         element.style.display = 'block';
         await html2pdf().set(opt).from(element).save();
         element.style.display = 'none';
+
+      // Restore styles
+      oklchFixStyles.forEach(item => {
+        if (item.parent) {
+          if (item.nextSibling) {
+            item.parent.insertBefore(item.el, item.nextSibling);
+          } else {
+            item.parent.appendChild(item.el);
+          }
+        }
+      });
+
       }
     } catch (e) {
       console.error("Error generating PDF:", e);
@@ -238,17 +260,17 @@ export default function ExpedienteBuscadorModal({ token, buscadorId, buscadorNom
   const renderPdfOfferDetails = (item: ExpedienteItemData) => {
     if (item.tipo.toUpperCase() === 'CITA') {
       return (
-        <div className="mt-4 pt-4 border-t grid grid-cols-2 gap-4" style={{ borderColor: '#e2e8f0' }}>
+        <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
           {item.consejeroCita && (
-            <div className="flex flex-col">
-              <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>Atendió (Cita)</span>
-              <span className="text-sm font-medium mt-1" style={{ color: '#1e293b' }}>{item.consejeroCita}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Atendió (Cita)</span>
+              <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>{item.consejeroCita}</span>
             </div>
           )}
           {item.consejeroObservacion && (
-            <div className="flex flex-col">
-              <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>Observación por</span>
-              <span className="text-sm font-medium mt-1" style={{ color: '#1e293b' }}>{item.consejeroObservacion}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Observación por</span>
+              <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>{item.consejeroObservacion}</span>
             </div>
           )}
         </div>
@@ -273,17 +295,17 @@ export default function ExpedienteBuscadorModal({ token, buscadorId, buscadorNom
 
     if (item.tipo.toUpperCase() === 'PERFILAMIENTO_PSIC') {
       return (
-        <div className="mt-4 pt-4 border-t grid grid-cols-2 gap-4" style={{ borderColor: '#e2e8f0' }}>
-          <div className="flex flex-col col-span-2">
-            <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>Evaluación</span>
-            <span className="text-sm font-medium mt-1" style={{ color: '#1e293b' }}>
+        <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Evaluación</span>
+            <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>
               {item.puestoOfrecido}
             </span>
           </div>
           {item.consejeroCita && (
-            <div className="flex flex-col">
-              <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>Aplicada por</span>
-              <span className="text-sm font-medium mt-1" style={{ color: '#1e293b' }}>{item.consejeroCita}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Aplicada por</span>
+              <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>{item.consejeroCita}</span>
             </div>
           )}
         </div>
@@ -291,48 +313,48 @@ export default function ExpedienteBuscadorModal({ token, buscadorId, buscadorNom
     }
 
     return (
-      <div className="mt-4 pt-4 border-t grid grid-cols-2 gap-4" style={{ borderColor: '#e2e8f0' }}>
+      <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
         {item.puestoOfrecido && (
-          <div className="flex flex-col">
-            <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>Puesto</span>
-            <span className="text-sm font-medium flex items-center gap-1 mt-1" style={{ color: '#1e293b' }}>
-              <Briefcase className="w-4 h-4" style={{ color: '#94a3b8' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Puesto</span>
+            <span style={{ fontSize: '0.875rem', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.25rem', marginTop: '0.25rem', color: '#1e293b' }}>
+              <Briefcase size={16} color="#94a3b8" />
               {item.puestoOfrecido}
             </span>
           </div>
         )}
         {item.sueldo !== null && item.sueldo !== undefined && (
-          <div className="flex flex-col">
-            <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>Sueldo Ofrecido</span>
-            <span className="text-sm font-medium flex items-center gap-1 mt-1" style={{ color: '#1e293b' }}>
-              <DollarSign className="w-4 h-4" style={{ color: '#94a3b8' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Sueldo Ofrecido</span>
+            <span style={{ fontSize: '0.875rem', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.25rem', marginTop: '0.25rem', color: '#1e293b' }}>
+              <DollarSign size={16} color="#94a3b8" />
               {new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(item.sueldo)}
             </span>
           </div>
         )}
         {item.empresaNombre && (
-          <div className="flex flex-col">
-            <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>Empresa</span>
-            <span className="text-sm font-medium flex items-center gap-1 mt-1" style={{ color: '#1e293b' }}>
-              <Building2 className="w-4 h-4" style={{ color: '#94a3b8' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Empresa</span>
+            <span style={{ fontSize: '0.875rem', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.25rem', marginTop: '0.25rem', color: '#1e293b' }}>
+              <Building2 size={16} color="#94a3b8" />
               {item.empresaNombre}
             </span>
           </div>
         )}
         {item.empresaRFC && (
-          <div className="flex flex-col">
-            <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>RFC Empresa</span>
-            <span className="text-sm font-medium flex items-center gap-1 mt-1" style={{ color: '#1e293b' }}>
-              <FileText className="w-4 h-4" style={{ color: '#94a3b8' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>RFC Empresa</span>
+            <span style={{ fontSize: '0.875rem', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.25rem', marginTop: '0.25rem', color: '#1e293b' }}>
+              <FileText size={16} color="#94a3b8" />
               {item.empresaRFC}
             </span>
           </div>
         )}
         {relevantDateLabel && (
-          <div className="flex flex-col col-span-2">
-            <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>{relevantDateLabel}</span>
-            <span className="text-sm font-medium flex items-center gap-1 mt-1" style={{ color: '#1e293b' }}>
-              <Clock className="w-4 h-4" style={{ color: '#94a3b8' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>{relevantDateLabel}</span>
+            <span style={{ fontSize: '0.875rem', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.25rem', marginTop: '0.25rem', color: '#1e293b' }}>
+              <Clock size={16} color="#94a3b8" />
               {relevantDateValue}
             </span>
           </div>
@@ -437,83 +459,83 @@ export default function ExpedienteBuscadorModal({ token, buscadorId, buscadorNom
         </div>
       </div>
 
-      {/* Hidden layout for PDF Export (Uses purely inline colors to prevent html2canvas oklch crash) */}
-      <div id="pdf-content-wrapper" className="hidden">
-        <div className="p-10 font-sans" style={{ backgroundColor: '#ffffff', color: '#1f2937' }}>
+      {/* Hidden layout for PDF Export (Uses purely inline styles to prevent html2canvas oklch crash wiping out styling) */}
+      <div id="pdf-content-wrapper" style={{ display: 'none', position: 'absolute', top: 0, left: 0, zIndex: -100 }}>
+        <div style={{ padding: '40px', fontFamily: 'sans-serif', backgroundColor: '#ffffff', color: '#1f2937', width: '800px', margin: '0 auto' }}>
           {/* Header */}
-          <div className="border-b-4 pb-6 mb-8 flex justify-between items-center gap-4" style={{ borderColor: '#611232' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '4px solid #611232', paddingBottom: '20px', marginBottom: '30px' }}>
             {/* Logo Izquierdo */}
-            <div className="w-32 h-20 flex items-center justify-start">
+            <div style={{ width: '150px' }}>
               <img 
                 src={`${api.assetsUrl}/uploads/logos/logo_izq.png`} 
                 alt="Logo Izquierdo" 
-                className="max-w-full max-h-full object-contain"
+                style={{ width: '100%', height: 'auto', display: 'block' }}
                 onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
               />
             </div>
             
             {/* Textos Centrales */}
-            <div className="flex-1 text-center flex flex-col items-center justify-center space-y-1">
-              {pdfHeaders.secretaria && <h2 className="text-lg font-bold uppercase tracking-wide" style={{ color: '#611232' }}>{pdfHeaders.secretaria}</h2>}
-              {pdfHeaders.dependencia && <h3 className="text-sm font-semibold uppercase" style={{ color: '#4b5563' }}>{pdfHeaders.dependencia}</h3>}
-              {pdfHeaders.direccion && <h4 className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#6b7280' }}>{pdfHeaders.direccion}</h4>}
+            <div style={{ flex: '1', textAlign: 'center', padding: '0 20px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              {pdfHeaders.secretaria && <h2 style={{ fontSize: '16px', fontWeight: 'bold', textTransform: 'uppercase', color: '#611232', margin: '0 0 5px 0', lineHeight: '1.2' }}>{pdfHeaders.secretaria}</h2>}
+              {pdfHeaders.dependencia && <h3 style={{ fontSize: '13px', fontWeight: '600', textTransform: 'uppercase', color: '#4b5563', margin: '0 0 5px 0', lineHeight: '1.2' }}>{pdfHeaders.dependencia}</h3>}
+              {pdfHeaders.direccion && <h4 style={{ fontSize: '11px', fontWeight: '600', textTransform: 'uppercase', color: '#6b7280', margin: '0 0 15px 0', lineHeight: '1.2' }}>{pdfHeaders.direccion}</h4>}
               
-              <div className="mt-4 pt-2 border-t" style={{ borderColor: '#e5e7eb' }}>
-                <h1 className="text-xl font-bold tracking-tight" style={{ color: '#111827' }}>Expediente del Buscador</h1>
-                <p className="text-sm font-medium mt-1" style={{ color: '#4b5563' }}>{buscadorNombre}</p>
-                <div className="mt-1 text-xs font-medium" style={{ color: '#6b7280' }}>
+              <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid #e5e7eb', width: '100%' }}>
+                <h1 style={{ fontSize: '20px', fontWeight: 'bold', color: '#111827', margin: '0 0 8px 0' }}>Expediente del Buscador</h1>
+                <p style={{ fontSize: '14px', fontWeight: '600', color: '#4b5563', margin: '0 0 8px 0' }}>{buscadorNombre}</p>
+                <div style={{ fontSize: '11px', fontWeight: '500', color: '#6b7280' }}>
                   Fecha de emisión: {new Date().toLocaleDateString('es-MX', { dateStyle: 'long' })} | ID Sistema: {buscadorId}
                 </div>
               </div>
             </div>
 
             {/* Logo Derecho */}
-            <div className="w-32 h-20 flex items-center justify-end">
+            <div style={{ width: '150px' }}>
               <img 
                 src={`${api.assetsUrl}/uploads/logos/logo_der.png`} 
                 alt="Logo Derecho" 
-                className="max-w-full max-h-full object-contain"
+                style={{ width: '100%', height: 'auto', display: 'block' }}
                 onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
               />
             </div>
           </div>
 
           {/* Content */}
-          <div className="space-y-8 relative">
+          <div style={{ position: 'relative' }}>
             {items.map((item, idx) => (
-              <div key={idx} className="relative pb-2" style={{ pageBreakInside: 'avoid' }}>
-                <div className="flex items-center justify-between border-b-2 pb-2 mb-3" style={{ borderColor: '#f3f4f6' }}>
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-sm tracking-widest uppercase px-3 py-1 rounded-md" style={{ color: '#611232', backgroundColor: 'rgba(97, 18, 50, 0.1)' }}>
+              <div key={idx} style={{ position: 'relative', paddingBottom: '0.5rem', pageBreakInside: 'avoid' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '2px solid #f3f4f6', paddingBottom: '0.5rem', marginBottom: '0.75rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <span style={{ fontWeight: 'bold', fontSize: '0.875rem', letterSpacing: '0.1em', textTransform: 'uppercase', padding: '0.25rem 0.75rem', borderRadius: '0.375rem', color: '#611232', backgroundColor: 'rgba(97, 18, 50, 0.1)' }}>
                       {item.tipo}
                     </span>
-                    <span className="text-sm font-semibold" style={{ color: '#6b7280' }}>
+                    <span style={{ fontSize: '0.875rem', fontWeight: '600', color: '#6b7280' }}>
                       {formatDate(item.fecha)}
                     </span>
                   </div>
                   {item.estatus && (
-                    <span className="text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider" style={{ backgroundColor: '#f3f4f6', color: '#4b5563' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 'bold', padding: '0.25rem 0.75rem', borderRadius: '9999px', textTransform: 'uppercase', letterSpacing: '0.05em', backgroundColor: '#f3f4f6', color: '#4b5563' }}>
                       {item.estatus}
                     </span>
                   )}
                 </div>
                 
-                <div className="px-2">
-                  <p className="text-sm mb-2" style={{ color: '#374151' }}>{item.descripcion}</p>
+                <div style={{ padding: '0 0.5rem' }}>
+                  <p style={{ fontSize: '0.875rem', marginBottom: '0.5rem', color: '#374151' }}>{item.descripcion}</p>
                   {renderPdfOfferDetails(item)}
                 </div>
               </div>
             ))}
 
             {items.length === 0 && (
-              <div className="text-center py-10" style={{ color: '#6b7280' }}>
+              <div style={{ textAlign: 'center', padding: '2.5rem 0', color: '#6b7280' }}>
                 No hay registros en el expediente.
               </div>
             )}
           </div>
           
           {/* Footer */}
-          <div className="mt-16 pt-6 border-t text-center text-xs" style={{ borderColor: '#e5e7eb', color: '#9ca3af' }}>
+          <div style={{ marginTop: '4rem', paddingTop: '1.5rem', borderTop: '1px solid #e5e7eb', textAlign: 'center', fontSize: '0.75rem', color: '#9ca3af' }}>
             Este documento es de uso exclusivo y fue generado por SIVILAB - Sistema de Bolsa de Trabajo y Consejería.
           </div>
         </div>

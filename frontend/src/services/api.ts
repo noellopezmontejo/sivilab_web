@@ -1810,5 +1810,62 @@ export const api = {
   },
   downloadMemorandumPdfUrl(memoId: number) {
     return `${API_BASE_URL}/callcenter/memorandums/${memoId}/pdf`;
+  },
+
+  // ==========================================
+  // API endpoints para Prospectos (Call Center)
+  // ==========================================
+  async insertarProspecto(token: string, data: any) {
+    return fetchApi<any>('/callcenter/prospectos', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data)
+    });
+  },
+  async getProspectos(token: string, idConsejeroAsignado?: number, soloActivos: boolean = true) {
+    let url = `/callcenter/prospectos?soloActivos=${soloActivos}`;
+    if (idConsejeroAsignado) url += `&idConsejeroAsignado=${idConsejeroAsignado}`;
+    return fetchApi<any>(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async registrarInteraccionProspecto(token: string, idProspecto: number, data: any) {
+    return fetchApi<any>(`/callcenter/prospectos/${idProspecto}/interacciones`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data)
+    });
+  },
+  async getInteraccionesProspecto(token: string, idProspecto: number) {
+    return fetchApi<any>(`/callcenter/prospectos/${idProspecto}/interacciones`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async convertirProspecto(token: string, idProspecto: number, idBuscadorConvertido: number) {
+    return fetchApi<any>(`/callcenter/prospectos/${idProspecto}/convertir`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ idBuscadorConvertido })
+    });
+  },
+  
+  // Portal
+  async getPoliticas() {
+    return fetchApi<any>(`/portal/politicas`, { method: 'GET' });
+  },
+  async updatePoliticas(token: string, valorHTML: string) {
+    return fetchApi<any>(`/portal/politicas`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ valorHTML })
+    });
+  },
+  async registrarAyuda(data: any) {
+    return fetchApi<any>(`/portal/ayuda`, {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
   }
 };

@@ -310,13 +310,15 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
             {isAddingObservacion && (
               <div className="mb-6 p-4 bg-[#bc955c]/5 border border-[#bc955c]/20 rounded-lg">
                 <h4 className="text-xs font-bold text-[#bc955c] uppercase mb-2">Nuevo Seguimiento</h4>
-                <ReactQuill 
-                  value={newObservacionText}
-                  onChange={setNewObservacionText}
-                  theme="snow"
-                  className="bg-white"
-                  placeholder="Escribe el seguimiento aquí..."
-                />
+                <div className="bg-white rounded-md border border-slate-300 focus-within:border-[#bc955c] focus-within:ring-1 focus-within:ring-[#bc955c] [&_.ql-toolbar]:border-none [&_.ql-toolbar]:border-b [&_.ql-toolbar]:border-slate-200 [&_.ql-container]:border-none [&_.ql-container]:h-[160px] [&_.ql-container]:overflow-y-auto [&_.ql-editor]:text-sm">
+                    <ReactQuill 
+                              theme="snow"
+                              modules={quillModules}
+                      value={newObservacionText}
+                      onChange={setNewObservacionText}
+                      placeholder="Escribe el seguimiento aquí..."
+                    />
+                  </div>
                 <div className="flex justify-end gap-2 mt-3">
                   <button 
                     onClick={() => {
@@ -371,13 +373,15 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
                       
                       {editObservacionId === obs.id ? (
                         <div className="mt-2">
-                          <ReactQuill 
-                            value={editObservacionText}
-                            onChange={setEditObservacionText}
-                            theme="snow"
-                            className="bg-white"
-                            placeholder="Escribe el seguimiento / observación..."
-                          />
+                          <div className="bg-white rounded-md border border-slate-300 focus-within:border-[#bc955c] focus-within:ring-1 focus-within:ring-[#bc955c] [&_.ql-toolbar]:border-none [&_.ql-toolbar]:border-b [&_.ql-toolbar]:border-slate-200 [&_.ql-container]:border-none [&_.ql-container]:h-[160px] [&_.ql-container]:overflow-y-auto [&_.ql-editor]:text-sm">
+                              <ReactQuill 
+                              theme="snow"
+                              modules={quillModules}
+                                value={editObservacionText}
+                                onChange={setEditObservacionText}
+                                placeholder="Escribe el seguimiento / observación..."
+                              />
+                            </div>
                           <div className="flex justify-end gap-2 mt-3">
                             <button 
                               onClick={() => setEditObservacionId(null)}
@@ -396,8 +400,8 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
                         </div>
                       ) : (
                         <div 
-                          className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed quill-content [&_p]:m-0 [&_ul]:pl-4 [&_ul]:list-disc [&_ol]:pl-4 [&_ol]:list-decimal"
-                          dangerouslySetInnerHTML={{ __html: obs.texto }}
+                          className="text-sm text-slate-700 whitespace-pre-wrap break-words overflow-wrap-anywhere leading-relaxed quill-content [&_p]:m-0 [&_ul]:pl-4 [&_ul]:list-disc [&_ol]:pl-4 [&_ol]:list-decimal"
+                          dangerouslySetInnerHTML={{ __html: obs.texto.replace(/&nbsp;/g, " ") }}
                         />
                       )}
                     </div>

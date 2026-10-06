@@ -43,7 +43,9 @@ namespace Sivilab.WebApi.Controllers
         [HttpPost("request-code")]
         public async Task<IActionResult> RequestCode([FromBody] AdminOtpRequest request)
         {
-            if (string.IsNullOrWhiteSpace(request.Email))
+            try
+            {
+                if (string.IsNullOrWhiteSpace(request.Email))
             {
                 return BadRequest(new { error = "Se requiere el Correo Electrónico." });
             }
@@ -101,7 +103,8 @@ namespace Sivilab.WebApi.Controllers
                         var result = await cmd.ExecuteScalarAsync();
                         if (result != null && result != DBNull.Value)
                         {
-                            isDemo = result.ToString() == "1" || result.ToString().ToLower() == "true";
+                            var resStr = result.ToString();
+                            isDemo = resStr == "1" || (resStr?.ToLower() == "true");
                         }
                     }
                 }
@@ -137,6 +140,11 @@ namespace Sivilab.WebApi.Controllers
             {
                 message = "Código de verificación generado y enviado exitosamente al correo."
             });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = "Ocurrió un error interno del servidor.", detalle = ex.Message, stack = ex.StackTrace, inner = ex.InnerException?.Message });
+            }
         }
 
         [HttpPost("verify-code")]

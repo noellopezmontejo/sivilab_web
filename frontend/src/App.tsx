@@ -3,7 +3,8 @@ import { Routes, Route, Navigate, useNavigate, Link, useLocation } from 'react-r
 import {
   Briefcase,
   ChevronRight,
-  Plus
+  Plus,
+  ShieldCheck
 } from 'lucide-react';
 
 import { AppProvider, useAppContext } from './context/AppContext';
@@ -27,6 +28,8 @@ import { BuscadorSearchSelector } from './components/BuscadorSearchSelector';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import { NuevoBuscadorModal } from './components/NuevoBuscadorModal';
+import { AyudaModal } from './components/AyudaModal';
+import { PoliticasModal } from './components/PoliticasModal';
 
 function AppContent() {
   const {
@@ -70,6 +73,9 @@ function AppContent() {
   } = useAppContext();
 
   const [showNuevoBuscadorModal, setShowNuevoBuscadorModal] = useState(false);
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [showAyudaModal, setShowAyudaModal] = useState(false);
+  const [showPoliticasModal, setShowPoliticasModal] = useState(false);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -666,13 +672,13 @@ function AppContent() {
                 <div className="flex flex-col">
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider ml-0.5 mb-1.5 block">Observaciones o Seguimiento (Opcional)</label>
                     <div className="bg-white rounded-lg border border-slate-300 focus-within:border-[#bc955c] focus-within:ring-1 focus-within:ring-[#bc955c] overflow-hidden shadow-2xs pb-2 [&_.ql-toolbar]:border-none [&_.ql-toolbar]:border-b [&_.ql-toolbar]:border-slate-200 [&_.ql-container]:border-none [&_.ql-container]:min-h-[120px] [&_.ql-editor]:text-xs [&_.ql-editor]:font-sans">
-                      <ReactQuill 
-                        theme="snow"
-                        value={citaForm.observaciones}
-                        onChange={(val) => setCitaForm({ ...citaForm, observaciones: val })}
-                        className="font-sans text-xs"
-                        placeholder="Escriba aquí los comentarios adicionales para el consejero..."
-                      />
+                      <textarea 
+                          value={citaForm.observaciones}
+                          onChange={(e) => setCitaForm({ ...citaForm, observaciones: e.target.value })}
+                          className="w-full bg-white border border-slate-300 rounded-md p-3 text-sm focus:outline-none focus:ring-1 focus:ring-[#bc955c] focus:border-[#bc955c]"
+                          placeholder="Escriba aquí los comentarios adicionales para el consejero..."
+                          rows={4}
+                        />
                     </div>
                 </div>
 
@@ -736,17 +742,17 @@ function AppContent() {
             <a href="#" className="hover:text-white/80 hover:underline transition-all">
               Servicio Nacional de Empleo
             </a>
-            <a href="#" className="hover:text-white/80 hover:underline transition-all">
+            <button onClick={(e) => { e.preventDefault(); setShowPoliticasModal(true); }} className="hover:text-white/80 hover:underline transition-all outline-none">
               Políticas y condiciones
-            </a>
-            <a href="#" className="hover:text-white/80 hover:underline transition-all">
+            </button>
+            <button onClick={(e) => { e.preventDefault(); setShowPrivacyModal(true); }} className="hover:text-white/80 hover:underline transition-all outline-none">
               Aviso de privacidad
-            </a>
+            </button>
           </div>
 
           {/* Help */}
-          <div className="flex items-center gap-1.5 hover:text-white/80 cursor-pointer transition-colors">
-            <span>¿Necesitas ayuda?</span>
+          <div onClick={() => setShowAyudaModal(true)} className="flex items-center gap-1.5 hover:text-white/80 cursor-pointer transition-colors">
+              <span>¿Necesitas ayuda?</span>
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4.5 w-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
@@ -765,6 +771,73 @@ function AppContent() {
             }
           }}
         />
+      )}
+
+      {showAyudaModal && (
+        <AyudaModal onClose={() => setShowAyudaModal(false)} />
+      )}
+
+      {showPoliticasModal && (
+        <PoliticasModal onClose={() => setShowPoliticasModal(false)} />
+      )}
+
+      {showPrivacyModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
+          <div className="bg-[#f5f5f7] rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col relative animate-fade-in">
+            <div className="bg-gradient-to-r from-[#611232] to-[#7a163e] p-6 flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                <ShieldCheck className="w-8 h-8 text-[#bc955c]" />
+                <h2 className="text-2xl font-black text-white">Avisos de Privacidad</h2>
+              </div>
+              <button onClick={() => setShowPrivacyModal(false)} className="text-white/80 hover:text-white font-bold text-sm tracking-widest outline-none">
+                CERRAR ✕
+              </button>
+            </div>
+            <div className="p-8 overflow-y-auto max-h-[80vh]">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div className="bg-white border-l-4 border-[#611232] shadow-md hover:shadow-lg transition-all p-8 rounded-r-xl flex flex-col justify-between">
+                  <div>
+                    <p className="text-[#bc955c] text-xs font-bold uppercase tracking-widest mb-3">Aviso de Privacidad</p>
+                    <h3 className="text-slate-800 font-extrabold text-sm mb-4 leading-relaxed">
+                      PERSONAS BUSCADORAS DE TRABAJO EN EL SERVICIO NACIONAL DE EMPLEO
+                    </h3>
+                    <p className="text-slate-600 text-sm mb-8 leading-relaxed">
+                      Si deseas conocer nuestros avisos de privacidad, simplificado e integral, los podrás consultar en el portal oficial.
+                    </p>
+                  </div>
+                  <a 
+                    href="https://www.gob.mx/stps/documentos/programa-de-apoyo-al-empleo" 
+                    target="_blank" 
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#611232] font-bold text-xs py-3 px-6 rounded-lg transition-colors border border-slate-200 w-full uppercase tracking-wider"
+                  >
+                    Consultar Aviso
+                  </a>
+                </div>
+
+                <div className="bg-white border-l-4 border-[#bc955c] shadow-md hover:shadow-lg transition-all p-8 rounded-r-xl flex flex-col justify-between">
+                  <div>
+                    <p className="text-[#bc955c] text-xs font-bold uppercase tracking-widest mb-3">Aviso de Privacidad</p>
+                    <h3 className="text-slate-800 font-extrabold text-sm mb-4 leading-relaxed">
+                      PERSONAS EMPLEADORAS: FÍSICAS CON ACTIVIDAD EMPRESARIAL O MORALES EN EL SERVICIO NACIONAL DE EMPLEO
+                    </h3>
+                    <p className="text-slate-600 text-sm mb-8 leading-relaxed">
+                      Si deseas conocer nuestros avisos de privacidad, simplificado e integral, los podrás consultar en el portal oficial.
+                    </p>
+                  </div>
+                  <a 
+                    href="https://www.gob.mx/stps/documentos/programa-de-apoyo-al-empleo" 
+                    target="_blank" 
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#611232] font-bold text-xs py-3 px-6 rounded-lg transition-colors border border-slate-200 w-full uppercase tracking-wider"
+                  >
+                    Consultar Aviso
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
     </div>

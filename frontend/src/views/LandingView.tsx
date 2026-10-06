@@ -8,7 +8,8 @@ import {
   TrendingUp,
   MapPin,
   Search,
-  ChevronRight
+  ChevronRight,
+  ShieldCheck
 } from 'lucide-react';
 
 import { useAppContext } from '../context/AppContext';
@@ -224,6 +225,56 @@ export default function LandingView() {
           </div>
         </div>
       )}
+      {/* AVISOS DE PRIVACIDAD */}
+      <div className="pt-8 mb-16 border-t border-slate-200">
+        <div className="flex items-center gap-3 mb-8 justify-center text-center">
+          <ShieldCheck className="w-8 h-8 text-[#bc955c]" />
+          <h2 className="text-2xl font-black text-[#611232]">Avisos de Privacidad</h2>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto">
+          {/* Tarjeta 1 */}
+          <div className="bg-white border-l-4 border-[#611232] shadow-md hover:shadow-lg transition-shadow p-6 rounded-r-xl flex flex-col justify-between">
+            <div>
+              <p className="text-[#bc955c] text-xs font-bold uppercase tracking-wider mb-2">Aviso de Privacidad</p>
+              <h3 className="text-slate-800 font-extrabold text-sm mb-4 leading-tight">
+                PERSONAS BUSCADORAS DE TRABAJO EN EL SERVICIO NACIONAL DE EMPLEO
+              </h3>
+              <p className="text-slate-600 text-sm mb-6">
+                Si deseas conocer nuestros avisos de privacidad, simplificado e integral, los podrás consultar en el portal oficial.
+              </p>
+            </div>
+            <a 
+              href="https://www.gob.mx/stps/documentos/programa-de-apoyo-al-empleo" 
+              target="_blank" 
+              rel="noreferrer"
+              className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#611232] font-bold text-xs py-2 px-4 rounded-lg transition-colors border border-slate-200 w-full"
+            >
+              Consultar Avisos de Privacidad
+            </a>
+          </div>
+
+          {/* Tarjeta 2 */}
+          <div className="bg-white border-l-4 border-[#bc955c] shadow-md hover:shadow-lg transition-shadow p-6 rounded-r-xl flex flex-col justify-between">
+            <div>
+              <p className="text-[#bc955c] text-xs font-bold uppercase tracking-wider mb-2">Aviso de Privacidad</p>
+              <h3 className="text-slate-800 font-extrabold text-sm mb-4 leading-tight">
+                PERSONAS EMPLEADORAS: FÍSICAS CON ACTIVIDAD EMPRESARIAL O MORALES EN EL SERVICIO NACIONAL DE EMPLEO
+              </h3>
+              <p className="text-slate-600 text-sm mb-6">
+                Si deseas conocer nuestros avisos de privacidad, simplificado e integral, los podrás consultar en el portal oficial.
+              </p>
+            </div>
+            <a 
+              href="https://www.gob.mx/stps/documentos/programa-de-apoyo-al-empleo" 
+              target="_blank" 
+              rel="noreferrer"
+              className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#611232] font-bold text-xs py-2 px-4 rounded-lg transition-colors border border-slate-200 w-full"
+            >
+              Consultar Avisos de Privacidad
+            </a>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

@@ -13,6 +13,7 @@ interface BuscadorSolicitudModalProps {
   seekerName: string;
   onSolicitudUpdated?: () => void;
   isBuscadorView?: boolean;
+  isInline?: boolean;
 }
 
 
@@ -61,7 +62,8 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
   seekerId,
   seekerName,
   onSolicitudUpdated,
-  isBuscadorView = false
+  isBuscadorView = false,
+  isInline = false
 }) => {
   const { catalogs } = useAppContext();
   const [solicitudes, setSolicitudes] = useState<any[]>([]);
@@ -454,13 +456,13 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen && !isInline) return null;
 
   const isSelectedActive = selectedSol && (selectedSol.estatus === 1 || selectedSol.Estatus === 1);
   const isSelectedClosed = selectedSol && (selectedSol.estatus !== 1 && selectedSol.Estatus !== 1);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 md:p-5 animate-fade-in text-slate-800">
+    <div className={isInline ? "animate-fade-in text-slate-800 w-full" : "fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 md:p-5 animate-fade-in text-slate-800"}>
       
       {/* Floating Toast Notification */}
       {toast && (
@@ -477,7 +479,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
           </button>
         </div>
       )}
-      <div className="bg-white rounded-xl border border-slate-200 w-[95vw] max-w-5xl flex flex-col p-5 md:p-6 space-y-4 shadow-2xl h-[92vh] md:h-[88vh] overflow-hidden">
+      <div className={isInline ? "bg-white rounded-xl border border-slate-200 w-full flex flex-col p-5 md:p-6 space-y-4 shadow-sm overflow-hidden min-h-[60vh]" : "bg-white rounded-xl border border-slate-200 w-[95vw] max-w-5xl flex flex-col p-5 md:p-6 space-y-4 shadow-2xl h-[92vh] md:h-[88vh] overflow-hidden"}>
         
         {/* Modal Header */}
         <div className="flex justify-between items-center border-b border-slate-200 pb-3 shrink-0">

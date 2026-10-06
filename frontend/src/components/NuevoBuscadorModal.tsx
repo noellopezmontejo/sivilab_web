@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '../services/api';
 import { X, UserPlus, User, FileText, Globe, MapPin, Briefcase, GraduationCap, Mail, AlertCircle, Save, Building, Phone, Search, ChevronDown, Calendar } from 'lucide-react';
 
@@ -136,8 +137,8 @@ export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose,
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
+  return createPortal(
+    <div className="fixed inset-0 flex items-start justify-center p-4 sm:p-6 overflow-y-auto" style={{ zIndex: 99999 }}>
       {/* Backdrop */}
       <div 
         className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" 
@@ -431,7 +432,8 @@ export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose,
           
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

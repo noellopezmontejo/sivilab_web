@@ -1,4 +1,6 @@
 import React, { useState, useEffect, Fragment } from 'react';
+import ReactQuill from 'react-quill-new';
+import 'react-quill-new/dist/quill.snow.css';
 import { api } from '../services/api';
 import { toast } from 'sonner';
 import { useAppContext } from '../context/AppContext';
@@ -17,6 +19,7 @@ import { NuevoBuscadorModal } from '../components/NuevoBuscadorModal';
 import { EmpresaSearchSelector } from '../components/EmpresaSearchSelector';
 import { ConsejeroDashboard } from '../components/ConsejeroDashboard';
 import CitaExpedienteModal from '../components/CitaExpedienteModal';
+import { CallCenterProspectosTab } from '../components/CallCenterProspectosTab';
 
 
 import { parseVacancyToForm } from '../utils/vacancyUtils';
@@ -542,6 +545,14 @@ export default function ConsejeroView() {
       console.error(e);
     }
   };
+
+  const quillModules = {
+  toolbar: [
+    ['bold', 'italic', 'underline', 'strike'],
+    [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+    ['clean']
+  ]
+};
 
   const handleOpcionChange = async (opt: string) => {
     setSeguimientoForm(prev => ({ ...prev, opcion: opt, causasRechazo: [], causaSeleccionada: '' }));
@@ -1233,6 +1244,20 @@ export default function ConsejeroView() {
               Gestión de Expedientes
             </button>
             
+
+            {(activeRole === 'CALL_CENTER' || userInfo?.rol?.includes('CALL CENTER')) && (
+              <button
+                onClick={() => setConsejeroTab('prospectos')}
+                className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 ${
+                  consejeroTab === 'prospectos'
+                    ? 'bg-gradient-to-r from-[#8c1c40] to-[#b02350] text-white shadow-md transform scale-[1.02]'
+                    : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#8c1c40]'
+                }`}
+              >
+                <Phone className={`w-4 h-4 ${consejeroTab === 'prospectos' ? 'text-white' : 'text-slate-400'}`} />
+                Prospectos
+              </button>
+            )}
             {hasPermission('SEGUIMIENTO_CANDIDATOS') && (
               <button
                 onClick={() => {
@@ -1699,7 +1724,9 @@ export default function ConsejeroView() {
                 </div>
               </form>
             </div>
-          ) : consejeroTab === 'seguimiento' && hasPermission('SEGUIMIENTO_CANDIDATOS') ? (
+          ) : consejeroTab === 'prospectos' && (activeRole === 'CALL_CENTER' || userInfo?.rol?.includes('CALL CENTER')) ? (
+              <CallCenterProspectosTab token={token} userInfo={userInfo} />
+            ) : consejeroTab === 'seguimiento' && hasPermission('SEGUIMIENTO_CANDIDATOS') ? (
             /* ── SEGUIMIENTO DE BUSCADORES ── */
             <div className="animate-fade-in space-y-6 text-slate-800">
               <div className="bg-[#f5f5f7] p-4 rounded border border-gob-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -2652,38 +2679,28 @@ export default function ConsejeroView() {
                       )}
 
                       {/* TAB 3: EVENTOS */}
-                    {buscadorProxyTab === 'eventos' && (
-                      <div className="animate-fade-in flex flex-col items-center justify-center py-10">
-                         <div className="w-16 h-16 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mb-4">
-                           <Calendar size={28} />
-                         </div>
-                         <h4 className="text-lg font-bold text-slate-700 mb-2">Eventos de Empleo</h4>
-                         <p className="text-slate-500 text-sm text-center max-w-md mb-6">Inscribe al candidato en ferias de empleo o talleres presenciales/virtuales.</p>
-                         <button
-                            onClick={() => setShowInscribirEventoModal(true)}
-                            className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs uppercase tracking-wider px-6 py-3 rounded-lg shadow-md transition-all flex items-center gap-2"
-                          >
-                            <Calendar size={16} />
-                            Inscribir a Evento
-                          </button>
-                      </div>
-                    )}
+                      {buscadorProxyTab === 'eventos' && (
+                        <div className="animate-fade-in w-full">
+                          <InscribirEventoModal
+                            token={token || ''}
+                            buscadorId={proxyBuscador.id}
+                            hasActiveSession={!!currentSession && currentSession.buscadorId === proxyBuscador.id}
+                          />
+                        </div>
+                      )}
 
                     {/* TAB 4: SOLICITUD ACTIVA */}
-                    {buscadorProxyTab === 'solicitud' && (
-                      <div className="animate-fade-in flex flex-col items-center justify-center py-10">
-                         <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mb-4">
-                           <FileText size={28} />
-                         </div>
-                         <h4 className="text-lg font-bold text-slate-700 mb-2">Solicitudes de Empleo</h4>
-                         <p className="text-slate-500 text-sm text-center max-w-md mb-6">Gestiona las solicitudes de empleo activas e inactivas del candidato.</p>
-                         <button
-                            onClick={() => setShowSolicitudModal(true)}
-                            className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs uppercase tracking-wider px-6 py-3 rounded-lg shadow-md transition-all flex items-center gap-2"
-                          >
-                            <FileText size={16} />
-                            Gestionar Solicitudes
-                          </button>
+                    {buscadorProxyTab === 'solicitud' && proxyBuscador && (
+                      <div className="animate-fade-in w-full">
+                        <BuscadorSolicitudModal
+                          isOpen={true}
+                          isInline={true}
+                          onClose={() => {}}
+                          token={token || ''}
+                          seekerId={proxyBuscador.id || proxyBuscador.cveSolicitante}
+                          seekerName={`${proxyBuscador.nombre || ''} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`}
+                          onSolicitudUpdated={refreshSeekerSolicitudes}
+                        />
                       </div>
                     )}
 
@@ -2697,7 +2714,7 @@ export default function ConsejeroView() {
                     {/* TAB 6: SEGUIMIENTO */}
                     {buscadorProxyTab === 'seguimiento' && (
                       <div className="animate-fade-in">
-                        <SeguimientoCandidato token={token} seekerId={proxyBuscador.id || proxyBuscador.cveSolicitante} />
+                        <SeguimientoCandidato token={token} buscadorId={proxyBuscador.id || proxyBuscador.cveSolicitante} buscadorNombre={`${proxyBuscador.nombre} ${proxyBuscador.paterno || ''}`} onOpenSeguimiento={handleOpenSeguimiento} />
                       </div>
                     )}
                     </div>
@@ -4811,12 +4828,14 @@ export default function ConsejeroView() {
                               </div>
                               {editObservacionId === seg.id ? (
                                 <div className="mt-2 space-y-2">
-                                  <textarea 
-                                    className="w-full text-xs p-2 border border-slate-300 rounded focus:outline-none focus:border-[#bc955c]"
-                                    value={editObservacionText}
-                                    onChange={(e) => setEditObservacionText(e.target.value)}
-                                    rows={3}
-                                  />
+                                  <div className="bg-white rounded border border-slate-300 focus-within:border-[#bc955c] [&_.ql-toolbar]:border-none [&_.ql-toolbar]:border-b [&_.ql-toolbar]:border-slate-200 [&_.ql-container]:border-none [&_.ql-container]:min-h-[80px] [&_.ql-editor]:text-xs">
+                                      <ReactQuill 
+                                        theme="snow"
+                                        modules={quillModules}
+                                        value={editObservacionText}
+                                        onChange={setEditObservacionText}
+                                      />
+                                    </div>
                                   <div className="flex justify-end gap-2">
                                     <button onClick={() => setEditObservacionId(null)} className="px-2 py-1 text-[10px] text-slate-500 hover:bg-slate-100 rounded">Cancelar</button>
                                     <button onClick={() => updateObservacion(seg.id)} className="px-2 py-1 text-[10px] bg-[#bc955c] text-white rounded hover:bg-[#a07c4c]">Guardar</button>
@@ -4839,7 +4858,7 @@ export default function ConsejeroView() {
               <div className="flex flex-col h-full border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm">
                 <div className="bg-slate-100 border-b border-slate-200 px-4 py-3 shrink-0">
                   <h4 className="text-sm font-bold text-slate-700 uppercase flex items-center gap-2">
-                    <CheckCircle className="w-4 h-4 text-[#4a90e2]" />
+                    <CheckCircle className="w-4 h-4 text-[#611232]" />
                     Registrar Nuevo Seguimiento
                   </h4>
                 </div>
@@ -4880,7 +4899,7 @@ export default function ConsejeroView() {
                           required
                           value={seguimientoForm.fecha}
                           onChange={(e) => setSeguimientoForm({...seguimientoForm, fecha: e.target.value})}
-                          className="w-full bg-slate-50 border border-slate-200 rounded p-2 text-sm focus:outline-none focus:border-[#bc955c] focus:ring-1 focus:ring-[#bc955c]"
+                          className="w-full bg-white border border-slate-300 rounded-md p-2.5 text-sm focus:outline-none focus:border-[#bc955c] focus:ring-2 focus:ring-[#bc955c]/30 shadow-sm transition-all text-slate-700"
                         />
                       </div>
 
@@ -4889,7 +4908,7 @@ export default function ConsejeroView() {
                         <select 
                           value={seguimientoForm.viaSeguimiento}
                           onChange={(e) => setSeguimientoForm({...seguimientoForm, viaSeguimiento: e.target.value})}
-                          className="w-full bg-slate-50 border border-slate-200 rounded p-2 text-sm focus:outline-none focus:border-[#bc955c] focus:ring-1 focus:ring-[#bc955c]"
+                          className="w-full bg-white border border-slate-300 rounded-md p-2.5 text-sm focus:outline-none focus:border-[#bc955c] focus:ring-2 focus:ring-[#bc955c]/30 shadow-sm transition-all text-slate-700 cursor-pointer"
                         >
                           <option value="">Seleccione...</option>
                           {catViaSeguimiento.map(v => (
@@ -4906,7 +4925,7 @@ export default function ConsejeroView() {
                         placeholder="Nombre de la persona contactada..."
                         value={seguimientoForm.contacto}
                         onChange={(e) => setSeguimientoForm({...seguimientoForm, contacto: e.target.value})}
-                        className="w-full bg-slate-50 border border-slate-200 rounded p-2 text-sm focus:outline-none focus:border-[#bc955c] focus:ring-1 focus:ring-[#bc955c]"
+                        className="w-full bg-white border border-slate-300 rounded-md p-2.5 text-sm focus:outline-none focus:border-[#bc955c] focus:ring-2 focus:ring-[#bc955c]/30 shadow-sm transition-all text-slate-700 placeholder-slate-400"
                       />
                     </div>
 
@@ -4980,28 +4999,34 @@ export default function ConsejeroView() {
                       </div>
                     )}
 
-                    <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-700 uppercase">Observaciones</label>
-                      <textarea
-                        value={seguimientoForm.observaciones}
-                        onChange={(e) => setSeguimientoForm({...seguimientoForm, observaciones: e.target.value})}
-                        className="w-full bg-slate-50 border border-slate-200 rounded p-2 text-xs focus:outline-none focus:border-[#bc955c] focus:ring-1 focus:ring-[#bc955c] h-20 resize-none"
-                        placeholder="Detalles del seguimiento..."
-                      ></textarea>
-                    </div>
+                    <div className="space-y-1.5 mt-2">
+                        <label className="text-[10px] font-bold text-[#611232] uppercase tracking-wider flex items-center gap-1 mb-1">
+                          <FileText className="w-3.5 h-3.5 text-[#bc955c]" />
+                          Observaciones / Detalles
+                        </label>
+                        <div className="bg-white rounded-md border border-slate-300 focus-within:border-[#bc955c] focus-within:ring-2 focus-within:ring-[#bc955c]/30 shadow-sm overflow-hidden transition-all [&_.quill]:flex [&_.quill]:flex-col [&_.quill]:h-[180px] [&_.ql-toolbar]:border-none [&_.ql-toolbar]:border-b [&_.ql-toolbar]:border-slate-200 [&_.ql-toolbar]:bg-slate-50 [&_.ql-container]:border-none [&_.ql-container]:flex-1 [&_.ql-container]:overflow-y-auto [&_.ql-editor]:text-sm [&_.ql-editor]:font-medium [&_.ql-editor]:text-slate-700">
+                          <ReactQuill 
+                            theme="snow"
+                            modules={quillModules}
+                            value={seguimientoForm.observaciones}
+                            onChange={(val) => setSeguimientoForm({...seguimientoForm, observaciones: val})}
+                            placeholder="Escribe aquí de forma clara y detallada los acuerdos, conclusiones o notas importantes de este seguimiento..."
+                          />
+                        </div>
+                      </div>
                   </div>
 
                   <div className="flex justify-end gap-3 pt-4 border-t border-slate-200 mt-4 shrink-0">
                     <button
                       type="button"
                       onClick={() => setShowSeguimientoModal(false)}
-                      className="border border-slate-300 hover:bg-slate-50 font-bold text-xs uppercase tracking-wider px-4 py-2 rounded transition-all cursor-pointer text-slate-600 bg-white"
+                      className="border border-slate-300 hover:bg-slate-100 font-bold text-xs uppercase tracking-wider px-5 py-2.5 rounded-md transition-all cursor-pointer text-slate-600 bg-white shadow-sm hover:shadow"
                     >
                       Cancelar
                     </button>
                     <button
                       type="submit"
-                      className="bg-[#611232] hover:bg-[#8a1a48] text-white font-bold text-xs uppercase tracking-wider px-4 py-2 rounded shadow transition-colors cursor-pointer flex items-center gap-2"
+                      className="bg-gradient-to-r from-[#611232] to-[#8a1a48] hover:from-[#4a0d26] hover:to-[#611232] text-white font-bold text-xs uppercase tracking-wider px-6 py-2.5 rounded-md shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-2 transform hover:-translate-y-0.5"
                     >
                       <CheckCircle className="w-4 h-4" />
                       Guardar
@@ -5321,18 +5346,6 @@ export default function ConsejeroView() {
         </div>
       )}
 
-      {/* MODAL SOLICITUDES DE EMPLEO BUSCADOR */}
-      {showSolicitudModal && proxyBuscador && (
-        <BuscadorSolicitudModal
-          isOpen={showSolicitudModal}
-          onClose={() => setShowSolicitudModal(false)}
-          token={token}
-          seekerId={proxyBuscador.id || proxyBuscador.cveSolicitante}
-          seekerName={`${proxyBuscador.nombre || ''} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`}
-          onSolicitudUpdated={refreshSeekerSolicitudes}
-        />
-      )}
-      {/* MODAL GENERAR CV DE BOLSA DE TRABAJO (IMPRESIÓN / VISTA PREVIA) */}
       {showGenerarCvModal && proxyBuscador && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 md:p-4 animate-fade-in text-slate-800 text-left print:p-0 print:bg-white print:static print:inset-auto">
           <div className="bg-white rounded-lg border border-gob-border w-[95vw] max-w-5xl flex flex-col p-4 md:p-6 space-y-4 shadow-2xl h-[95vh] print:h-auto print:max-h-none print:w-full print:shadow-none print:border-none print:p-0">
@@ -5960,14 +5973,6 @@ export default function ConsejeroView() {
       )}
       {showNewVacancyModal && <VacanteFormModal isReadOnly={isVacancyReadOnly} />}
       
-      {showInscribirEventoModal && proxyBuscador && (
-        <InscribirEventoModal
-          token={token || ''}
-          buscadorId={proxyBuscador.id}
-          hasActiveSession={!!currentSession && currentSession.buscadorId === proxyBuscador.id}
-          onClose={() => setShowInscribirEventoModal(false)}
-        />
-      )}
 
       {printEnvioId && (
         <TalonControlModal 

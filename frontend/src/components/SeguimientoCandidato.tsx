@@ -1,5 +1,8 @@
-﻿import React, { useState, useEffect } from 'react';
-import { Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, X, MessageSquarePlus } from 'lucide-react';
+import ReactQuill from 'react-quill-new';
+import 'react-quill-new/dist/quill.snow.css';
+import { toast } from 'sonner';
 import { api } from '../services/api';
 // @ts-ignore
 import html2pdf from 'html2pdf.js';
@@ -18,23 +21,43 @@ interface ExpedienteItemData {
   empresaRFC: string | null;
   consejeroCita: string | null;
   consejeroObservacion: string | null;
+  cveAtencion?: number;
+  cveVacante?: number;
 }
 
 interface SeguimientoCandidatoProps {
   token: string;
   buscadorId: number;
   buscadorNombre: string;
+  onOpenSeguimiento?: (candidato: any) => void;
 }
 
-export function SeguimientoCandidato({ token, buscadorId, buscadorNombre }: SeguimientoCandidatoProps) {
+export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpenSeguimiento }: SeguimientoCandidatoProps) {
+  const stripHtml = (html: string) => {
+    if (!html) return "";
+    const tmp = document.createElement("DIV");
+    tmp.innerHTML = html.replace(/&nbsp;/g, ' ');
+    return tmp.textContent || tmp.innerText || "";
+  };
   const [items, setItems] = useState<ExpedienteItemData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [pdfHeaders, setPdfHeaders] = useState({ secretaria: '', dependencia: '', direccion: '' });
 
-  useEffect(() => {
-    const fetchData = async () => {
+  const [showLibreModal, setShowLibreModal] = useState(false);
+  const [libreText, setLibreText] = useState('');
+  const [isSavingLibre, setIsSavingLibre] = useState(false);
+
+  const quillModules = {
+    toolbar: [
+      ['bold', 'italic', 'underline', 'strike'],
+      [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+      ['clean']
+    ]
+  };
+
+  const fetchData = async () => {
       setLoading(true);
       setError(null);
       try {
@@ -59,10 +82,37 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre }: Segu
         setLoading(false);
       }
     };
+  useEffect(() => {
     if (buscadorId > 0) {
       fetchData();
     }
   }, [token, buscadorId]);
+
+  const handleSaveLibre = async () => {
+    const lastCita = items.find(i => i.tipo.toUpperCase() === 'CITA');
+    if (!lastCita || !lastCita.cveAtencion) {
+      toast.error('No se encontró una cita reciente para anclar el seguimiento.');
+      return;
+    }
+    if (!libreText || libreText === '<p><br></p>') {
+      toast.warning('Por favor, escribe una observación.');
+      return;
+    }
+
+    setIsSavingLibre(true);
+    try {
+      await api.addObservacionCita(token, lastCita.cveAtencion, { observacion: libreText });
+      toast.success('Seguimiento guardado exitosamente anclado a la última cita.');
+      setShowLibreModal(false);
+      setLibreText('');
+      await fetchData();
+    } catch (err) {
+      console.error(err);
+      toast.error('Error al guardar el seguimiento.');
+    } finally {
+      setIsSavingLibre(false);
+    }
+  };
 
   const getIconForTipo = (tipo: string) => {
     switch (tipo?.toUpperCase()) {
@@ -239,17 +289,17 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre }: Segu
   const renderPdfOfferDetails = (item: ExpedienteItemData) => {
     if (item.tipo.toUpperCase() === 'CITA') {
       return (
-        <div className="mt-4 pt-4 border-t grid grid-cols-2 gap-4" style={{ borderColor: '#e2e8f0' }}>
+        <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
           {item.consejeroCita && (
-            <div className="flex flex-col">
-              <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>Atendió (Cita)</span>
-              <span className="text-sm font-medium mt-1" style={{ color: '#1e293b' }}>{item.consejeroCita}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Atendió (Cita)</span>
+              <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>{item.consejeroCita}</span>
             </div>
           )}
           {item.consejeroObservacion && (
-            <div className="flex flex-col">
-              <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>Observación por</span>
-              <span className="text-sm font-medium mt-1" style={{ color: '#1e293b' }}>{item.consejeroObservacion}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Observación por</span>
+              <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>{item.consejeroObservacion}</span>
             </div>
           )}
         </div>
@@ -274,17 +324,17 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre }: Segu
 
     if (item.tipo.toUpperCase() === 'PERFILAMIENTO_PSIC') {
       return (
-        <div className="mt-4 pt-4 border-t grid grid-cols-2 gap-4" style={{ borderColor: '#e2e8f0' }}>
-          <div className="flex flex-col col-span-2">
-            <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>Evaluación</span>
-            <span className="text-sm font-medium mt-1" style={{ color: '#1e293b' }}>
+        <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Evaluación</span>
+            <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>
               {item.puestoOfrecido}
             </span>
           </div>
           {item.consejeroCita && (
-            <div className="flex flex-col">
-              <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>Aplicada por</span>
-              <span className="text-sm font-medium mt-1" style={{ color: '#1e293b' }}>{item.consejeroCita}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Aplicada por</span>
+              <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>{item.consejeroCita}</span>
             </div>
           )}
         </div>
@@ -292,48 +342,48 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre }: Segu
     }
 
     return (
-      <div className="mt-4 pt-4 border-t grid grid-cols-2 gap-4" style={{ borderColor: '#e2e8f0' }}>
+      <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
         {item.puestoOfrecido && (
-          <div className="flex flex-col">
-            <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>Puesto</span>
-            <span className="text-sm font-medium flex items-center gap-1 mt-1" style={{ color: '#1e293b' }}>
-              <Briefcase className="w-4 h-4" style={{ color: '#94a3b8' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Puesto</span>
+            <span style={{ fontSize: '0.875rem', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.25rem', marginTop: '0.25rem', color: '#1e293b' }}>
+              <Briefcase size={16} color="#94a3b8" />
               {item.puestoOfrecido}
             </span>
           </div>
         )}
         {item.sueldo !== null && item.sueldo !== undefined && (
-          <div className="flex flex-col">
-            <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>Sueldo Ofrecido</span>
-            <span className="text-sm font-medium flex items-center gap-1 mt-1" style={{ color: '#1e293b' }}>
-              <DollarSign className="w-4 h-4" style={{ color: '#94a3b8' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Sueldo Ofrecido</span>
+            <span style={{ fontSize: '0.875rem', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.25rem', marginTop: '0.25rem', color: '#1e293b' }}>
+              <DollarSign size={16} color="#94a3b8" />
               {new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(item.sueldo)}
             </span>
           </div>
         )}
         {item.empresaNombre && (
-          <div className="flex flex-col">
-            <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>Empresa</span>
-            <span className="text-sm font-medium flex items-center gap-1 mt-1" style={{ color: '#1e293b' }}>
-              <Building2 className="w-4 h-4" style={{ color: '#94a3b8' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Empresa</span>
+            <span style={{ fontSize: '0.875rem', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.25rem', marginTop: '0.25rem', color: '#1e293b' }}>
+              <Building2 size={16} color="#94a3b8" />
               {item.empresaNombre}
             </span>
           </div>
         )}
         {item.empresaRFC && (
-          <div className="flex flex-col">
-            <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>RFC Empresa</span>
-            <span className="text-sm font-medium flex items-center gap-1 mt-1" style={{ color: '#1e293b' }}>
-              <FileText className="w-4 h-4" style={{ color: '#94a3b8' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>RFC Empresa</span>
+            <span style={{ fontSize: '0.875rem', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.25rem', marginTop: '0.25rem', color: '#1e293b' }}>
+              <FileText size={16} color="#94a3b8" />
               {item.empresaRFC}
             </span>
           </div>
         )}
         {relevantDateLabel && (
-          <div className="flex flex-col col-span-2">
-            <span className="text-xs uppercase tracking-wider font-semibold" style={{ color: '#64748b' }}>{relevantDateLabel}</span>
-            <span className="text-sm font-medium flex items-center gap-1 mt-1" style={{ color: '#1e293b' }}>
-              <Clock className="w-4 h-4" style={{ color: '#94a3b8' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>{relevantDateLabel}</span>
+            <span style={{ fontSize: '0.875rem', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.25rem', marginTop: '0.25rem', color: '#1e293b' }}>
+              <Clock size={16} color="#94a3b8" />
               {relevantDateValue}
             </span>
           </div>
@@ -342,8 +392,133 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre }: Segu
     );
   };
 
+  const postulaciones = items.filter(item => item.tipo.toUpperCase() === 'POSTULACION');
+  const lastCita = items.find(item => item.tipo.toUpperCase() === 'CITA');
+
   return (
-    <div className="bg-slate-50/50 p-1 md:p-6 rounded-2xl border border-slate-100">
+    <div className="flex flex-col gap-6">
+      {/* 1. SECCION DE OFERTAS VINCULADAS/POSTULADAS */}
+      {!loading && !error && (
+        <div className="bg-slate-50/50 p-1 md:p-6 rounded-2xl border border-slate-100 shadow-sm animate-fade-in">
+          <div className="flex justify-between items-center mb-6 border-b border-slate-200 pb-4">
+            <div>
+              <h3 className="text-lg font-bold text-[#611232] uppercase tracking-wider flex items-center gap-2">
+                <Briefcase className="w-5 h-5 text-[#bc955c]" />
+                Ofertas Vinculadas / Postuladas
+              </h3>
+              <p className="text-sm text-slate-500 font-medium mt-1">
+                Ofertas de empleo a las que el candidato ha sido vinculado o postulado
+              </p>
+            </div>
+            {lastCita && (
+              <button 
+                onClick={() => setShowLibreModal(true)}
+                className="bg-[#611232] text-white px-4 py-2 rounded-md font-bold text-xs uppercase tracking-wider hover:bg-[#821843] transition-colors flex items-center gap-2 shadow-sm"
+              >
+                <MessageSquarePlus className="w-4 h-4" />
+                Seguimiento Libre
+              </button>
+            )}
+          </div>
+          
+          {/* Modal Inline Seguimiento Libre */}
+          {showLibreModal && (
+            <div className="mb-8 p-5 bg-white border-2 border-[#bc955c] rounded-xl shadow-md animate-fade-in relative">
+              <button onClick={() => setShowLibreModal(false)} className="absolute top-3 right-3 text-slate-400 hover:text-slate-700">
+                <X className="w-5 h-5" />
+              </button>
+              <h4 className="text-sm font-bold text-[#611232] uppercase tracking-wider mb-3">Registrar Seguimiento a Última Cita</h4>
+              <div className="mb-4">
+                <ReactQuill 
+                  theme="snow"
+                  value={libreText}
+                  onChange={setLibreText}
+                  modules={quillModules}
+                  placeholder="Escribe el seguimiento o reporte del candidato aquí..."
+                  className="bg-white [&_.ql-editor]:min-h-[120px] [&_.ql-editor]:text-sm"
+                />
+              </div>
+              <div className="flex justify-end">
+                <button 
+                  onClick={handleSaveLibre}
+                  disabled={isSavingLibre}
+                  className="bg-[#bc955c] hover:bg-[#a07c4c] text-white px-5 py-2 rounded font-bold text-xs uppercase tracking-wider transition-colors disabled:opacity-50 flex items-center gap-2"
+                >
+                  {isSavingLibre ? 'Guardando...' : 'Guardar Seguimiento'}
+                </button>
+              </div>
+            </div>
+          )}
+          
+          {postulaciones.length > 0 ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {postulaciones.map((post, idx) => (
+                <div key={idx} className="bg-white border border-slate-200 rounded-xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all hover:border-[#bc955c] relative overflow-hidden group">
+                  <div className="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-[#611232] to-[#bc955c]"></div>
+                  
+                  <div className="flex justify-between items-start gap-4">
+                    <div className="flex-1">
+                      <h4 className="font-extrabold text-[#13322e] text-sm uppercase mb-1 group-hover:text-[#611232] transition-colors">{post.puestoOfrecido || 'Puesto no especificado'}</h4>
+                      <div className="flex items-center gap-1.5 text-xs text-slate-600 mb-3 font-medium">
+                        <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                        <span className="uppercase">{post.empresaNombre || 'Empresa Confidencial'}</span>
+                      </div>
+                    </div>
+                    
+                    <div className="flex flex-col items-end gap-2 shrink-0">
+                      <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border ${post.estatus === 'Rechazado' ? 'bg-red-50 text-red-700 border-red-200' : post.estatus === 'Colocado' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : post.estatus === 'Cancelado' ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                        {post.estatus || 'En Proceso'}
+                      </span>
+                      {onOpenSeguimiento && post.cveVacante && (
+                        <button 
+                          onClick={() => onOpenSeguimiento({
+                            buscador: { id: buscadorId, nombre: buscadorNombre },
+                            vacante: { id: post.cveVacante },
+                            cveEnvio: post.cveAtencion,
+                            colocado: post.estatus === 'Colocado' ? 'S' : 'N',
+                            status: post.estatus === 'Colocado' ? 4 : post.estatus === 'Rechazado' ? 3 : post.estatus === 'Cancelado' ? 5 : 2,
+                            fechaRechazo: post.fechaRechazo
+                          })}
+                          className="bg-white border border-[#bc955c] hover:bg-[#bc955c] hover:text-white text-[#bc955c] font-bold text-[9px] uppercase px-3 py-1.5 rounded transition-colors shadow-sm"
+                        >
+                          Seguimiento
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 mt-2 pt-3 border-t border-slate-100">
+                    <div className="flex flex-col">
+                      <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-0.5">Fecha de Vinculación</span>
+                      <span className="text-xs font-semibold text-slate-700 flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-slate-400" />
+                        {post.fechaEnvio ? formatDate(post.fechaEnvio).split(',')[0] : 'Desconocida'}
+                      </span>
+                    </div>
+                    {post.sueldo !== null && post.sueldo !== undefined && (
+                      <div className="flex flex-col">
+                        <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-0.5">Sueldo Ofrecido</span>
+                        <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
+                          <DollarSign className="w-3 h-3" />
+                          {new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(post.sueldo)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center bg-white border border-slate-200 border-dashed rounded-xl p-8 shadow-sm">
+              <Briefcase className="w-8 h-8 text-slate-300 mx-auto mb-3" />
+              <p className="text-slate-500 font-medium text-sm">Este candidato no tiene ofertas vinculadas o postuladas registradas aún.</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 2. HISTORIAL DE SEGUIMIENTO (LÍNEA DE TIEMPO) */}
+      <div className="bg-slate-50/50 p-1 md:p-6 rounded-2xl border border-slate-100 shadow-sm">
       <div className="flex justify-between items-center mb-8 border-b border-slate-200 pb-4">
         <div>
           <h3 className="text-lg font-bold text-[#13322e] uppercase tracking-wider">Historial de Seguimiento</h3>
@@ -398,9 +573,7 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre }: Segu
                   )}
                 </div>
 
-                <p className="text-slate-700 whitespace-pre-wrap mt-3 text-sm leading-relaxed">
-                  {item.descripcion}
-                </p>
+                <p className="text-slate-700 whitespace-pre-wrap mt-3 text-sm leading-relaxed break-words overflow-wrap-anywhere prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: item.descripcion ? item.descripcion.replace(/&nbsp;/g, " ") : "" }}></p>
 
                 {renderOfferDetails(item)}
                 
@@ -424,80 +597,81 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre }: Segu
       )}
 
       {/* Hidden layout for PDF Export */}
-      <div id="pdf-content-wrapper" className="hidden">
-        <div className="p-10 font-sans" style={{ backgroundColor: '#ffffff', color: '#1f2937' }}>
-          <div className="border-b-4 pb-6 mb-8 flex justify-between items-center gap-4" style={{ borderColor: '#611232' }}>
-            <div className="w-32 h-20 flex items-center justify-start">
+      <div id="pdf-content-wrapper" style={{ display: 'none' }}>
+        <div style={{ padding: '2.5rem', fontFamily: 'sans-serif', backgroundColor: '#ffffff', color: '#1f2937' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '4px solid #611232', paddingBottom: '1.5rem', marginBottom: '2rem' }}>
+            <div style={{ width: '120px', height: '80px', display: 'flex', alignItems: 'center', justifyContent: 'flex-start' }}>
               <img 
                 src={`${api.assetsUrl}/uploads/logos/logo_izq.png`} 
                 alt="Logo Izquierdo" 
-                className="max-w-full max-h-full object-contain"
+                style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
                 onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
               />
             </div>
             
-            <div className="flex-1 text-center flex flex-col items-center justify-center space-y-1">
-              {pdfHeaders.secretaria && <h2 className="text-lg font-bold uppercase tracking-wide" style={{ color: '#611232' }}>{pdfHeaders.secretaria}</h2>}
-              {pdfHeaders.dependencia && <h3 className="text-sm font-semibold uppercase" style={{ color: '#4b5563' }}>{pdfHeaders.dependencia}</h3>}
-              {pdfHeaders.direccion && <h4 className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#6b7280' }}>{pdfHeaders.direccion}</h4>}
+            <div style={{ flex: '1', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+              {pdfHeaders.secretaria && <h2 style={{ fontSize: '1.125rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.025em', color: '#611232', margin: '0' }}>{pdfHeaders.secretaria}</h2>}
+              {pdfHeaders.dependencia && <h3 style={{ fontSize: '0.875rem', fontWeight: '600', textTransform: 'uppercase', color: '#4b5563', margin: '0' }}>{pdfHeaders.dependencia}</h3>}
+              {pdfHeaders.direccion && <h4 style={{ fontSize: '0.75rem', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#6b7280', margin: '0' }}>{pdfHeaders.direccion}</h4>}
               
-              <div className="mt-4 pt-2 border-t" style={{ borderColor: '#e5e7eb' }}>
-                <h1 className="text-xl font-bold tracking-tight" style={{ color: '#111827' }}>Seguimiento del Candidato</h1>
-                <p className="text-sm font-medium mt-1" style={{ color: '#4b5563' }}>{buscadorNombre}</p>
-                <div className="mt-1 text-xs font-medium" style={{ color: '#6b7280' }}>
+              <div style={{ marginTop: '1rem', paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb', width: '100%' }}>
+                <h1 style={{ fontSize: '1.25rem', fontWeight: 'bold', letterSpacing: '-0.015em', color: '#111827', margin: '0' }}>Seguimiento del Candidato</h1>
+                <p style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#4b5563', margin: '0' }}>{buscadorNombre}</p>
+                <div style={{ marginTop: '0.25rem', fontSize: '0.75rem', fontWeight: '500', color: '#6b7280' }}>
                   Fecha de emisión: {new Date().toLocaleDateString('es-MX', { dateStyle: 'long' })} | ID Sistema: {buscadorId}
                 </div>
               </div>
             </div>
 
-            <div className="w-32 h-20 flex items-center justify-end">
+            <div style={{ width: '120px', height: '80px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
               <img 
                 src={`${api.assetsUrl}/uploads/logos/logo_der.png`} 
                 alt="Logo Derecho" 
-                className="max-w-full max-h-full object-contain"
+                style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
                 onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
               />
             </div>
           </div>
 
-          <div className="space-y-8 relative">
+          <div style={{ position: 'relative' }}>
             {items.map((item, idx) => (
-              <div key={idx} className="relative pb-2" style={{ pageBreakInside: 'avoid' }}>
-                <div className="flex items-center justify-between border-b-2 pb-2 mb-3" style={{ borderColor: '#f3f4f6' }}>
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-sm tracking-widest uppercase px-3 py-1 rounded-md" style={{ color: '#611232', backgroundColor: 'rgba(97, 18, 50, 0.1)' }}>
+              <div key={idx} style={{ position: 'relative', paddingBottom: '0.5rem', pageBreakInside: 'avoid' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '2px solid #f3f4f6', paddingBottom: '0.5rem', marginBottom: '0.75rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <span style={{ fontWeight: 'bold', fontSize: '0.875rem', letterSpacing: '0.1em', textTransform: 'uppercase', padding: '0.25rem 0.75rem', borderRadius: '0.375rem', color: '#611232', backgroundColor: 'rgba(97, 18, 50, 0.1)' }}>
                       {item.tipo}
                     </span>
-                    <span className="text-sm font-semibold" style={{ color: '#6b7280' }}>
+                    <span style={{ fontSize: '0.875rem', fontWeight: '600', color: '#6b7280' }}>
                       {formatDate(item.fecha)}
                     </span>
                   </div>
                   {item.estatus && (
-                    <span className="text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider" style={{ backgroundColor: '#f3f4f6', color: '#4b5563' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 'bold', padding: '0.25rem 0.75rem', borderRadius: '9999px', textTransform: 'uppercase', letterSpacing: '0.05em', backgroundColor: '#f3f4f6', color: '#4b5563' }}>
                       {item.estatus}
                     </span>
                   )}
                 </div>
                 
-                <div className="px-2">
-                  <p className="text-sm mb-2" style={{ color: '#374151' }}>{item.descripcion}</p>
+                <div style={{ padding: '0 0.5rem' }}>
+                  <p style={{ fontSize: '0.875rem', marginBottom: '0.5rem', color: '#374151' }} dangerouslySetInnerHTML={{ __html: item.descripcion ? item.descripcion.replace(/&nbsp;/g, " ") : "" }}></p>
                   {renderPdfOfferDetails(item)}
                 </div>
               </div>
             ))}
 
             {items.length === 0 && (
-              <div className="text-center py-10" style={{ color: '#6b7280' }}>
+              <div style={{ textAlign: 'center', padding: '2.5rem 0', color: '#6b7280' }}>
                 No hay registros de seguimiento.
               </div>
             )}
           </div>
           
-          <div className="mt-16 pt-6 border-t text-center text-xs" style={{ borderColor: '#e5e7eb', color: '#9ca3af' }}>
+          <div style={{ marginTop: '4rem', paddingTop: '1.5rem', borderTop: '1px solid #e5e7eb', textAlign: 'center', fontSize: '0.75rem', color: '#9ca3af' }}>
             Este documento es de uso exclusivo y fue generado por SIVILAB - Sistema de Bolsa de Trabajo y Consejería.
           </div>
         </div>
       </div>
+    </div>
     </div>
   );
 }

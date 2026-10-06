@@ -26,6 +26,27 @@ namespace Sivilab.WebApi.Controllers
             public string Descripcion { get; set; }
         }
 
+        [HttpGet("test-db")]
+        public IActionResult TestDb()
+        {
+            try 
+            {
+                using var connection = new SqlConnection(_context.Database.GetConnectionString());
+                connection.Open();
+                return Ok(new { status = "OK", mensaje = "Conexión a la base de datos exitosa." });
+            }
+            catch (Exception ex)
+            {
+                // Devolvemos 200 OK deliberadamente para que el navegador lo muestre en pantalla en lugar de ocultarlo como un error 500
+                return Ok(new { 
+                    status = "ERROR",
+                    mensaje = "Falló la conexión a la base de datos.", 
+                    error_principal = ex.Message, 
+                    error_interno = ex.InnerException?.Message
+                });
+            }
+        }
+
         [HttpGet("paises")]
         public async Task<IActionResult> GetPaises()
         {
