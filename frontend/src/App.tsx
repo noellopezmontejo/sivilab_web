@@ -20,6 +20,7 @@ import AdminView from './views/AdminView';
 import EventosView from './views/EventosView';
 import TalonControlPrintView from './views/TalonControlPrintView';
 import BuzonBueView from './views/BuzonBueView';
+import { AtencionCiudadanaView } from './views/AtencionCiudadanaView';
 import { BuscadorOtpLoginForm } from './components/BuscadorOtpLoginForm';
 import { AdminOtpLoginForm } from './components/AdminOtpLoginForm';
 import { api } from './services/api';
@@ -292,6 +293,23 @@ function AppContent() {
                   Buzón BUE
                 </button>
               )}
+              {/* Botón de Atención Ciudadana */}
+              {token && (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || userInfo?.rol?.includes('CONSEJERO')) && (
+                <button
+                  onClick={() => {
+                    navigate('/atencion-ciudadana');
+                  }}
+                  className={`px-3 py-1.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer relative ${location.pathname.includes('/atencion-ciudadana')
+                    ? 'bg-white text-[#6f1827] shadow-md scale-[1.02]'
+                    : 'text-white/80 hover:text-white hover:bg-white/10'
+                    }`}
+                >
+                  {location.pathname.includes('/atencion-ciudadana') && (
+                    <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
+                  )}
+                  Atención
+                </button>
+              )}
           </nav>
         </div>
 
@@ -388,11 +406,13 @@ function AppContent() {
         </div>
       </header>
 
-      {/* CONTENIDO PRINCIPAL CON RUTAS PROTEGIDAS (OCUPA EL 100% DEL CONTENEDOR PADRE) */}
       <main className="flex-1 w-full px-6 py-8 relative z-10">
         <Routes>
           <Route path="/" element={
             token ? <LandingView /> : <LoginView />
+          } />
+          <Route path="/atencion-ciudadana" element={
+            token ? <AtencionCiudadanaView /> : <Navigate to="/" replace />
           } />
           <Route path="/buscador" element={token && activeRole === 'BUSCADOR' ? <BuscadorView /> : <Navigate to="/" replace />} />
           <Route path="/empresa" element={

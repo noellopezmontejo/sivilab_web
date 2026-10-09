@@ -9,6 +9,7 @@ import { GestorTareasRol } from '../components/GestorTareasRol';
 import { UsuarioFormModal } from '../components/UsuarioFormModal';
 import { AdminGamificacionModal } from '../components/AdminGamificacionModal';
 import { AdminPoliticasModal } from '../components/AdminPoliticasModal';
+import { FuncionariosAdmin } from '../components/FuncionariosAdmin';
 import Swal from 'sweetalert2';
 
 export default function AdminView() {
@@ -40,6 +41,7 @@ export default function AdminView() {
   const [showGestorTareasModal, setShowGestorTareasModal] = useState(false);
   const [showAdminGamificacionModal, setShowAdminGamificacionModal] = useState(false);
   const [showAdminPoliticasModal, setShowAdminPoliticasModal] = useState(false);
+  const [showFuncionariosAdmin, setShowFuncionariosAdmin] = useState(false);
   const [userFormState, setUserFormState] = useState<{isOpen: boolean, mode: 'create' | 'edit' | 'migrate', user?: any}>({ isOpen: false, mode: 'create' });
 
   const hasPermission = (tarea: string) => {
@@ -124,6 +126,12 @@ export default function AdminView() {
             )}
             {hasPermission('ADMIN_CATALOGOS') && (
               <>
+                <button 
+                  onClick={() => setShowFuncionariosAdmin(true)}
+                  className="bg-white p-4 rounded border border-gob-border hover:border-[#b38e5d] hover:bg-[#b38e5d]/10 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#8c1c40] cursor-pointer"
+                >
+                  👥 Funcionarios y Emisores
+                </button>
                 <button className="bg-white p-4 rounded border border-gob-border hover:border-[#4a90e2] hover:bg-slate-50 transition-all text-xs font-bold uppercase tracking-wider text-left text-slate-600 cursor-pointer">
                   Ocupaciones (SINCO)
                 </button>
@@ -140,6 +148,22 @@ export default function AdminView() {
             )}
           </div>
         </div>
+
+        {/* CONTENEDOR MODULAR FUNCIONARIOS */}
+        {showFuncionariosAdmin && (
+          <div className="md:col-span-2 mb-6 animate-fade-in">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-bold text-[#611232]">Gestión de Catálogos</h3>
+              <button 
+                onClick={() => setShowFuncionariosAdmin(false)}
+                className="text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-slate-800"
+              >
+                Ocultar
+              </button>
+            </div>
+            <FuncionariosAdmin token={token} />
+          </div>
+        )}
 
         {/* Demo Switcher - Solo Administradores Principales (Rol=1) */}
         {(userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN') && (

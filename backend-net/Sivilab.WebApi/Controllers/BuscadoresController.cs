@@ -12,6 +12,9 @@ using Sivilab.Core.Entities;
 using Sivilab.Infrastructure.Data;
 using Dapper;
 using System.Data;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
 
 namespace Sivilab.WebApi.Controllers
 {
@@ -1403,6 +1406,180 @@ namespace Sivilab.WebApi.Controllers
             await _context.SaveChangesAsync();
 
             return Ok(new { message = "Discapacidad eliminada exitosamente" });
+        }
+
+        // GET: api/buscadores/5/expediente/pdf
+        [HttpGet("{id}/expediente/pdf")]
+        public async Task<IActionResult> GetExpedientePdf(int id)
+        {
+            var userTypeClaim = User.FindFirst("UserType")?.Value;
+            bool isInternalUser = userTypeClaim == "INTERNAL" || userTypeClaim == "ADMIN" || userTypeClaim == "CONSEJERO" || userTypeClaim == "ADMINISTRADOR";
+            
+            if (!isInternalUser)
+                return Forbid();
+
+            try
+            {
+                var result = await GetExpediente(id);
+                if (result is not OkObjectResult okResult) return StatusCode(500, "Error obteniendo datos del expediente");
+                
+                var items = okResult.Value as System.Collections.Generic.IEnumerable<ExpedienteItem>;
+                if (items == null) return StatusCode(500, "Formato de datos incorrecto");
+
+                var buscador = await _context.Solicitantes.FirstOrDefaultAsync(s => s.CveSolicitante == id);
+                var nombreCompleto = buscador != null ? $"{buscador.Nombre} {buscador.Paterno} {buscador.Materno}".Trim() : "Buscador SNE";
+
+                var logoIzqPath = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "wwwroot", "uploads", "logos", "logo_izq.png");
+                var logoDerPath = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "wwwroot", "uploads", "logos", "logo_der.png");
+                var plecaPath = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "wwwroot", "uploads", "logos", "pleca.png");
+
+                QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+                QuestPDF.Settings.UseSystemFonts = true;
+
+                var document = QuestPDF.Fluent.Document.Create(container =>
+                {
+                    container.Page(page =>
+                    {
+                        page.Size(QuestPDF.Helpers.PageSizes.Letter);
+                        page.MarginTop(1.5f, QuestPDF.Infrastructure.Unit.Centimetre);
+                        page.MarginBottom(1f, QuestPDF.Infrastructure.Unit.Centimetre);
+                        page.MarginLeft(2f, QuestPDF.Infrastructure.Unit.Centimetre);
+                        page.MarginRight(2f, QuestPDF.Infrastructure.Unit.Centimetre);
+                        page.PageColor(QuestPDF.Helpers.Colors.White);
+                        page.DefaultTextStyle(x => x.FontSize(10).FontColor(QuestPDF.Helpers.Colors.Black));
+
+                        page.Header().Column(col =>
+                        {
+                            col.Item().Row(row =>
+                            {
+                                if (System.IO.File.Exists(logoIzqPath)) 
+                                    row.ConstantItem(120).Image(logoIzqPath);
+                                else 
+                                    row.ConstantItem(120);
+
+                                row.RelativeItem().AlignCenter().Column(c => 
+                                {
+                                    c.Item().Text("SECRETARÍA DE ECONOMÍA Y DEL TRABAJO").FontSize(12).Bold().FontColor("#611232");
+                                    c.Item().Text("SUBSECRETARÍA DEL SERVICIO NACIONAL DE EMPLEO").FontSize(10).FontColor(QuestPDF.Helpers.Colors.Grey.Darken2);
+                                    c.Item().Text("DIRECCIÓN DE VINCULACIÓN LABORAL").FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Medium);
+                                });
+
+                                if (System.IO.File.Exists(logoDerPath)) 
+                                    row.ConstantItem(120).AlignRight().Image(logoDerPath);
+                                else 
+                                    row.ConstantItem(120);
+                            });
+
+                            col.Item().PaddingTop(20).AlignCenter().Column(c =>
+                            {
+                                c.Item().AlignCenter().Text("Expediente del Buscador").FontSize(16).Bold().FontColor(QuestPDF.Helpers.Colors.Black);
+                                c.Item().AlignCenter().Text(nombreCompleto.ToUpper()).FontSize(11).FontColor(QuestPDF.Helpers.Colors.Grey.Darken2);
+                                c.Item().AlignCenter().Text($"Fecha de emisión: {DateTime.Now:d 'de' MMMM 'de' yyyy} | ID Sistema: {id}").FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Medium);
+                            });
+
+                            col.Item().PaddingTop(15).LineHorizontal(4).LineColor("#611232");
+                        });
+
+                        page.Content().PaddingTop(20).Column(col =>
+                        {
+                            foreach (var item in items)
+                            {
+                                col.Item().PaddingTop(15).PaddingBottom(15).Column(c =>
+                                {
+                                    // Row 1: Tipo, Fecha, Estatus
+                                    c.Item().Row(row =>
+                                    {
+                                        // Badge Tipo
+                                        row.AutoItem().Background("#f3e8eb").PaddingVertical(4).PaddingHorizontal(12)
+                                           .Text(item.Tipo.ToUpper()).FontSize(9).Bold().FontColor("#611232");
+                                        
+                                        // Fecha
+                                        var fechaStr = item.Fecha?.ToString("d 'de' MMMM 'de' yyyy 'a las' h:mm tt") ?? "Fecha desconocida";
+                                        row.RelativeItem().PaddingLeft(15).AlignMiddle()
+                                           .Text(fechaStr).FontSize(9).SemiBold().FontColor(QuestPDF.Helpers.Colors.Grey.Darken2);
+
+                                        // Badge Estatus
+                                        if (!string.IsNullOrEmpty(item.Estatus))
+                                        {
+                                            row.AutoItem().Background("#f1f5f9").PaddingVertical(4).PaddingHorizontal(12)
+                                               .Text(item.Estatus.ToUpper()).FontSize(9).Bold().FontColor(QuestPDF.Helpers.Colors.Grey.Darken3);
+                                        }
+                                    });
+
+                                    // Row 2: Descripcion
+                                    c.Item().PaddingTop(10).Text(item.Descripcion).FontSize(10).FontColor(QuestPDF.Helpers.Colors.Grey.Darken3);
+
+                                    // Row 3: Details grid (if exists)
+                                    bool hasPuestoOrSueldo = !string.IsNullOrEmpty(item.PuestoOfrecido) || item.Sueldo.HasValue;
+                                    bool hasEmpresaOrRfc = !string.IsNullOrEmpty(item.EmpresaNombre) || !string.IsNullOrEmpty(item.EmpresaRFC);
+
+                                    if (hasPuestoOrSueldo || hasEmpresaOrRfc)
+                                    {
+                                        c.Item().PaddingTop(15).Row(row =>
+                                        {
+                                            // Col 1
+                                            row.RelativeItem().Column(col1 =>
+                                            {
+                                                if (!string.IsNullOrEmpty(item.PuestoOfrecido))
+                                                {
+                                                    col1.Item().Text("PUESTO").FontSize(7).SemiBold().FontColor(QuestPDF.Helpers.Colors.Grey.Medium);
+                                                    col1.Item().PaddingBottom(10).Text(item.PuestoOfrecido).FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken4);
+                                                }
+                                                if (!string.IsNullOrEmpty(item.EmpresaNombre))
+                                                {
+                                                    col1.Item().Text("EMPRESA").FontSize(7).SemiBold().FontColor(QuestPDF.Helpers.Colors.Grey.Medium);
+                                                    col1.Item().Text(item.EmpresaNombre).FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken4);
+                                                }
+                                            });
+
+                                            // Col 2
+                                            row.RelativeItem().Column(col2 =>
+                                            {
+                                                if (item.Sueldo.HasValue)
+                                                {
+                                                    col2.Item().Text("SUELDO OFRECIDO").FontSize(7).SemiBold().FontColor(QuestPDF.Helpers.Colors.Grey.Medium);
+                                                    col2.Item().PaddingBottom(10).Text(item.Sueldo.Value.ToString("C")).FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken4);
+                                                }
+                                                if (!string.IsNullOrEmpty(item.EmpresaRFC))
+                                                {
+                                                    col2.Item().Text("RFC EMPRESA").FontSize(7).SemiBold().FontColor(QuestPDF.Helpers.Colors.Grey.Medium);
+                                                    col2.Item().Text(item.EmpresaRFC).FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken4);
+                                                }
+                                            });
+                                        });
+                                    }
+                                });
+
+                                col.Item().LineHorizontal(1).LineColor(QuestPDF.Helpers.Colors.Grey.Lighten3);
+                            }
+
+                            if (!items.Any())
+                            {
+                                col.Item().PaddingTop(20).AlignCenter().Text("No hay registros en el expediente.").FontColor(QuestPDF.Helpers.Colors.Grey.Medium);
+                            }
+                        });
+
+                        page.Footer().Column(col =>
+                        {
+                            col.Item().AlignCenter().Text("Este documento es de uso exclusivo y fue generado por SIVILAB - Sistema de Bolsa de Trabajo y Consejería.").FontSize(7).FontColor(QuestPDF.Helpers.Colors.Grey.Medium);
+                            if (System.IO.File.Exists(plecaPath))
+                            {
+                                col.Item().PaddingTop(5).Image(plecaPath);
+                            }
+                        });
+                    });
+                });
+
+                using var stream = new System.IO.MemoryStream();
+                document.GeneratePdf(stream);
+                return File(stream.ToArray(), "application/pdf", $"Expediente_{nombreCompleto.Replace(" ", "_")}.pdf");
+            }
+            catch (Exception ex)
+            {
+                var errMsg = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                Console.WriteLine($"Error fetching expediente for buscador {id}: {errMsg}");
+                return StatusCode(500, $"Error al generar el PDF: {errMsg}");
+            }
         }
 
         // GET: api/buscadores/5/expediente

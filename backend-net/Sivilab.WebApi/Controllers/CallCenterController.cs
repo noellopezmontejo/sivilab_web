@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using System.Linq;
 
 namespace Sivilab.WebApi.Controllers
 {
@@ -41,12 +42,12 @@ namespace Sivilab.WebApi.Controllers
             var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (!int.TryParse(userIdStr, out int userId))
             {
-                return Unauthorized(new { error = "Usuario no vÃ¡lido." });
+                return Unauthorized(new { error = "Usuario no vÃƒÂ¡lido." });
             }
 
             if (string.IsNullOrWhiteSpace(request.TipoAtencion))
             {
-                return BadRequest(new { error = "El tipo de atenciÃ³n es requerido." });
+                return BadRequest(new { error = "El tipo de atenciÃƒÂ³n es requerido." });
             }
 
             using (var connection = new SqlConnection(_connectionString))
@@ -72,7 +73,7 @@ namespace Sivilab.WebApi.Controllers
             var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (!int.TryParse(userIdStr, out int userId))
             {
-                return Unauthorized(new { error = "Usuario no vÃ¡lido." });
+                return Unauthorized(new { error = "Usuario no vÃƒÂ¡lido." });
             }
 
             using (var connection = new SqlConnection(_connectionString))
@@ -120,7 +121,7 @@ namespace Sivilab.WebApi.Controllers
             var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (!int.TryParse(userIdStr, out int userId))
             {
-                return Unauthorized(new { error = "Usuario no vÃ¡lido." });
+                return Unauthorized(new { error = "Usuario no vÃƒÂ¡lido." });
             }
 
             using (var connection = new SqlConnection(_connectionString))
@@ -327,11 +328,11 @@ namespace Sivilab.WebApi.Controllers
             container.Column(col =>
             {
                 col.Item().Text("GOBIERNO DEL ESTADO").FontSize(16).Bold().AlignCenter();
-                col.Item().Text("COORDINACIÓN DE ATENCIÓN CIUDADANA").FontSize(14).Bold().AlignCenter();
+                col.Item().Text("COORDINACIÃ“N DE ATENCIÃ“N CIUDADANA").FontSize(14).Bold().AlignCenter();
                 col.Spacing(10);
                 
-                col.Item().Text($"Respuesta al Memorándum: {memo.Folio}").FontSize(12).Bold();
-                col.Item().Text($"Fecha de Recepción: {memo.FechaRecepcion:dd/MM/yyyy}");
+                col.Item().Text($"Respuesta al MemorÃ¡ndum: {memo.Folio}").FontSize(12).Bold();
+                col.Item().Text($"Fecha de RecepciÃ³n: {memo.FechaRecepcion:dd/MM/yyyy}");
                 col.Item().Text($"Remitente: {memo.Remitente}");
                 col.Item().Text($"Asunto: {memo.Asunto}");
                 col.Spacing(15);
@@ -358,14 +359,14 @@ namespace Sivilab.WebApi.Controllers
                     table.Header(header =>
                     {
                         header.Cell().BorderBottom(1).PaddingBottom(5).Text("Nombre").Bold();
-                        header.Cell().BorderBottom(1).PaddingBottom(5).Text("Teléfono").Bold();
+                        header.Cell().BorderBottom(1).PaddingBottom(5).Text("TelÃ©fono").Bold();
                         header.Cell().BorderBottom(1).PaddingBottom(5).Text("Estatus").Bold();
                         header.Cell().BorderBottom(1).PaddingBottom(5).Text("Observaciones").Bold();
                     });
 
                     foreach (var atencion in atenciones)
                     {
-                        string estatus = "No contestó";
+                        string estatus = "No contestÃ³";
                         if (atencion.Contesto)
                         {
                             if (atencion.CitaAgendada) estatus = "Cita Agendada";
@@ -386,14 +387,14 @@ namespace Sivilab.WebApi.Controllers
         {
             container.AlignCenter().Text(x =>
             {
-                x.Span("Página ");
+                x.Span("PÃ¡gina ");
                 x.CurrentPageNumber();
                 x.Span(" de ");
                 x.TotalPages();
             });
         }
 
-        // --- INICIO MÓDULO PROSPECTOS (ATENCIÓN CIUDADANA) ---
+        // --- INICIO MÃ“DULO PROSPECTOS (ATENCIÃ“N CIUDADANA) ---
 
         public class ProspectoDto
         {
@@ -404,6 +405,11 @@ namespace Sivilab.WebApi.Controllers
             public int? IdOrigenProspecto { get; set; }
             public int? IdConsejeroAsignado { get; set; }
             public string? NotasOrigen { get; set; }
+            public string? CP { get; set; }
+            public string? Estado { get; set; }
+            public string? Municipio { get; set; }
+            public string? Colonia { get; set; }
+            public string? Pais { get; set; }
         }
 
         public class InteraccionProspectoDto
@@ -431,6 +437,11 @@ namespace Sivilab.WebApi.Controllers
                 parameters.Add("@IdOrigenProspecto", request.IdOrigenProspecto);
                 parameters.Add("@IdConsejeroAsignado", request.IdConsejeroAsignado);
                 parameters.Add("@NotasOrigen", request.NotasOrigen);
+                parameters.Add("@CP", request.CP);
+                parameters.Add("@Estado", request.Estado);
+                parameters.Add("@Municipio", request.Municipio);
+                parameters.Add("@Colonia", request.Colonia);
+                parameters.Add("@Pais", request.Pais);
 
                 var idProspecto = await connection.ExecuteScalarAsync<int>("sp_InsertarProspecto", parameters, commandType: System.Data.CommandType.StoredProcedure);
                 return Ok(new { success = true, idProspecto });
@@ -460,6 +471,135 @@ namespace Sivilab.WebApi.Controllers
             }
         }
 
+        [HttpGet("prospectos/{id}/interacciones/pdf")]
+        public async Task<IActionResult> ObtenerInteraccionesPdf(int id)
+        {
+            try
+            {
+                using var connection = new SqlConnection(_connectionString);
+                
+                // Get prospecto info
+                var pParams = new DynamicParameters();
+                pParams.Add("@IdConsejeroAsignado", null);
+                pParams.Add("@SoloActivos", 0);
+                var prospectos = await connection.QueryAsync("sp_ObtenerProspectos", pParams, commandType: System.Data.CommandType.StoredProcedure);
+                var prospecto = prospectos.FirstOrDefault(p => p.IdProspecto == id);
+                var nombreCompleto = prospecto != null ? $"{prospecto.Nombre} {prospecto.Apellidos}".Trim() : $"Prospecto {id}";
+
+                // Get interacciones
+                var parameters = new DynamicParameters();
+                parameters.Add("@IdProspecto", id);
+                var interacciones = (await connection.QueryAsync("sp_ObtenerInteraccionesProspecto", parameters, commandType: System.Data.CommandType.StoredProcedure)).ToList();
+
+                var logoIzqPath = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "wwwroot", "uploads", "logos", "logo_izq.png");
+                var logoDerPath = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "wwwroot", "uploads", "logos", "logo_der.png");
+                var plecaPath = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "wwwroot", "uploads", "logos", "pleca.png");
+
+                QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+                QuestPDF.Settings.UseSystemFonts = true;
+
+                var document = QuestPDF.Fluent.Document.Create(container =>
+                {
+                    container.Page(page =>
+                    {
+                        page.Size(QuestPDF.Helpers.PageSizes.Letter);
+                        page.MarginTop(1.5f, QuestPDF.Infrastructure.Unit.Centimetre);
+                        page.MarginBottom(1f, QuestPDF.Infrastructure.Unit.Centimetre);
+                        page.MarginLeft(2f, QuestPDF.Infrastructure.Unit.Centimetre);
+                        page.MarginRight(2f, QuestPDF.Infrastructure.Unit.Centimetre);
+                        page.PageColor(QuestPDF.Helpers.Colors.White);
+                        page.DefaultTextStyle(x => x.FontSize(10).FontColor(QuestPDF.Helpers.Colors.Black));
+
+                        page.Header().Column(col =>
+                        {
+                            col.Item().Row(row =>
+                            {
+                                if (System.IO.File.Exists(logoIzqPath)) row.ConstantItem(120).Image(logoIzqPath);
+                                else row.ConstantItem(120);
+
+                                row.RelativeItem().AlignCenter().Column(c => { c.Item().Text("SECRETARÍA DE ECONOMÍA Y DEL TRABAJO").FontSize(12).Bold().FontColor("#611232"); c.Item().Text("SUBSECRETARÍA DEL SERVICIO NACIONAL DE EMPLEO").FontSize(10).FontColor(QuestPDF.Helpers.Colors.Grey.Darken2); c.Item().Text("DIRECCIÓN DE VINCULACIÓN LABORAL").FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Medium); });
+
+                                if (System.IO.File.Exists(logoDerPath)) row.ConstantItem(120).AlignRight().Image(logoDerPath);
+                                else row.ConstantItem(120);
+                            });
+
+                            col.Item().PaddingTop(20).AlignCenter().Column(c =>
+                            {
+                                c.Item().AlignCenter().Text("Historial de Interacciones (Prospecto)").FontSize(16).Bold().FontColor(QuestPDF.Helpers.Colors.Black);
+                                c.Item().AlignCenter().Text(nombreCompleto.ToUpper()).FontSize(11).FontColor(QuestPDF.Helpers.Colors.Grey.Darken2);
+                                c.Item().AlignCenter().Text($"Fecha de emisión: {DateTime.Now:d 'de' MMMM 'de' yyyy} | ID Sistema: {id}").FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Medium);
+                            });
+                            col.Item().PaddingTop(15).LineHorizontal(4).LineColor("#611232");
+                        });
+                        page.Content().PaddingTop(20).Column(col =>
+                        {
+                            foreach (var intx in interacciones)
+                            {
+                                col.Item().PaddingTop(15).PaddingBottom(15).Column(c =>
+                                {
+                                    // Row 1: Tipo, Fecha, Estatus
+                                    c.Item().Row(row =>
+                                    {
+                                        // Badge Tipo (Llamada)
+                                        row.AutoItem().Background("#e0e7ff").PaddingVertical(4).PaddingHorizontal(12)
+                                           .Text("LLAMADA").FontSize(9).Bold().FontColor("#4338ca");
+                                        
+                                        // Fecha
+                                        DateTime fechaHora = intx.FechaHora ?? intx.fechaHora;
+                                        var fechaStr = fechaHora.ToString("d 'de' MMMM 'de' yyyy 'a las' h:mm tt");
+                                        row.RelativeItem().PaddingLeft(15).AlignMiddle()
+                                           .Text(fechaStr).FontSize(9).SemiBold().FontColor(QuestPDF.Helpers.Colors.Grey.Darken2);
+
+                                        // Badge Estatus
+                                        string desc = intx.ResultadoDescripcion ?? intx.resultadoDescripcion;
+                                        if (!string.IsNullOrEmpty(desc))
+                                        {
+                                            row.AutoItem().Background("#f1f5f9").PaddingVertical(4).PaddingHorizontal(12)
+                                               .Text(desc.ToUpper()).FontSize(9).Bold().FontColor(QuestPDF.Helpers.Colors.Grey.Darken3);
+                                        }
+                                    });
+
+                                    // Row 2: Descripcion/Observaciones
+                                    string obs = intx.Observaciones ?? intx.observaciones;
+                                    c.Item().PaddingTop(10).Text(obs).FontSize(10).FontColor(QuestPDF.Helpers.Colors.Grey.Darken3);
+                                    
+                                    string cons = intx.NombreConsejero ?? intx.nombreConsejero;
+                                    if (!string.IsNullOrEmpty(cons))
+                                    {
+                                        c.Item().PaddingTop(5).Text($"Por: {cons}").FontSize(8).Italic().FontColor(QuestPDF.Helpers.Colors.Grey.Medium);
+                                    }
+                                });
+
+                                col.Item().LineHorizontal(1).LineColor(QuestPDF.Helpers.Colors.Grey.Lighten3);
+                            }
+
+                            if (!interacciones.Any())
+                            {
+                                col.Item().PaddingTop(20).AlignCenter().Text("No hay interacciones registradas.").FontColor(QuestPDF.Helpers.Colors.Grey.Medium);
+                            }
+                        });
+
+                        page.Footer().Column(col =>
+                        {
+                            col.Item().AlignCenter().Text("Este documento es de uso exclusivo y fue generado por SIVILAB - Sistema de Bolsa de Trabajo y ConsejerÃ­a.").FontSize(7).FontColor(QuestPDF.Helpers.Colors.Grey.Medium);
+                            if (System.IO.File.Exists(plecaPath))
+                            {
+                                col.Item().PaddingTop(5).Image(plecaPath);
+                            }
+                        });
+                    });
+                });
+
+                using var stream = new System.IO.MemoryStream();
+                document.GeneratePdf(stream);
+                return File(stream.ToArray(), "application/pdf", $"Reporte_Prospecto_{nombreCompleto.Replace(" ", "_")}.pdf");
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, message = "Error al generar el PDF de interacciones", error = ex.Message });
+            }
+        }
+
         [HttpGet("prospectos/{id}/interacciones")]
         public async Task<IActionResult> ObtenerInteracciones(int id)
         {
@@ -481,7 +621,7 @@ namespace Sivilab.WebApi.Controllers
         public async Task<IActionResult> RegistrarInteraccion(int id, [FromBody] InteraccionProspectoDto request)
         {
             var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (!int.TryParse(userIdStr, out int userId)) return Unauthorized(new { error = "Usuario no válido." });
+            if (!int.TryParse(userIdStr, out int userId)) return Unauthorized(new { error = "Usuario no vÃ¡lido." });
 
             try
             {
@@ -497,7 +637,7 @@ namespace Sivilab.WebApi.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { success = false, message = "Error al registrar interacción", error = ex.Message });
+                return StatusCode(500, new { success = false, message = "Error al registrar interacciÃ³n", error = ex.Message });
             }
         }
 
@@ -519,6 +659,11 @@ namespace Sivilab.WebApi.Controllers
                 return StatusCode(500, new { success = false, message = "Error al convertir prospecto", error = ex.Message });
             }
         }
-        // --- FIN MÓDULO PROSPECTOS ---
+        // --- FIN MÃ“DULO PROSPECTOS ---
 }
 }
+
+
+
+
+

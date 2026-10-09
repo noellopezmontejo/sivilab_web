@@ -160,7 +160,7 @@ export const CallCenterProspectosTab = ({ token, userInfo }: { token: string; us
   );
 };
 
-const HistorialInteraccionesModal = ({ onClose, idProspecto, nombreProspecto, token }: any) => {
+export const HistorialInteraccionesModal = ({ onClose, idProspecto, nombreProspecto, token, inline = false }: any) => {
   const [interacciones, setInteracciones] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [pdfHeaders, setPdfHeaders] = useState({ secretaria: '', dependencia: '', direccion: '' });
@@ -170,21 +170,20 @@ const HistorialInteraccionesModal = ({ onClose, idProspecto, nombreProspecto, to
   const handleDownloadPDF = async () => {
     setIsExporting(true);
     try {
-      const element = document.getElementById('pdf-prospecto-export');
-      
-      const opt = {
-        margin:       15,
-        filename:     `Reporte_Prospecto_${nombreProspecto.replace(/\s+/g, '_')}.pdf`,
-        image:        { type: 'jpeg', quality: 0.98 },
-        html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
-        jsPDF:        { unit: 'mm', format: 'letter', orientation: 'portrait' }
-      };
-
-      if (element) {
-        element.style.display = 'block';
-        await html2pdf().set(opt).from(element).save();
-        element.style.display = 'none';
+      const response = await api.getInteraccionesProspectoPdf(token, idProspecto);
+      if (!response.ok) {
+        throw new Error('Error al generar el PDF en el servidor');
       }
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Reporte_Prospecto_${nombreProspecto.replace(/\s+/g, '_')}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
     } catch (e) {
       console.error("Error generating PDF:", e);
       toast.error('Error al generar el PDF');
@@ -220,9 +219,8 @@ const HistorialInteraccionesModal = ({ onClose, idProspecto, nombreProspecto, to
     fetchHistorial();
   }, [idProspecto, token]);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+  const content = (
+    <div className={inline ? "bg-white rounded-xl shadow-inner w-full flex flex-col mt-4 border border-slate-200 overflow-hidden relative" : "bg-white rounded-xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"}>
         <div className="bg-[#611232] p-4 flex justify-between items-center">
           <h3 className="text-white font-bold text-lg flex items-center gap-2"><History className="w-5 h-5" /> Historial de Llamadas</h3>
           
@@ -290,7 +288,16 @@ const HistorialInteraccionesModal = ({ onClose, idProspecto, nombreProspecto, to
             </div>
           )}
         </div>
-      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {inline ? content : (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 p-4">
+          {content}
+        </div>
+      )}
 
       {/* Hidden layout for PDF Export (Uses purely inline styles to prevent html2canvas formatting issues) */}
       <div id="pdf-prospecto-export" style={{ display: 'none', position: 'absolute', top: 0, left: 0, zIndex: -100 }}>
@@ -371,12 +378,12 @@ const HistorialInteraccionesModal = ({ onClose, idProspecto, nombreProspecto, to
           </div>
         </div>
       </div>
-    </div>
+    </>
   );
 };
 
 const NuevoProspectoModal = ({ onClose, onSuccess, token }: any) => {
-  const [form, setForm] = useState({ Nombre: '', Apellidos: '', Telefono: '', Correo: '', IdOrigenProspecto: 1 });
+  const [form, setForm] = useState({ Nombre: '', Apellidos: '', Telefono: '', Correo: '', IdOrigenProspecto: 1, CP: '', Estado: '', Municipio: '', Colonia: '', Pais: '' });
   const handleSubmit = async (e: any) => {
     e.preventDefault();
     try {
@@ -414,6 +421,27 @@ const NuevoProspectoModal = ({ onClose, onSuccess, token }: any) => {
             <div>
               <label className="block text-xs font-bold mb-1">Correo</label>
               <input type="email" value={form.Correo} onChange={e => setForm({...form, Correo: e.target.value})} className="w-full border p-2 rounded text-sm" />
+            </div>
+            {/* Campos de Dirección añadidos */}
+            <div>
+              <label className="block text-xs font-bold mb-1">País</label>
+              <input value={form.Pais} onChange={e => setForm({...form, Pais: e.target.value})} placeholder="Ej. México" className="w-full border p-2 rounded text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">Código Postal</label>
+              <input value={form.CP} onChange={e => setForm({...form, CP: e.target.value})} className="w-full border p-2 rounded text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">Estado</label>
+              <input value={form.Estado} onChange={e => setForm({...form, Estado: e.target.value})} className="w-full border p-2 rounded text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">Municipio</label>
+              <input value={form.Municipio} onChange={e => setForm({...form, Municipio: e.target.value})} className="w-full border p-2 rounded text-sm" />
+            </div>
+            <div className="col-span-2">
+              <label className="block text-xs font-bold mb-1">Colonia</label>
+              <input value={form.Colonia} onChange={e => setForm({...form, Colonia: e.target.value})} className="w-full border p-2 rounded text-sm" />
             </div>
             <div className="col-span-2">
               <label className="block text-xs font-bold mb-1">Origen / Medio</label>

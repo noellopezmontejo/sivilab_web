@@ -34,6 +34,14 @@ builder.Services.AddDbContext<SivilabDbContext>(options =>
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddHttpClient<Sivilab.Core.Services.IBueIntegrationService, Sivilab.Core.Services.BueIntegrationService>();
 
+// Módulo de Atención Ciudadana
+builder.Services.AddScoped<Sivilab.Core.Interfaces.IAtencionCiudadanaRepository, Sivilab.Infrastructure.Data.Repositories.AtencionCiudadanaRepository>();
+builder.Services.AddScoped<Sivilab.Core.Interfaces.IAtencionCiudadanaService, Sivilab.Infrastructure.Services.AtencionCiudadanaService>();
+
+// Módulo de Funcionarios (Admin)
+builder.Services.AddScoped<Sivilab.Core.Interfaces.IFuncionarioRepository, Sivilab.Infrastructure.Data.Repositories.FuncionarioRepository>();
+builder.Services.AddScoped<Sivilab.Core.Interfaces.IFuncionarioService, Sivilab.Infrastructure.Services.FuncionarioService>();
+
 // Configure JWT Authentication
 var secretKey = builder.Configuration["Jwt:Secret"] ?? "SivilabSuperSecretSecurityKey2026!!!";
 builder.Services.AddAuthentication(options =>

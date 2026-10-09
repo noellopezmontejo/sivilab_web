@@ -885,14 +885,19 @@ namespace Sivilab.WebApi.Controllers
                 }
                 var pObservaciones = new Microsoft.Data.SqlClient.SqlParameter("@Observaciones", obsValue);
                 
+                var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                object cveUserCanalizoValue = DBNull.Value;
+                if (!string.IsNullOrEmpty(userIdStr)) cveUserCanalizoValue = userIdStr;
+                var pCveUserCanalizo = new Microsoft.Data.SqlClient.SqlParameter("@CveUserCanalizo", cveUserCanalizoValue);
+                
                 var pCveAtencion = new Microsoft.Data.SqlClient.SqlParameter("@CveAtencion", System.Data.SqlDbType.Int)
                 {
                     Direction = System.Data.ParameterDirection.Output
                 };
 
                 await _context.Database.ExecuteSqlRawAsync(
-                    "EXEC sp_CrearCita @CveSolicitante, @CveHorario, @Fecha, @CveOrigenAtencion, @CveEstatusCita, @CveUnOperativa, @CveUser, @CveTipoCita, @ChkEvento, @CveEvento, @Observaciones, @CveAtencion OUTPUT",
-                    pCveSolicitante, pCveHorario, pFecha, pCveOrigenAtencion, pCveEstatusCita, pCveUnOperativa, pCveUser, pCveTipoCita, pChkEvento, pCveEvento, pObservaciones, pCveAtencion
+                    "EXEC sp_CrearCita @CveSolicitante, @CveHorario, @Fecha, @CveOrigenAtencion, @CveEstatusCita, @CveUnOperativa, @CveUser, @CveTipoCita, @ChkEvento, @CveEvento, @Observaciones, @CveUserCanalizo, @CveAtencion OUTPUT",
+                    pCveSolicitante, pCveHorario, pFecha, pCveOrigenAtencion, pCveEstatusCita, pCveUnOperativa, pCveUser, pCveTipoCita, pChkEvento, pCveEvento, pObservaciones, pCveUserCanalizo, pCveAtencion
                 );
 
                 int nuevaCitaId = (int)pCveAtencion.Value;

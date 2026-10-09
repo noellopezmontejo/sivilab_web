@@ -25,9 +25,10 @@ interface ExpedienteBuscadorModalProps {
   buscadorId: number;
   buscadorNombre: string;
   onClose: () => void;
+  inline?: boolean;
 }
 
-export default function ExpedienteBuscadorModal({ token, buscadorId, buscadorNombre, onClose }: ExpedienteBuscadorModalProps) {
+export default function ExpedienteBuscadorModal({ token, buscadorId, buscadorNombre, onClose, inline = false }: ExpedienteBuscadorModalProps) {
   const [items, setItems] = useState<ExpedienteItemData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -105,45 +106,23 @@ export default function ExpedienteBuscadorModal({ token, buscadorId, buscadorNom
   const handleDownloadPDF = async () => {
     setIsExporting(true);
     try {
-      
-      // Workaround for html2canvas oklch crash (usually caused by Sonner)
-      const oklchFixStyles = [];
-      document.querySelectorAll('style').forEach(s => {
-        if (s.innerHTML.includes('oklch')) {
-          oklchFixStyles.push({ el: s, nextSibling: s.nextSibling, parent: s.parentNode });
-          s.parentNode.removeChild(s);
-        }
-      });
-
-      const element = document.getElementById('pdf-content-wrapper');
-      
-      const opt = {
-        margin:       15,
-        filename:     `Expediente_${buscadorNombre.replace(/\s+/g, '_')}.pdf`,
-        image:        { type: 'jpeg', quality: 0.98 },
-        html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
-        jsPDF:        { unit: 'mm', format: 'letter', orientation: 'portrait' }
-      };
-
-      if (element) {
-        element.style.display = 'block';
-        await html2pdf().set(opt).from(element).save();
-        element.style.display = 'none';
-
-      // Restore styles
-      oklchFixStyles.forEach(item => {
-        if (item.parent) {
-          if (item.nextSibling) {
-            item.parent.insertBefore(item.el, item.nextSibling);
-          } else {
-            item.parent.appendChild(item.el);
-          }
-        }
-      });
-
+      const response = await api.getExpedienteBuscadorPdf(token, buscadorId);
+      if (!response.ok) {
+        throw new Error('Error al generar el PDF en el servidor');
       }
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Expediente_${buscadorNombre.replace(/\s+/g, '_')}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
     } catch (e) {
       console.error("Error generating PDF:", e);
+      toast.error('Ocurrió un error al exportar el PDF');
     } finally {
       setIsExporting(false);
     }
@@ -363,10 +342,8 @@ export default function ExpedienteBuscadorModal({ token, buscadorId, buscadorNom
     );
   };
 
-  return (
-    <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-        <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
+  const content = (
+    <div className={inline ? "bg-white rounded-xl shadow-inner w-full flex flex-col border border-slate-200 mt-4 overflow-hidden relative" : "bg-white rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]"}>
           <div className="flex justify-between items-center p-6 border-b border-slate-100 bg-slate-50">
             <div>
               <h2 className="text-xl font-bold text-[#611232]">Expediente del Buscador</h2>
@@ -453,11 +430,19 @@ export default function ExpedienteBuscadorModal({ token, buscadorId, buscadorNom
               {isExporting ? 'Generando PDF...' : 'Exportar a PDF'}
             </button>
             <button onClick={onClose} className="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-medium shadow-sm transition-colors text-sm">
-              Cerrar
+              Cerrar Expediente
             </button>
           </div>
+    </div>
+  );
+
+  return (
+    <>
+      {inline ? content : (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+          {content}
         </div>
-      </div>
+      )}
 
       {/* Hidden layout for PDF Export (Uses purely inline styles to prevent html2canvas oklch crash wiping out styling) */}
       <div id="pdf-content-wrapper" style={{ display: 'none', position: 'absolute', top: 0, left: 0, zIndex: -100 }}>

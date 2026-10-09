@@ -1004,6 +1004,12 @@ export const api = {
     });
   },
 
+  async getExpedienteBuscadorPdf(token: string, seekerId: number) {
+    return fetch(`${API_BASE_URL}/buscadores/${seekerId}/expediente/pdf`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
   async getEmpresaVacantesById(token: string, empresaId: number) {
     return fetchApi<any[]>(`/empresas/vacantes?empresaId=${empresaId}`, {
       headers: { Authorization: `Bearer ${token}` }
@@ -1773,6 +1779,37 @@ export const api = {
   },
 
   // ==========================================
+  // API endpoints para Funcionarios (Admin)
+  // ==========================================
+  async getFuncionarios(token: string, incluirInactivos: boolean = true) {
+    return fetchApi<any[]>(`/funcionario?incluirInactivos=${incluirInactivos}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async createFuncionario(token: string, data: any) {
+    return fetchApi<any>('/funcionario', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data)
+    });
+  },
+  async updateFuncionario(token: string, id: number, data: any) {
+    return fetchApi<any>(`/funcionario/${id}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data)
+    });
+  },
+  async toggleFuncionarioEstado(token: string, id: number) {
+    return fetchApi<any>(`/funcionario/${id}/toggle-estado`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+
+  // ==========================================
   // API endpoints para Memorandums y Atencion Ciudadana
   // ==========================================
   async getMemorandums(token: string) {
@@ -1843,6 +1880,11 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` }
     });
   },
+  async getInteraccionesProspectoPdf(token: string, idProspecto: number) {
+    return fetch(`${API_BASE_URL}/callcenter/prospectos/${idProspecto}/interacciones/pdf`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
   async convertirProspecto(token: string, idProspecto: number, idBuscadorConvertido: number) {
     return fetchApi<any>(`/callcenter/prospectos/${idProspecto}/convertir`, {
       method: 'POST',
@@ -1867,5 +1909,50 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data)
     });
+  },
+
+  // ----------------------------------------------------
+  // Atención Ciudadana
+  // ----------------------------------------------------
+  async atencionCrearApertura(token: string, data: any) {
+    return fetchApi<any>('/AtencionCiudadana/memorandum/apertura', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data)
+    });
+  },
+  async atencionVincularElemento(token: string, idMemorandum: number, data: any) {
+    return fetchApi<any>(`/AtencionCiudadana/memorandum/${idMemorandum}/elementos`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data)
+    });
+  },
+  async atencionCerrarMemorandum(token: string, data: any) {
+    return fetchApi<any>('/AtencionCiudadana/memorandum/cierre', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data)
+    });
+  },
+  async atencionObtenerListado(token: string, estado?: string) {
+    let url = '/AtencionCiudadana/memorandum/dashboard';
+    if (estado) url += `?estado=${encodeURIComponent(estado)}`;
+    return fetchApi<any>(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async atencionObtenerDetalle(token: string, idMemorandum: number) {
+    return fetchApi<any>(`/AtencionCiudadana/memorandum/${idMemorandum}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async atencionDescargarPdf(token: string, idMemorandum: number) {
+    const url = `${API_BASE_URL}/AtencionCiudadana/memorandum/${idMemorandum}/pdf`;
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!response.ok) throw new Error('Error al generar PDF');
+    return await response.blob();
   }
 };
