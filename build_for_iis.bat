@@ -60,7 +60,7 @@ echo   %CD%\%DEPLOY_DIR%
 echo.
 echo Siguientes pasos en el servidor IIS (empleos.chiapas.gob.mx):
 echo 1. Crea la aplicacion base en IIS mapeada a DEPLOY_READY\Frontend con el alias "/sivilab"
-echo 2. Convierte en sub-aplicacion la ruta "/sivilab/api" y mapeala a DEPLOY_READY\Backend
+echo 2. Convierte en sub-aplicacion la ruta "/sivilab/backend" y mapeala a DEPLOY_READY\Backend
 echo 3. Asegurate de instalar ".NET Core Hosting Bundle" y "URL Rewrite"
 echo.
 pause

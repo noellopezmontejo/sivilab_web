@@ -24,6 +24,16 @@ import { CallCenterProspectosTab } from '../components/CallCenterProspectosTab';
 
 import { parseVacancyToForm } from '../utils/vacancyUtils';
 
+import { MapContainer, TileLayer, Marker, Popup, Circle } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+});
+
 const LISTA_COMPETENCIAS = [
   'Autonomía',
   'Razonamiento Lógico-Matemático',
@@ -2391,9 +2401,16 @@ export default function ConsejeroView() {
                                                   {isSelected && <div className="absolute top-0 left-0 w-1.5 h-full bg-[#bc955c]"></div>}
                                                   
                                                   <div className="flex justify-between items-start mb-2">
-                                                    <span className={`px-2.5 py-1 text-[10px] font-extrabold uppercase rounded-lg border shadow-sm ${matchBg}`}>
-                                                      ⚡ {scoreTotal}% Match
-                                                    </span>
+                                                    <div className="flex gap-1.5 items-center">
+                                                      <span className={`px-2.5 py-1 text-[10px] font-extrabold uppercase rounded-lg border shadow-sm ${matchBg}`}>
+                                                        ⚡ {scoreTotal}% Match
+                                                      </span>
+                                                      {vacante?.isPremium && (
+                                                        <span className="bg-gradient-to-r from-amber-200 to-amber-100 text-amber-800 border border-amber-300 px-2 py-1 text-[9px] font-extrabold uppercase rounded-lg shadow-sm flex items-center gap-1 tracking-wider">
+                                                          <Award className="w-3 h-3" /> Premium
+                                                        </span>
+                                                      )}
+                                                    </div>
                                                     <button className="text-slate-400 hover:text-slate-600 transition-colors">
                                                       <MoreVertical className="w-5 h-5" />
                                                     </button>
@@ -2406,13 +2423,24 @@ export default function ConsejeroView() {
                                                   </div>
                                                   
                                                   <div className="flex flex-col gap-2 text-xs text-slate-500">
-                                                    <div className="flex items-center gap-2">
-                                                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                                                      <span className="truncate">{vacante?.municipio?.nombre}, {vacante?.entidadFederativa?.nombre}</span>
+                                                    <div className="flex items-center justify-between">
+                                                      <div className="flex items-center gap-1.5">
+                                                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                                                        <span className="truncate">{vacante?.municipio?.nombre}</span>
+                                                      </div>
+                                                      {vacante?.distanciaKm !== undefined && (
+                                                        <span className="font-medium text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded text-[10px]">
+                                                          {vacante.distanciaKm} km
+                                                        </span>
+                                                      )}
                                                     </div>
                                                     <div className="flex items-center gap-2">
                                                       <DollarSign className="w-3.5 h-3.5 text-emerald-500" />
                                                       <span className="font-bold text-slate-700 text-sm">${vacante?.salario?.toLocaleString()} <span className="font-normal text-slate-400 text-xs">Mensual</span></span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                      <Users className="w-3.5 h-3.5 text-slate-400" />
+                                                      <span className="font-medium">{vacante?.noPlazas || 1} {vacante?.noPlazas === 1 ? 'plaza disponible' : 'plazas disponibles'}</span>
                                                     </div>
                                                   </div>
                                                   
@@ -2453,10 +2481,21 @@ export default function ConsejeroView() {
                                                         <CheckCircle2 className="w-3 h-3 text-[#4a90e2]" />
                                                         Verificada
                                                       </span>
+                                                      {vacante?.isPremium && (
+                                                        <span className="bg-gradient-to-r from-amber-200 to-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 text-[10px] font-extrabold uppercase rounded shadow-sm flex items-center gap-1 tracking-wider">
+                                                          <Award className="w-3 h-3" /> Premium
+                                                        </span>
+                                                      )}
                                                     </div>
-                                                    <div className="flex items-center gap-1.5 text-slate-500 text-sm font-medium">
-                                                      <MapPin className="w-4 h-4 text-slate-400" />
-                                                      <span>{vacante?.municipio?.nombre}, {vacante?.entidadFederativa?.nombre}</span>
+                                                    <div className="flex items-center gap-4 text-slate-500 text-sm font-medium mt-2">
+                                                      <div className="flex items-center gap-1.5">
+                                                        <MapPin className="w-4 h-4 text-slate-400" />
+                                                        <span>{vacante?.municipio?.nombre}, {vacante?.entidadFederativa?.nombre} {vacante?.distanciaKm ? <strong className="text-indigo-600 ml-1">({vacante.distanciaKm} km)</strong> : ''}</span>
+                                                      </div>
+                                                      <div className="flex items-center gap-1.5">
+                                                        <Users className="w-4 h-4 text-slate-400" />
+                                                        <span>{vacante?.noPlazas || 1} Plazas</span>
+                                                      </div>
                                                     </div>
                                                   </div>
                                                   <div className="flex flex-col items-end gap-2">
@@ -2504,6 +2543,26 @@ export default function ConsejeroView() {
                                                   </div>
                                                 </div>
                                               </div>
+
+                                              {/* Ubicación Geográfica en Mapa */}
+                                              {vacante?.lat && vacante?.lng && (
+                                                <div className="w-full h-[240px] border-b border-slate-200 relative z-0">
+                                                  <MapContainer center={[vacante.lat, vacante.lng]} zoom={12} style={{ height: '100%', width: '100%', zIndex: 0 }}>
+                                                    <TileLayer
+                                                      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                                                      attribution='&copy; OpenStreetMap contributors'
+                                                    />
+                                                    {proxyBuscador?.lat && proxyBuscador?.lng && (
+                                                      <Marker position={[proxyBuscador.lat, proxyBuscador.lng]}>
+                                                        <Popup><strong>{proxyBuscador.nombre}</strong><br/>Candidato</Popup>
+                                                      </Marker>
+                                                    )}
+                                                    <Marker position={[vacante.lat, vacante.lng]}>
+                                                      <Popup><strong>{vacante.empresa?.nombre}</strong><br/>{vacante.puestoOfrecido}</Popup>
+                                                    </Marker>
+                                                  </MapContainer>
+                                                </div>
+                                              )}
 
                                               <div className="p-8 max-w-4xl mx-auto space-y-10">
                                                 

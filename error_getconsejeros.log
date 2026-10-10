@@ -1,0 +1,10 @@
+Microsoft.Data.SqlClient.SqlException (0x80131904): El nombre de objeto 'AccesosWeb' no es válido.
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Sivilab.WebApi.Controllers.ConsejerosController.GetConsejerosEmpleo(Nullable`1 cveUnOperativa, Boolean forSupervisors) in D:\2026\VisualCode\SivilabWeb\backend-net\Sivilab.WebApi\Controllers\ConsejerosController.cs:line 90
+ClientConnectionId:1ad878a0-f41d-4761-b1ca-99d0a84b4401
+Error Number:208,State:1,Class:16

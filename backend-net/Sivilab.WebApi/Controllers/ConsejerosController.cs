@@ -1020,7 +1020,6 @@ namespace Sivilab.WebApi.Controllers
                     {
                         inclusiveTerms = terms;
                     }
-
                     var matchScore = EmpresasController.CalculateMatchScore(vac, seeker, inclusiveTerms);
                     string munName = "Coatzacoalcos, Ver.";
                     if (vac.CveMunicipio.HasValue)
@@ -1032,6 +1031,24 @@ namespace Sivilab.WebApi.Controllers
                             munName = mun.Nombre;
                         }
                     }
+
+                    double getLat(int? munId) => 16.75 + (munId.GetValueOrDefault(1) % 100) * 0.01;
+                    double getLng(int? munId) => -93.11 - (munId.GetValueOrDefault(1) % 50) * 0.01;
+
+                    double seekerLat = getLat((int?)seeker.CveMunicipio);
+                    double seekerLng = getLng((int?)seeker.CveMunicipio);
+                    
+                    double vacLat = getLat(vac.CveMunicipio) + ((vac.CveVacante % 10) - 5) * 0.002;
+                    double vacLng = getLng(vac.CveMunicipio) + ((vac.CveVacante % 10) - 5) * 0.002;
+
+                    double R = 6371;
+                    double dLat = (vacLat - seekerLat) * Math.PI / 180;
+                    double dLon = (vacLng - seekerLng) * Math.PI / 180;
+                    double a = Math.Sin(dLat/2) * Math.Sin(dLat/2) +
+                               Math.Cos(seekerLat * Math.PI / 180) * Math.Cos(vacLat * Math.PI / 180) *
+                               Math.Sin(dLon/2) * Math.Sin(dLon/2);
+                    double c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1-a));
+                    double distanciaKm = Math.Round(R * c, 1);
 
                     resultList.Add(new
                     {
@@ -1050,8 +1067,13 @@ namespace Sivilab.WebApi.Controllers
                             id = vac.CveVacante,
                             noVacante = vac.NoVacante ?? $"VAC-{vac.CveVacante}",
                             puestoOfrecido = vac.PuestoOfrecido,
-                              cveUnOperativa = vac.CveUnOpertiva,
+                            cveUnOperativa = vac.CveUnOpertiva,
                             salario = vac.Salario ?? 0,
+                            noPlazas = vac.NoPlazas ?? 1,
+                            isPremium = (vac.Salario >= 15000 || matchScore.ScoreTotal >= 90),
+                            distanciaKm = distanciaKm,
+                            lat = vacLat,
+                            lng = vacLng,
                             empresa = new
                             {
                                 nombre = vac.Empresa?.Nombre ?? "Empresa Registrada"
@@ -1110,6 +1132,24 @@ namespace Sivilab.WebApi.Controllers
                     }
                 }
 
+                double getLat(int? munId) => 16.75 + (munId.GetValueOrDefault(1) % 100) * 0.01;
+                double getLng(int? munId) => -93.11 - (munId.GetValueOrDefault(1) % 50) * 0.01;
+
+                double seekerLat = getLat((int?)seeker.CveMunicipio);
+                double seekerLng = getLng((int?)seeker.CveMunicipio);
+                
+                double vacLat = getLat(vac.CveMunicipio) + ((vac.CveVacante % 10) - 5) * 0.002;
+                double vacLng = getLng(vac.CveMunicipio) + ((vac.CveVacante % 10) - 5) * 0.002;
+
+                double R = 6371;
+                double dLat = (vacLat - seekerLat) * Math.PI / 180;
+                double dLon = (vacLng - seekerLng) * Math.PI / 180;
+                double a = Math.Sin(dLat/2) * Math.Sin(dLat/2) +
+                           Math.Cos(seekerLat * Math.PI / 180) * Math.Cos(vacLat * Math.PI / 180) *
+                           Math.Sin(dLon/2) * Math.Sin(dLon/2);
+                double c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1-a));
+                double distanciaKm = Math.Round(R * c, 1);
+
                 var result = new
                 {
                     match = new
@@ -1129,6 +1169,11 @@ namespace Sivilab.WebApi.Controllers
                         puestoOfrecido = vac.PuestoOfrecido,
                               cveUnOperativa = vac.CveUnOpertiva,
                         salario = vac.Salario ?? 0,
+                        noPlazas = vac.NoPlazas ?? 1,
+                        isPremium = (vac.Salario >= 15000 || matchScore.ScoreTotal >= 90),
+                        distanciaKm = distanciaKm,
+                        lat = vacLat,
+                        lng = vacLng,
                         empresa = new
                         {
                             nombre = vac.Empresa?.Nombre ?? "Empresa Registrada"

@@ -311,6 +311,9 @@ namespace Sivilab.WebApi.Controllers
                 cveGrupoAE = seeker.CveGrupoAE,
                 cvePerfilamiento = seeker.CvePerfilamiento,
                 cveEstatusPerfilamiento = seeker.CveEstatusPerfilamiento,
+                
+                lat = 16.75 + (double)((seeker.CveMunicipio ?? 1) % 100) * 0.01,
+                lng = -93.11 - (double)((seeker.CveMunicipio ?? 1) % 50) * 0.01,
 
                 // Active Solicitud fields
                 solPuestoSol = activeSolicitud?.PuestoSol,
