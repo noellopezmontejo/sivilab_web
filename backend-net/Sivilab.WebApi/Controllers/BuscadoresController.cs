@@ -15,6 +15,7 @@ using System.Data;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using Sivilab.WebApi.Services;
 
 namespace Sivilab.WebApi.Controllers
 {
@@ -312,8 +313,8 @@ namespace Sivilab.WebApi.Controllers
                 cvePerfilamiento = seeker.CvePerfilamiento,
                 cveEstatusPerfilamiento = seeker.CveEstatusPerfilamiento,
                 
-                lat = 16.75 + (double)((seeker.CveMunicipio ?? 1) % 100) * 0.01,
-                lng = -93.11 - (double)((seeker.CveMunicipio ?? 1) % 50) * 0.01,
+                lat = GeoLocationService.GetCoordinates((int?)seeker.CveMunicipio, municipioNombre).Lat,
+                lng = GeoLocationService.GetCoordinates((int?)seeker.CveMunicipio, municipioNombre).Lng,
 
                 // Active Solicitud fields
                 solPuestoSol = activeSolicitud?.PuestoSol,
@@ -959,6 +960,12 @@ namespace Sivilab.WebApi.Controllers
                 return NotFound(new { error = "Buscador no encontrado." });
             }
 
+            var activeSolicitud = await _context.Solicitudes
+                .Where(sol => sol.CveSolicitante == seekerId && sol.Estatus == 1)
+                .OrderByDescending(sol => sol.FechaSolicitud)
+                .ThenByDescending(sol => sol.CveSolicitud)
+                .FirstOrDefaultAsync();
+
             // Evaluamos en tiempo real ya que MatchingScores no existe en DB y causa 500
             var activeVacancies = await _context.Vacantes
                 .Include(v => v.Empresa)
@@ -970,6 +977,18 @@ namespace Sivilab.WebApi.Controllers
             var diccionarioOcupaciones = await _context.DiccionarioOcupacion
                 .ToDictionaryAsync(d => d.CveOcupacion, d => $"{d.PuestosInclusivos} {d.DenominacionesNeutras}".Trim());
 
+            string seekerMunName = "";
+            if (seeker.CveMunicipio.HasValue)
+            {
+                float seekerMunKey = (float)seeker.CveMunicipio.Value;
+                var smun = await _context.CatMunicipios.FirstOrDefaultAsync(m => m.CveMunicipios == seekerMunKey);
+                if (smun != null && !string.IsNullOrEmpty(smun.Nombre))
+                {
+                    seekerMunName = smun.Nombre;
+                }
+            }
+            var seekerCoords = GeoLocationService.GetCoordinates((int?)seeker.CveMunicipio, seekerMunName);
+
             var resultList = new List<object>();
             foreach (var vac in activeVacancies)
             {
@@ -979,9 +998,9 @@ namespace Sivilab.WebApi.Controllers
                     inclusiveTerms = terms;
                 }
 
-                var matchScore = EmpresasController.CalculateMatchScore(vac, seeker, inclusiveTerms);
+                var matchScore = EmpresasController.CalculateMatchScore(vac, seeker, inclusiveTerms, activeSolicitud);
                 
-                string munName = "Coatzacoalcos, Ver.";
+                string munName = "Tuxtla Gutiérrez";
                 if (vac.CveMunicipio.HasValue)
                 {
                     float munKey = (float)vac.CveMunicipio.Value;
@@ -991,6 +1010,12 @@ namespace Sivilab.WebApi.Controllers
                         munName = mun.Nombre;
                     }
                 }
+
+                var vacCoords = GeoLocationService.GetCoordinates(vac.CveMunicipio, munName, vac.CveVacante);
+                double distanciaKm = GeoLocationService.CalculateDistanceKm(
+                    seekerCoords.Lat, seekerCoords.Lng,
+                    vacCoords.Lat, vacCoords.Lng
+                );
 
                 resultList.Add(new
                 {
@@ -1010,8 +1035,13 @@ namespace Sivilab.WebApi.Controllers
                         id = vac.CveVacante,
                         noVacante = vac.NoVacante ?? $"VAC-{vac.CveVacante}",
                         puestoOfrecido = vac.PuestoOfrecido,
-                          cveUnOperativa = vac.CveUnOpertiva,
+                        cveUnOperativa = vac.CveUnOpertiva,
                         salario = vac.Salario ?? 0,
+                        noPlazas = vac.NoPlazas ?? 1,
+                        isPremium = (vac.Salario >= 15000 || matchScore.ScoreTotal >= 85),
+                        distanciaKm = distanciaKm,
+                        lat = vacCoords.Lat,
+                        lng = vacCoords.Lng,
                         empresa = new
                         {
                             nombre = vac.Empresa?.Nombre ?? "Empresa Confidencial"

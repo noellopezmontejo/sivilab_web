@@ -24,7 +24,7 @@ import { CallCenterProspectosTab } from '../components/CallCenterProspectosTab';
 
 import { parseVacancyToForm } from '../utils/vacancyUtils';
 
-import { MapContainer, TileLayer, Marker, Popup, Circle } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Circle, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -33,6 +33,77 @@ L.Icon.Default.mergeOptions({
   iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
 });
+
+const vacancyMarkerIcon = new L.Icon({
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  shadowSize: [41, 41]
+});
+
+const candidateMarkerIcon = new L.Icon({
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  shadowSize: [41, 41]
+});
+
+function MapController({ center }: { center: [number, number] }) {
+  const map = useMap();
+  useEffect(() => {
+    if (center && center[0] && center[1]) {
+      map.flyTo(center, 13, { duration: 0.8, easeLinearity: 0.25 });
+      map.invalidateSize();
+      const t1 = setTimeout(() => map.invalidateSize(), 200);
+      const t2 = setTimeout(() => map.invalidateSize(), 600);
+      return () => {
+        clearTimeout(t1);
+        clearTimeout(t2);
+      };
+    }
+  }, [center[0], center[1], map]);
+  return null;
+}
+
+function MapQuickActions({ vacantePos, candidatePos }: { vacantePos: [number, number]; candidatePos?: [number, number] | null }) {
+  const map = useMap();
+  return (
+    <div className="absolute top-3 right-3 z-[1000] flex items-center gap-1.5 pointer-events-auto">
+      <button 
+        type="button"
+        onClick={() => map.flyTo(vacantePos, 14, { duration: 0.6 })}
+        className="bg-white/95 hover:bg-white text-slate-700 hover:text-red-700 text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-md border border-slate-200 flex items-center gap-1 transition-all"
+        title="Centrar mapa en la oferta de trabajo"
+      >
+        🏢 Ver Vacante
+      </button>
+      {candidatePos && (
+        <>
+          <button 
+            type="button"
+            onClick={() => map.flyTo(candidatePos, 14, { duration: 0.6 })}
+            className="bg-white/95 hover:bg-white text-slate-700 hover:text-blue-700 text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-md border border-slate-200 flex items-center gap-1 transition-all"
+            title="Centrar mapa en el candidato"
+          >
+            👤 Ver Candidato
+          </button>
+          <button 
+            type="button"
+            onClick={() => map.fitBounds([vacantePos, candidatePos], { padding: [50, 50], maxZoom: 14 })}
+            className="bg-[#003B5C] hover:bg-[#00283f] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-md flex items-center gap-1 transition-all"
+            title="Ajustar zoom para ver ambos puntos y la distancia entre ellos"
+          >
+            🗺️ Ver Ambos
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
 
 const LISTA_COMPETENCIAS = [
   'Autonomía',
@@ -2546,19 +2617,58 @@ export default function ConsejeroView() {
 
                                               {/* Ubicación Geográfica en Mapa */}
                                               {vacante?.lat && vacante?.lng && (
-                                                <div className="w-full h-[240px] border-b border-slate-200 relative z-0">
-                                                  <MapContainer center={[vacante.lat, vacante.lng]} zoom={12} style={{ height: '100%', width: '100%', zIndex: 0 }}>
+                                                <div className="w-full h-[260px] border-b border-slate-200 relative z-0">
+                                                  {/* Badge informativo flotante */}
+                                                  <div className="absolute top-3 left-3 z-[1000] bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-slate-200 flex items-center gap-2 pointer-events-auto">
+                                                    <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
+                                                    <span className="text-xs font-black text-slate-800 tracking-tight">{vacante?.municipio?.nombre}</span>
+                                                    {vacante?.distanciaKm !== undefined && (
+                                                      <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-100">
+                                                        📍 {vacante.distanciaKm} km del candidato
+                                                      </span>
+                                                    )}
+                                                  </div>
+
+                                                  <MapContainer 
+                                                    key={`map-${vacante.id}`} 
+                                                    center={[vacante.lat, vacante.lng]} 
+                                                    zoom={13} 
+                                                    style={{ height: '100%', width: '100%', zIndex: 0 }}
+                                                  >
                                                     <TileLayer
                                                       url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                                                       attribution='&copy; OpenStreetMap contributors'
                                                     />
+                                                    <MapController center={[vacante.lat, vacante.lng]} />
+                                                    <MapQuickActions 
+                                                       vacantePos={[vacante.lat, vacante.lng]} 
+                                                       candidatePos={proxyBuscador?.lat && proxyBuscador?.lng ? [proxyBuscador.lat, proxyBuscador.lng] : null} 
+                                                    />
                                                     {proxyBuscador?.lat && proxyBuscador?.lng && (
-                                                      <Marker position={[proxyBuscador.lat, proxyBuscador.lng]}>
-                                                        <Popup><strong>{proxyBuscador.nombre}</strong><br/>Candidato</Popup>
+                                                      <Marker position={[proxyBuscador.lat, proxyBuscador.lng]} icon={candidateMarkerIcon}>
+                                                        <Popup>
+                                                          <div className="p-1 min-w-[150px]">
+                                                            <p className="font-bold text-[10px] text-blue-700 uppercase tracking-wider mb-0.5">👤 Candidato</p>
+                                                            <p className="text-sm font-black text-slate-800 leading-tight">{proxyBuscador.nombre}</p>
+                                                            <p className="text-xs text-slate-500 mt-1">{proxyBuscador.municipio?.nombre || 'Ubicación Registrada'}</p>
+                                                          </div>
+                                                        </Popup>
                                                       </Marker>
                                                     )}
-                                                    <Marker position={[vacante.lat, vacante.lng]}>
-                                                      <Popup><strong>{vacante.empresa?.nombre}</strong><br/>{vacante.puestoOfrecido}</Popup>
+                                                    <Marker position={[vacante.lat, vacante.lng]} icon={vacancyMarkerIcon}>
+                                                      <Popup>
+                                                        <div className="p-1 min-w-[180px]">
+                                                          <p className="font-bold text-[10px] text-red-600 uppercase tracking-wider mb-0.5">🏢 Oferta Laboral</p>
+                                                          <p className="text-sm font-black text-slate-900 leading-tight">{vacante.puestoOfrecido}</p>
+                                                          <p className="text-xs font-bold text-[#bc955c] mt-0.5">{vacante.empresa?.nombre}</p>
+                                                          <p className="text-xs text-slate-500">{vacante.municipio?.nombre}</p>
+                                                          {vacante.distanciaKm !== undefined && (
+                                                            <p className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded mt-1.5 inline-block border border-indigo-100">
+                                                              {vacante.distanciaKm} km de distancia
+                                                            </p>
+                                                          )}
+                                                        </div>
+                                                      </Popup>
                                                     </Marker>
                                                   </MapContainer>
                                                 </div>

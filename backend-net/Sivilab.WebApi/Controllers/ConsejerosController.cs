@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sivilab.Core.Entities;
 using Sivilab.Infrastructure.Data;
+using Sivilab.WebApi.Services;
 
 namespace Sivilab.WebApi.Controllers
 {
@@ -1000,13 +1001,32 @@ namespace Sivilab.WebApi.Controllers
                 {
                     return NotFound(new { error = "Buscador no encontrado." });
                 }
-                    // Eliminamos la consulta a MatchingScores temporalmente ya que causa 500
-                // Hacemos el cálculo en memoria para las vacantes activas.
+
+                // Obtener solicitud activa del candidato para evaluar puesto solicitado y ocupación real
+                var activeSolicitud = await _context.Solicitudes
+                    .Where(sol => sol.CveSolicitante == id && sol.Estatus == 1)
+                    .OrderByDescending(sol => sol.FechaSolicitud)
+                    .ThenByDescending(sol => sol.CveSolicitud)
+                    .FirstOrDefaultAsync();
+
+                // Obtener coordenadas reales del candidato
+                string seekerMunName = "";
+                if (seeker.CveMunicipio.HasValue)
+                {
+                    float seekerMunKey = (float)seeker.CveMunicipio.Value;
+                    var smun = await _context.CatMunicipios.FirstOrDefaultAsync(m => m.CveMunicipios == seekerMunKey);
+                    if (smun != null && !string.IsNullOrEmpty(smun.Nombre))
+                    {
+                        seekerMunName = smun.Nombre;
+                    }
+                }
+                var seekerCoords = GeoLocationService.GetCoordinates((int?)seeker.CveMunicipio, seekerMunName);
+
                 var activeVacancies = await _context.Vacantes
                     .Include(v => v.Empresa)
                     .Where(v => v.Estatus == 1)
                     .OrderByDescending(v => v.CveVacante)
-                    .Take(50) // Incrementamos a 50 para que siempre haya algo que evaluar
+                    .Take(50)
                     .ToListAsync();
 
                 var diccionarioOcupaciones = await _context.DiccionarioOcupacion
@@ -1020,8 +1040,9 @@ namespace Sivilab.WebApi.Controllers
                     {
                         inclusiveTerms = terms;
                     }
-                    var matchScore = EmpresasController.CalculateMatchScore(vac, seeker, inclusiveTerms);
-                    string munName = "Coatzacoalcos, Ver.";
+
+                    var matchScore = EmpresasController.CalculateMatchScore(vac, seeker, inclusiveTerms, activeSolicitud);
+                    string munName = "Tuxtla Gutiérrez";
                     if (vac.CveMunicipio.HasValue)
                     {
                         float munKey = (float)vac.CveMunicipio.Value;
@@ -1032,23 +1053,12 @@ namespace Sivilab.WebApi.Controllers
                         }
                     }
 
-                    double getLat(int? munId) => 16.75 + (munId.GetValueOrDefault(1) % 100) * 0.01;
-                    double getLng(int? munId) => -93.11 - (munId.GetValueOrDefault(1) % 50) * 0.01;
-
-                    double seekerLat = getLat((int?)seeker.CveMunicipio);
-                    double seekerLng = getLng((int?)seeker.CveMunicipio);
-                    
-                    double vacLat = getLat(vac.CveMunicipio) + ((vac.CveVacante % 10) - 5) * 0.002;
-                    double vacLng = getLng(vac.CveMunicipio) + ((vac.CveVacante % 10) - 5) * 0.002;
-
-                    double R = 6371;
-                    double dLat = (vacLat - seekerLat) * Math.PI / 180;
-                    double dLon = (vacLng - seekerLng) * Math.PI / 180;
-                    double a = Math.Sin(dLat/2) * Math.Sin(dLat/2) +
-                               Math.Cos(seekerLat * Math.PI / 180) * Math.Cos(vacLat * Math.PI / 180) *
-                               Math.Sin(dLon/2) * Math.Sin(dLon/2);
-                    double c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1-a));
-                    double distanciaKm = Math.Round(R * c, 1);
+                    // Coordenadas reales precisas de la vacante con micro-offset para evitar traslape
+                    var vacCoords = GeoLocationService.GetCoordinates(vac.CveMunicipio, munName, vac.CveVacante);
+                    double distanciaKm = GeoLocationService.CalculateDistanceKm(
+                        seekerCoords.Lat, seekerCoords.Lng,
+                        vacCoords.Lat, vacCoords.Lng
+                    );
 
                     resultList.Add(new
                     {
@@ -1070,10 +1080,10 @@ namespace Sivilab.WebApi.Controllers
                             cveUnOperativa = vac.CveUnOpertiva,
                             salario = vac.Salario ?? 0,
                             noPlazas = vac.NoPlazas ?? 1,
-                            isPremium = (vac.Salario >= 15000 || matchScore.ScoreTotal >= 90),
+                            isPremium = (vac.Salario >= 15000 || matchScore.ScoreTotal >= 85),
                             distanciaKm = distanciaKm,
-                            lat = vacLat,
-                            lng = vacLng,
+                            lat = vacCoords.Lat,
+                            lng = vacCoords.Lng,
                             empresa = new
                             {
                                 nombre = vac.Empresa?.Nombre ?? "Empresa Registrada"
@@ -1101,6 +1111,12 @@ namespace Sivilab.WebApi.Controllers
                 var seeker = await _context.Solicitantes.FirstOrDefaultAsync(s => s.CveSolicitante == id);
                 if (seeker == null) return NotFound(new { error = "Buscador no encontrado." });
 
+                var activeSolicitud = await _context.Solicitudes
+                    .Where(sol => sol.CveSolicitante == id && sol.Estatus == 1)
+                    .OrderByDescending(sol => sol.FechaSolicitud)
+                    .ThenByDescending(sol => sol.CveSolicitud)
+                    .FirstOrDefaultAsync();
+
                 // Find vacancy by Folio (NoVacante) or by ID if it's a number
                 string numericPart = folio.StartsWith("VAC-", StringComparison.OrdinalIgnoreCase) ? folio.Substring(4) : folio;
                 int.TryParse(numericPart, out int folioAsInt);
@@ -1120,8 +1136,8 @@ namespace Sivilab.WebApi.Controllers
                     inclusiveTerms = terms;
                 }
 
-                var matchScore = EmpresasController.CalculateMatchScore(vac, seeker, inclusiveTerms);
-                string munName = "Coatzacoalcos, Ver.";
+                var matchScore = EmpresasController.CalculateMatchScore(vac, seeker, inclusiveTerms, activeSolicitud);
+                string munName = "Tuxtla Gutiérrez";
                 if (vac.CveMunicipio.HasValue)
                 {
                     float munKey = (float)vac.CveMunicipio.Value;
@@ -1132,23 +1148,22 @@ namespace Sivilab.WebApi.Controllers
                     }
                 }
 
-                double getLat(int? munId) => 16.75 + (munId.GetValueOrDefault(1) % 100) * 0.01;
-                double getLng(int? munId) => -93.11 - (munId.GetValueOrDefault(1) % 50) * 0.01;
-
-                double seekerLat = getLat((int?)seeker.CveMunicipio);
-                double seekerLng = getLng((int?)seeker.CveMunicipio);
-                
-                double vacLat = getLat(vac.CveMunicipio) + ((vac.CveVacante % 10) - 5) * 0.002;
-                double vacLng = getLng(vac.CveMunicipio) + ((vac.CveVacante % 10) - 5) * 0.002;
-
-                double R = 6371;
-                double dLat = (vacLat - seekerLat) * Math.PI / 180;
-                double dLon = (vacLng - seekerLng) * Math.PI / 180;
-                double a = Math.Sin(dLat/2) * Math.Sin(dLat/2) +
-                           Math.Cos(seekerLat * Math.PI / 180) * Math.Cos(vacLat * Math.PI / 180) *
-                           Math.Sin(dLon/2) * Math.Sin(dLon/2);
-                double c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1-a));
-                double distanciaKm = Math.Round(R * c, 1);
+                string seekerMunName = "";
+                if (seeker.CveMunicipio.HasValue)
+                {
+                    float seekerMunKey = (float)seeker.CveMunicipio.Value;
+                    var smun = await _context.CatMunicipios.FirstOrDefaultAsync(m => m.CveMunicipios == seekerMunKey);
+                    if (smun != null && !string.IsNullOrEmpty(smun.Nombre))
+                    {
+                        seekerMunName = smun.Nombre;
+                    }
+                }
+                var seekerCoords = GeoLocationService.GetCoordinates((int?)seeker.CveMunicipio, seekerMunName);
+                var vacCoords = GeoLocationService.GetCoordinates(vac.CveMunicipio, munName, vac.CveVacante);
+                double distanciaKm = GeoLocationService.CalculateDistanceKm(
+                    seekerCoords.Lat, seekerCoords.Lng,
+                    vacCoords.Lat, vacCoords.Lng
+                );
 
                 var result = new
                 {
@@ -1167,13 +1182,13 @@ namespace Sivilab.WebApi.Controllers
                         id = vac.CveVacante,
                         noVacante = vac.NoVacante ?? $"VAC-{vac.CveVacante}",
                         puestoOfrecido = vac.PuestoOfrecido,
-                              cveUnOperativa = vac.CveUnOpertiva,
+                        cveUnOperativa = vac.CveUnOpertiva,
                         salario = vac.Salario ?? 0,
                         noPlazas = vac.NoPlazas ?? 1,
-                        isPremium = (vac.Salario >= 15000 || matchScore.ScoreTotal >= 90),
+                        isPremium = (vac.Salario >= 15000 || matchScore.ScoreTotal >= 85),
                         distanciaKm = distanciaKm,
-                        lat = vacLat,
-                        lng = vacLng,
+                        lat = vacCoords.Lat,
+                        lng = vacCoords.Lng,
                         empresa = new
                         {
                             nombre = vac.Empresa?.Nombre ?? "Empresa Registrada"

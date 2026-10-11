@@ -1517,144 +1517,202 @@ namespace Sivilab.WebApi.Controllers
             await _context.SaveChangesAsync();
         }
 
-        public static MatchingScore CalculateMatchScore(Vacante vacancy, Solicitante seeker, string? inclusiveTerms = null)
+        public static MatchingScore CalculateMatchScore(Vacante vacancy, Solicitante seeker, string? inclusiveTerms = null, Solicitud? activeSolicitud = null)
         {
-            // 1. Puesto Ofrecido vs Puesto Solicitado (20%)
+            static string CleanText(string? text)
+            {
+                if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+                var normalized = text.Normalize(System.Text.NormalizationForm.FormD);
+                var sb = new System.Text.StringBuilder();
+                foreach (var c in normalized)
+                {
+                    if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+                    {
+                        if (char.IsLetterOrDigit(c) || char.IsWhiteSpace(c))
+                            sb.Append(c);
+                        else
+                            sb.Append(' ');
+                    }
+                }
+                return sb.ToString().Normalize(System.Text.NormalizationForm.FormC).ToLowerInvariant();
+            }
+
+            static HashSet<string> GetKeywords(string text)
+            {
+                var stopWords = new HashSet<string> { "de", "la", "el", "los", "las", "en", "y", "del", "un", "una", "unos", "unas", "para", "por", "con", "sin", "sobre", "a", "al", "o", "e", "u" };
+                return CleanText(text)
+                    .Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(w => w.Trim())
+                    .Where(w => w.Length > 2 && !stopWords.Contains(w))
+                    .ToHashSet();
+            }
+
+            // 1. Puesto Ofrecido vs Puesto Solicitado (25%)
             double scorePuesto = 0.0;
-            string vacPuesto = (vacancy.PuestoOfrecido ?? "").Trim().ToLower();
-            
-            string vacPuestoExtended = vacPuesto;
+            string vacPuestoClean = CleanText(vacancy.PuestoOfrecido);
             if (!string.IsNullOrWhiteSpace(inclusiveTerms))
             {
-                vacPuestoExtended = $"{vacPuesto} {inclusiveTerms}".Trim().ToLower();
+                vacPuestoClean += " " + CleanText(inclusiveTerms);
             }
 
-            string seekerPuesto = (seeker.Habilidades ?? seeker.Otrosestudios ?? "").Trim().ToLower();
-            if (!string.IsNullOrEmpty(vacPuestoExtended) && !string.IsNullOrEmpty(seekerPuesto))
+            string seekerPuestoClean = CleanText(activeSolicitud?.PuestoSol);
+            if (string.IsNullOrEmpty(seekerPuestoClean))
             {
-                if (vacPuestoExtended == seekerPuesto || vacPuestoExtended.Contains(seekerPuesto) || seekerPuesto.Contains(vacPuesto))
+                seekerPuestoClean = CleanText(seeker.Habilidades ?? seeker.Otrosestudios);
+            }
+
+            if (!string.IsNullOrEmpty(vacPuestoClean) && !string.IsNullOrEmpty(seekerPuestoClean))
+            {
+                if (vacPuestoClean == seekerPuestoClean || vacPuestoClean.Contains(seekerPuestoClean) || seekerPuestoClean.Contains(vacPuestoClean))
                 {
-                    scorePuesto = 20.0;
+                    scorePuesto = 25.0;
                 }
                 else
                 {
-                    var vacWords = vacPuestoExtended.Split(new[] { ' ', '/', ',', ';' }, StringSplitOptions.RemoveEmptyEntries).Select(w => w.Trim()).Where(w => w.Length > 2).ToArray();
-                    var seekerWords = seekerPuesto.Split(new[] { ' ', '/', ',', ';' }, StringSplitOptions.RemoveEmptyEntries).Select(w => w.Trim()).Where(w => w.Length > 2).ToArray();
-                    int commonWords = vacWords.Intersect(seekerWords).Count();
-                    if (vacWords.Length > 0 && commonWords > 0)
+                    var vacWords = GetKeywords(vacPuestoClean);
+                    var seekerWords = GetKeywords(seekerPuestoClean);
+                    if (vacWords.Count > 0 && seekerWords.Count > 0)
                     {
-                        scorePuesto = Math.Min(20.0, ((double)commonWords / Math.Max(vacWords.Length, seekerWords.Length)) * 20.0 + 5.0);
-                    }
-                    else
-                    {
-                        scorePuesto = 10.0;
+                        int matches = vacWords.Intersect(seekerWords).Count();
+                        if (matches > 0)
+                        {
+                            double ratio = (double)matches / Math.Min(vacWords.Count, seekerWords.Count);
+                            scorePuesto = Math.Round(Math.Min(25.0, ratio * 20.0 + 5.0), 1);
+                        }
+                        else
+                        {
+                            scorePuesto = 0.0;
+                        }
                     }
                 }
             }
-            else if (!string.IsNullOrEmpty(vacPuesto))
+            else if (string.IsNullOrEmpty(seekerPuestoClean) && !string.IsNullOrEmpty(vacPuestoClean))
             {
-                scorePuesto = 10.0;
+                scorePuesto = 5.0;
             }
 
-            // 2. Ocupación (20%)
+            // 2. Ocupación (25%)
             double scoreOcupacion = 0.0;
-            if (vacancy.CveOcupacion.HasValue && !string.IsNullOrEmpty(seeker.CveOcupacion))
+            string? seekerOcupStr = activeSolicitud?.CveOcupacion?.ToString() ?? seeker.CveOcupacion;
+            if (vacancy.CveOcupacion.HasValue && !string.IsNullOrEmpty(seekerOcupStr) && decimal.TryParse(seekerOcupStr, out decimal seekerOcupDec))
             {
-                if (decimal.TryParse(seeker.CveOcupacion, out decimal seekerOcupDec))
+                int vacCode = (int)vacancy.CveOcupacion.Value;
+                int seekCode = (int)seekerOcupDec;
+                if (vacCode == seekCode)
                 {
-                    if (seekerOcupDec == vacancy.CveOcupacion.Value)
-                    {
-                        scoreOcupacion = 20.0;
-                    }
-                    else if (Math.Floor(seekerOcupDec / 100) == Math.Floor(vacancy.CveOcupacion.Value / 100))
-                    {
-                        scoreOcupacion = 10.0;
-                    }
+                    scoreOcupacion = 25.0; // Ocupación exacta (4 dígitos)
+                }
+                else if (vacCode / 10 == seekCode / 10)
+                {
+                    scoreOcupacion = 18.0; // Mismo grupo unitario (3 dígitos)
+                }
+                else if (vacCode / 100 == seekCode / 100)
+                {
+                    scoreOcupacion = 10.0; // Mismo subgrupo (2 dígitos)
+                }
+                else if (vacCode / 1000 == seekCode / 1000)
+                {
+                    scoreOcupacion = 4.0;  // Mismo gran grupo (1 dígito)
+                }
+                else
+                {
+                    scoreOcupacion = 0.0;
                 }
             }
 
-            // 3. Experiencia y Conocimientos (10%)
-            double scoreExperiencia = 5.0;
-            string vacHabs = (vacancy.Habilidades ?? "").ToLower();
-            string seekerConoc = (seeker.Habilidades ?? seeker.Otrosestudios ?? "").ToLower();
-            if (!string.IsNullOrEmpty(vacHabs) && !string.IsNullOrEmpty(seekerConoc))
+            // 3. Experiencia y Conocimientos Técnicos (15%)
+            double scoreExperiencia = 0.0;
+            string vacHabs = vacancy.Habilidades ?? "";
+            string seekerConoc = activeSolicitud?.ConocimientoyHabilidades ?? seeker.Habilidades ?? seeker.Otrosestudios ?? "";
+            var vacExpWords = GetKeywords(vacHabs);
+            var seekerExpWords = GetKeywords(seekerConoc);
+            if (vacExpWords.Count > 0 && seekerExpWords.Count > 0)
             {
-                var vacTerms = vacHabs.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
-                var seekerTerms = seekerConoc.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
-                int matches = vacTerms.Intersect(seekerTerms).Count();
+                int matches = vacExpWords.Intersect(seekerExpWords).Count();
                 if (matches > 0)
                 {
-                    scoreExperiencia += Math.Min(5.0, matches * 1.5);
+                    scoreExperiencia = Math.Min(15.0, matches * 3.5);
                 }
                 else
                 {
-                    scoreExperiencia += 2.5;
+                    scoreExperiencia = 0.0;
                 }
             }
-            else
+            else if (vacExpWords.Count == 0)
             {
-                scoreExperiencia += 3.0;
+                scoreExperiencia = 5.0; // Vacante no requiere habilidades técnicas específicas
             }
-            scoreExperiencia = Math.Min(10.0, scoreExperiencia);
 
             // 4. Actividades o Funciones (10%)
             double scoreActividades = 0.0;
-            string vacAct = (vacancy.Actividades ?? "").ToLower();
-            string seekerAct = (seeker.Habilidades ?? seeker.Otrosestudios ?? "").ToLower();
-            if (!string.IsNullOrEmpty(vacAct) && !string.IsNullOrEmpty(seekerAct))
+            string vacAct = vacancy.Actividades ?? "";
+            string seekerBackground = $"{activeSolicitud?.PuestoSol} {activeSolicitud?.ConocimientoyHabilidades} {seeker.Habilidades}";
+            var vacActWords = GetKeywords(vacAct);
+            var seekerBgWords = GetKeywords(seekerBackground);
+            if (vacActWords.Count > 0 && seekerBgWords.Count > 0)
             {
-                var vacWords = vacAct.Split(new[] { ',', '.', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 3);
-                var seekerWords = seekerAct.Split(new[] { ',', '.', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 3);
-                int matches = vacWords.Intersect(seekerWords).Count();
+                int matches = vacActWords.Intersect(seekerBgWords).Count();
                 if (matches > 0)
                 {
-                    scoreActividades = Math.Min(10.0, matches * 2.5 + 4.0);
+                    scoreActividades = Math.Min(10.0, matches * 2.5);
                 }
                 else
                 {
-                    scoreActividades = 5.0;
+                    scoreActividades = 0.0;
+                }
+            }
+            else if (vacActWords.Count == 0)
+            {
+                scoreActividades = 3.0; // Vacante sin actividades redactadas
+            }
+
+            // 5. Competencias (15%)
+            double scoreCompetencias = 0.0;
+            string vacComp = vacancy.Competencias ?? "";
+            string seekerComp = seeker.Habilidades ?? "";
+            if (!string.IsNullOrWhiteSpace(vacComp))
+            {
+                var vacCompList = vacComp.Split(new[] { ',', ';', '/' }, StringSplitOptions.RemoveEmptyEntries)
+                                         .Select(c => CleanText(c))
+                                         .Where(c => c.Length > 2)
+                                         .ToList();
+                if (vacCompList.Count > 0)
+                {
+                    var seekerCompList = seekerComp.Split(new[] { ',', ';', '/' }, StringSplitOptions.RemoveEmptyEntries)
+                                                   .Select(c => CleanText(c))
+                                                   .Where(c => c.Length > 2)
+                                                   .ToList();
+                    int matches = vacCompList.Count(vc => seekerCompList.Any(sc => sc.Contains(vc) || vc.Contains(sc)));
+                    if (matches > 0)
+                    {
+                        scoreCompetencias = Math.Min(15.0, ((double)matches / vacCompList.Count) * 15.0);
+                    }
+                    else
+                    {
+                        scoreCompetencias = 2.0;
+                    }
+                }
+                else
+                {
+                    scoreCompetencias = 8.0;
                 }
             }
             else
             {
-                scoreActividades = 5.0;
-            }
-
-            // 5. Competencias (30%)
-            double scoreCompetencias = 30.0;
-            string vacComp = vacancy.Competencias ?? "";
-            string seekerComp = seeker.Habilidades ?? "";
-            if (!string.IsNullOrEmpty(vacComp))
-            {
-                var vacCompList = vacComp.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
-                                         .Select(c => c.Trim().ToLower())
-                                         .ToList();
-                if (vacCompList.Count > 0)
-                {
-                    var seekerCompList = seekerComp.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
-                                                   .Select(c => c.Trim().ToLower())
-                                                   .ToList();
-                    int matches = vacCompList.Intersect(seekerCompList).Count();
-                    if (seekerCompList.Count > 0 && matches > 0)
-                    {
-                        scoreCompetencias = Math.Min(30.0, ((double)matches / vacCompList.Count) * 30.0);
-                    }
-                    else
-                    {
-                        scoreCompetencias = 15.0;
-                    }
-                }
+                scoreCompetencias = 8.0; // Vacante sin competencias específicas
             }
 
             // 6. Escolaridad (10%)
             double scoreEscolaridad = 10.0;
-            if (vacancy.CveEscolaridadMin.HasValue && seeker.CveEscolaridad.HasValue)
+            if (vacancy.CveEscolaridadMin.HasValue && vacancy.CveEscolaridadMin.Value > 0)
             {
-                if (seeker.CveEscolaridad >= vacancy.CveEscolaridadMin)
+                decimal seekEsc = seeker.CveEscolaridad ?? 0;
+                decimal vacEsc = vacancy.CveEscolaridadMin.Value;
+                if (seekEsc >= vacEsc)
                 {
                     scoreEscolaridad = 10.0;
                 }
-                else if (seeker.CveEscolaridad == vacancy.CveEscolaridadMin - 1)
+                else if (seekEsc == vacEsc - 1)
                 {
                     scoreEscolaridad = 5.0;
                 }
