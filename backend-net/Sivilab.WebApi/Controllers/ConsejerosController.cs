@@ -1589,6 +1589,12 @@ namespace Sivilab.WebApi.Controllers
                 }
             }
 
+            if (!filterYear.HasValue || !filterMonth.HasValue)
+            {
+                // La búsqueda se realiza únicamente cuando el usuario proporciona el mes de atención
+                return Ok(new List<object>());
+            }
+
             string normSubTab = (subTab ?? "postulados-proceso").ToLower().Trim();
             string spSubTab = normSubTab switch
             {
@@ -1957,6 +1963,12 @@ namespace Sivilab.WebApi.Controllers
                     filterYear = y;
                     filterMonth = m;
                 }
+            }
+
+            if (!filterYear.HasValue || !filterMonth.HasValue)
+            {
+                // La búsqueda se realiza únicamente cuando el usuario proporciona el mes de atención
+                return Ok(new List<object>());
             }
 
             string normSubTab = (subTab ?? "con-postulaciones").ToLower().Trim();

@@ -15,13 +15,14 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    DECLARE @Year INT = NULL;
-    DECLARE @Month INT = NULL;
-    IF @MesAtencion IS NOT NULL AND CHARINDEX('-', @MesAtencion) > 0
+    -- La búsqueda se realiza únicamente cuando el usuario proporciona el mes de atención
+    IF @MesAtencion IS NULL OR CHARINDEX('-', @MesAtencion) = 0
     BEGIN
-        SET @Year = CAST(SUBSTRING(@MesAtencion, 1, 4) AS INT);
-        SET @Month = CAST(SUBSTRING(@MesAtencion, 6, 2) AS INT);
+        RETURN;
     END
+
+    DECLARE @Year INT = CAST(SUBSTRING(@MesAtencion, 1, 4) AS INT);
+    DECLARE @Month INT = CAST(SUBSTRING(@MesAtencion, 6, 2) AS INT);
 
     -- 1. CITADOS SIN POSTULACIÓN
     IF @SubTab = 'CITADOS_SIN_POSTULACION'
@@ -43,14 +44,14 @@ BEGIN
                 WHEN a.CveEstatusCita = 3 THEN 'Cancelado'
                 ELSE 'Registrado'
             END AS UltimaCitaEstatus
-        FROM Solicitantes s
+        FROM Solicitante s
         INNER JOIN (
             SELECT CveSolicitante, MAX(Fecha) as MaxFecha
-            FROM AtencionesSolicitante
+            FROM AtencionSolicitante
             WHERE CveSolicitante IS NOT NULL
             GROUP BY CveSolicitante
         ) max_cita ON s.CveSolicitante = max_cita.CveSolicitante
-        INNER JOIN AtencionesSolicitante a ON a.CveSolicitante = max_cita.CveSolicitante AND a.Fecha = max_cita.MaxFecha
+        INNER JOIN AtencionSolicitante a ON a.CveSolicitante = max_cita.CveSolicitante AND a.Fecha = max_cita.MaxFecha
         WHERE (@CveUnOperativa IS NULL OR @CveUnOperativa = 0 OR a.CveUnOperativa = @CveUnOperativa)
           AND (@Year IS NULL OR (YEAR(a.Fecha) = @Year AND MONTH(a.Fecha) = @Month))
           AND NOT EXISTS (
@@ -85,7 +86,7 @@ BEGIN
             END AS StatusDesc,
             ISNULL(es.Observacion, '') AS Observacion
         FROM EnvioSeguimiento es
-        INNER JOIN Solicitantes s ON es.CveSolicitante = s.CveSolicitante
+        INNER JOIN Solicitante s ON es.CveSolicitante = s.CveSolicitante
         LEFT JOIN Vacantes v ON es.CveVacante = v.CveVacante
         LEFT JOIN CatEmpresa ce ON v.CveEmpresa = ce.CveEmpresa
         WHERE (es.Status IN (1, 2) OR (es.Status IS NULL AND ISNULL(es.Colocado, 'N') != 'S' AND ISNULL(es.Rechazado, 'N') != 'S'))
@@ -117,7 +118,7 @@ BEGIN
             'Rechazado' AS StatusDesc,
             ISNULL(es.Observacion, 'No contratado por la empresa') AS Observacion
         FROM EnvioSeguimiento es
-        INNER JOIN Solicitantes s ON es.CveSolicitante = s.CveSolicitante
+        INNER JOIN Solicitante s ON es.CveSolicitante = s.CveSolicitante
         LEFT JOIN Vacantes v ON es.CveVacante = v.CveVacante
         LEFT JOIN CatEmpresa ce ON v.CveEmpresa = ce.CveEmpresa
         WHERE (es.Status = 3 OR es.Rechazado = 'S' OR es.FechaRechazo IS NOT NULL)
@@ -150,7 +151,7 @@ BEGIN
             'Colocado' AS StatusDesc,
             ISNULL(es.Observacion, 'Contratación exitosa') AS Observacion
         FROM EnvioSeguimiento es
-        INNER JOIN Solicitantes s ON es.CveSolicitante = s.CveSolicitante
+        INNER JOIN Solicitante s ON es.CveSolicitante = s.CveSolicitante
         LEFT JOIN Vacantes v ON es.CveVacante = v.CveVacante
         LEFT JOIN CatEmpresa ce ON v.CveEmpresa = ce.CveEmpresa
         WHERE (es.Status = 4 OR es.Colocado = 'S' OR es.FechaCol IS NOT NULL)
@@ -175,13 +176,14 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    DECLARE @Year INT = NULL;
-    DECLARE @Month INT = NULL;
-    IF @MesAtencion IS NOT NULL AND CHARINDEX('-', @MesAtencion) > 0
+    -- La búsqueda se realiza únicamente cuando el usuario proporciona el mes de atención
+    IF @MesAtencion IS NULL OR CHARINDEX('-', @MesAtencion) = 0
     BEGIN
-        SET @Year = CAST(SUBSTRING(@MesAtencion, 1, 4) AS INT);
-        SET @Month = CAST(SUBSTRING(@MesAtencion, 6, 2) AS INT);
+        RETURN;
     END
+
+    DECLARE @Year INT = CAST(SUBSTRING(@MesAtencion, 1, 4) AS INT);
+    DECLARE @Month INT = CAST(SUBSTRING(@MesAtencion, 6, 2) AS INT);
 
     -- 1. OFERTAS CON POSTULACIONES (Vacantes activas con al menos una postulación)
     IF @SubTab = 'CON_POSTULACIONES'

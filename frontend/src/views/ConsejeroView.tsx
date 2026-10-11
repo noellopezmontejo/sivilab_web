@@ -321,9 +321,19 @@ export default function ConsejeroView() {
     subTabBusc = seguimientoBuscadoresSubTab,
     subTabOfert = seguimientoOfertasSubTab,
     office = seguimientoFilterOffice,
-    month = seguimientoFilterMonth
+    month = seguimientoFilterMonth,
+    isManualSearch = false
   ) => {
     if (!token) return;
+    if (!month || !month.trim()) {
+      setSeguimientoBuscadoresList([]);
+      setSeguimientoOfertasList([]);
+      setIsLoadingSeguimientoData(false);
+      if (isManualSearch) {
+        toast.info("Por favor seleccione un Mes de Atención para realizar la búsqueda.");
+      }
+      return;
+    }
     setIsLoadingSeguimientoData(true);
     try {
       if (mainTab === 'buscadores') {
@@ -358,7 +368,13 @@ export default function ConsejeroView() {
 
   useEffect(() => {
     if (consejeroTab === 'seguimiento') {
-      loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab);
+      if (seguimientoFilterMonth && seguimientoFilterMonth.trim()) {
+        loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, seguimientoFilterOffice, seguimientoFilterMonth);
+      } else {
+        setSeguimientoBuscadoresList([]);
+        setSeguimientoOfertasList([]);
+        setIsLoadingSeguimientoData(false);
+      }
     }
   }, [consejeroTab, seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab]);
 
@@ -1882,7 +1898,7 @@ export default function ConsejeroView() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => loadSeguimientoContent()}
+                  onClick={() => loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, seguimientoFilterOffice, seguimientoFilterMonth, true)}
                   disabled={isLoadingSeguimientoData}
                   className="bg-white border border-gob-border hover:bg-slate-50 text-slate-700 font-bold text-[10px] uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
                 >
@@ -1902,7 +1918,9 @@ export default function ConsejeroView() {
                       onChange={(e) => {
                         const val = Number(e.target.value);
                         setSeguimientoFilterOffice(val);
-                        loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, val, seguimientoFilterMonth);
+                        if (seguimientoFilterMonth) {
+                          loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, val, seguimientoFilterMonth);
+                        }
                       }}
                       className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800 cursor-pointer"
                     >
@@ -1918,14 +1936,19 @@ export default function ConsejeroView() {
 
                 {/* Month filter */}
                 <div className="flex flex-col gap-1.5 min-w-[180px] flex-1">
-                  <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Filtrar por Mes de Atención</label>
+                  <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Filtrar por Mes de Atención <span className="text-[#9d2449]">*</span></label>
                   <input
                     type="month"
                     value={seguimientoFilterMonth}
                     onChange={(e) => {
                       const val = e.target.value;
                       setSeguimientoFilterMonth(val);
-                      loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, seguimientoFilterOffice, val);
+                      if (val) {
+                        loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, seguimientoFilterOffice, val);
+                      } else {
+                        setSeguimientoBuscadoresList([]);
+                        setSeguimientoOfertasList([]);
+                      }
                     }}
                     className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800 cursor-pointer w-full"
                   />
@@ -1934,7 +1957,7 @@ export default function ConsejeroView() {
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    onClick={() => loadSeguimientoContent()}
+                    onClick={() => loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, seguimientoFilterOffice, seguimientoFilterMonth, true)}
                     className="bg-[#611232] hover:bg-[#8c1c40] text-white font-bold px-4 py-2.5 rounded-lg transition-all cursor-pointer text-xs flex items-center gap-2 shadow-xs"
                   >
                     <Search className="w-3.5 h-3.5" /> Buscar
@@ -1944,7 +1967,8 @@ export default function ConsejeroView() {
                     onClick={() => {
                       setSeguimientoFilterOffice(0);
                       setSeguimientoFilterMonth('');
-                      loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, 0, '');
+                      setSeguimientoBuscadoresList([]);
+                      setSeguimientoOfertasList([]);
                     }}
                     className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-4 py-2.5 rounded-lg transition-all cursor-pointer text-xs"
                   >
@@ -1959,7 +1983,9 @@ export default function ConsejeroView() {
                   type="button"
                   onClick={() => {
                     setSeguimientoMainTab('buscadores');
-                    loadSeguimientoContent('buscadores', seguimientoBuscadoresSubTab, seguimientoOfertasSubTab);
+                    if (seguimientoFilterMonth) {
+                      loadSeguimientoContent('buscadores', seguimientoBuscadoresSubTab, seguimientoOfertasSubTab);
+                    }
                   }}
                   className={`flex-1 py-3 px-4 rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 cursor-pointer ${
                     seguimientoMainTab === 'buscadores'
@@ -1975,7 +2001,9 @@ export default function ConsejeroView() {
                   type="button"
                   onClick={() => {
                     setSeguimientoMainTab('ofertas');
-                    loadSeguimientoContent('ofertas', seguimientoBuscadoresSubTab, seguimientoOfertasSubTab);
+                    if (seguimientoFilterMonth) {
+                      loadSeguimientoContent('ofertas', seguimientoBuscadoresSubTab, seguimientoOfertasSubTab);
+                    }
                   }}
                   className={`flex-1 py-3 px-4 rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 cursor-pointer ${
                     seguimientoMainTab === 'ofertas'
@@ -1997,7 +2025,9 @@ export default function ConsejeroView() {
                       type="button"
                       onClick={() => {
                         setSeguimientoBuscadoresSubTab('citados-sin-postulacion');
-                        loadSeguimientoContent('buscadores', 'citados-sin-postulacion', seguimientoOfertasSubTab);
+                        if (seguimientoFilterMonth) {
+                          loadSeguimientoContent('buscadores', 'citados-sin-postulacion', seguimientoOfertasSubTab);
+                        }
                       }}
                       className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         seguimientoBuscadoresSubTab === 'citados-sin-postulacion'
@@ -2007,7 +2037,7 @@ export default function ConsejeroView() {
                     >
                       <Calendar className="w-3.5 h-3.5" />
                       Citados sin Postulación
-                      {seguimientoBuscadoresSubTab === 'citados-sin-postulacion' && (
+                      {seguimientoFilterMonth && seguimientoBuscadoresSubTab === 'citados-sin-postulacion' && (
                         <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-[#9d2449]/10 text-[#9d2449] rounded-full font-mono">
                           {seguimientoBuscadoresList.length}
                         </span>
@@ -2018,7 +2048,9 @@ export default function ConsejeroView() {
                       type="button"
                       onClick={() => {
                         setSeguimientoBuscadoresSubTab('postulados-proceso');
-                        loadSeguimientoContent('buscadores', 'postulados-proceso', seguimientoOfertasSubTab);
+                        if (seguimientoFilterMonth) {
+                          loadSeguimientoContent('buscadores', 'postulados-proceso', seguimientoOfertasSubTab);
+                        }
                       }}
                       className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         seguimientoBuscadoresSubTab === 'postulados-proceso'
@@ -2028,7 +2060,7 @@ export default function ConsejeroView() {
                     >
                       <Clock className="w-3.5 h-3.5 text-amber-600" />
                       Postulados en Proceso
-                      {seguimientoBuscadoresSubTab === 'postulados-proceso' && (
+                      {seguimientoFilterMonth && seguimientoBuscadoresSubTab === 'postulados-proceso' && (
                         <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-amber-100 text-amber-800 rounded-full font-mono">
                           {seguimientoBuscadoresList.length}
                         </span>
@@ -2039,7 +2071,9 @@ export default function ConsejeroView() {
                       type="button"
                       onClick={() => {
                         setSeguimientoBuscadoresSubTab('postulados-rechazados');
-                        loadSeguimientoContent('buscadores', 'postulados-rechazados', seguimientoOfertasSubTab);
+                        if (seguimientoFilterMonth) {
+                          loadSeguimientoContent('buscadores', 'postulados-rechazados', seguimientoOfertasSubTab);
+                        }
                       }}
                       className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         seguimientoBuscadoresSubTab === 'postulados-rechazados'
@@ -2049,7 +2083,7 @@ export default function ConsejeroView() {
                     >
                       <XCircle className="w-3.5 h-3.5 text-red-600" />
                       Postulados Rechazados
-                      {seguimientoBuscadoresSubTab === 'postulados-rechazados' && (
+                      {seguimientoFilterMonth && seguimientoBuscadoresSubTab === 'postulados-rechazados' && (
                         <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-red-100 text-red-800 rounded-full font-mono">
                           {seguimientoBuscadoresList.length}
                         </span>
@@ -2060,7 +2094,9 @@ export default function ConsejeroView() {
                       type="button"
                       onClick={() => {
                         setSeguimientoBuscadoresSubTab('postulados-colocados');
-                        loadSeguimientoContent('buscadores', 'postulados-colocados', seguimientoOfertasSubTab);
+                        if (seguimientoFilterMonth) {
+                          loadSeguimientoContent('buscadores', 'postulados-colocados', seguimientoOfertasSubTab);
+                        }
                       }}
                       className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         seguimientoBuscadoresSubTab === 'postulados-colocados'
@@ -2070,7 +2106,7 @@ export default function ConsejeroView() {
                     >
                       <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
                       Postulados Colocados
-                      {seguimientoBuscadoresSubTab === 'postulados-colocados' && (
+                      {seguimientoFilterMonth && seguimientoBuscadoresSubTab === 'postulados-colocados' && (
                         <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-emerald-100 text-emerald-800 rounded-full font-mono">
                           {seguimientoBuscadoresList.length}
                         </span>
@@ -2080,7 +2116,17 @@ export default function ConsejeroView() {
 
                   {/* CONTENIDO DE TABLAS SEGÚN SUB-TAB BUSCADORES */}
                   <div className="bg-white rounded-xl border border-gob-border overflow-hidden shadow-sm">
-                    {isLoadingSeguimientoData ? (
+                    {!seguimientoFilterMonth ? (
+                      <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
+                        <div className="w-12 h-12 rounded-full bg-[#9d2449]/10 flex items-center justify-center text-[#9d2449]">
+                          <Calendar className="w-6 h-6" />
+                        </div>
+                        <h4 className="text-sm font-bold text-slate-800">Seleccione el Mes de Atención</h4>
+                        <p className="text-xs text-slate-500 max-w-md">
+                          Para consultar los registros de seguimiento de buscadores, elija un mes de atención en el filtro superior y presione <strong className="text-slate-700">Buscar</strong>.
+                        </p>
+                      </div>
+                    ) : isLoadingSeguimientoData ? (
                       <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
                         <div className="w-8 h-8 border-3 border-[#9d2449] border-t-transparent rounded-full animate-spin"></div>
                         <p className="text-xs font-semibold text-slate-500">Cargando registros de buscadores...</p>
@@ -2346,7 +2392,9 @@ export default function ConsejeroView() {
                       type="button"
                       onClick={() => {
                         setSeguimientoOfertasSubTab('con-postulaciones');
-                        loadSeguimientoContent('ofertas', seguimientoBuscadoresSubTab, 'con-postulaciones');
+                        if (seguimientoFilterMonth) {
+                          loadSeguimientoContent('ofertas', seguimientoBuscadoresSubTab, 'con-postulaciones');
+                        }
                       }}
                       className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         seguimientoOfertasSubTab === 'con-postulaciones'
@@ -2356,7 +2404,7 @@ export default function ConsejeroView() {
                     >
                       <Users className="w-3.5 h-3.5 text-indigo-600" />
                       Ofertas con Postulaciones
-                      {seguimientoOfertasSubTab === 'con-postulaciones' && (
+                      {seguimientoFilterMonth && seguimientoOfertasSubTab === 'con-postulaciones' && (
                         <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-indigo-100 text-indigo-800 rounded-full font-mono">
                           {seguimientoOfertasList.length}
                         </span>
@@ -2367,7 +2415,9 @@ export default function ConsejeroView() {
                       type="button"
                       onClick={() => {
                         setSeguimientoOfertasSubTab('sin-postulaciones');
-                        loadSeguimientoContent('ofertas', seguimientoBuscadoresSubTab, 'sin-postulaciones');
+                        if (seguimientoFilterMonth) {
+                          loadSeguimientoContent('ofertas', seguimientoBuscadoresSubTab, 'sin-postulaciones');
+                        }
                       }}
                       className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         seguimientoOfertasSubTab === 'sin-postulaciones'
@@ -2377,7 +2427,7 @@ export default function ConsejeroView() {
                     >
                       <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
                       Ofertas Sin Postulaciones
-                      {seguimientoOfertasSubTab === 'sin-postulaciones' && (
+                      {seguimientoFilterMonth && seguimientoOfertasSubTab === 'sin-postulaciones' && (
                         <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-amber-100 text-amber-800 rounded-full font-mono">
                           {seguimientoOfertasList.length}
                         </span>
@@ -2388,7 +2438,9 @@ export default function ConsejeroView() {
                       type="button"
                       onClick={() => {
                         setSeguimientoOfertasSubTab('caducadas-sin-postulaciones');
-                        loadSeguimientoContent('ofertas', seguimientoBuscadoresSubTab, 'caducadas-sin-postulaciones');
+                        if (seguimientoFilterMonth) {
+                          loadSeguimientoContent('ofertas', seguimientoBuscadoresSubTab, 'caducadas-sin-postulaciones');
+                        }
                       }}
                       className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         seguimientoOfertasSubTab === 'caducadas-sin-postulaciones'
@@ -2398,7 +2450,7 @@ export default function ConsejeroView() {
                     >
                       <Clock className="w-3.5 h-3.5 text-slate-500" />
                       Ofertas Caducadas sin Postulaciones
-                      {seguimientoOfertasSubTab === 'caducadas-sin-postulaciones' && (
+                      {seguimientoFilterMonth && seguimientoOfertasSubTab === 'caducadas-sin-postulaciones' && (
                         <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-slate-200 text-slate-800 rounded-full font-mono">
                           {seguimientoOfertasList.length}
                         </span>
@@ -2408,7 +2460,17 @@ export default function ConsejeroView() {
 
                   {/* CONTENIDO DE TABLAS SEGÚN SUB-TAB OFERTAS */}
                   <div className="bg-white rounded-xl border border-gob-border overflow-hidden shadow-sm">
-                    {isLoadingSeguimientoData ? (
+                    {!seguimientoFilterMonth ? (
+                      <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
+                        <div className="w-12 h-12 rounded-full bg-[#611232]/10 flex items-center justify-center text-[#611232]">
+                          <Calendar className="w-6 h-6" />
+                        </div>
+                        <h4 className="text-sm font-bold text-slate-800">Seleccione el Mes de Atención</h4>
+                        <p className="text-xs text-slate-500 max-w-md">
+                          Para consultar el seguimiento de ofertas de empleo, elija un mes de atención en el filtro superior y presione <strong className="text-slate-700">Buscar</strong>.
+                        </p>
+                      </div>
+                    ) : isLoadingSeguimientoData ? (
                       <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
                         <div className="w-8 h-8 border-3 border-[#9d2449] border-t-transparent rounded-full animate-spin"></div>
                         <p className="text-xs font-semibold text-slate-500">Cargando ofertas de empleo...</p>
