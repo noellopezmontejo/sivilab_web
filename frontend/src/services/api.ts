@@ -1022,7 +1022,39 @@ export const api = {
     });
   },
 
-  // 5.5 Seguimiento de Buscadores
+  // 5.5 Seguimiento de Buscadores y Ofertas
+  async getSeguimientoBuscadores(token: string, subTab?: string, cveUnOperativa?: number, mesAtencion?: string) {
+    const params = new URLSearchParams();
+    if (subTab) params.append('subTab', subTab);
+    if (cveUnOperativa && cveUnOperativa > 0) params.append('cveUnOperativa', cveUnOperativa.toString());
+    if (mesAtencion) params.append('mesAtencion', mesAtencion);
+    
+    const queryStr = params.toString();
+    const url = queryStr ? `/consejeros/seguimiento/buscadores?${queryStr}` : '/consejeros/seguimiento/buscadores';
+    return fetchApi<any[]>(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getSeguimientoOfertas(token: string, subTab?: string, cveUnOperativa?: number, mesAtencion?: string) {
+    const params = new URLSearchParams();
+    if (subTab) params.append('subTab', subTab);
+    if (cveUnOperativa && cveUnOperativa > 0) params.append('cveUnOperativa', cveUnOperativa.toString());
+    if (mesAtencion) params.append('mesAtencion', mesAtencion);
+    
+    const queryStr = params.toString();
+    const url = queryStr ? `/consejeros/seguimiento/ofertas?${queryStr}` : '/consejeros/seguimiento/ofertas';
+    return fetchApi<any[]>(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getOfertaPostulados(token: string, vacanteId: number) {
+    return fetchApi<any[]>(`/consejeros/seguimiento/ofertas/${vacanteId}/postulados`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
   async getSeguimientoVinculados(token: string, cveUnOperativa?: number, mesAtencion?: string) {
     const params = new URLSearchParams();
     if (cveUnOperativa && cveUnOperativa > 0) params.append('cveUnOperativa', cveUnOperativa.toString());

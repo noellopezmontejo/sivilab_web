@@ -4,7 +4,7 @@ import 'react-quill-new/dist/quill.snow.css';
 import { api } from '../services/api';
 import { toast } from 'sonner';
 import { useAppContext } from '../context/AppContext';
-import { User, LogOut, CheckCircle2, ChevronRight, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign} from 'lucide-react';
+import { User, LogOut, CheckCircle2, ChevronRight, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye} from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
 import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
@@ -301,6 +301,66 @@ export default function ConsejeroView() {
   // --- Seguimiento Modal State ---
   const [showSeguimientoModal, setShowSeguimientoModal] = useState(false);
   const [seguimientoCandidatoInfo, setSeguimientoCandidatoInfo] = useState<any>(null);
+
+  // --- Seguimiento Bandejas Principales (Buscadores y Ofertas) ---
+  const [seguimientoMainTab, setSeguimientoMainTab] = useState<'buscadores' | 'ofertas'>('buscadores');
+  const [seguimientoBuscadoresSubTab, setSeguimientoBuscadoresSubTab] = useState<'citados-sin-postulacion' | 'postulados-proceso' | 'postulados-rechazados' | 'postulados-colocados'>('citados-sin-postulacion');
+  const [seguimientoOfertasSubTab, setSeguimientoOfertasSubTab] = useState<'con-postulaciones' | 'sin-postulaciones' | 'caducadas-sin-postulaciones'>('con-postulaciones');
+  
+  const [seguimientoBuscadoresList, setSeguimientoBuscadoresList] = useState<any[]>([]);
+  const [seguimientoOfertasList, setSeguimientoOfertasList] = useState<any[]>([]);
+  const [isLoadingSeguimientoData, setIsLoadingSeguimientoData] = useState<boolean>(false);
+
+  // Modal para ver postulados de una oferta seleccionada
+  const [selectedOfertaForPostulados, setSelectedOfertaForPostulados] = useState<any | null>(null);
+  const [ofertaPostuladosList, setOfertaPostuladosList] = useState<any[]>([]);
+  const [isLoadingOfertaPostulados, setIsLoadingOfertaPostulados] = useState<boolean>(false);
+
+  const loadSeguimientoContent = async (
+    mainTab = seguimientoMainTab,
+    subTabBusc = seguimientoBuscadoresSubTab,
+    subTabOfert = seguimientoOfertasSubTab,
+    office = seguimientoFilterOffice,
+    month = seguimientoFilterMonth
+  ) => {
+    if (!token) return;
+    setIsLoadingSeguimientoData(true);
+    try {
+      if (mainTab === 'buscadores') {
+        const data = await api.getSeguimientoBuscadores(token, subTabBusc, office, month);
+        setSeguimientoBuscadoresList(data || []);
+      } else {
+        const data = await api.getSeguimientoOfertas(token, subTabOfert, office, month);
+        setSeguimientoOfertasList(data || []);
+      }
+    } catch (err) {
+      console.error("Error al obtener listados de seguimiento:", err);
+      toast.error("Error al cargar listados de seguimiento.");
+    } finally {
+      setIsLoadingSeguimientoData(false);
+    }
+  };
+
+  const handleOpenOfertaPostulados = async (oferta: any) => {
+    setSelectedOfertaForPostulados(oferta);
+    setIsLoadingOfertaPostulados(true);
+    try {
+      const data = await api.getOfertaPostulados(token, oferta.id || oferta.cveVacante);
+      setOfertaPostuladosList(data || []);
+    } catch (err) {
+      console.error("Error al cargar postulados de la vacante:", err);
+      toast.error("Error al cargar candidatos de la oferta.");
+      setOfertaPostuladosList([]);
+    } finally {
+      setIsLoadingOfertaPostulados(false);
+    }
+  };
+
+  useEffect(() => {
+    if (consejeroTab === 'seguimiento') {
+      loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab);
+    }
+  }, [consejeroTab, seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab]);
 
   // --- Edit Citas and Observaciones State ---
   const [showCitaExpedienteModal, setShowCitaExpedienteModal] = useState(false);
@@ -1808,31 +1868,43 @@ export default function ConsejeroView() {
           ) : consejeroTab === 'prospectos' && (activeRole === 'CALL_CENTER' || userInfo?.rol?.includes('CALL CENTER')) ? (
               <CallCenterProspectosTab token={token} userInfo={userInfo} />
             ) : consejeroTab === 'seguimiento' && hasPermission('SEGUIMIENTO_CANDIDATOS') ? (
-            /* ── SEGUIMIENTO DE BUSCADORES ── */
+            /* ── SEGUIMIENTO INTEGRAL (BUSCADORES Y OFERTAS) ── */
             <div className="animate-fade-in space-y-6 text-slate-800">
-              <div className="bg-[#f5f5f7] p-4 rounded border border-gob-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              {/* HEADER DEL MÓDULO */}
+              <div className="bg-[#f5f5f7] p-4 rounded-xl border border-gob-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shadow-xs">
                 <div>
-                  <h3 className="text-sm font-bold text-[#611232] uppercase tracking-wider">Módulo de Seguimiento de Candidatos</h3>
-                  <p className="text-[10px] text-slate-500 mt-1">Supervisión de vinculaciones activas y orientados sin canalización.</p>
+                  <h3 className="text-sm font-black text-[#611232] uppercase tracking-wider flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-[#9d2449]" /> MÓDULO DE SEGUIMIENTO INTEGRAL
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5 font-medium">
+                    Supervisión de candidatos vinculados y gestión de ofertas de empleo.
+                  </p>
                 </div>
                 <button
-                  onClick={() => refreshSeguimientoData()}
-                  className="bg-white border border-gob-border hover:bg-slate-50 text-slate-700 font-bold text-[10px] uppercase tracking-wider px-3.5 py-2 rounded transition-colors shadow-xs cursor-pointer"
+                  type="button"
+                  onClick={() => loadSeguimientoContent()}
+                  disabled={isLoadingSeguimientoData}
+                  className="bg-white border border-gob-border hover:bg-slate-50 text-slate-700 font-bold text-[10px] uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
                 >
-                  ↻ Actualizar Listados
+                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingSeguimientoData ? 'animate-spin text-[#9d2449]' : ''}`} />
+                  Actualizar Listados
                 </button>
               </div>
 
               {/* FILTROS DE SEGUIMIENTO */}
-              <div className="bg-white p-4 rounded border border-gob-border flex flex-wrap gap-4 items-end text-xs text-slate-800 shadow-xs">
+              <div className="bg-white p-4 rounded-xl border border-gob-border flex flex-wrap gap-4 items-end text-xs text-slate-800 shadow-xs">
                 {/* Office Filter (Only for Admin) */}
                 {userInfo?.idRol === 1 && (
                   <div className="flex flex-col gap-1.5 min-w-[250px] flex-1">
                     <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Filtrar por Oficina</label>
                     <select
                       value={seguimientoFilterOffice}
-                      onChange={(e) => setSeguimientoFilterOffice(Number(e.target.value))}
-                      className="bg-[#f5f5f7] border border-gob-border rounded px-3 py-2.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800 cursor-pointer"
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setSeguimientoFilterOffice(val);
+                        loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, val, seguimientoFilterMonth);
+                      }}
+                      className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800 cursor-pointer"
                     >
                       <option value="0">Todas las oficinas</option>
                       {centrosAtencion.map((centro: any) => (
@@ -1844,173 +1916,714 @@ export default function ConsejeroView() {
                   </div>
                 )}
 
-                {/* Month filter (For Everyone) */}
+                {/* Month filter */}
                 <div className="flex flex-col gap-1.5 min-w-[180px] flex-1">
                   <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Filtrar por Mes de Atención</label>
                   <input
                     type="month"
                     value={seguimientoFilterMonth}
-                    onChange={(e) => setSeguimientoFilterMonth(e.target.value)}
-                    className="bg-[#f5f5f7] border border-gob-border rounded px-3 py-2.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800 cursor-pointer w-full"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSeguimientoFilterMonth(val);
+                      loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, seguimientoFilterOffice, val);
+                    }}
+                    className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800 cursor-pointer w-full"
                   />
                 </div>
 
                 <div className="flex gap-2">
                   <button
-                    onClick={() => refreshSeguimientoData()}
-                    className="bg-[#611232] hover:bg-[#8c1c40] text-white font-bold px-4 py-2.5 rounded transition-all cursor-pointer text-xs flex items-center gap-2"
+                    type="button"
+                    onClick={() => loadSeguimientoContent()}
+                    className="bg-[#611232] hover:bg-[#8c1c40] text-white font-bold px-4 py-2.5 rounded-lg transition-all cursor-pointer text-xs flex items-center gap-2 shadow-xs"
                   >
-                    <Search className="w-4 h-4" /> Buscar
+                    <Search className="w-3.5 h-3.5" /> Buscar
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       setSeguimientoFilterOffice(0);
                       setSeguimientoFilterMonth('');
-                      if (setSeguimientoVinculados) setSeguimientoVinculados([]);
-                      if (setSeguimientoSinVinculacion) setSeguimientoSinVinculacion([]);
+                      loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, 0, '');
                     }}
-                    className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-4 py-2.5 rounded transition-all cursor-pointer text-xs"
+                    className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-4 py-2.5 rounded-lg transition-all cursor-pointer text-xs"
                   >
                     Limpiar Filtros
                   </button>
                 </div>
               </div>
 
-              {/* Sub-Tabs Navigation */}
-              <div className="flex border-b border-gob-border pb-px gap-6">
+              {/* ─── PESTAÑAS PRINCIPALES: BUSCADORES / OFERTAS ─── */}
+              <div className="flex bg-slate-100 p-1.5 rounded-xl border border-slate-200 gap-2">
                 <button
-                  onClick={() => setSeguimientoSubTab('vinculados')}
-                  className={`pb-2.5 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all ${
-                    seguimientoSubTab === 'vinculados'
-                      ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
-                      : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
+                  type="button"
+                  onClick={() => {
+                    setSeguimientoMainTab('buscadores');
+                    loadSeguimientoContent('buscadores', seguimientoBuscadoresSubTab, seguimientoOfertasSubTab);
+                  }}
+                  className={`flex-1 py-3 px-4 rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 cursor-pointer ${
+                    seguimientoMainTab === 'buscadores'
+                      ? 'bg-[#611232] text-white shadow-md'
+                      : 'text-slate-600 hover:text-[#611232] hover:bg-white/60'
                   }`}
                 >
-                  Buscadores Vinculados en Proceso ({seguimientoVinculados.length})
+                  <Users className={`w-4 h-4 ${seguimientoMainTab === 'buscadores' ? 'text-white' : 'text-slate-500'}`} />
+                  Buscadores
                 </button>
+
                 <button
-                  onClick={() => setSeguimientoSubTab('sin-vinculacion')}
-                  className={`pb-2.5 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all ${
-                    seguimientoSubTab === 'sin-vinculacion'
-                      ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
-                      : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
+                  type="button"
+                  onClick={() => {
+                    setSeguimientoMainTab('ofertas');
+                    loadSeguimientoContent('ofertas', seguimientoBuscadoresSubTab, seguimientoOfertasSubTab);
+                  }}
+                  className={`flex-1 py-3 px-4 rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 cursor-pointer ${
+                    seguimientoMainTab === 'ofertas'
+                      ? 'bg-[#611232] text-white shadow-md'
+                      : 'text-slate-600 hover:text-[#611232] hover:bg-white/60'
                   }`}
                 >
-                  Citados sin Vinculación ({seguimientoSinVinculacion.length})
+                  <Briefcase className={`w-4 h-4 ${seguimientoMainTab === 'ofertas' ? 'text-white' : 'text-slate-500'}`} />
+                  Ofertas
                 </button>
               </div>
 
-              {seguimientoSubTab === 'vinculados' ? (
-                /* Vinculados Table */
-                <div className="bg-white rounded border border-gob-border overflow-hidden shadow-sm">
-                  {seguimientoVinculados.length > 0 ? (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs border-collapse">
-                        <thead>
-                          <tr className="bg-[#f5f5f7] border-b border-gob-border text-slate-500 font-bold uppercase text-[10px] tracking-wider">
-                            <th className="p-3">Candidato</th>
-                            <th className="p-3">CURP / Teléfono</th>
-                            <th className="p-3">Vacante / Empresa</th>
-                            <th className="p-3">Fecha de Envío</th>
-                            <th className="p-3">Estatus</th>
-                            <th className="p-3 text-right">Acciones</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                          {seguimientoVinculados.map((item: any) => (
-                            <tr key={item.id} className="hover:bg-slate-50 transition-colors">
-                              <td className="p-3">
-                                <span className="font-bold text-slate-800">{item.buscador?.nombre} {item.buscador?.paterno} {item.buscador?.materno}</span>
-                              </td>
-                              <td className="p-3 font-mono text-[10px] text-slate-600">
-                                <div>{item.buscador?.curp}</div>
-                                <div className="text-slate-400 mt-0.5">{item.buscador?.telefono || '—'}</div>
-                              </td>
-                              <td className="p-3">
-                                <span className="text-slate-850 block font-semibold">{item.vacante?.puestoOfrecido}</span>
-                                <span className="text-[10px] text-slate-500 font-mono mt-0.5">{item.vacante?.empresa} ({item.vacante?.noVacante})</span>
-                              </td>
-                              <td className="p-3 font-mono text-slate-500">{item.fechaEnvio}</td>
-                              <td className="p-3">
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                  item.status === 2 ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'
-                                }`}>
-                                  {item.statusDesc}
-                                </span>
-                              </td>
-                              <td className="p-3 text-right">
-                                <button
-                                  type="button"
-                                  onClick={() => handleNavigateToManageBuscador(item.buscador?.id)}
-                                  className="bg-[#4a90e2]/15 hover:bg-[#4a90e2]/25 text-[#4a90e2] font-bold text-[10px] uppercase px-3 py-1.5 rounded transition-all cursor-pointer"
-                                >
-                                  Gestionar
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-slate-400 italic text-center py-10">No hay buscadores actualmente vinculados en proceso.</p>
-                  )}
+              {/* ─── SUB-PESTAÑAS SEGÚN LA PESTAÑA PRINCIPAL ACTIVA ─── */}
+              {seguimientoMainTab === 'buscadores' ? (
+                /* SUB-PESTAÑAS BUSCADORES */
+                <div className="space-y-4">
+                  <div className="flex border-b border-gob-border pb-px gap-2 sm:gap-6 overflow-x-auto">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSeguimientoBuscadoresSubTab('citados-sin-postulacion');
+                        loadSeguimientoContent('buscadores', 'citados-sin-postulacion', seguimientoOfertasSubTab);
+                      }}
+                      className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                        seguimientoBuscadoresSubTab === 'citados-sin-postulacion'
+                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
+                      }`}
+                    >
+                      <Calendar className="w-3.5 h-3.5" />
+                      Citados sin Postulación
+                      {seguimientoBuscadoresSubTab === 'citados-sin-postulacion' && (
+                        <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-[#9d2449]/10 text-[#9d2449] rounded-full font-mono">
+                          {seguimientoBuscadoresList.length}
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSeguimientoBuscadoresSubTab('postulados-proceso');
+                        loadSeguimientoContent('buscadores', 'postulados-proceso', seguimientoOfertasSubTab);
+                      }}
+                      className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                        seguimientoBuscadoresSubTab === 'postulados-proceso'
+                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
+                      }`}
+                    >
+                      <Clock className="w-3.5 h-3.5 text-amber-600" />
+                      Postulados en Proceso
+                      {seguimientoBuscadoresSubTab === 'postulados-proceso' && (
+                        <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-amber-100 text-amber-800 rounded-full font-mono">
+                          {seguimientoBuscadoresList.length}
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSeguimientoBuscadoresSubTab('postulados-rechazados');
+                        loadSeguimientoContent('buscadores', 'postulados-rechazados', seguimientoOfertasSubTab);
+                      }}
+                      className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                        seguimientoBuscadoresSubTab === 'postulados-rechazados'
+                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
+                      }`}
+                    >
+                      <XCircle className="w-3.5 h-3.5 text-red-600" />
+                      Postulados Rechazados
+                      {seguimientoBuscadoresSubTab === 'postulados-rechazados' && (
+                        <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-red-100 text-red-800 rounded-full font-mono">
+                          {seguimientoBuscadoresList.length}
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSeguimientoBuscadoresSubTab('postulados-colocados');
+                        loadSeguimientoContent('buscadores', 'postulados-colocados', seguimientoOfertasSubTab);
+                      }}
+                      className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                        seguimientoBuscadoresSubTab === 'postulados-colocados'
+                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
+                      }`}
+                    >
+                      <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                      Postulados Colocados
+                      {seguimientoBuscadoresSubTab === 'postulados-colocados' && (
+                        <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-emerald-100 text-emerald-800 rounded-full font-mono">
+                          {seguimientoBuscadoresList.length}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* CONTENIDO DE TABLAS SEGÚN SUB-TAB BUSCADORES */}
+                  <div className="bg-white rounded-xl border border-gob-border overflow-hidden shadow-sm">
+                    {isLoadingSeguimientoData ? (
+                      <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
+                        <div className="w-8 h-8 border-3 border-[#9d2449] border-t-transparent rounded-full animate-spin"></div>
+                        <p className="text-xs font-semibold text-slate-500">Cargando registros de buscadores...</p>
+                      </div>
+                    ) : seguimientoBuscadoresSubTab === 'citados-sin-postulacion' ? (
+                      /* 1. CITADOS SIN POSTULACIÓN */
+                      seguimientoBuscadoresList.length > 0 ? (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead>
+                              <tr className="bg-[#f5f5f7] border-b border-gob-border text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+                                <th className="p-3">Orientado</th>
+                                <th className="p-3">CURP</th>
+                                <th className="p-3">Contacto</th>
+                                <th className="p-3">Última Cita de Atención</th>
+                                <th className="p-3 text-right">Acciones</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                              {seguimientoBuscadoresList.map((item: any) => (
+                                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                                  <td className="p-3">
+                                    <span className="font-bold text-slate-800 block">{item.nombre} {item.paterno} {item.materno}</span>
+                                    <span className="text-[10px] text-slate-400 font-mono block mt-0.5">Folio: {item.folio || '—'}</span>
+                                  </td>
+                                  <td className="p-3 font-mono text-[10px] text-slate-700">{item.curp}</td>
+                                  <td className="p-3">
+                                    <div className="text-slate-600 font-mono text-[10px] flex items-center gap-1">
+                                      <Phone className="w-3 h-3 text-slate-400" /> {item.telefono || '—'}
+                                    </div>
+                                    <div className="text-slate-400 font-mono text-[10px] mt-0.5 flex items-center gap-1">
+                                      <Mail className="w-3 h-3 text-slate-400" /> {item.email || '—'}
+                                    </div>
+                                  </td>
+                                  <td className="p-3 text-slate-600">
+                                    {item.ultimaCita ? (
+                                      <div>
+                                        <span className="font-semibold text-slate-700">{item.ultimaCita.fecha}</span>
+                                        <span className="text-[10px] text-slate-500 font-mono ml-1.5">({item.ultimaCita.hora})</span>
+                                        <span className="ml-2 px-1.5 py-0.5 rounded text-[9px] font-bold bg-green-50 text-green-700 border border-green-200/50 uppercase">{item.ultimaCita.estatus}</span>
+                                      </div>
+                                    ) : (
+                                      <span className="text-slate-400 italic">—</span>
+                                    )}
+                                  </td>
+                                  <td className="p-3 text-right">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleNavigateToManageBuscador(item.id)}
+                                      className="bg-[#6f1827]/10 hover:bg-[#6f1827]/20 text-[#6f1827] font-bold text-[10px] uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer"
+                                    >
+                                      Vincular / Gestionar
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-400 italic text-center py-10">No hay buscadores citados pendientes de postulación.</p>
+                      )
+                    ) : seguimientoBuscadoresSubTab === 'postulados-proceso' ? (
+                      /* 2. POSTULADOS EN PROCESO */
+                      seguimientoBuscadoresList.length > 0 ? (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead>
+                              <tr className="bg-[#f5f5f7] border-b border-gob-border text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+                                <th className="p-3">Candidato</th>
+                                <th className="p-3">CURP / Contacto</th>
+                                <th className="p-3">Vacante / Empresa</th>
+                                <th className="p-3">Fecha de Envío</th>
+                                <th className="p-3">Estatus</th>
+                                <th className="p-3 text-right">Acciones</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                              {seguimientoBuscadoresList.map((item: any) => (
+                                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                                  <td className="p-3">
+                                    <span className="font-bold text-slate-800 block">
+                                      {item.buscador?.nombre} {item.buscador?.paterno} {item.buscador?.materno}
+                                    </span>
+                                    {item.observacion && (
+                                      <span className="text-[10px] text-slate-500 block truncate max-w-xs mt-0.5" title={item.observacion}>
+                                        Obs: {item.observacion}
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="p-3 font-mono text-[10px] text-slate-600">
+                                    <div>{item.buscador?.curp}</div>
+                                    <div className="text-slate-400 mt-0.5">{item.buscador?.telefono || '—'}</div>
+                                  </td>
+                                  <td className="p-3">
+                                    <span className="text-slate-850 block font-semibold">{item.vacante?.puestoOfrecido}</span>
+                                    <span className="text-[10px] text-slate-500 font-mono mt-0.5 block">{item.vacante?.empresa} ({item.vacante?.noVacante})</span>
+                                  </td>
+                                  <td className="p-3 font-mono text-slate-500">{item.fechaEnvio}</td>
+                                  <td className="p-3">
+                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                      item.status === 2 ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'
+                                    }`}>
+                                      {item.statusDesc}
+                                    </span>
+                                  </td>
+                                  <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenSeguimiento(item)}
+                                      className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[10px] uppercase px-2.5 py-1.5 rounded transition-all cursor-pointer border border-emerald-200"
+                                      title="Registrar avance o resultado de seguimiento"
+                                    >
+                                      Dar Seguimiento
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleNavigateToManageBuscador(item.buscador?.id)}
+                                      className="bg-[#4a90e2]/15 hover:bg-[#4a90e2]/25 text-[#4a90e2] font-bold text-[10px] uppercase px-2.5 py-1.5 rounded transition-all cursor-pointer"
+                                    >
+                                      Gestionar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setPrintEnvioId(item.id)}
+                                      className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] uppercase px-2 py-1.5 rounded transition-all cursor-pointer"
+                                      title="Imprimir talón de canalización"
+                                    >
+                                      <Printer className="w-3 h-3 inline" />
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-400 italic text-center py-10">No hay postulados actualmente en proceso.</p>
+                      )
+                    ) : seguimientoBuscadoresSubTab === 'postulados-rechazados' ? (
+                      /* 3. POSTULADOS RECHAZADOS */
+                      seguimientoBuscadoresList.length > 0 ? (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead>
+                              <tr className="bg-[#f5f5f7] border-b border-gob-border text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+                                <th className="p-3">Candidato</th>
+                                <th className="p-3">CURP / Contacto</th>
+                                <th className="p-3">Vacante / Empresa</th>
+                                <th className="p-3">Fecha Envío / Rechazo</th>
+                                <th className="p-3">Causa / Observación</th>
+                                <th className="p-3 text-right">Acciones</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                              {seguimientoBuscadoresList.map((item: any) => (
+                                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                                  <td className="p-3">
+                                    <span className="font-bold text-slate-800 block">
+                                      {item.buscador?.nombre} {item.buscador?.paterno} {item.buscador?.materno}
+                                    </span>
+                                  </td>
+                                  <td className="p-3 font-mono text-[10px] text-slate-600">
+                                    <div>{item.buscador?.curp}</div>
+                                    <div className="text-slate-400 mt-0.5">{item.buscador?.telefono || '—'}</div>
+                                  </td>
+                                  <td className="p-3">
+                                    <span className="text-slate-850 block font-semibold">{item.vacante?.puestoOfrecido}</span>
+                                    <span className="text-[10px] text-slate-500 font-mono mt-0.5 block">{item.vacante?.empresa} ({item.vacante?.noVacante})</span>
+                                  </td>
+                                  <td className="p-3 font-mono text-[10px] text-slate-500">
+                                    <div>Envío: {item.fechaEnvio}</div>
+                                    {item.fechaRechazo && <div className="text-red-700 font-bold mt-0.5">Rechazo: {item.fechaRechazo}</div>}
+                                  </td>
+                                  <td className="p-3">
+                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-800 inline-block mb-1">
+                                      Rechazado
+                                    </span>
+                                    <p className="text-[10px] text-slate-600 line-clamp-2 max-w-xs">{item.observacion || 'No contratado por la empresa'}</p>
+                                  </td>
+                                  <td className="p-3 text-right">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleNavigateToManageBuscador(item.buscador?.id)}
+                                      className="bg-[#611232]/10 hover:bg-[#611232]/20 text-[#611232] font-bold text-[10px] uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer"
+                                    >
+                                      Nueva Vinculación
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-400 italic text-center py-10">No hay postulados registrados con rechazo.</p>
+                      )
+                    ) : (
+                      /* 4. POSTULADOS COLOCADOS */
+                      seguimientoBuscadoresList.length > 0 ? (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead>
+                              <tr className="bg-[#f5f5f7] border-b border-gob-border text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+                                <th className="p-3">Candidato Colocado</th>
+                                <th className="p-3">CURP / Contacto</th>
+                                <th className="p-3">Puesto / Empresa</th>
+                                <th className="p-3">Salario Registrado</th>
+                                <th className="p-3">Fecha Colocación</th>
+                                <th className="p-3 text-right">Acciones</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                              {seguimientoBuscadoresList.map((item: any) => (
+                                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                                  <td className="p-3">
+                                    <span className="font-bold text-slate-800 block">
+                                      {item.buscador?.nombre} {item.buscador?.paterno} {item.buscador?.materno}
+                                    </span>
+                                    <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 inline-block mt-1">
+                                      ✓ Colocado Exitosamente
+                                    </span>
+                                  </td>
+                                  <td className="p-3 font-mono text-[10px] text-slate-600">
+                                    <div>{item.buscador?.curp}</div>
+                                    <div className="text-slate-400 mt-0.5">{item.buscador?.telefono || '—'}</div>
+                                  </td>
+                                  <td className="p-3">
+                                    <span className="text-slate-850 block font-semibold">{item.vacante?.puestoOfrecido}</span>
+                                    <span className="text-[10px] text-slate-500 font-mono mt-0.5 block">{item.vacante?.empresa} ({item.vacante?.noVacante})</span>
+                                  </td>
+                                  <td className="p-3 font-mono font-bold text-emerald-700 text-xs">
+                                    {item.vacante?.salario ? `$${Number(item.vacante.salario).toLocaleString('es-MX', { minimumFractionDigits: 2 })}` : 'Confidencial'}
+                                  </td>
+                                  <td className="p-3 font-mono text-[10px] text-slate-600">
+                                    <span className="font-bold text-slate-800">{item.fechaCol || item.fechaEnvio}</span>
+                                  </td>
+                                  <td className="p-3 text-right">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleNavigateToManageBuscador(item.buscador?.id)}
+                                      className="bg-emerald-700/10 hover:bg-emerald-700/20 text-emerald-800 font-bold text-[10px] uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer"
+                                    >
+                                      Ver Expediente
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-400 italic text-center py-10">No hay candidatos colocados en el periodo seleccionado.</p>
+                      )
+                    )}
+                  </div>
                 </div>
               ) : (
-                /* Sin Vinculacion Table */
-                <div className="bg-white rounded border border-gob-border overflow-hidden shadow-sm">
-                  {seguimientoSinVinculacion.length > 0 ? (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs border-collapse">
-                        <thead>
-                          <tr className="bg-[#f5f5f7] border-b border-gob-border text-slate-500 font-bold uppercase text-[10px] tracking-wider">
-                            <th className="p-3">Orientado</th>
-                            <th className="p-3">CURP</th>
-                            <th className="p-3">Contacto</th>
-                            <th className="p-3">Última Cita de Atención</th>
-                            <th className="p-3 text-right">Acciones</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                          {seguimientoSinVinculacion.map((item: any) => (
-                            <tr key={item.id} className="hover:bg-slate-50 transition-colors">
-                              <td className="p-3">
-                                <span className="font-bold text-slate-800">{item.nombre} {item.paterno} {item.materno}</span>
-                                <span className="text-[10px] text-slate-400 font-mono block mt-0.5">Folio: {item.folio || '—'}</span>
-                              </td>
-                              <td className="p-3 font-mono text-[10px] text-slate-700">{item.curp}</td>
-                              <td className="p-3">
-                                <div className="text-slate-600 font-mono text-[10px]">{item.telefono || '—'}</div>
-                                <div className="text-slate-400 font-mono text-[10px] mt-0.5">{item.email || '—'}</div>
-                              </td>
-                              <td className="p-3 text-slate-600">
-                                {item.ultimaCita ? (
-                                  <div>
-                                    <span className="font-semibold text-slate-700">{item.ultimaCita.fecha}</span>
-                                    <span className="text-[10px] text-slate-500 font-mono ml-1.5">({item.ultimaCita.hora})</span>
-                                    <span className="ml-2 px-1.5 py-0.5 rounded text-[9px] font-bold bg-green-50 text-green-700 border border-green-200/50 uppercase">{item.ultimaCita.estatus}</span>
-                                  </div>
-                                ) : (
-                                  <span className="text-slate-400 italic">—</span>
-                                )}
-                              </td>
-                              <td className="p-3 text-right">
-                                <button
-                                  type="button"
-                                  onClick={() => handleNavigateToManageBuscador(item.id)}
-                                  className="bg-[#6f1827]/10 hover:bg-[#6f1827]/20 text-[#6f1827] font-bold text-[10px] uppercase px-3 py-1.5 rounded transition-all cursor-pointer"
-                                >
-                                  Vincular / Gestionar
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-slate-400 italic text-center py-10">No hay buscadores citados pendientes de vinculación.</p>
-                  )}
+                /* SUB-PESTAÑAS OFERTAS */
+                <div className="space-y-4">
+                  <div className="flex border-b border-gob-border pb-px gap-2 sm:gap-6 overflow-x-auto">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSeguimientoOfertasSubTab('con-postulaciones');
+                        loadSeguimientoContent('ofertas', seguimientoBuscadoresSubTab, 'con-postulaciones');
+                      }}
+                      className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                        seguimientoOfertasSubTab === 'con-postulaciones'
+                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
+                      }`}
+                    >
+                      <Users className="w-3.5 h-3.5 text-indigo-600" />
+                      Ofertas con Postulaciones
+                      {seguimientoOfertasSubTab === 'con-postulaciones' && (
+                        <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-indigo-100 text-indigo-800 rounded-full font-mono">
+                          {seguimientoOfertasList.length}
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSeguimientoOfertasSubTab('sin-postulaciones');
+                        loadSeguimientoContent('ofertas', seguimientoBuscadoresSubTab, 'sin-postulaciones');
+                      }}
+                      className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                        seguimientoOfertasSubTab === 'sin-postulaciones'
+                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
+                      }`}
+                    >
+                      <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
+                      Ofertas Sin Postulaciones
+                      {seguimientoOfertasSubTab === 'sin-postulaciones' && (
+                        <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-amber-100 text-amber-800 rounded-full font-mono">
+                          {seguimientoOfertasList.length}
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSeguimientoOfertasSubTab('caducadas-sin-postulaciones');
+                        loadSeguimientoContent('ofertas', seguimientoBuscadoresSubTab, 'caducadas-sin-postulaciones');
+                      }}
+                      className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                        seguimientoOfertasSubTab === 'caducadas-sin-postulaciones'
+                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
+                      }`}
+                    >
+                      <Clock className="w-3.5 h-3.5 text-slate-500" />
+                      Ofertas Caducadas sin Postulaciones
+                      {seguimientoOfertasSubTab === 'caducadas-sin-postulaciones' && (
+                        <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-slate-200 text-slate-800 rounded-full font-mono">
+                          {seguimientoOfertasList.length}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* CONTENIDO DE TABLAS SEGÚN SUB-TAB OFERTAS */}
+                  <div className="bg-white rounded-xl border border-gob-border overflow-hidden shadow-sm">
+                    {isLoadingSeguimientoData ? (
+                      <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
+                        <div className="w-8 h-8 border-3 border-[#9d2449] border-t-transparent rounded-full animate-spin"></div>
+                        <p className="text-xs font-semibold text-slate-500">Cargando ofertas de empleo...</p>
+                      </div>
+                    ) : seguimientoOfertasSubTab === 'con-postulaciones' ? (
+                      /* 1. OFERTAS CON POSTULACIONES */
+                      seguimientoOfertasList.length > 0 ? (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead>
+                              <tr className="bg-[#f5f5f7] border-b border-gob-border text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+                                <th className="p-3">Folio / Oferta</th>
+                                <th className="p-3">Empresa / Ubicación</th>
+                                <th className="p-3">Salario / Plazas</th>
+                                <th className="p-3">Candidatos Postulados</th>
+                                <th className="p-3">Fecha Registro</th>
+                                <th className="p-3 text-right">Acciones</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                              {seguimientoOfertasList.map((item: any) => (
+                                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                                  <td className="p-3">
+                                    <span className="font-extrabold text-slate-850 block">{item.puestoOfrecido}</span>
+                                    <span className="text-[10px] font-mono text-slate-400 block mt-0.5">Clave: {item.noVacante}</span>
+                                  </td>
+                                  <td className="p-3">
+                                    <span className="font-bold text-slate-700 block">{item.empresaNombre}</span>
+                                    <span className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
+                                      <MapPin className="w-3 h-3 text-slate-400" /> {item.municipioNombre}
+                                    </span>
+                                  </td>
+                                  <td className="p-3">
+                                    <span className="font-mono font-bold text-slate-800 block text-xs">
+                                      {item.salario ? `$${Number(item.salario).toLocaleString('es-MX', { minimumFractionDigits: 2 })}` : 'Confidencial'}
+                                    </span>
+                                    <span className="text-[10px] text-slate-500 mt-0.5 block">{item.noPlazas || 1} plaza(s)</span>
+                                  </td>
+                                  <td className="p-3">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                        Total: {item.totalPostulados}
+                                      </span>
+                                      {item.postuladosEnProceso > 0 && (
+                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                          {item.postuladosEnProceso} en proceso
+                                        </span>
+                                      )}
+                                      {item.postuladosColocados > 0 && (
+                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                          {item.postuladosColocados} colocados
+                                        </span>
+                                      )}
+                                      {item.postuladosRechazados > 0 && (
+                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-50 text-red-700 border border-red-200">
+                                          {item.postuladosRechazados} rechazados
+                                        </span>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="p-3 font-mono text-[10px] text-slate-500">{item.fechaRegistro}</td>
+                                  <td className="p-3 text-right space-x-2 whitespace-nowrap">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenOfertaPostulados(item)}
+                                      className="bg-[#611232] hover:bg-[#8c1c40] text-white font-bold text-[10px] uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer shadow-xs"
+                                    >
+                                      Ver Postulados
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenVacancyDetails(item)}
+                                      className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] uppercase px-2.5 py-1.5 rounded-lg transition-all cursor-pointer"
+                                    >
+                                      Detalle
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-400 italic text-center py-10">No hay ofertas con postulaciones en este periodo.</p>
+                      )
+                    ) : seguimientoOfertasSubTab === 'sin-postulaciones' ? (
+                      /* 2. OFERTAS SIN POSTULACIONES */
+                      seguimientoOfertasList.length > 0 ? (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead>
+                              <tr className="bg-[#f5f5f7] border-b border-gob-border text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+                                <th className="p-3">Folio / Oferta</th>
+                                <th className="p-3">Empresa / Ubicación</th>
+                                <th className="p-3">Salario / Plazas</th>
+                                <th className="p-3">Días Activa</th>
+                                <th className="p-3">Fecha Registro</th>
+                                <th className="p-3 text-right">Acciones</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                              {seguimientoOfertasList.map((item: any) => (
+                                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                                  <td className="p-3">
+                                    <span className="font-extrabold text-slate-850 block">{item.puestoOfrecido}</span>
+                                    <span className="text-[10px] font-mono text-slate-400 block mt-0.5">Clave: {item.noVacante}</span>
+                                  </td>
+                                  <td className="p-3">
+                                    <span className="font-bold text-slate-700 block">{item.empresaNombre}</span>
+                                    <span className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
+                                      <MapPin className="w-3 h-3 text-slate-400" /> {item.municipioNombre}
+                                    </span>
+                                  </td>
+                                  <td className="p-3">
+                                    <span className="font-mono font-bold text-slate-800 block text-xs">
+                                      {item.salario ? `$${Number(item.salario).toLocaleString('es-MX', { minimumFractionDigits: 2 })}` : 'Confidencial'}
+                                    </span>
+                                    <span className="text-[10px] text-slate-500 mt-0.5 block">{item.noPlazas || 1} plaza(s)</span>
+                                  </td>
+                                  <td className="p-3">
+                                    <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
+                                      item.diasActiva > 30 ? 'bg-red-100 text-red-800' : item.diasActiva > 15 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'
+                                    }`}>
+                                      ⏱️ {item.diasActiva} día(s) sin candidatos
+                                    </span>
+                                  </td>
+                                  <td className="p-3 font-mono text-[10px] text-slate-500">{item.fechaRegistro}</td>
+                                  <td className="p-3 text-right space-x-2 whitespace-nowrap">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenMatchingCandidatesModal(item)}
+                                      className="bg-[#13322b] hover:bg-[#1a433a] text-white font-bold text-[10px] uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer shadow-xs flex-inline items-center gap-1"
+                                      title="Buscar y postular candidatos ideales para esta oferta"
+                                    >
+                                      ⚡ Buscar Candidatos
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenVacancyDetails(item)}
+                                      className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] uppercase px-2.5 py-1.5 rounded-lg transition-all cursor-pointer"
+                                    >
+                                      Detalle
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-400 italic text-center py-10">No hay ofertas activas sin postulaciones.</p>
+                      )
+                    ) : (
+                      /* 3. OFERTAS CADUCADAS SIN POSTULACIONES */
+                      seguimientoOfertasList.length > 0 ? (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead>
+                              <tr className="bg-[#f5f5f7] border-b border-gob-border text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+                                <th className="p-3">Folio / Oferta</th>
+                                <th className="p-3">Empresa / Ubicación</th>
+                                <th className="p-3">Fechas (Registro / Cierre)</th>
+                                <th className="p-3">Motivo de Cancelación / Cierre</th>
+                                <th className="p-3 text-right">Acciones</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                              {seguimientoOfertasList.map((item: any) => (
+                                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                                  <td className="p-3">
+                                    <span className="font-extrabold text-slate-850 block">{item.puestoOfrecido}</span>
+                                    <span className="text-[10px] font-mono text-slate-400 block mt-0.5">Clave: {item.noVacante}</span>
+                                  </td>
+                                  <td className="p-3">
+                                    <span className="font-bold text-slate-700 block">{item.empresaNombre}</span>
+                                    <span className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
+                                      <MapPin className="w-3 h-3 text-slate-400" /> {item.municipioNombre}
+                                    </span>
+                                  </td>
+                                  <td className="p-3 font-mono text-[10px] text-slate-600">
+                                    <div>Registro: {item.fechaRegistro}</div>
+                                    <div className="text-rose-700 font-bold mt-0.5">Cierre: {item.fechaCancelacion || 'Inactiva'}</div>
+                                  </td>
+                                  <td className="p-3">
+                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200 inline-block mb-1">
+                                      Caducada sin Postulaciones
+                                    </span>
+                                    <p className="text-[10px] text-slate-600 line-clamp-2 max-w-xs">{item.motivoCancelacion}</p>
+                                  </td>
+                                  <td className="p-3 text-right space-x-2 whitespace-nowrap">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleReactivarVacante(item.id)}
+                                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer shadow-xs"
+                                    >
+                                      Reactivar Oferta
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setViewingCancelDetails(item)}
+                                      className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] uppercase px-2.5 py-1.5 rounded-lg transition-all cursor-pointer"
+                                    >
+                                      Ver Motivo
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-400 italic text-center py-10">No hay ofertas caducadas sin postulaciones.</p>
+                      )
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -6159,6 +6772,137 @@ export default function ConsejeroView() {
           onUpdateCita={updateCita}
           onUpdateObservacion={updateObservacion}
         />
+      )}
+
+      {/* MODAL DETALLE DE POSTULADOS DE UNA OFERTA (SEGUIMIENTO OFERTAS) */}
+      {selectedOfertaForPostulados && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
+          <div className="bg-white rounded-xl border border-gob-border max-w-4xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div className="bg-[#611232] text-white p-5 flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-white/10 border border-white/20">
+                  <Users className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold uppercase tracking-wider text-white">
+                    Postulados — {selectedOfertaForPostulados.puestoOfrecido}
+                  </h3>
+                  <p className="text-xs text-white/80 font-medium mt-0.5">
+                    {selectedOfertaForPostulados.empresaNombre} (Vacante: {selectedOfertaForPostulados.noVacante})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedOfertaForPostulados(null)}
+                className="text-white/80 hover:text-white text-2xl font-bold cursor-pointer transition-colors p-1"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto flex-1 bg-slate-50 space-y-4">
+              {isLoadingOfertaPostulados ? (
+                <div className="flex flex-col items-center justify-center py-16 space-y-3">
+                  <div className="w-8 h-8 border-3 border-[#611232] border-t-transparent rounded-full animate-spin"></div>
+                  <p className="text-xs font-semibold text-slate-500">Cargando candidatos vinculados...</p>
+                </div>
+              ) : ofertaPostuladosList.length > 0 ? (
+                <div className="space-y-3">
+                  <div className="bg-white p-3.5 rounded-lg border border-slate-200 flex justify-between items-center text-xs">
+                    <span className="font-semibold text-slate-700">Total de Candidatos Canalizados:</span>
+                    <span className="font-black text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-200 font-mono">
+                      {ofertaPostuladosList.length} postulado(s)
+                    </span>
+                  </div>
+
+                  <div className="bg-white rounded-lg border border-slate-200 overflow-hidden shadow-xs">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-[#f5f5f7] border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+                          <th className="p-3">Candidato</th>
+                          <th className="p-3">CURP / Contacto</th>
+                          <th className="p-3">Fecha Postulación</th>
+                          <th className="p-3">Estatus</th>
+                          <th className="p-3 text-right">Acciones</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                        {ofertaPostuladosList.map((app: any) => (
+                          <tr key={app.id} className="hover:bg-slate-50 transition-colors">
+                            <td className="p-3">
+                              <span className="font-bold text-slate-800 block">
+                                {app.buscador?.nombre} {app.buscador?.paterno} {app.buscador?.materno}
+                              </span>
+                              {app.observacion && (
+                                <span className="text-[10px] text-slate-500 block truncate max-w-xs mt-0.5">
+                                  {app.observacion}
+                                </span>
+                              )}
+                            </td>
+                            <td className="p-3 font-mono text-[10px] text-slate-600">
+                              <div>{app.buscador?.curp}</div>
+                              <div className="text-slate-400 mt-0.5">{app.buscador?.telefono || '—'}</div>
+                            </td>
+                            <td className="p-3 font-mono text-[10px] text-slate-500">
+                              {app.fechaEnvio}
+                            </td>
+                            <td className="p-3">
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                app.status === 4 || app.statusDesc === 'Colocado' ? 'bg-emerald-100 text-emerald-800' :
+                                app.status === 3 || app.statusDesc === 'Rechazado' ? 'bg-red-100 text-red-800' :
+                                app.status === 2 || app.statusDesc === 'Entrevista' ? 'bg-amber-100 text-amber-800' :
+                                'bg-blue-100 text-blue-800'
+                              }`}>
+                                {app.statusDesc}
+                              </span>
+                            </td>
+                            <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedOfertaForPostulados(null);
+                                  handleOpenSeguimiento(app);
+                                }}
+                                className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[10px] uppercase px-2.5 py-1.5 rounded transition-all cursor-pointer border border-emerald-200"
+                              >
+                                Seguimiento
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedOfertaForPostulados(null);
+                                  handleNavigateToManageBuscador(app.buscador?.id);
+                                }}
+                                className="bg-[#4a90e2]/15 hover:bg-[#4a90e2]/25 text-[#4a90e2] font-bold text-[10px] uppercase px-2.5 py-1.5 rounded transition-all cursor-pointer"
+                              >
+                                Expediente
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : (
+                <div className="py-12 text-center text-slate-400 text-xs italic">
+                  No se encontraron candidatos registrados para esta oferta de empleo.
+                </div>
+              )}
+            </div>
+
+            <div className="bg-[#f5f5f7] p-4 flex justify-end border-t border-gob-border">
+              <button
+                type="button"
+                onClick={() => setSelectedOfertaForPostulados(null)}
+                className="bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs uppercase px-5 py-2 rounded-lg transition-all cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

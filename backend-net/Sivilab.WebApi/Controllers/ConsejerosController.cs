@@ -1548,6 +1548,661 @@ namespace Sivilab.WebApi.Controllers
             return Ok(result);
         }
 
+        [HttpGet("seguimiento/buscadores")]
+        public async Task<IActionResult> GetSeguimientoBuscadores([FromQuery] string? subTab, [FromQuery] int? cveUnOperativa, [FromQuery] string? mesAtencion)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdClaim))
+            {
+                return Unauthorized(new { error = "No autorizado." });
+            }
+            int loggedInUserId = int.Parse(userIdClaim);
+            var loggedInUser = await _context.Users.FirstOrDefaultAsync(u => u.CveUser == loggedInUserId);
+            if (loggedInUser == null)
+            {
+                return NotFound(new { error = "Usuario no encontrado." });
+            }
+
+            int idRol = loggedInUser.IdRol ?? 2;
+            int? targetOfficeId = null;
+            if (idRol == 1) // Administrador
+            {
+                if (cveUnOperativa.HasValue && cveUnOperativa.Value > 0)
+                {
+                    targetOfficeId = cveUnOperativa.Value;
+                }
+            }
+            else
+            {
+                targetOfficeId = loggedInUser.CveUnOperativa ?? 0;
+            }
+
+            int? filterYear = null;
+            int? filterMonth = null;
+            if (!string.IsNullOrEmpty(mesAtencion))
+            {
+                var parts = mesAtencion.Split('-');
+                if (parts.Length == 2 && int.TryParse(parts[0], out int y) && int.TryParse(parts[1], out int m))
+                {
+                    filterYear = y;
+                    filterMonth = m;
+                }
+            }
+
+            string normSubTab = (subTab ?? "postulados-proceso").ToLower().Trim();
+            string spSubTab = normSubTab switch
+            {
+                "citados-sin-postulacion" => "CITADOS_SIN_POSTULACION",
+                "postulados-rechazados" => "POSTULADOS_RECHAZADOS",
+                "postulados-colocados" => "POSTULADOS_COLOCADOS",
+                _ => "POSTULADOS_PROCESO"
+            };
+
+            // Intentar ejecutar Stored Procedure primero
+            try
+            {
+                var conn = _context.Database.GetDbConnection();
+                using var command = conn.CreateCommand();
+                command.CommandText = "sp_Seguimiento_Buscadores";
+                command.CommandType = System.Data.CommandType.StoredProcedure;
+
+                var pSub = command.CreateParameter();
+                pSub.ParameterName = "@SubTab";
+                pSub.Value = spSubTab;
+                command.Parameters.Add(pSub);
+
+                var pOff = command.CreateParameter();
+                pOff.ParameterName = "@CveUnOperativa";
+                pOff.Value = (object?)targetOfficeId ?? DBNull.Value;
+                command.Parameters.Add(pOff);
+
+                var pMes = command.CreateParameter();
+                pMes.ParameterName = "@MesAtencion";
+                pMes.Value = (object?)mesAtencion ?? DBNull.Value;
+                command.Parameters.Add(pMes);
+
+                if (conn.State != System.Data.ConnectionState.Open)
+                    await _context.Database.OpenConnectionAsync();
+
+                var spList = new List<object>();
+                using var reader = await command.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    if (spSubTab == "CITADOS_SIN_POSTULACION")
+                    {
+                        spList.Add(new
+                        {
+                            id = reader["Id"],
+                            nombre = reader["Nombre"]?.ToString() ?? "",
+                            paterno = reader["Paterno"]?.ToString() ?? "",
+                            materno = reader["Materno"]?.ToString() ?? "",
+                            folio = reader["Folio"]?.ToString() ?? "",
+                            curp = reader["Curp"]?.ToString() ?? "",
+                            telefono = reader["Telefono"]?.ToString() ?? "",
+                            email = reader["Email"]?.ToString() ?? "",
+                            ultimaCita = new
+                            {
+                                fecha = reader["UltimaCitaFecha"]?.ToString() ?? "",
+                                hora = reader["UltimaCitaHora"]?.ToString() ?? "",
+                                estatus = reader["UltimaCitaEstatus"]?.ToString() ?? ""
+                            }
+                        });
+                    }
+                    else if (spSubTab == "POSTULADOS_RECHAZADOS")
+                    {
+                        spList.Add(new
+                        {
+                            id = reader["Id"],
+                            buscador = new
+                            {
+                                id = reader["BuscadorId"],
+                                nombre = reader["Nombre"]?.ToString() ?? "",
+                                paterno = reader["Paterno"]?.ToString() ?? "",
+                                materno = reader["Materno"]?.ToString() ?? "",
+                                folio = reader["Folio"]?.ToString() ?? "",
+                                curp = reader["Curp"]?.ToString() ?? "",
+                                telefono = reader["Telefono"]?.ToString() ?? "",
+                                email = reader["Email"]?.ToString() ?? ""
+                            },
+                            vacante = new
+                            {
+                                id = reader["VacanteId"],
+                                noVacante = reader["NoVacante"]?.ToString() ?? "",
+                                puestoOfrecido = reader["PuestoOfrecido"]?.ToString() ?? "",
+                                empresa = reader["EmpresaNombre"]?.ToString() ?? ""
+                            },
+                            fechaEnvio = reader["FechaEnvio"]?.ToString() ?? "",
+                            fechaRechazo = reader["FechaRechazo"]?.ToString() ?? "",
+                            status = 3,
+                            statusDesc = "Rechazado",
+                            observacion = reader["Observacion"]?.ToString() ?? ""
+                        });
+                    }
+                    else if (spSubTab == "POSTULADOS_COLOCADOS")
+                    {
+                        spList.Add(new
+                        {
+                            id = reader["Id"],
+                            buscador = new
+                            {
+                                id = reader["BuscadorId"],
+                                nombre = reader["Nombre"]?.ToString() ?? "",
+                                paterno = reader["Paterno"]?.ToString() ?? "",
+                                materno = reader["Materno"]?.ToString() ?? "",
+                                folio = reader["Folio"]?.ToString() ?? "",
+                                curp = reader["Curp"]?.ToString() ?? "",
+                                telefono = reader["Telefono"]?.ToString() ?? "",
+                                email = reader["Email"]?.ToString() ?? ""
+                            },
+                            vacante = new
+                            {
+                                id = reader["VacanteId"],
+                                noVacante = reader["NoVacante"]?.ToString() ?? "",
+                                puestoOfrecido = reader["PuestoOfrecido"]?.ToString() ?? "",
+                                empresa = reader["EmpresaNombre"]?.ToString() ?? "",
+                                salario = reader["Salario"] != DBNull.Value ? Convert.ToDecimal(reader["Salario"]) : 0m
+                            },
+                            fechaEnvio = reader["FechaEnvio"]?.ToString() ?? "",
+                            fechaCol = reader["FechaCol"]?.ToString() ?? "",
+                            status = 4,
+                            statusDesc = "Colocado",
+                            observacion = reader["Observacion"]?.ToString() ?? ""
+                        });
+                    }
+                    else // POSTULADOS_PROCESO
+                    {
+                        spList.Add(new
+                        {
+                            id = reader["Id"],
+                            buscador = new
+                            {
+                                id = reader["BuscadorId"],
+                                nombre = reader["Nombre"]?.ToString() ?? "",
+                                paterno = reader["Paterno"]?.ToString() ?? "",
+                                materno = reader["Materno"]?.ToString() ?? "",
+                                folio = reader["Folio"]?.ToString() ?? "",
+                                curp = reader["Curp"]?.ToString() ?? "",
+                                telefono = reader["Telefono"]?.ToString() ?? "",
+                                email = reader["Email"]?.ToString() ?? ""
+                            },
+                            vacante = new
+                            {
+                                id = reader["VacanteId"],
+                                noVacante = reader["NoVacante"]?.ToString() ?? "",
+                                puestoOfrecido = reader["PuestoOfrecido"]?.ToString() ?? "",
+                                empresa = reader["EmpresaNombre"]?.ToString() ?? ""
+                            },
+                            fechaEnvio = reader["FechaEnvio"]?.ToString() ?? "",
+                            status = reader["Status"] != DBNull.Value ? Convert.ToInt32(reader["Status"]) : 1,
+                            statusDesc = reader["StatusDesc"]?.ToString() ?? "En Proceso",
+                            observacion = reader["Observacion"]?.ToString() ?? ""
+                        });
+                    }
+                }
+                return Ok(spList);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[sp_Seguimiento_Buscadores] Fallback EF Core: {ex.Message}");
+            }
+
+            // Fallback EF Core
+            if (spSubTab == "CITADOS_SIN_POSTULACION")
+            {
+                var citedQuery = _context.AtencionesSolicitante.Where(a => a.CveSolicitante.HasValue).AsQueryable();
+                if (targetOfficeId.HasValue && targetOfficeId.Value > 0)
+                    citedQuery = citedQuery.Where(a => a.CveUnOperativa == targetOfficeId.Value);
+                if (filterYear.HasValue && filterMonth.HasValue)
+                    citedQuery = citedQuery.Where(a => a.Fecha.HasValue && a.Fecha.Value.Year == filterYear.Value && a.Fecha.Value.Month == filterMonth.Value);
+
+                var citedSeekerIds = await citedQuery.Select(a => a.CveSolicitante!.Value).Distinct().ToListAsync();
+                var linkedSeekerIds = await _context.EnvioSeguimientos.Where(e => e.CveSolicitante.HasValue).Select(e => e.CveSolicitante!.Value).Distinct().ToListAsync();
+                var targetSeekerIds = citedSeekerIds.Except(linkedSeekerIds).ToList();
+
+                var seekers = await _context.Solicitantes.Where(s => targetSeekerIds.Contains(s.CveSolicitante)).ToListAsync();
+                var lastAppts = await _context.AtencionesSolicitante.Where(a => a.CveSolicitante.HasValue && targetSeekerIds.Contains(a.CveSolicitante.Value)).ToListAsync();
+                var lastApptsMap = lastAppts.GroupBy(a => a.CveSolicitante!.Value).ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.Fecha).ThenByDescending(a => a.CveAtencion).FirstOrDefault());
+
+                var list = seekers.Select(s => {
+                    var lastCita = lastApptsMap.TryGetValue(s.CveSolicitante, out var cita) ? cita : null;
+                    return new
+                    {
+                        id = s.CveSolicitante,
+                        nombre = s.Nombre ?? "",
+                        paterno = s.Paterno ?? "",
+                        materno = s.Materno ?? "",
+                        curp = s.Curp ?? "",
+                        telefono = s.Telefono ?? "",
+                        email = s.Email ?? "",
+                        folio = s.Folio ?? "",
+                        ultimaCita = lastCita != null ? new
+                        {
+                            fecha = lastCita.Fecha?.ToString("yyyy-MM-dd") ?? "",
+                            hora = lastCita.Hora ?? "10:00 AM",
+                            estatus = lastCita.CveEstatusCita == 1 ? "Pendiente" : lastCita.CveEstatusCita == 2 ? "Atendido" : lastCita.CveEstatusCita == 3 ? "Cancelado" : "Pendiente"
+                        } : null
+                    };
+                }).ToList();
+                return Ok(list);
+            }
+            else if (spSubTab == "POSTULADOS_RECHAZADOS")
+            {
+                var query = _context.EnvioSeguimientos
+                    .Include(e => e.Solicitante)
+                    .Include(e => e.Vacante!).ThenInclude(v => v.Empresa)
+                    .Where(e => e.Status == 3 || e.Rechazado == "S" || e.FechaRechazo != null)
+                    .AsQueryable();
+
+                if (targetOfficeId.HasValue && targetOfficeId.Value > 0)
+                    query = query.Where(e => e.Vacante != null && e.Vacante.CveUnOpertiva == targetOfficeId.Value);
+                if (filterYear.HasValue && filterMonth.HasValue)
+                    query = query.Where(e => (e.FechaRechazo.HasValue && e.FechaRechazo.Value.Year == filterYear.Value && e.FechaRechazo.Value.Month == filterMonth.Value) ||
+                                             (e.FechaEnvio.HasValue && e.FechaEnvio.Value.Year == filterYear.Value && e.FechaEnvio.Value.Month == filterMonth.Value));
+
+                var envios = await query.OrderByDescending(e => e.FechaRechazo ?? e.FechaEnvio).ToListAsync();
+                var list = envios.Where(e => e.Solicitante != null).Select(e => new
+                {
+                    id = e.CveEnvio,
+                    buscador = new
+                    {
+                        id = e.Solicitante!.CveSolicitante,
+                        nombre = e.Solicitante.Nombre ?? "",
+                        paterno = e.Solicitante.Paterno ?? "",
+                        materno = e.Solicitante.Materno ?? "",
+                        curp = e.Solicitante.Curp ?? "",
+                        telefono = e.Solicitante.Telefono ?? "",
+                        email = e.Solicitante.Email ?? "",
+                        folio = e.Solicitante.Folio ?? ""
+                    },
+                    vacante = new
+                    {
+                        id = e.CveVacante,
+                        noVacante = e.Vacante?.NoVacante ?? $"VAC-{e.CveVacante}",
+                        puestoOfrecido = e.Vacante?.PuestoOfrecido ?? "Puesto Confidencial",
+                        empresa = e.Vacante?.Empresa?.Nombre ?? "Empresa Confidencial"
+                    },
+                    fechaEnvio = e.FechaEnvio?.ToString("yyyy-MM-dd") ?? "",
+                    fechaRechazo = e.FechaRechazo?.ToString("yyyy-MM-dd") ?? "",
+                    status = 3,
+                    statusDesc = "Rechazado",
+                    observacion = e.Observacion ?? "No contratado por la empresa"
+                }).ToList();
+                return Ok(list);
+            }
+            else if (spSubTab == "POSTULADOS_COLOCADOS")
+            {
+                var query = _context.EnvioSeguimientos
+                    .Include(e => e.Solicitante)
+                    .Include(e => e.Vacante!).ThenInclude(v => v.Empresa)
+                    .Where(e => e.Status == 4 || e.Colocado == "S" || e.FechaCol != null)
+                    .AsQueryable();
+
+                if (targetOfficeId.HasValue && targetOfficeId.Value > 0)
+                    query = query.Where(e => e.Vacante != null && e.Vacante.CveUnOpertiva == targetOfficeId.Value);
+                if (filterYear.HasValue && filterMonth.HasValue)
+                    query = query.Where(e => (e.FechaCol.HasValue && e.FechaCol.Value.Year == filterYear.Value && e.FechaCol.Value.Month == filterMonth.Value) ||
+                                             (e.FechaEnvio.HasValue && e.FechaEnvio.Value.Year == filterYear.Value && e.FechaEnvio.Value.Month == filterMonth.Value));
+
+                var envios = await query.OrderByDescending(e => e.FechaCol ?? e.FechaEnvio).ToListAsync();
+                var list = envios.Where(e => e.Solicitante != null).Select(e => new
+                {
+                    id = e.CveEnvio,
+                    buscador = new
+                    {
+                        id = e.Solicitante!.CveSolicitante,
+                        nombre = e.Solicitante.Nombre ?? "",
+                        paterno = e.Solicitante.Paterno ?? "",
+                        materno = e.Solicitante.Materno ?? "",
+                        curp = e.Solicitante.Curp ?? "",
+                        telefono = e.Solicitante.Telefono ?? "",
+                        email = e.Solicitante.Email ?? "",
+                        folio = e.Solicitante.Folio ?? ""
+                    },
+                    vacante = new
+                    {
+                        id = e.CveVacante,
+                        noVacante = e.Vacante?.NoVacante ?? $"VAC-{e.CveVacante}",
+                        puestoOfrecido = e.Vacante?.PuestoOfrecido ?? "Puesto Confidencial",
+                        empresa = e.Vacante?.Empresa?.Nombre ?? "Empresa Confidencial",
+                        salario = e.Vacante?.Salario ?? 0m
+                    },
+                    fechaEnvio = e.FechaEnvio?.ToString("yyyy-MM-dd") ?? "",
+                    fechaCol = e.FechaCol?.ToString("yyyy-MM-dd") ?? "",
+                    status = 4,
+                    statusDesc = "Colocado",
+                    observacion = e.Observacion ?? "Contratación exitosa"
+                }).ToList();
+                return Ok(list);
+            }
+            else // POSTULADOS_PROCESO
+            {
+                var query = _context.EnvioSeguimientos
+                    .Include(e => e.Solicitante)
+                    .Include(e => e.Vacante!).ThenInclude(v => v.Empresa)
+                    .Where(e => (e.Status == 1 || e.Status == 2 || (e.Status == null && e.Colocado != "S" && e.Rechazado != "S")))
+                    .AsQueryable();
+
+                if (targetOfficeId.HasValue && targetOfficeId.Value > 0)
+                    query = query.Where(e => e.Vacante != null && e.Vacante.CveUnOpertiva == targetOfficeId.Value);
+                if (filterYear.HasValue && filterMonth.HasValue)
+                    query = query.Where(e => e.FechaEnvio.HasValue && e.FechaEnvio.Value.Year == filterYear.Value && e.FechaEnvio.Value.Month == filterMonth.Value);
+
+                var envios = await query.OrderByDescending(e => e.FechaEnvio).ToListAsync();
+                var list = envios.Where(e => e.Solicitante != null).Select(e => new
+                {
+                    id = e.CveEnvio,
+                    buscador = new
+                    {
+                        id = e.Solicitante!.CveSolicitante,
+                        nombre = e.Solicitante.Nombre ?? "",
+                        paterno = e.Solicitante.Paterno ?? "",
+                        materno = e.Solicitante.Materno ?? "",
+                        curp = e.Solicitante.Curp ?? "",
+                        telefono = e.Solicitante.Telefono ?? "",
+                        email = e.Solicitante.Email ?? "",
+                        folio = e.Solicitante.Folio ?? ""
+                    },
+                    vacante = new
+                    {
+                        id = e.CveVacante,
+                        noVacante = e.Vacante?.NoVacante ?? $"VAC-{e.CveVacante}",
+                        puestoOfrecido = e.Vacante?.PuestoOfrecido ?? "Puesto Confidencial",
+                        empresa = e.Vacante?.Empresa?.Nombre ?? "Empresa Confidencial"
+                    },
+                    fechaEnvio = e.FechaEnvio?.ToString("yyyy-MM-dd") ?? "",
+                    status = e.Status ?? 1,
+                    statusDesc = e.Status == 2 ? "Entrevista" : "En Proceso",
+                    observacion = e.Observacion ?? ""
+                }).ToList();
+                return Ok(list);
+            }
+        }
+
+        [HttpGet("seguimiento/ofertas")]
+        public async Task<IActionResult> GetSeguimientoOfertas([FromQuery] string? subTab, [FromQuery] int? cveUnOperativa, [FromQuery] string? mesAtencion)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdClaim))
+            {
+                return Unauthorized(new { error = "No autorizado." });
+            }
+            int loggedInUserId = int.Parse(userIdClaim);
+            var loggedInUser = await _context.Users.FirstOrDefaultAsync(u => u.CveUser == loggedInUserId);
+            if (loggedInUser == null)
+            {
+                return NotFound(new { error = "Usuario no encontrado." });
+            }
+
+            int idRol = loggedInUser.IdRol ?? 2;
+            int? targetOfficeId = null;
+            if (idRol == 1) // Administrador
+            {
+                if (cveUnOperativa.HasValue && cveUnOperativa.Value > 0)
+                {
+                    targetOfficeId = cveUnOperativa.Value;
+                }
+            }
+            else
+            {
+                targetOfficeId = loggedInUser.CveUnOperativa ?? 0;
+            }
+
+            int? filterYear = null;
+            int? filterMonth = null;
+            if (!string.IsNullOrEmpty(mesAtencion))
+            {
+                var parts = mesAtencion.Split('-');
+                if (parts.Length == 2 && int.TryParse(parts[0], out int y) && int.TryParse(parts[1], out int m))
+                {
+                    filterYear = y;
+                    filterMonth = m;
+                }
+            }
+
+            string normSubTab = (subTab ?? "con-postulaciones").ToLower().Trim();
+            string spSubTab = normSubTab switch
+            {
+                "sin-postulaciones" => "SIN_POSTULACIONES",
+                "caducadas-sin-postulaciones" => "CADUCADAS_SIN_POSTULACIONES",
+                _ => "CON_POSTULACIONES"
+            };
+
+            // Intentar ejecutar Stored Procedure primero
+            try
+            {
+                var conn = _context.Database.GetDbConnection();
+                using var command = conn.CreateCommand();
+                command.CommandText = "sp_Seguimiento_Ofertas";
+                command.CommandType = System.Data.CommandType.StoredProcedure;
+
+                var pSub = command.CreateParameter();
+                pSub.ParameterName = "@SubTab";
+                pSub.Value = spSubTab;
+                command.Parameters.Add(pSub);
+
+                var pOff = command.CreateParameter();
+                pOff.ParameterName = "@CveUnOperativa";
+                pOff.Value = (object?)targetOfficeId ?? DBNull.Value;
+                command.Parameters.Add(pOff);
+
+                var pMes = command.CreateParameter();
+                pMes.ParameterName = "@MesAtencion";
+                pMes.Value = (object?)mesAtencion ?? DBNull.Value;
+                command.Parameters.Add(pMes);
+
+                if (conn.State != System.Data.ConnectionState.Open)
+                    await _context.Database.OpenConnectionAsync();
+
+                var spList = new List<object>();
+                using var reader = await command.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    if (spSubTab == "CON_POSTULACIONES")
+                    {
+                        spList.Add(new
+                        {
+                            id = reader["Id"],
+                            noVacante = reader["NoVacante"]?.ToString() ?? "",
+                            puestoOfrecido = reader["PuestoOfrecido"]?.ToString() ?? "",
+                            empresaNombre = reader["EmpresaNombre"]?.ToString() ?? "",
+                            cveEmpresa = reader["CveEmpresa"] != DBNull.Value ? Convert.ToInt32(reader["CveEmpresa"]) : 0,
+                            municipioNombre = reader["MunicipioNombre"]?.ToString() ?? "",
+                            salario = reader["Salario"] != DBNull.Value ? Convert.ToDecimal(reader["Salario"]) : 0m,
+                            noPlazas = reader["NoPlazas"] != DBNull.Value ? Convert.ToInt32(reader["NoPlazas"]) : 1,
+                            fechaRegistro = reader["FechaRegistro"]?.ToString() ?? "",
+                            totalPostulados = reader["TotalPostulados"] != DBNull.Value ? Convert.ToInt32(reader["TotalPostulados"]) : 0,
+                            postuladosEnProceso = reader["PostuladosEnProceso"] != DBNull.Value ? Convert.ToInt32(reader["PostuladosEnProceso"]) : 0,
+                            postuladosColocados = reader["PostuladosColocados"] != DBNull.Value ? Convert.ToInt32(reader["PostuladosColocados"]) : 0,
+                            postuladosRechazados = reader["PostuladosRechazados"] != DBNull.Value ? Convert.ToInt32(reader["PostuladosRechazados"]) : 0
+                        });
+                    }
+                    else if (spSubTab == "SIN_POSTULACIONES")
+                    {
+                        spList.Add(new
+                        {
+                            id = reader["Id"],
+                            noVacante = reader["NoVacante"]?.ToString() ?? "",
+                            puestoOfrecido = reader["PuestoOfrecido"]?.ToString() ?? "",
+                            empresaNombre = reader["EmpresaNombre"]?.ToString() ?? "",
+                            cveEmpresa = reader["CveEmpresa"] != DBNull.Value ? Convert.ToInt32(reader["CveEmpresa"]) : 0,
+                            municipioNombre = reader["MunicipioNombre"]?.ToString() ?? "",
+                            salario = reader["Salario"] != DBNull.Value ? Convert.ToDecimal(reader["Salario"]) : 0m,
+                            noPlazas = reader["NoPlazas"] != DBNull.Value ? Convert.ToInt32(reader["NoPlazas"]) : 1,
+                            fechaRegistro = reader["FechaRegistro"]?.ToString() ?? "",
+                            diasActiva = reader["DiasActiva"] != DBNull.Value ? Convert.ToInt32(reader["DiasActiva"]) : 0
+                        });
+                    }
+                    else // CADUCADAS_SIN_POSTULACIONES
+                    {
+                        spList.Add(new
+                        {
+                            id = reader["Id"],
+                            noVacante = reader["NoVacante"]?.ToString() ?? "",
+                            puestoOfrecido = reader["PuestoOfrecido"]?.ToString() ?? "",
+                            empresaNombre = reader["EmpresaNombre"]?.ToString() ?? "",
+                            cveEmpresa = reader["CveEmpresa"] != DBNull.Value ? Convert.ToInt32(reader["CveEmpresa"]) : 0,
+                            municipioNombre = reader["MunicipioNombre"]?.ToString() ?? "",
+                            salario = reader["Salario"] != DBNull.Value ? Convert.ToDecimal(reader["Salario"]) : 0m,
+                            noPlazas = reader["NoPlazas"] != DBNull.Value ? Convert.ToInt32(reader["NoPlazas"]) : 1,
+                            fechaRegistro = reader["FechaRegistro"]?.ToString() ?? "",
+                            fechaCancelacion = reader["FechaCancelacion"]?.ToString() ?? "",
+                            motivoCancelacion = reader["MotivoCancelacion"]?.ToString() ?? ""
+                        });
+                    }
+                }
+                return Ok(spList);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[sp_Seguimiento_Ofertas] Fallback EF Core: {ex.Message}");
+            }
+
+            // Fallback EF Core
+            var munMap = await _context.CatMunicipios.ToDictionaryAsync(m => m.CveMunicipios, m => m.Nombre ?? "");
+
+            if (spSubTab == "CON_POSTULACIONES")
+            {
+                var query = _context.Vacantes
+                    .Include(v => v.Empresa)
+                    .Include(v => v.EnvioSeguimientos)
+                    .Where(v => v.Estatus == 1 && v.EnvioSeguimientos.Any())
+                    .AsQueryable();
+
+                if (targetOfficeId.HasValue && targetOfficeId.Value > 0)
+                    query = query.Where(v => v.CveUnOpertiva == targetOfficeId.Value);
+                if (filterYear.HasValue && filterMonth.HasValue)
+                    query = query.Where(v => v.Fecha.HasValue && v.Fecha.Value.Year == filterYear.Value && v.Fecha.Value.Month == filterMonth.Value);
+
+                var vacantes = await query.OrderByDescending(v => v.EnvioSeguimientos.Count).ThenByDescending(v => v.CveVacante).ToListAsync();
+                var list = vacantes.Select(v => {
+                    var total = v.EnvioSeguimientos.Count;
+                    var enProceso = v.EnvioSeguimientos.Count(e => e.Status == 1 || e.Status == 2 || (e.Status == null && e.Colocado != "S" && e.Rechazado != "S"));
+                    var colocados = v.EnvioSeguimientos.Count(e => e.Status == 4 || e.Colocado == "S" || e.FechaCol != null);
+                    var rechazados = v.EnvioSeguimientos.Count(e => e.Status == 3 || e.Rechazado == "S" || e.FechaRechazo != null);
+                    var munNombre = v.CveMunicipio.HasValue && munMap.TryGetValue(v.CveMunicipio.Value, out var mName) ? mName : "Chiapas";
+                    return new
+                    {
+                        id = v.CveVacante,
+                        noVacante = v.NoVacante ?? $"VAC-{v.CveVacante}",
+                        puestoOfrecido = v.PuestoOfrecido ?? "Puesto Confidencial",
+                        empresaNombre = v.Empresa?.Nombre ?? "Empresa Registrada",
+                        cveEmpresa = v.CveEmpresa ?? 0,
+                        municipioNombre = munNombre,
+                        salario = v.Salario ?? 0m,
+                        noPlazas = v.NoPlazas ?? 1,
+                        fechaRegistro = v.Fecha?.ToString("yyyy-MM-dd") ?? "",
+                        totalPostulados = total,
+                        postuladosEnProceso = enProceso,
+                        postuladosColocados = colocados,
+                        postuladosRechazados = rechazados
+                    };
+                }).ToList();
+                return Ok(list);
+            }
+            else if (spSubTab == "SIN_POSTULACIONES")
+            {
+                var query = _context.Vacantes
+                    .Include(v => v.Empresa)
+                    .Include(v => v.EnvioSeguimientos)
+                    .Where(v => v.Estatus == 1 && !v.EnvioSeguimientos.Any())
+                    .AsQueryable();
+
+                if (targetOfficeId.HasValue && targetOfficeId.Value > 0)
+                    query = query.Where(v => v.CveUnOpertiva == targetOfficeId.Value);
+                if (filterYear.HasValue && filterMonth.HasValue)
+                    query = query.Where(v => v.Fecha.HasValue && v.Fecha.Value.Year == filterYear.Value && v.Fecha.Value.Month == filterMonth.Value);
+
+                var vacantes = await query.OrderByDescending(v => v.Fecha).ThenByDescending(v => v.CveVacante).ToListAsync();
+                var list = vacantes.Select(v => {
+                    var munNombre = v.CveMunicipio.HasValue && munMap.TryGetValue(v.CveMunicipio.Value, out var mName) ? mName : "Chiapas";
+                    var diasActiva = v.Fecha.HasValue ? (int)(DateTime.Today - v.Fecha.Value).TotalDays : 0;
+                    return new
+                    {
+                        id = v.CveVacante,
+                        noVacante = v.NoVacante ?? $"VAC-{v.CveVacante}",
+                        puestoOfrecido = v.PuestoOfrecido ?? "Puesto Confidencial",
+                        empresaNombre = v.Empresa?.Nombre ?? "Empresa Registrada",
+                        cveEmpresa = v.CveEmpresa ?? 0,
+                        municipioNombre = munNombre,
+                        salario = v.Salario ?? 0m,
+                        noPlazas = v.NoPlazas ?? 1,
+                        fechaRegistro = v.Fecha?.ToString("yyyy-MM-dd") ?? "",
+                        diasActiva = Math.Max(0, diasActiva)
+                    };
+                }).ToList();
+                return Ok(list);
+            }
+            else // CADUCADAS_SIN_POSTULACIONES
+            {
+                var query = _context.Vacantes
+                    .Include(v => v.Empresa)
+                    .Include(v => v.EnvioSeguimientos)
+                    .Where(v => (v.Estatus != 1 || v.FechaCancelacion != null) && !v.EnvioSeguimientos.Any())
+                    .AsQueryable();
+
+                if (targetOfficeId.HasValue && targetOfficeId.Value > 0)
+                    query = query.Where(v => v.CveUnOpertiva == targetOfficeId.Value);
+                if (filterYear.HasValue && filterMonth.HasValue)
+                    query = query.Where(v => (v.FechaCancelacion.HasValue && v.FechaCancelacion.Value.Year == filterYear.Value && v.FechaCancelacion.Value.Month == filterMonth.Value) ||
+                                             (v.Fecha.HasValue && v.Fecha.Value.Year == filterYear.Value && v.Fecha.Value.Month == filterMonth.Value));
+
+                var vacantes = await query.OrderByDescending(v => v.FechaCancelacion ?? v.Fecha).ThenByDescending(v => v.CveVacante).ToListAsync();
+                var list = vacantes.Select(v => {
+                    var munNombre = v.CveMunicipio.HasValue && munMap.TryGetValue(v.CveMunicipio.Value, out var mName) ? mName : "Chiapas";
+                    return new
+                    {
+                        id = v.CveVacante,
+                        noVacante = v.NoVacante ?? $"VAC-{v.CveVacante}",
+                        puestoOfrecido = v.PuestoOfrecido ?? "Puesto Confidencial",
+                        empresaNombre = v.Empresa?.Nombre ?? "Empresa Registrada",
+                        cveEmpresa = v.CveEmpresa ?? 0,
+                        municipioNombre = munNombre,
+                        salario = v.Salario ?? 0m,
+                        noPlazas = v.NoPlazas ?? 1,
+                        fechaRegistro = v.Fecha?.ToString("yyyy-MM-dd") ?? "",
+                        fechaCancelacion = v.FechaCancelacion?.ToString("yyyy-MM-dd") ?? "",
+                        motivoCancelacion = !string.IsNullOrEmpty(v.MotivoCancelacion) ? v.MotivoCancelacion : "Vigencia concluida / Inactiva"
+                    };
+                }).ToList();
+                return Ok(list);
+            }
+        }
+
+        [HttpGet("seguimiento/ofertas/{id}/postulados")]
+        public async Task<IActionResult> GetOfertaPostulados(int id)
+        {
+            var applications = await _context.EnvioSeguimientos
+                .Include(e => e.Solicitante)
+                .Include(e => e.Vacante!)
+                    .ThenInclude(v => v.Empresa)
+                .Where(e => e.CveVacante == id)
+                .OrderByDescending(e => e.CveEnvio)
+                .ToListAsync();
+
+            var result = applications.Where(e => e.Solicitante != null).Select(e => new
+            {
+                id = e.CveEnvio,
+                fechaEnvio = e.FechaEnvio?.ToString("yyyy-MM-dd") ?? "",
+                status = e.Status ?? 1,
+                statusDesc = e.Status == 4 || e.Colocado == "S" ? "Colocado" :
+                             e.Status == 3 || e.Rechazado == "S" ? "Rechazado" :
+                             e.Status == 2 ? "Entrevista" : "En Proceso",
+                observacion = e.Observacion ?? "",
+                buscador = new
+                {
+                    id = e.Solicitante!.CveSolicitante,
+                    nombre = e.Solicitante.Nombre ?? "",
+                    paterno = e.Solicitante.Paterno ?? "",
+                    materno = e.Solicitante.Materno ?? "",
+                    curp = e.Solicitante.Curp ?? "",
+                    telefono = e.Solicitante.Telefono ?? "",
+                    email = e.Solicitante.Email ?? ""
+                }
+            }).ToList();
+
+            return Ok(result);
+        }
+
         public class RegisterPlacementRequest
         {
             public int EnvioId { get; set; }
