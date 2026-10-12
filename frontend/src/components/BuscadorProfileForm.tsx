@@ -234,17 +234,13 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
       alert('El Nombre del curso, seminario o diplomado es requerido.');
       return;
     }
-    if (!cursoForm.escuelaInstitucion.trim()) {
-      alert('El Nombre de la escuela o institución es requerido.');
-      return;
-    }
 
     const newCurso = {
       id: Date.now(),
       nombreCurso: cursoForm.nombreCurso.trim(),
-      escuelaInstitucion: cursoForm.escuelaInstitucion.trim(),
+      escuelaInstitucion: cursoForm.escuelaInstitucion ? cursoForm.escuelaInstitucion.trim() : '',
       tieneDocumento: cursoForm.tieneDocumento,
-      nombreDocumento: cursoForm.tieneDocumento === 'SÍ' ? cursoForm.nombreDocumento.trim() : 'Sin documento'
+      nombreDocumento: cursoForm.tieneDocumento === 'SÍ' ? 'Constancia / Certificado' : 'Sin documento'
     };
 
     setCursosList(prev => [...prev, newCurso]);
@@ -754,16 +750,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                 <option value={3}>Prefiero no decirlo</option>
               </select>
             </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-slate-500 uppercase text-[10px]">Estado Civil</label>
-              <select value={formData.cveEdoCivil || 1} onChange={(e) => handleInputChange('cveEdoCivil', Number(e.target.value))} className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]">
-                <option value={1}>Soltero(a)</option>
-                <option value={2}>Casado(a)</option>
-                <option value={3}>Divorciado(a)</option>
-                <option value={4}>Viudo(a)</option>
-                <option value={5}>Unión Libre</option>
-              </select>
-            </div>
+
             <div className="flex flex-col gap-1">
               <label className="text-slate-500 uppercase text-[10px]">Nacionalidad</label>
               <select value={formData.cveNacionalidad || 1} onChange={(e) => handleInputChange('cveNacionalidad', Number(e.target.value))} className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]">
@@ -1034,7 +1021,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
               </div>
 
               {/* Input Form Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs items-center">
                 {/* Nombre del curso */}
                 <div className="flex flex-col gap-1">
                   <label className="text-slate-700 font-bold uppercase text-[10px]">
@@ -1045,20 +1032,6 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                     value={cursoForm.nombreCurso}
                     onChange={(e) => setCursoForm({ ...cursoForm, nombreCurso: e.target.value })}
                     placeholder="Curso, taller, seminario o diplomado"
-                    className="p-2.5 border border-slate-300 rounded bg-white font-semibold focus:outline-none focus:border-[#4a90e2]"
-                  />
-                </div>
-
-                {/* Nombre de la escuela o institución */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-700 font-bold uppercase text-[10px]">
-                    Nombre de la escuela o institución <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={cursoForm.escuelaInstitucion}
-                    onChange={(e) => setCursoForm({ ...cursoForm, escuelaInstitucion: e.target.value })}
-                    placeholder="Nombre de la escuela o institución"
                     className="p-2.5 border border-slate-300 rounded bg-white font-semibold focus:outline-none focus:border-[#4a90e2]"
                   />
                 </div>
@@ -1094,21 +1067,6 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                   </div>
                 </div>
 
-                {/* Nombre del documento */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-700 font-bold uppercase text-[10px]">
-                    Nombre del documento
-                  </label>
-                  <input
-                    type="text"
-                    value={cursoForm.nombreDocumento}
-                    onChange={(e) => setCursoForm({ ...cursoForm, nombreDocumento: e.target.value })}
-                    disabled={cursoForm.tieneDocumento === 'NO'}
-                    placeholder="Escribir el nombre"
-                    className="p-2.5 border border-slate-300 rounded bg-white text-xs focus:outline-none focus:border-[#4a90e2] disabled:bg-slate-100 disabled:text-slate-400 font-medium"
-                  />
-                </div>
-
                 <div className="md:col-span-2 flex justify-end">
                   <button
                     type="button"
@@ -1136,12 +1094,8 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                           <h6 className="font-bold text-xs text-slate-800">
                             {curso.nombreCurso}
                           </h6>
-                          <p className="text-[11px] text-slate-600">
-                            Institución: <strong className="text-slate-700">{curso.escuelaInstitucion}</strong>
-                          </p>
                           <p className="text-[10px] text-slate-500">
                             Doc. Probatorio: <span className="font-semibold text-slate-700">{curso.tieneDocumento}</span>
-                            {curso.tieneDocumento === 'SÍ' && curso.nombreDocumento && ` (${curso.nombreDocumento})`}
                           </p>
                         </div>
                         <button
