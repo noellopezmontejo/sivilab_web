@@ -4,7 +4,7 @@ import 'react-quill-new/dist/quill.snow.css';
 import { api } from '../services/api';
 import { toast } from 'sonner';
 import { useAppContext } from '../context/AppContext';
-import { User, LogOut, CheckCircle2, ChevronRight, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye} from 'lucide-react';
+import { User, LogOut, CheckCircle2, ChevronRight, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX} from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
 import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
@@ -304,17 +304,64 @@ export default function ConsejeroView() {
 
   // --- Seguimiento Bandejas Principales (Buscadores y Ofertas) ---
   const [seguimientoMainTab, setSeguimientoMainTab] = useState<'buscadores' | 'ofertas'>('buscadores');
-  const [seguimientoBuscadoresSubTab, setSeguimientoBuscadoresSubTab] = useState<'citados-sin-postulacion' | 'postulados-proceso' | 'postulados-rechazados' | 'postulados-colocados'>('citados-sin-postulacion');
+  const [seguimientoBuscadoresSubTab, setSeguimientoBuscadoresSubTab] = useState<'citados-sin-postulacion' | 'citados-eventos' | 'postulados-proceso' | 'postulados-rechazados' | 'postulados-colocados'>('citados-sin-postulacion');
   const [seguimientoOfertasSubTab, setSeguimientoOfertasSubTab] = useState<'con-postulaciones' | 'sin-postulaciones' | 'caducadas-sin-postulaciones'>('con-postulaciones');
   
   const [seguimientoBuscadoresList, setSeguimientoBuscadoresList] = useState<any[]>([]);
   const [seguimientoOfertasList, setSeguimientoOfertasList] = useState<any[]>([]);
   const [isLoadingSeguimientoData, setIsLoadingSeguimientoData] = useState<boolean>(false);
 
+  // Estados para Expediente abierto desde Citados para Eventos
+  const [expedienteFromCitadosEventos, setExpedienteFromCitadosEventos] = useState<boolean>(false);
+  const [selectedExpedienteBuscador, setSelectedExpedienteBuscador] = useState<{ id: number; nombre: string } | null>(null);
+
   // Modal para ver postulados de una oferta seleccionada
   const [selectedOfertaForPostulados, setSelectedOfertaForPostulados] = useState<any | null>(null);
   const [ofertaPostuladosList, setOfertaPostuladosList] = useState<any[]>([]);
   const [isLoadingOfertaPostulados, setIsLoadingOfertaPostulados] = useState<boolean>(false);
+
+  const handleOpenCitaForCitado = async (item: any) => {
+    try {
+      const atencionId = item.cveAtencion || item.ultimaCita?.cveAtencion;
+      const citas = await api.getCitas(token, { seekerId: item.id });
+      const found = citas?.find((c: any) => c.id === atencionId || c.cveAtencion === atencionId) || citas?.[0];
+      if (found) {
+        setSelectedCitaExpediente(found);
+        setShowCitaExpedienteModal(true);
+        return;
+      }
+    } catch (e) {
+      console.error("Error al cargar cita:", e);
+    }
+    const citaObj = {
+      id: item.cveAtencion || item.id,
+      cveAtencion: item.cveAtencion || item.id,
+      fecha: item.ultimaCita?.fecha || '',
+      hora: item.ultimaCita?.hora || '',
+      cveEstatusCita: item.ultimaCita?.cveEstatusCita || 1,
+      estatusDesc: item.ultimaCita?.estatus || 'Registrado',
+      buscador: {
+        id: item.id,
+        nombre: `${item.nombre} ${item.paterno} ${item.materno || ''}`.trim(),
+        curp: item.curp,
+        folio: item.folio,
+        telefono: item.telefono,
+        email: item.email
+      },
+      cveSolicitante: item.id,
+      cveUnOperativa: seguimientoFilterOffice || userInfo?.cveUnOperativa || 1,
+      observacionesList: item.ultimaObservacionTexto ? [
+        {
+          id: 1,
+          observacion: item.ultimaObservacionTexto,
+          fecha: item.ultimaObservacionFecha || item.ultimaCita?.fecha,
+          hora: item.ultimaCita?.hora
+        }
+      ] : []
+    };
+    setSelectedCitaExpediente(citaObj);
+    setShowCitaExpedienteModal(true);
+  };
 
   const loadSeguimientoContent = async (
     mainTab = seguimientoMainTab,
@@ -1304,12 +1351,22 @@ export default function ConsejeroView() {
       </div>
 
       {/* Expediente Buscador Modal */}
-      {showExpedienteModal && proxyBuscador && (
+      {showExpedienteModal && (selectedExpedienteBuscador || proxyBuscador) && (
         <ExpedienteBuscadorModal
           token={token || ''}
-          buscadorId={proxyBuscador.id || proxyBuscador.cveSolicitante}
-          buscadorNombre={`${proxyBuscador.nombre} ${proxyBuscador.paterno} ${proxyBuscador.materno || ''}`}
-          onClose={() => setShowExpedienteModal(false)}
+          buscadorId={selectedExpedienteBuscador ? selectedExpedienteBuscador.id : (proxyBuscador.id || proxyBuscador.cveSolicitante)}
+          buscadorNombre={selectedExpedienteBuscador ? selectedExpedienteBuscador.nombre : `${proxyBuscador.nombre} ${proxyBuscador.paterno} ${proxyBuscador.materno || ''}`}
+          fromCitadosEventos={expedienteFromCitadosEventos}
+          onBuscadorStatusChanged={() => {
+            if (seguimientoFilterMonth) {
+              loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, seguimientoFilterOffice, seguimientoFilterMonth);
+            }
+          }}
+          onClose={() => {
+            setShowExpedienteModal(false);
+            setSelectedExpedienteBuscador(null);
+            setExpedienteFromCitadosEventos(false);
+          }}
         />
       )}
 
@@ -2047,6 +2104,29 @@ export default function ConsejeroView() {
                     <button
                       type="button"
                       onClick={() => {
+                        setSeguimientoBuscadoresSubTab('citados-eventos');
+                        if (seguimientoFilterMonth) {
+                          loadSeguimientoContent('buscadores', 'citados-eventos', seguimientoOfertasSubTab);
+                        }
+                      }}
+                      className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                        seguimientoBuscadoresSubTab === 'citados-eventos'
+                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
+                      }`}
+                    >
+                      <CalendarCheck className="w-3.5 h-3.5 text-[#9d2449]" />
+                      Citados para Eventos
+                      {seguimientoFilterMonth && seguimientoBuscadoresSubTab === 'citados-eventos' && (
+                        <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-[#9d2449]/10 text-[#9d2449] rounded-full font-mono">
+                          {seguimientoBuscadoresList.length}
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
                         setSeguimientoBuscadoresSubTab('postulados-proceso');
                         if (seguimientoFilterMonth) {
                           loadSeguimientoContent('buscadores', 'postulados-proceso', seguimientoOfertasSubTab);
@@ -2188,6 +2268,128 @@ export default function ConsejeroView() {
                         </div>
                       ) : (
                         <p className="text-xs text-slate-400 italic text-center py-10">No hay buscadores citados pendientes de postulación.</p>
+                      )
+                    ) : seguimientoBuscadoresSubTab === 'citados-eventos' ? (
+                      /* 1.5 CITADOS PARA EVENTOS */
+                      seguimientoBuscadoresList.length > 0 ? (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead>
+                              <tr className="bg-[#f5f5f7] border-b border-gob-border text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+                                <th className="p-3">Orientado</th>
+                                <th className="p-3">CURP</th>
+                                <th className="p-3">Contacto</th>
+                                <th className="p-3">Última Cita de Atención</th>
+                                <th className="p-3">Estatus de Seguimiento</th>
+                                <th className="p-3 text-right">Acciones</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                              {seguimientoBuscadoresList.map((item: any) => (
+                                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                                  <td className="p-3">
+                                    <span className="font-bold text-slate-800 block">{item.nombre} {item.paterno} {item.materno}</span>
+                                    <div className="flex items-center gap-2 mt-0.5">
+                                      <span className="text-[10px] text-slate-400 font-mono">Folio: {item.folio || '—'}</span>
+                                      {item.nombreEvento && (
+                                        <span className="text-[9px] bg-[#9d2449]/10 text-[#9d2449] font-bold px-1.5 py-0.2 rounded font-sans uppercase">
+                                          {item.nombreEvento}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="p-3 font-mono text-[10px] text-slate-700">{item.curp}</td>
+                                  <td className="p-3">
+                                    <div className="text-slate-600 font-mono text-[10px] flex items-center gap-1">
+                                      <Phone className="w-3 h-3 text-slate-400" /> {item.telefono || '—'}
+                                    </div>
+                                    <div className="text-slate-400 font-mono text-[10px] mt-0.5 flex items-center gap-1">
+                                      <Mail className="w-3 h-3 text-slate-400" /> {item.email || '—'}
+                                    </div>
+                                  </td>
+                                  <td className="p-3 text-slate-600">
+                                    {item.ultimaCita ? (
+                                      <div>
+                                        <span className="font-semibold text-slate-700">{item.ultimaCita.fecha}</span>
+                                        <span className="text-[10px] text-slate-500 font-mono ml-1.5">({item.ultimaCita.hora})</span>
+                                        <span className={`ml-2 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase border ${
+                                          item.ultimaCita.estatus?.toLowerCase().includes('atendid') 
+                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                            : item.ultimaCita.estatus?.toLowerCase().includes('cancel')
+                                            ? 'bg-red-50 text-red-700 border-red-200'
+                                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                                        }`}>
+                                          {item.ultimaCita.estatus}
+                                        </span>
+                                      </div>
+                                    ) : (
+                                      <span className="text-slate-400 italic">—</span>
+                                    )}
+                                  </td>
+                                  <td className="p-3">
+                                    {item.estatusSeguimiento === 'INACTIVO' ? (
+                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-300 flex items-center gap-1 w-fit">
+                                        <UserX className="w-3 h-3 text-slate-500" /> Inactivo / Solicitud Cerrada
+                                      </span>
+                                    ) : item.estatusSeguimiento === 'EN_SEGUIMIENTO' ? (
+                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200 flex items-center gap-1 w-fit">
+                                        <Activity className="w-3 h-3 text-purple-600" /> En Seguimiento {item.totalObservaciones > 0 && `(${item.totalObservaciones})`}
+                                      </span>
+                                    ) : item.estatusSeguimiento === 'ATENDIDO' ? (
+                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 w-fit">
+                                        <CheckCircle className="w-3 h-3 text-emerald-600" /> Atendido en Evento
+                                      </span>
+                                    ) : (
+                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1 w-fit">
+                                        <Clock className="w-3 h-3 text-amber-600" /> Pendiente de Atención
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="p-3 text-right">
+                                    <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setSelectedExpedienteBuscador({
+                                            id: item.id,
+                                            nombre: `${item.nombre} ${item.paterno} ${item.materno || ''}`.trim()
+                                          });
+                                          setExpedienteFromCitadosEventos(true);
+                                          setShowExpedienteModal(true);
+                                        }}
+                                        className="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold text-[10px] uppercase px-2.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 shadow-xs"
+                                        title="Abrir expediente del buscador con opciones de gestión"
+                                      >
+                                        <FileText className="w-3 h-3" />
+                                        Expediente
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenCitaForCitado(item)}
+                                        className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[10px] uppercase px-2.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 shadow-xs"
+                                        title="Ver y gestionar cita de atención"
+                                      >
+                                        <Calendar className="w-3 h-3" />
+                                        Cita
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenSeguimiento(item)}
+                                        className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[10px] uppercase px-2.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 shadow-xs"
+                                        title="Registrar avance y notas de seguimiento"
+                                      >
+                                        <Activity className="w-3 h-3" />
+                                        Seguimiento
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-400 italic text-center py-10">No hay candidatos citados para eventos en el mes seleccionado.</p>
                       )
                     ) : seguimientoBuscadoresSubTab === 'postulados-proceso' ? (
                       /* 2. POSTULADOS EN PROCESO */

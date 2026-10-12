@@ -1613,6 +1613,7 @@ namespace Sivilab.WebApi.Controllers
             string spSubTab = normSubTab switch
             {
                 "citados-sin-postulacion" => "CITADOS_SIN_POSTULACION",
+                "citados-eventos" => "CITADOS_EVENTOS",
                 "postulados-rechazados" => "POSTULADOS_RECHAZADOS",
                 "postulados-colocados" => "POSTULADOS_COLOCADOS",
                 _ => "POSTULADOS_PROCESO"
@@ -1665,6 +1666,38 @@ namespace Sivilab.WebApi.Controllers
                                 fecha = reader["UltimaCitaFecha"]?.ToString() ?? "",
                                 hora = reader["UltimaCitaHora"]?.ToString() ?? "",
                                 estatus = reader["UltimaCitaEstatus"]?.ToString() ?? ""
+                            }
+                        });
+                    }
+                    else if (spSubTab == "CITADOS_EVENTOS")
+                    {
+                        spList.Add(new
+                        {
+                            id = reader["Id"],
+                            nombre = reader["Nombre"]?.ToString() ?? "",
+                            paterno = reader["Paterno"]?.ToString() ?? "",
+                            materno = reader["Materno"]?.ToString() ?? "",
+                            folio = reader["Folio"]?.ToString() ?? "",
+                            curp = reader["Curp"]?.ToString() ?? "",
+                            telefono = reader["Telefono"]?.ToString() ?? "",
+                            email = reader["Email"]?.ToString() ?? "",
+                            cveAtencion = reader["CveAtencion"] != DBNull.Value ? Convert.ToInt32(reader["CveAtencion"]) : 0,
+                            cveEvento = reader["CveEvento"] != DBNull.Value ? Convert.ToInt32(reader["CveEvento"]) : 0,
+                            nombreEvento = reader["NombreEvento"]?.ToString() ?? "Evento Institucional",
+                            cveSolicitudActiva = reader["CveSolicitudActiva"] != DBNull.Value ? Convert.ToInt32(reader["CveSolicitudActiva"]) : (int?)null,
+                            solicitudEstatus = reader["SolicitudEstatus"] != DBNull.Value ? Convert.ToInt32(reader["SolicitudEstatus"]) : 0,
+                            buscadorEstatus = reader["BuscadorEstatus"]?.ToString() ?? "A",
+                            totalObservaciones = reader["TotalObservaciones"] != DBNull.Value ? Convert.ToInt32(reader["TotalObservaciones"]) : 0,
+                            ultimaObservacionTexto = reader["UltimaObservacionTexto"]?.ToString() ?? "",
+                            ultimaObservacionFecha = reader["UltimaObservacionFecha"]?.ToString() ?? "",
+                            estatusSeguimiento = reader["EstatusSeguimiento"]?.ToString() ?? "PENDIENTE",
+                            ultimaCita = new
+                            {
+                                cveAtencion = reader["CveAtencion"] != DBNull.Value ? Convert.ToInt32(reader["CveAtencion"]) : 0,
+                                fecha = reader["UltimaCitaFecha"]?.ToString() ?? "",
+                                hora = reader["UltimaCitaHora"]?.ToString() ?? "",
+                                estatus = reader["UltimaCitaEstatus"]?.ToString() ?? "Registrado",
+                                cveEstatusCita = reader["CveEstatusCita"] != DBNull.Value ? Convert.ToInt32(reader["CveEstatusCita"]) : 1
                             }
                         });
                     }
@@ -1800,6 +1833,72 @@ namespace Sivilab.WebApi.Controllers
                             fecha = lastCita.Fecha?.ToString("yyyy-MM-dd") ?? "",
                             hora = lastCita.Hora ?? "10:00 AM",
                             estatus = lastCita.CveEstatusCita == 1 ? "Pendiente" : lastCita.CveEstatusCita == 2 ? "Atendido" : lastCita.CveEstatusCita == 3 ? "Cancelado" : "Pendiente"
+                        } : null
+                    };
+                }).ToList();
+                return Ok(list);
+            }
+            else if (spSubTab == "CITADOS_EVENTOS")
+            {
+                var citedQuery = _context.AtencionesSolicitante
+                    .Where(a => a.CveSolicitante.HasValue && (a.ChkEvento == 1 || (a.CveEvento ?? 0) > 0))
+                    .AsQueryable();
+
+                if (targetOfficeId.HasValue && targetOfficeId.Value > 0)
+                    citedQuery = citedQuery.Where(a => a.CveUnOperativa == targetOfficeId.Value);
+                if (filterYear.HasValue && filterMonth.HasValue)
+                    citedQuery = citedQuery.Where(a => a.Fecha.HasValue && a.Fecha.Value.Year == filterYear.Value && a.Fecha.Value.Month == filterMonth.Value);
+
+                var citedSeekerIds = await citedQuery.Select(a => a.CveSolicitante!.Value).Distinct().ToListAsync();
+                var seekers = await _context.Solicitantes.Where(s => citedSeekerIds.Contains(s.CveSolicitante)).ToListAsync();
+                var lastAppts = await _context.AtencionesSolicitante
+                    .Where(a => a.CveSolicitante.HasValue && citedSeekerIds.Contains(a.CveSolicitante.Value) && (a.ChkEvento == 1 || (a.CveEvento ?? 0) > 0))
+                    .ToListAsync();
+                var lastApptsMap = lastAppts.GroupBy(a => a.CveSolicitante!.Value).ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.Fecha).ThenByDescending(a => a.CveAtencion).FirstOrDefault());
+
+                var allSolicitudes = await _context.Solicitudes.Where(s => citedSeekerIds.Contains(s.CveSolicitante)).ToListAsync();
+                var activeSolMap = allSolicitudes.GroupBy(s => s.CveSolicitante).ToDictionary(g => g.Key, g => g.OrderBy(s => s.Estatus == 1 ? 0 : 1).ThenByDescending(s => s.CveSolicitud).FirstOrDefault());
+
+                var list = seekers.Select(s => {
+                    var lastCita = lastApptsMap.TryGetValue(s.CveSolicitante, out var cita) ? cita : null;
+                    var activeSol = activeSolMap.TryGetValue(s.CveSolicitante, out var sol) ? sol : null;
+                    string estatusSeg = "PENDIENTE";
+                    if (s.Estatus == "I" || (activeSol != null && (activeSol.Estatus == 2 || activeSol.Estatus == 4)))
+                    {
+                        estatusSeg = "INACTIVO";
+                    }
+                    else if (lastCita?.CveEstatusCita == 2)
+                    {
+                        estatusSeg = "ATENDIDO";
+                    }
+
+                    return new
+                    {
+                        id = s.CveSolicitante,
+                        nombre = s.Nombre ?? "",
+                        paterno = s.Paterno ?? "",
+                        materno = s.Materno ?? "",
+                        curp = s.Curp ?? "",
+                        telefono = s.Telefono ?? "",
+                        email = s.Email ?? "",
+                        folio = s.Folio ?? "",
+                        cveAtencion = lastCita?.CveAtencion ?? 0,
+                        cveEvento = lastCita?.CveEvento ?? 0,
+                        nombreEvento = "Evento Institucional",
+                        cveSolicitudActiva = activeSol?.CveSolicitud,
+                        solicitudEstatus = activeSol?.Estatus ?? 0,
+                        buscadorEstatus = s.Estatus ?? "A",
+                        totalObservaciones = 0,
+                        ultimaObservacionTexto = "",
+                        ultimaObservacionFecha = "",
+                        estatusSeguimiento = estatusSeg,
+                        ultimaCita = lastCita != null ? new
+                        {
+                            cveAtencion = lastCita.CveAtencion,
+                            fecha = lastCita.Fecha?.ToString("yyyy-MM-dd") ?? "",
+                            hora = lastCita.Hora ?? "10:00 AM",
+                            estatus = lastCita.CveEstatusCita == 1 ? "Pendiente" : lastCita.CveEstatusCita == 2 ? "Atendido" : lastCita.CveEstatusCita == 3 ? "Cancelado" : "Pendiente",
+                            cveEstatusCita = lastCita.CveEstatusCita ?? 1
                         } : null
                     };
                 }).ToList();
@@ -2377,6 +2476,90 @@ namespace Sivilab.WebApi.Controllers
 
             return Ok(new { success = true, message = "Seguimiento guardado exitosamente." });
         }
+
+        public class InactivarBuscadorSolicitudRequest
+        {
+            public bool DesactivarSolicitud { get; set; } = true;
+            public bool InactivarBuscador { get; set; } = true;
+            public string? Motivo { get; set; }
+        }
+
+        [HttpPost("buscadores/{id}/desactivar-inactivar")]
+        public async Task<IActionResult> DesactivarSolicitudEInactivarBuscador(int id, [FromBody] InactivarBuscadorSolicitudRequest request)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            int? loggedInUserId = int.TryParse(userIdClaim, out int uid) ? uid : null;
+
+            try
+            {
+                var conn = _context.Database.GetDbConnection();
+                using var command = conn.CreateCommand();
+                command.CommandText = "sp_InactivarBuscadorSolicitud";
+                command.CommandType = System.Data.CommandType.StoredProcedure;
+
+                var pId = command.CreateParameter();
+                pId.ParameterName = "@CveSolicitante";
+                pId.Value = id;
+                command.Parameters.Add(pId);
+
+                var pDes = command.CreateParameter();
+                pDes.ParameterName = "@DesactivarSolicitud";
+                pDes.Value = request.DesactivarSolicitud;
+                command.Parameters.Add(pDes);
+
+                var pInac = command.CreateParameter();
+                pInac.ParameterName = "@InactivarBuscador";
+                pInac.Value = request.InactivarBuscador;
+                command.Parameters.Add(pInac);
+
+                var pMot = command.CreateParameter();
+                pMot.ParameterName = "@Motivo";
+                pMot.Value = (object?)request.Motivo ?? DBNull.Value;
+                command.Parameters.Add(pMot);
+
+                var pUser = command.CreateParameter();
+                pUser.ParameterName = "@CveUser";
+                pUser.Value = (object?)loggedInUserId ?? DBNull.Value;
+                command.Parameters.Add(pUser);
+
+                if (conn.State != System.Data.ConnectionState.Open)
+                    await _context.Database.OpenConnectionAsync();
+
+                await command.ExecuteNonQueryAsync();
+                return Ok(new { success = true, message = "Acción procesada correctamente." });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[sp_InactivarBuscadorSolicitud] Fallback EF Core: {ex.Message}");
+
+                if (request.DesactivarSolicitud)
+                {
+                    var solicitudesActivas = await _context.Solicitudes
+                        .Where(s => s.CveSolicitante == id && (s.Estatus == 1 || s.Estatus == null))
+                        .ToListAsync();
+
+                    foreach (var sol in solicitudesActivas)
+                    {
+                        sol.Estatus = 2; // Cerrada/Inactiva
+                        sol.FechaCierre = DateTime.Now;
+                        sol.NotasCierre = request.Motivo ?? "Desactivada desde seguimiento de eventos";
+                    }
+                }
+
+                if (request.InactivarBuscador)
+                {
+                    var solicitante = await _context.Solicitantes.FirstOrDefaultAsync(s => s.CveSolicitante == id);
+                    if (solicitante != null)
+                    {
+                        solicitante.Estatus = "I";
+                    }
+                }
+
+                await _context.SaveChangesAsync();
+                return Ok(new { success = true, message = "Acción procesada correctamente." });
+            }
+        }
+
         public class UpdateCitaRequest
         {
             public DateTime Fecha { get; set; }

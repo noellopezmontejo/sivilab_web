@@ -1036,6 +1036,21 @@ export const api = {
     });
   },
 
+  async inactivarBuscadorSolicitud(token: string, buscadorId: number, data: { desactivarSolicitud?: boolean; inactivarBuscador?: boolean; motivo?: string }) {
+    return fetchApi<any>(`/consejeros/buscadores/${buscadorId}/desactivar-inactivar`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        desactivarSolicitud: data.desactivarSolicitud ?? true,
+        inactivarBuscador: data.inactivarBuscador ?? true,
+        motivo: data.motivo || ''
+      })
+    });
+  },
+
   async getSeguimientoOfertas(token: string, subTab?: string, cveUnOperativa?: number, mesAtencion?: string) {
     const params = new URLSearchParams();
     if (subTab) params.append('subTab', subTab);

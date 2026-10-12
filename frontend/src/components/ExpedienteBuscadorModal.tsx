@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock } from 'lucide-react';
+import { X, Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, AlertTriangle, FileX, UserX, ShieldAlert } from 'lucide-react';
 import { api } from '../services/api';
 // @ts-ignore
 import html2pdf from 'html2pdf.js';
@@ -26,14 +26,61 @@ interface ExpedienteBuscadorModalProps {
   buscadorNombre: string;
   onClose: () => void;
   inline?: boolean;
+  fromCitadosEventos?: boolean;
+  onBuscadorStatusChanged?: () => void;
 }
 
-export default function ExpedienteBuscadorModal({ token, buscadorId, buscadorNombre, onClose, inline = false }: ExpedienteBuscadorModalProps) {
+export default function ExpedienteBuscadorModal({
+  token,
+  buscadorId,
+  buscadorNombre,
+  onClose,
+  inline = false,
+  fromCitadosEventos = false,
+  onBuscadorStatusChanged
+}: ExpedienteBuscadorModalProps) {
   const [items, setItems] = useState<ExpedienteItemData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [pdfHeaders, setPdfHeaders] = useState({ secretaria: '', dependencia: '', direccion: '' });
+
+  // Acciones operativas para citados de eventos
+  const [isProcessingAction, setIsProcessingAction] = useState(false);
+  const [confirmActionType, setConfirmActionType] = useState<'DESACTIVAR_SOLICITUD' | 'INACTIVAR_BUSCADOR' | 'AMBAS' | null>(null);
+  const [actionMotivo, setActionMotivo] = useState('');
+  const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
+
+  const handleExecuteAction = async () => {
+    if (!confirmActionType) return;
+    setIsProcessingAction(true);
+    try {
+      const desactivar = confirmActionType === 'DESACTIVAR_SOLICITUD' || confirmActionType === 'AMBAS';
+      const inactivar = confirmActionType === 'INACTIVAR_BUSCADOR' || confirmActionType === 'AMBAS';
+      await api.inactivarBuscadorSolicitud(token, buscadorId, {
+        desactivarSolicitud: desactivar,
+        inactivarBuscador: inactivar,
+        motivo: actionMotivo.trim() || (
+          desactivar && inactivar ? 'Desactivación de solicitud e inactivación del buscador por seguimiento de eventos' :
+          desactivar ? 'Desactivación de solicitud actual por seguimiento de eventos' :
+          'Inactivación del buscador por seguimiento de eventos'
+        )
+      });
+      setActionSuccessMsg('La acción se procesó exitosamente en el sistema.');
+      setConfirmActionType(null);
+      setActionMotivo('');
+      if (onBuscadorStatusChanged) {
+        onBuscadorStatusChanged();
+      }
+      // Refrescar expediente
+      const data = await api.getExpedienteBuscador(token, buscadorId);
+      setItems(data || []);
+    } catch (err: any) {
+      alert(err.message || 'Error al procesar la acción.');
+    } finally {
+      setIsProcessingAction(false);
+    }
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -353,6 +400,120 @@ export default function ExpedienteBuscadorModal({ token, buscadorId, buscadorNom
               <X size={24} />
             </button>
           </div>
+
+          {/* BARRA DE ACCIÓN: CITADOS PARA EVENTOS */}
+          {fromCitadosEventos && (
+            <div className="bg-amber-50/95 border-b border-amber-200 p-4 md:px-6 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+              <div className="flex items-start md:items-center gap-2 text-amber-950 font-medium">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 md:mt-0" />
+                <span>
+                  <strong className="font-bold text-amber-900">Gestión de Citados para Eventos:</strong> Puede desactivar la solicitud vigente o inactivar al buscador.
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={isProcessingAction}
+                  onClick={() => {
+                    setConfirmActionType('DESACTIVAR_SOLICITUD');
+                    setActionMotivo('Desactivación de solicitud vigente por atención de evento');
+                  }}
+                  className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px] uppercase tracking-wider rounded-lg transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  title="Cerrar/desactivar la solicitud actual del candidato"
+                >
+                  <FileX className="w-3.5 h-3.5" />
+                  Desactivar Solicitud Actual
+                </button>
+                <button
+                  type="button"
+                  disabled={isProcessingAction}
+                  onClick={() => {
+                    setConfirmActionType('INACTIVAR_BUSCADOR');
+                    setActionMotivo('Buscador inactivado por seguimiento de evento');
+                  }}
+                  className="px-3 py-1.5 bg-red-700 hover:bg-red-800 text-white font-bold text-[10px] uppercase tracking-wider rounded-lg transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  title="Inactivar registro de este buscador de empleo"
+                >
+                  <UserX className="w-3.5 h-3.5" />
+                  Inactivar Buscador
+                </button>
+                <button
+                  type="button"
+                  disabled={isProcessingAction}
+                  onClick={() => {
+                    setConfirmActionType('AMBAS');
+                    setActionMotivo('Desactivación de solicitud e inactivación del buscador por evento');
+                  }}
+                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-[10px] uppercase tracking-wider rounded-lg transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  title="Desactivar la solicitud e inactivar al buscador en un solo paso"
+                >
+                  <ShieldAlert className="w-3.5 h-3.5" />
+                  Ambas Acciones
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* CONFIRMACIÓN MODAL INTERNA PARA ACCIÓN */}
+          {confirmActionType && (
+            <div className="bg-amber-100/90 border-b border-amber-300 p-4 md:px-6 space-y-3 animate-fade-in text-slate-800">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-xs uppercase tracking-wider text-amber-950 flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-amber-700" />
+                  Confirmar {confirmActionType === 'DESACTIVAR_SOLICITUD' ? 'Desactivación de Solicitud' : confirmActionType === 'INACTIVAR_BUSCADOR' ? 'Inactivación de Buscador' : 'Desactivación de Solicitud e Inactivación de Buscador'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setConfirmActionType(null)}
+                  className="text-slate-500 hover:text-slate-700 text-xs font-bold"
+                >
+                  Cancelar
+                </button>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block">
+                  Motivo / Observación de la acción:
+                </label>
+                <input
+                  type="text"
+                  value={actionMotivo}
+                  onChange={(e) => setActionMotivo(e.target.value)}
+                  placeholder="Escriba el motivo de la acción..."
+                  className="w-full text-xs p-2 bg-white rounded border border-amber-300 focus:outline-none focus:ring-1 focus:ring-amber-500 font-medium"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setConfirmActionType(null)}
+                  className="px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-amber-200/50 rounded transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={isProcessingAction}
+                  onClick={handleExecuteAction}
+                  className="px-4 py-1.5 bg-[#9d2449] hover:bg-[#801c3b] text-white text-xs font-bold uppercase tracking-wider rounded transition-all shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {isProcessingAction ? 'Procesando...' : 'Confirmar y Guardar'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* NOTIFICACIÓN DE ÉXITO */}
+          {actionSuccessMsg && (
+            <div className="bg-emerald-50 border-b border-emerald-200 px-6 py-2.5 flex items-center justify-between text-xs text-emerald-800 font-semibold animate-fade-in">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{actionSuccessMsg}</span>
+              </div>
+              <button onClick={() => setActionSuccessMsg(null)} className="text-emerald-700 hover:text-emerald-950 text-xs underline font-bold cursor-pointer">
+                Entendido
+              </button>
+            </div>
+          )}
 
           <div className="p-6 overflow-y-auto flex-1 bg-slate-50 relative">
             {loading ? (
