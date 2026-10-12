@@ -13,7 +13,7 @@
           "Microsoft.AspNetCore.Authentication.JwtBearer": "8.0.11",
           "Microsoft.AspNetCore.OpenApi": "8.0.23",
           "Microsoft.EntityFrameworkCore.Design": "8.0.11",
-          "QuestPDF": "2024.12.1",
+          "QuestPDF": "2026.9.1",
           "Sivilab.Infrastructure": "1.0.0",
           "Swashbuckle.AspNetCore": "6.6.2"
         },
@@ -560,11 +560,11 @@
           "System.CodeDom": "4.4.0"
         }
       },
-      "QuestPDF/2024.12.1": {
+      "QuestPDF/2026.9.1": {
         "runtime": {
           "lib/net8.0/QuestPDF.dll": {
-            "assemblyVersion": "2024.12.1.0",
-            "fileVersion": "2024.12.1.0"
+            "assemblyVersion": "2026.9.1.0",
+            "fileVersion": "2026.9.1.0"
           }
         },
         "runtimeTargets": {
@@ -618,25 +618,20 @@
             "assetType": "native",
             "fileVersion": "0.0.0.0"
           },
+          "runtimes/win-arm64/native/QuestPdfSkia.dll": {
+            "rid": "win-arm64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0"
+          },
+          "runtimes/win-arm64/native/qpdf.dll": {
+            "rid": "win-arm64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0"
+          },
           "runtimes/win-x64/native/QuestPdfSkia.dll": {
             "rid": "win-x64",
             "assetType": "native",
             "fileVersion": "0.0.0.0"
-          },
-          "runtimes/win-x64/native/libgcc_s_seh-1.dll": {
-            "rid": "win-x64",
-            "assetType": "native",
-            "fileVersion": "0.0.0.0"
-          },
-          "runtimes/win-x64/native/libstdc++-6.dll": {
-            "rid": "win-x64",
-            "assetType": "native",
-            "fileVersion": "0.0.0.0"
-          },
-          "runtimes/win-x64/native/libwinpthread-1.dll": {
-            "rid": "win-x64",
-            "assetType": "native",
-            "fileVersion": "1.0.0.0"
           },
           "runtimes/win-x64/native/qpdf.dll": {
             "rid": "win-x64",
@@ -647,21 +642,6 @@
             "rid": "win-x86",
             "assetType": "native",
             "fileVersion": "0.0.0.0"
-          },
-          "runtimes/win-x86/native/libgcc_s_dw2-1.dll": {
-            "rid": "win-x86",
-            "assetType": "native",
-            "fileVersion": "0.0.0.0"
-          },
-          "runtimes/win-x86/native/libstdc++-6.dll": {
-            "rid": "win-x86",
-            "assetType": "native",
-            "fileVersion": "0.0.0.0"
-          },
-          "runtimes/win-x86/native/libwinpthread-1.dll": {
-            "rid": "win-x86",
-            "assetType": "native",
-            "fileVersion": "1.0.0.0"
           },
           "runtimes/win-x86/native/qpdf.dll": {
             "rid": "win-x86",
@@ -928,7 +908,9 @@
       },
       "Sivilab.Infrastructure/1.0.0": {
         "dependencies": {
+          "Dapper": "2.1.79",
           "Microsoft.EntityFrameworkCore.SqlServer": "8.0.11",
+          "QuestPDF": "2026.9.1",
           "Sivilab.Core": "1.0.0"
         },
         "runtime": {
@@ -1317,12 +1299,12 @@
       "path": "mono.texttemplating/2.2.1",
       "hashPath": "mono.texttemplating.2.2.1.nupkg.sha512"
     },
-    "QuestPDF/2024.12.1": {
+    "QuestPDF/2026.9.1": {
       "type": "package",
       "serviceable": true,
-      "sha512": "sha512-uQxbQm4Cs05EME373iDq/+6LZD1CZXyueFN7GnCyuEx1iG1Jcy4uU6cnSMtxZMPWEazOZL8hk6SZXUvVHqJgCw==",
-      "path": "questpdf/2024.12.1",
-      "hashPath": "questpdf.2024.12.1.nupkg.sha512"
+      "sha512": "sha512-i2BT/v+Ui6Hg9+BZbOci/VfsyvmtY8nlQqAOmFt8iOZ4Hm9aKZZRgZZ+LfrKWYXAHRb3l1EjDcMVfjRaZTt+Cw==",
+      "path": "questpdf/2026.9.1",
+      "hashPath": "questpdf.2026.9.1.nupkg.sha512"
     },
     "Swashbuckle.AspNetCore/6.6.2": {
       "type": "package",

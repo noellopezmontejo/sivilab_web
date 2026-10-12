@@ -14,6 +14,7 @@ if exist %DEPLOY_DIR% (
 )
 mkdir %DEPLOY_DIR%
 mkdir %DEPLOY_DIR%\Frontend
+mkdir %DEPLOY_DIR%\Fronted
 mkdir %DEPLOY_DIR%\Backend
 
 echo.
@@ -29,6 +30,7 @@ if %errorlevel% neq 0 (
     exit /b %errorlevel%
 )
 xcopy dist\* ..\%DEPLOY_DIR%\Frontend\ /E /I /Y
+xcopy dist\* ..\%DEPLOY_DIR%\Fronted\ /E /I /Y
 cd ..
 
 echo.
