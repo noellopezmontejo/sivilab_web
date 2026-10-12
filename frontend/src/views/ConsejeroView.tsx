@@ -1167,7 +1167,7 @@ export default function ConsejeroView() {
   };
 
   const [seguimientoSubTab, setSeguimientoSubTab] = useState<'vinculados' | 'sin-vinculacion'>('vinculados');
-  const [empresaProxyTab, setEmpresaProxyTab] = useState<'ofertas' | 'perfil'>('ofertas');
+  const [empresaProxyTab, setEmpresaProxyTab] = useState<'perfil' | 'ofertas'>('perfil');
 
   useEffect(() => {
     if (proxyEmpresa && !hasPermission('ADMIN_OFERTAS')) {
@@ -3898,17 +3898,22 @@ export default function ConsejeroView() {
 {/* ── SUB-VISTA EMPRESA (proxy) ── */}
               {consejeroSubView === 'empresa' && proxyEmpresa && (
                 <div className="space-y-6 animate-fade-in text-slate-800">
-                  {/* Header */}
-                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 p-4 bg-[#4a90e2]/5 rounded border border-[#4a90e2]/20">
+                  {/* Header Minimalista (Botón Regresar y Eliminar) */}
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
                     <div>
-                      <span className="px-2 py-0.5 text-[9px] font-bold bg-[#4a90e2]/10 text-[#4a90e2] rounded border border-[#4a90e2]/20 uppercase tracking-wider font-mono">
+                      <span className="px-2 py-0.5 text-[9px] font-bold bg-[#bc955c]/10 text-[#a57f2c] rounded border border-[#bc955c]/20 uppercase tracking-wider font-mono">
                         Modo Gestión Consejero — Empresa
                       </span>
-                      <h3 className="text-lg font-bold text-[#4a90e2] mt-1">{proxyEmpresa.nombre || proxyEmpresa.razonSocial}</h3>
-                      <p className="text-[10px] text-slate-500 font-mono">RFC: {proxyEmpresa.rfc || '—'} | Tel: {proxyEmpresa.telefono || '—'}</p>
+                      <h3 className="text-lg font-bold text-[#611232] mt-1">
+                        {proxyEmpresa.nombre || proxyEmpresa.razonSocial}
+                      </h3>
+                      <p className="text-[10px] text-slate-500 font-mono">
+                        RFC: {proxyEmpresa.rfc || '—'} | Tel: {proxyEmpresa.telefono || '—'}{proxyEmpresa.folioSIISNE ? ` | Folio SIISNE: ${proxyEmpresa.folioSIISNE}` : ''}
+                      </p>
                     </div>
-                    <div className="flex gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0">
                       <button
+                        type="button"
                         onClick={async () => {
                           if (window.confirm(`¿Está seguro de que desea eliminar la empresa ${proxyEmpresa.nombre || proxyEmpresa.razonSocial} y todas sus vacantes permanentemente de la base de datos?`)) {
                             try {
@@ -3921,541 +3926,717 @@ export default function ConsejeroView() {
                             }
                           }
                         }}
-                        className="bg-red-650 hover:bg-red-750 text-white font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors flex items-center gap-1"
+                        className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors flex items-center gap-1"
+                        title="Eliminar permanentemente la empresa y sus vacantes"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         Eliminar Empresa
                       </button>
                       <button
+                        type="button"
                         onClick={() => {
                           setConsejeroSubView('menu');
                           setProxyEmpresa(null);
                         }}
-                        className="border border-gob-border hover:bg-slate-100 text-slate-655 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors flex items-center gap-1 bg-white"
+                        className="bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors flex items-center gap-1 border border-slate-300"
                       >
-                        ← Volver al Menú
+                        <ArrowLeft className="w-3 h-3" />
+                        Regresar
                       </button>
                     </div>
                   </div>
 
-                  {/* Sub-Navigation Tabs inside Proxy Empresa */}
-                  <div className="flex border-b border-gob-border gap-2 pb-px bg-[#f5f5f7] p-2 rounded-t border-t border-x border-gob-border text-left">
-                    {hasPermission('ADMIN_OFERTAS') && (
+                  {/* Navegación Tabstrip */}
+                  <div className="flex items-center gap-1 bg-white p-1.5 rounded-lg border border-slate-200 overflow-x-auto shadow-sm">
+                    {[
+                      { id: 'perfil', label: 'Perfil de la Empresa', icon: Building2 },
+                      ...(hasPermission('ADMIN_OFERTAS') ? [{ id: 'ofertas', label: 'Mis Ofertas Laborales', icon: Briefcase }] : [])
+                    ].map(tab => (
                       <button
-                        onClick={() => setEmpresaProxyTab('ofertas')}
-                        className={`px-5 py-2 text-xs font-bold uppercase tracking-wider transition-all rounded-md cursor-pointer relative ${
-                          empresaProxyTab === 'ofertas'
-                            ? 'bg-[#4a90e2] text-white shadow-sm'
-                            : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-800'
+                        key={tab.id}
+                        onClick={() => setEmpresaProxyTab(tab.id as any)}
+                        className={`flex items-center gap-2 px-4 py-2.5 rounded-md font-bold text-[11px] uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer ${
+                          empresaProxyTab === tab.id
+                            ? 'bg-[#6f1827] text-white shadow-md transform scale-[1.02]'
+                            : 'text-slate-600 hover:bg-slate-50 hover:text-[#6f1827]'
                         }`}
                       >
-                        Mis Ofertas Laborales
+                        <tab.icon size={14} className={empresaProxyTab === tab.id ? 'text-white' : 'text-slate-400'} />
+                        {tab.label}
                       </button>
-                    )}
-                    <button
-                      onClick={() => setEmpresaProxyTab('perfil')}
-                      className={`px-5 py-2 text-xs font-bold uppercase tracking-wider transition-all rounded-md cursor-pointer relative ${
-                        empresaProxyTab === 'perfil'
-                          ? 'bg-[#4a90e2] text-white shadow-sm'
-                          : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-800'
-                      }`}
-                    >
-                      Datos de la Empresa
-                    </button>
+                    ))}
                   </div>
 
-                  {/* TAB 1: Vacantes y Postulantes */}
-                  {empresaProxyTab === 'ofertas' && hasPermission('ADMIN_OFERTAS') && (
-                    <div className="space-y-6 animate-fade-in">
-                      {/* Vacantes de la Empresa */}
-                      <div className="bg-[#f5f5f7] p-5 rounded border border-gob-border space-y-3">
-                        <div className="flex justify-between items-center border-b border-gob-border pb-2">
-                          <h4 className="text-[10px] font-bold text-slate-650 uppercase tracking-wider">
-                            Vacantes Publicadas del Año ({proxyEmpresaVacancies.filter((v:any) => v.createdAt ? new Date(v.createdAt).getFullYear() === new Date().getFullYear() : true).length})
-                          </h4>
-                          <button
-                            onClick={handleOpenProxyVacancyModal}
-                            className="bg-[#4a90e2] hover:bg-[#357abd] text-white text-[9px] uppercase tracking-wider font-extrabold px-3 py-1.5 rounded transition-all cursor-pointer flex items-center gap-1 shadow-sm"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            + Registrar Vacante
-                          </button>
-                        </div>
-                        {proxyEmpresaVacancies.length > 0 ? (
-                          <div className="overflow-hidden rounded border border-gob-border">
-                            <table className="w-full text-left border-collapse text-xs bg-white">
-                              <thead>
-                                <tr className="bg-[#f5f5f7] text-slate-500 border-b border-gob-border font-bold uppercase tracking-wider text-[10px]">
-                                  <th className="p-3">No. Vacante</th>
-                                  <th className="p-3">Puesto</th>
-                                  <th className="p-3">Plazas / Post.</th>
-                                  <th className="p-3">Salario</th>
-                                  <th className="p-3">Vigencia</th>
-                                  <th className="p-3">Estatus</th>
-                                  <th className="p-3 text-right">Acciones</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-100">
-                                {proxyEmpresaVacancies.filter((v:any) => v.createdAt ? new Date(v.createdAt).getFullYear() === new Date().getFullYear() : true).map((v: any) => {
-                                  const status = getVacancyStatusColor(v);
-                                  const isExpanded = selectedVacancyForCandidates === v.id;
-                                  const candidates = proxyEmpresaApplicants.filter((ap:any) => ap.vacante?.id == v.id);
+                  {/* CONTENIDO TABS */}
+                  <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm min-h-[500px]">
 
-                                  return (
-                                  <Fragment key={v.id}>
-                                  <tr 
-                                    className={`transition-colors cursor-pointer ${isExpanded ? 'bg-[#4a90e2]/10' : 'hover:bg-[#4a90e2]/5'}`}
-                                    onClick={() => setSelectedVacancyForCandidates(isExpanded ? null : v.id)}
+                    {/* TAB 1: PERFIL DE LA EMPRESA (Acciones + Grid de Datos + Formulario) */}
+                    {empresaProxyTab === 'perfil' && (
+                      <div className="animate-fade-in space-y-6">
+                        {/* Seccion 1: Acciones de Gestión */}
+                        <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200">
+                          <div className="flex items-center gap-3 border-b border-slate-200 pb-4 mb-5">
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#bc955c]/10 to-[#bc955c]/5 text-[#bc955c] flex items-center justify-center border border-[#bc955c]/20 shadow-inner">
+                              <Sparkles size={18} strokeWidth={1.5} />
+                            </div>
+                            <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">Acciones de Gestión</h4>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            {hasPermission('ADMIN_OFERTAS') && (
+                              <button
+                                type="button"
+                                onClick={handleOpenProxyVacancyModal}
+                                className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-200 hover:shadow-md transition-all group cursor-pointer"
+                              >
+                                <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center transition-colors">
+                                  <Plus size={20} />
+                                </div>
+                                <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Registrar Vacante</span>
+                              </button>
+                            )}
+
+                            {hasPermission('ADMIN_OFERTAS') && (
+                              <button
+                                type="button"
+                                onClick={() => setEmpresaProxyTab('ofertas')}
+                                className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-200 hover:shadow-md transition-all group cursor-pointer"
+                              >
+                                <div className="w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white flex items-center justify-center transition-colors">
+                                  <Briefcase size={20} />
+                                </div>
+                                <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Mis Ofertas Laborales</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const formEl = document.getElementById('empresa-profile-form');
+                                if (formEl) formEl.scrollIntoView({ behavior: 'smooth' });
+                              }}
+                              className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-purple-50 hover:border-purple-200 hover:shadow-md transition-all group cursor-pointer"
+                            >
+                              <div className="w-12 h-12 rounded-full bg-purple-100 text-purple-600 group-hover:bg-purple-600 group-hover:text-white flex items-center justify-center transition-colors">
+                                <Edit2 size={20} />
+                              </div>
+                              <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Editar Empresa</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCitaForm({
+                                  buscadorId: 0,
+                                  cveHorario: 1,
+                                  fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+                                  cveOrigen: 1,
+                                  cveUserConsejero: userInfo?.id || 0,
+                                  cveUnOperativa: centrosAtencion[0]?.id || 1,
+                                  cveTipoCita: programasCitas[0]?.id || 1,
+                                  chkEvento: 0,
+                                  cveEvento: 0,
+                                  cveEstatus: 1,
+                                  observaciones: `Atención empresarial: ${proxyEmpresa.nombre || proxyEmpresa.razonSocial || ''}`
+                                });
+                                setShowNewCitaModal(true);
+                              }}
+                              className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:shadow-md transition-all group cursor-pointer"
+                            >
+                              <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 group-hover:bg-rose-600 group-hover:text-white flex items-center justify-center transition-colors">
+                                <CalendarPlus size={20} />
+                              </div>
+                              <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Agendar Cita</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Seccion 2: Datos de la Empresa (6 tarjetas de resumen) */}
+                        <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200">
+                          <div className="flex items-center gap-3 border-b border-slate-200 pb-4 mb-5">
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6f1827]/10 to-[#6f1827]/5 text-[#6f1827] flex items-center justify-center border border-[#6f1827]/10 shadow-inner">
+                              <Building2 size={18} strokeWidth={1.5} />
+                            </div>
+                            <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">Datos de la Empresa</h4>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs font-medium">
+                            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col justify-center">
+                              <span className="text-[#bc955c] block text-[9px] font-extrabold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                <Building size={12} /> Razón Social / Nombre
+                              </span>
+                              <span className="text-slate-800 font-bold text-sm truncate" title={proxyEmpresa.nombre || proxyEmpresa.razonSocial}>
+                                {proxyEmpresa.nombre || proxyEmpresa.razonSocial || '—'}
+                              </span>
+                            </div>
+
+                            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col justify-center">
+                              <span className="text-[#bc955c] block text-[9px] font-extrabold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                <Shield size={12} /> RFC & Folio SIISNE
+                              </span>
+                              <span className="text-slate-700 font-bold text-sm">
+                                {proxyEmpresa.rfc || '—'}
+                                {proxyEmpresa.folioSIISNE && (
+                                  <span className="text-slate-400 font-normal text-xs block mt-0.5 font-mono">Folio: {proxyEmpresa.folioSIISNE}</span>
+                                )}
+                              </span>
+                            </div>
+
+                            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col justify-center">
+                              <span className="text-[#bc955c] block text-[9px] font-extrabold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                <MapPin size={12} /> Ubicación
+                              </span>
+                              <span className="text-slate-700 font-bold text-sm truncate" title={proxyEmpresa.municipio?.nombre || proxyCompanyForm?.municipio || '—'}>
+                                {proxyEmpresa.municipio?.nombre || proxyCompanyForm?.municipio || '—'}
+                                {(proxyEmpresa.colonia || proxyCompanyForm?.colonia) && (
+                                  <span className="text-slate-400 font-normal text-xs block mt-0.5 truncate">{proxyEmpresa.colonia || proxyCompanyForm?.colonia}</span>
+                                )}
+                              </span>
+                            </div>
+
+                            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col justify-center">
+                              <span className="text-[#bc955c] block text-[9px] font-extrabold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                <Mail size={12} /> Email de Contacto
+                              </span>
+                              <span className="text-slate-700 font-bold text-sm truncate" title={proxyEmpresa.email || proxyCompanyForm?.correo}>
+                                {proxyEmpresa.email || proxyCompanyForm?.correo || '—'}
+                              </span>
+                            </div>
+
+                            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col justify-center">
+                              <span className="text-[#bc955c] block text-[9px] font-extrabold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                <Phone size={12} /> Teléfono
+                              </span>
+                              <span className="text-slate-700 font-bold text-sm">
+                                {proxyEmpresa.telefono || proxyCompanyForm?.telefono || '—'}
+                              </span>
+                            </div>
+
+                            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col justify-center">
+                              <span className="text-[#bc955c] block text-[9px] font-extrabold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                <Briefcase size={12} /> Ofertas Publicadas
+                              </span>
+                              <span className="text-slate-700 font-bold text-sm flex items-center justify-between">
+                                <span>{proxyEmpresaVacancies.length} vacantes</span>
+                                <span className="text-xs text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-bold">
+                                  {proxyEmpresaVacancies.filter((v: any) => v.estatus === 1).length} activas
+                                </span>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Seccion 3: Formulario de Actualización */}
+                        {proxyCompanyForm && (
+                          <div id="empresa-profile-form" className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-6 animate-fade-in font-sans">
+                            {proxyCompanySuccess && (
+                              <div className="bg-emerald-50 text-emerald-800 p-3 rounded-lg border border-emerald-200 text-xs font-bold flex items-center gap-2">
+                                <CheckCircle className="h-5 w-5 text-emerald-600" />
+                                ¡Cambios de la empresa guardados con éxito por el consejero!
+                              </div>
+                            )}
+                            
+                            <div className="flex items-center gap-3 border-b border-slate-200 pb-4">
+                              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#bc955c]/10 to-[#bc955c]/5 text-[#bc955c] flex items-center justify-center border border-[#bc955c]/20 shadow-inner">
+                                <Edit2 size={18} strokeWidth={1.5} />
+                              </div>
+                              <div>
+                                <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">Actualizar Expediente de la Empresa</h4>
+                                <p className="text-[11px] text-slate-500">Modifique los datos fiscales, de contacto o de ubicación de la empresa</p>
+                              </div>
+                            </div>
+
+                            <form onSubmit={handleSaveProxyProfile} className="space-y-6 text-xs font-semibold">
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 font-medium">
+                                
+                                {/* Folio SIISNE */}
+                                <div className="flex flex-col gap-1 md:col-span-2">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Folio SIISNE</label>
+                                  <input
+                                    type="text"
+                                    placeholder="Ingrese Folio SIISNE"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    value={proxyCompanyForm.folioSIISNE || ''}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, folioSIISNE: e.target.value })}
+                                  />
+                                </div>
+
+                                {/* Nombre */}
+                                <div className="flex flex-col gap-1 md:col-span-2">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Nombre / Razón Social</label>
+                                  <input
+                                    type="text"
+                                    required
+                                    placeholder="Ingrese Nombre de la Empresa"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    value={proxyCompanyForm.nombre || ''}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, nombre: e.target.value })}
+                                  />
+                                </div>
+
+                                {/* RFC */}
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">RFC</label>
+                                  <input
+                                    type="text"
+                                    required
+                                    placeholder="Ingrese RFC"
+                                    maxLength={13}
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 uppercase bg-white"
+                                    value={proxyCompanyForm.rfc || ''}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, rfc: e.target.value.toUpperCase() })}
+                                  />
+                                </div>
+
+                                {/* Password */}
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Password Acceso</label>
+                                  <input
+                                    type="text"
+                                    required
+                                    placeholder="Ingrese Contraseña para la Empresa"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    value={proxyCompanyForm.password || ''}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, password: e.target.value })}
+                                  />
+                                </div>
+
+                                {/* CP */}
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Código Postal (C.P.)</label>
+                                  <div className="relative">
+                                    <input
+                                      type="text"
+                                      maxLength={5}
+                                      placeholder="Ej. 96400"
+                                      className="w-full border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                      value={proxyCompanyForm.cp || ''}
+                                      onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, cp: e.target.value.replace(/\D/g, '') })}
+                                    />
+                                    {loadingProxyCP && (
+                                      <span className="absolute right-3 top-3 text-[10px] text-slate-400 font-mono">Buscando...</span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {/* Colonia */}
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Colonia</label>
+                                  {proxyColonias.length === 0 ? (
+                                    <input
+                                      type="text"
+                                      placeholder="Escriba la colonia"
+                                      className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                      value={proxyCompanyForm.colonia || ''}
+                                      onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, colonia: e.target.value })}
+                                    />
+                                  ) : (
+                                    <select
+                                      className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white font-medium cursor-pointer"
+                                      value={proxyCompanyForm.cveLocalidad || ''}
+                                      onChange={e => {
+                                        const selId = Number(e.target.value);
+                                        const name = proxyColonias.find(c => c.id === selId)?.nombre || '';
+                                        setProxyCompanyForm({ ...proxyCompanyForm, cveLocalidad: selId, colonia: name });
+                                      }}
+                                    >
+                                      {proxyColonias.map((col) => (
+                                        <option key={col.id} value={col.id}>{col.nombre}</option>
+                                      ))}
+                                    </select>
+                                  )}
+                                </div>
+
+                                {/* Estado */}
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Estado</label>
+                                  <input
+                                    type="text"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none text-slate-800 bg-slate-100 cursor-not-allowed"
+                                    value={proxyCompanyForm.estado || ''}
+                                    disabled
+                                  />
+                                </div>
+
+                                {/* Municipio */}
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Municipio / Alcaldía</label>
+                                  <input
+                                    type="text"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none text-slate-800 bg-slate-100 cursor-not-allowed"
+                                    value={proxyCompanyForm.municipio || ''}
+                                    disabled
+                                  />
+                                </div>
+
+                                {/* Dirección */}
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Calle / Dirección</label>
+                                  <input
+                                    type="text"
+                                    placeholder="Calle, Avenida..."
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    value={proxyCompanyForm.direccion || ''}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, direccion: e.target.value })}
+                                  />
+                                </div>
+
+                                {/* No. Exterior */}
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">No. Exterior</label>
+                                  <input
+                                    type="text"
+                                    placeholder="No. Exterior"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    value={proxyCompanyForm.numExterior || ''}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, numExterior: e.target.value })}
+                                  />
+                                </div>
+
+                                {/* Teléfono */}
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Teléfono</label>
+                                  <input
+                                    type="text"
+                                    required
+                                    placeholder="10 dígitos"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    value={proxyCompanyForm.telefono || ''}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, telefono: e.target.value })}
+                                  />
+                                </div>
+
+                                {/* Email */}
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Email</label>
+                                  <input
+                                    type="email"
+                                    required
+                                    placeholder="correo@empresa.com"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    value={proxyCompanyForm.correo || ''}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, correo: e.target.value })}
+                                  />
+                                </div>
+
+                                {/* Actividad Econo. */}
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Actividad Econo.</label>
+                                  <select
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    value={proxyCompanyForm.cveActividad || 1}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, cveActividad: Number(e.target.value) })}
                                   >
-                                    <td className="p-3 font-mono text-[10px] text-slate-500">{v.noVacante}</td>
-                                    <td className="p-3 font-bold text-slate-800">{v.puestoOfrecido}</td>
-                                    <td className="p-3 font-medium text-slate-700">Plazas: {v.noPlazas || 1} <br/> <span className="text-[10px] text-slate-500">Postulados: {v.postuladosCount ?? candidates.length}</span></td>
-                                    <td className="p-3 font-mono text-slate-700">${(v.salario || 0).toLocaleString()}</td>
-                                    <td className="p-3 font-mono text-[10px] text-slate-500 whitespace-nowrap">{getVigenciaText(v.vigencia)}</td>
-                                    <td className="p-3">
-                                      {v.estatus === 3 ? (
-                                        <button
-                                          type="button"
-                                          onClick={(e) => { e.stopPropagation(); setViewingCancelDetails(v); }}
-                                          className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 uppercase cursor-pointer inline-flex items-center gap-1 transition-colors"
-                                          title="Ver motivo de cancelación"
-                                        >
-                                          <span>Cancelada</span>
-                                          <Info className="w-3 h-3 text-rose-600" />
-                                        </button>
-                                      ) : (
-                                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${status.bg} ${status.text}`}>
-                                          {status.label}
-                                        </span>
-                                      )}
-                                    </td>
-                                    <td className="p-3 text-right space-x-1.5 font-sans" onClick={e => e.stopPropagation()}>
-                                      {v.estatus === 1 && (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleOpenMatchingCandidatesModal(v)}
-                                          className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-emerald-200 cursor-pointer inline-flex items-center gap-1"
-                                          title="Buscar e invitar candidatos con Match SNE"
-                                        >
-                                          <Zap className="w-2.5 h-2.5" />
-                                          Match
-                                        </button>
-                                      )}
-                                      <button
-                                        type="button"
-                                        onClick={() => handleEditVacancyClick(v)}
-                                        className="bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-blue-200 cursor-pointer"
-                                      >
-                                        {v.estatus === 1 ? 'Editar' : 'Consultar'}
-                                      </button>
-                                      {v.estatus === 3 ? (
-                                        <>
-                                          <button
-                                            type="button"
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              if (confirm('¿Estás seguro de que deseas reactivar esta oferta?')) {
-                                                handleReactivarVacante(v.id || v.cveVacante, { usuario: userInfo?.nombre || 'Usuario SIVILAB' });
-                                              }
-                                            }}
-                                            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-emerald-200 cursor-pointer"
-                                            title="Reactivar Oferta de Empleo"
-                                          >
-                                            Reactivar
-                                          </button>
+                                    <option value={1}>Agricultura, Ganadería, Silvicultura, Caza y Pesca</option>
+                                    <option value={2}>Industrias Extractivas</option>
+                                    <option value={3}>Industrias de Transformación</option>
+                                    <option value={4}>Construcción</option>
+                                    <option value={5}>Electricidad, Gas y Agua</option>
+                                    <option value={6}>Comercio</option>
+                                    <option value={7}>Transportes, Comunicaciones y Servicios</option>
+                                  </select>
+                                </div>
+
+                                {/* No Trabajadores */}
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">No Trabajadores</label>
+                                  <select
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    value={proxyCompanyForm.cveNoTrab || 1}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, cveNoTrab: Number(e.target.value) })}
+                                  >
+                                    <option value={1}>1 a 10 trabajadores</option>
+                                    <option value={2}>11 a 50 trabajadores</option>
+                                    <option value={3}>51 a 250 trabajadores</option>
+                                    <option value={4}>Más de 250 trabajadores</option>
+                                  </select>
+                                </div>
+
+                                {/* Solicita Servicio & Puesto */}
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Solicita Servicio (Nombre)</label>
+                                  <input
+                                    type="text"
+                                    placeholder="Nombre del Solicitante"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    value={proxyCompanyForm.contactoNombre || ''}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, contactoNombre: e.target.value })}
+                                  />
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Puesto (Solicita)</label>
+                                  <input
+                                    type="text"
+                                    placeholder="Puesto del Solicitante"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    value={proxyCompanyForm.contactoPuesto || ''}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, contactoPuesto: e.target.value })}
+                                  />
+                                </div>
+
+                                {/* Entrevista & Puesto */}
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Entrevista (Nombre)</label>
+                                  <input
+                                    type="text"
+                                    placeholder="Nombre del Entrevistador"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    value={proxyCompanyForm.entrevistador || ''}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, entrevistador: e.target.value })}
+                                  />
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Puesto (Entrevista)</label>
+                                  <input
+                                    type="text"
+                                    placeholder="Puesto del Entrevistador"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    value={proxyCompanyForm.entrevistaPuesto || ''}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, entrevistaPuesto: e.target.value })}
+                                  />
+                                </div>
+
+                                {/* Hrio. Entrevista & Días Entrevista */}
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Hrio. Entrevista</label>
+                                  <input
+                                    type="text"
+                                    placeholder="Ej. 09:00 a 14:00"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    value={proxyCompanyForm.horarioEntrevista || ''}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, horarioEntrevista: e.target.value })}
+                                  />
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-slate-500 uppercase text-[9px] font-bold">Días Entrevista</label>
+                                  <input
+                                    type="text"
+                                    placeholder="Ej. Lunes a Viernes"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    value={proxyCompanyForm.diasEntrevista || ''}
+                                    onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, diasEntrevista: e.target.value })}
+                                  />
+                                </div>
+
+                              </div>
+
+                              <div className="flex justify-end pt-4 border-t border-slate-200">
+                                <button
+                                  type="submit"
+                                  className="bg-[#6f1827] hover:bg-[#591320] text-white font-bold text-xs uppercase px-6 py-2.5 rounded-lg transition-all cursor-pointer shadow-md flex items-center gap-1.5"
+                                >
+                                  <CheckCircle className="w-4 h-4" />
+                                  Actualizar Registro de Empresa
+                                </button>
+                              </div>
+                            </form>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* TAB 2: Vacantes y Postulantes */}
+                    {empresaProxyTab === 'ofertas' && hasPermission('ADMIN_OFERTAS') && (
+                      <div className="space-y-6 animate-fade-in">
+                        {/* Vacantes de la Empresa */}
+                        <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-4">
+                          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-200 pb-4">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6f1827]/10 to-[#6f1827]/5 text-[#6f1827] flex items-center justify-center border border-[#6f1827]/10 shadow-inner">
+                                <Briefcase size={18} strokeWidth={1.5} />
+                              </div>
+                              <div>
+                                <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">
+                                  Vacantes Publicadas del Año ({proxyEmpresaVacancies.filter((v:any) => v.createdAt ? new Date(v.createdAt).getFullYear() === new Date().getFullYear() : true).length})
+                                </h4>
+                                <p className="text-[11px] text-slate-500">Gestión de convocatorias, postulaciones y canalizaciones de candidatos</p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={handleOpenProxyVacancyModal}
+                              className="bg-[#6f1827] hover:bg-[#591320] text-white text-[10px] uppercase tracking-wider font-bold px-4 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              Registrar Vacante
+                            </button>
+                          </div>
+                          {proxyEmpresaVacancies.length > 0 ? (
+                            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                              <table className="w-full text-left border-collapse text-xs">
+                                <thead>
+                                  <tr className="bg-slate-50 text-slate-600 border-b border-slate-200 font-bold uppercase tracking-wider text-[10px]">
+                                    <th className="p-3">No. Vacante</th>
+                                    <th className="p-3">Puesto</th>
+                                    <th className="p-3">Plazas / Post.</th>
+                                    <th className="p-3">Salario</th>
+                                    <th className="p-3">Vigencia</th>
+                                    <th className="p-3">Estatus</th>
+                                    <th className="p-3 text-right">Acciones</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                  {proxyEmpresaVacancies.filter((v:any) => v.createdAt ? new Date(v.createdAt).getFullYear() === new Date().getFullYear() : true).map((v: any) => {
+                                    const status = getVacancyStatusColor(v);
+                                    const isExpanded = selectedVacancyForCandidates === v.id;
+                                    const candidates = proxyEmpresaApplicants.filter((ap:any) => ap.vacante?.id == v.id);
+
+                                    return (
+                                    <Fragment key={v.id}>
+                                    <tr 
+                                      className={`transition-colors cursor-pointer ${isExpanded ? 'bg-[#6f1827]/5' : 'hover:bg-slate-50'}`}
+                                      onClick={() => setSelectedVacancyForCandidates(isExpanded ? null : v.id)}
+                                    >
+                                      <td className="p-3 font-mono text-[10px] text-slate-500">{v.noVacante}</td>
+                                      <td className="p-3 font-bold text-slate-800">{v.puestoOfrecido}</td>
+                                      <td className="p-3 font-medium text-slate-700">Plazas: {v.noPlazas || 1} <br/> <span className="text-[10px] text-slate-500">Postulados: {v.postuladosCount ?? candidates.length}</span></td>
+                                      <td className="p-3 font-mono text-slate-700">${(v.salario || 0).toLocaleString()}</td>
+                                      <td className="p-3 font-mono text-[10px] text-slate-500 whitespace-nowrap">{getVigenciaText(v.vigencia)}</td>
+                                      <td className="p-3">
+                                        {v.estatus === 3 ? (
                                           <button
                                             type="button"
                                             onClick={(e) => { e.stopPropagation(); setViewingCancelDetails(v); }}
-                                            className="bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-rose-200 cursor-pointer"
+                                            className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 uppercase cursor-pointer inline-flex items-center gap-1 transition-colors"
+                                            title="Ver motivo de cancelación"
                                           >
-                                            Ver Motivo
+                                            <span>Cancelada</span>
+                                            <Info className="w-3 h-3 text-rose-600" />
                                           </button>
-                                        </>
-                                      ) : (
+                                        ) : (
+                                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${status.bg} ${status.text}`}>
+                                            {status.label}
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td className="p-3 text-right space-x-1.5 font-sans" onClick={e => e.stopPropagation()}>
+                                        {v.estatus === 1 && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleOpenMatchingCandidatesModal(v)}
+                                            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-emerald-200 cursor-pointer inline-flex items-center gap-1"
+                                            title="Buscar e invitar candidatos con Match SNE"
+                                          >
+                                            <Zap className="w-2.5 h-2.5" />
+                                            Match
+                                          </button>
+                                        )}
                                         <button
                                           type="button"
-                                          onClick={() => handleOpenCancelModal(v)}
-                                          className="bg-red-50 hover:bg-red-100 text-red-600 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-red-200 cursor-pointer"
+                                          onClick={() => handleEditVacancyClick(v)}
+                                          className="bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-blue-200 cursor-pointer"
                                         >
-                                          Cancelar
+                                          {v.estatus === 1 ? 'Editar' : 'Consultar'}
                                         </button>
-                                      )}
-                                    </td>
-                                  </tr>
-                                  {isExpanded && (
-                                    <tr className="bg-slate-50">
-                                      <td colSpan={7} className="p-4 border-b border-gob-border shadow-inner">
-                                        <div className="bg-white p-4 rounded border border-gob-border">
-                                          <h5 className="text-[10px] font-bold text-slate-600 uppercase mb-3">Candidatos Canalizados ({candidates.length})</h5>
-                                          {candidates.length > 0 ? (
-                                            <table className="w-full text-left border-collapse text-xs">
-                                              <thead>
-                                                <tr className="bg-slate-50 text-slate-500 border-b border-gob-border font-bold uppercase tracking-wider text-[9px]">
-                                                  <th className="p-2">Candidato</th>
-                                                  <th className="p-2">Fecha</th>
-                                                  <th className="p-2">Estatus</th>
-                                                  <th className="p-2 text-right">Acciones</th>
-                                                </tr>
-                                              </thead>
-                                              <tbody className="divide-y divide-slate-100">
-                                                {candidates.map((ap: any) => (
-                                                  <tr key={ap.id} className="hover:bg-slate-50">
-                                                    <td className="p-2">
-                                                      <p className="font-bold text-slate-800">{ap.buscador?.nombre} {ap.buscador?.paterno}</p>
-                                                      <p className="text-[9px] text-slate-400 font-mono">{ap.buscador?.curp}</p>
-                                                    </td>
-                                                    <td className="p-2 font-mono text-[9px] text-slate-500">
-                                                      <div>Envío: {ap.fechaEnvio}</div>
-                                                      {(ap.colocado === 'S' || ap.status === 4) && ap.fechaCol && (
-                                                        <div className="text-green-600 mt-1">Colocación: {ap.fechaCol}</div>
-                                                      )}
-                                                      {ap.fechaRechazo && (
-                                                        <div className="text-red-600 mt-1">Rechazo: {ap.fechaRechazo}</div>
-                                                      )}
-                                                    </td>
-                                                    <td className="p-2">
-                                                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${ap.colocado === 'S' || ap.status === 4 ? 'bg-green-100 text-green-700' : (ap.fechaRechazo ? 'bg-red-100 text-red-700' : 'bg-yellow-50 text-yellow-700')}`}>
-                                                        {ap.colocado === 'S' || ap.status === 4 ? 'Colocado' : (ap.fechaRechazo ? 'Rechazado' : 'En Proceso')}
-                                                      </span>
-                                                    </td>
-                                                    <td className="p-2 text-right">
-                                                      <button
-                                                        type="button"
-                                                        onClick={() => handleNavigateToManageBuscador(ap.buscador?.id)}
-                                                        className="bg-[#4a90e2]/10 hover:bg-[#4a90e2]/20 text-[#4a90e2] font-bold text-[9px] uppercase px-2 py-1 rounded transition-colors cursor-pointer"
-                                                      >
-                                                        Gestionar
-                                                      </button>
-                                                      <button
-                                                        type="button"
-                                                        onClick={() => handleOpenSeguimiento(ap)}
-                                                        className="bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-[9px] uppercase px-2 py-1 rounded transition-colors cursor-pointer ml-1"
-                                                      >
-                                                        Seguimiento
-                                                      </button>
-                                                    </td>
-                                                  </tr>
-                                                ))}
-                                              </tbody>
-                                            </table>
-                                          ) : (
-                                            <p className="text-xs text-slate-400 italic text-center py-4">Sin candidatos para esta vacante.</p>
-                                          )}
-                                        </div>
+                                        {v.estatus === 3 ? (
+                                          <>
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                if (confirm('¿Estás seguro de que deseas reactivar esta oferta?')) {
+                                                  handleReactivarVacante(v.id || v.cveVacante, { usuario: userInfo?.nombre || 'Usuario SIVILAB' });
+                                                }
+                                              }}
+                                              className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-emerald-200 cursor-pointer"
+                                              title="Reactivar Oferta de Empleo"
+                                            >
+                                              Reactivar
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={(e) => { e.stopPropagation(); setViewingCancelDetails(v); }}
+                                              className="bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-rose-200 cursor-pointer"
+                                            >
+                                              Ver Motivo
+                                            </button>
+                                          </>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleOpenCancelModal(v)}
+                                            className="bg-red-50 hover:bg-red-100 text-red-600 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-red-200 cursor-pointer"
+                                          >
+                                            Cancelar
+                                          </button>
+                                        )}
                                       </td>
                                     </tr>
-                                  )}
-                                  </Fragment>
-                                )})}
-                              </tbody>
-                            </table>
-                          </div>
-                        ) : (
-                          <p className="text-xs text-slate-400 italic text-center py-6">Esta empresa no tiene vacantes registradas.</p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* TAB 2: Datos y Registro de la Empresa (proxy) */}
-                  {empresaProxyTab === 'perfil' && proxyCompanyForm && (
-                    <div className="bg-white p-6 rounded border border-gob-border space-y-6 animate-fade-in font-sans">
-                      {proxyCompanySuccess && (
-                        <div className="bg-emerald-50 text-emerald-800 p-3 rounded border border-emerald-200 text-xs font-bold flex items-center gap-2">
-                          <CheckCircle className="h-5 w-5 text-emerald-600" />
-                          ¡Cambios de la empresa guardados con éxito por el consejero!
-                        </div>
-                      )}
-                      
-                      <div className="pb-3 border-b border-gob-border">
-                        <h4 className="text-sm font-bold text-[#6f1827] uppercase tracking-wider">Datos de la Empresa</h4>
-                      </div>
-
-                      <form onSubmit={handleSaveProxyProfile} className="space-y-6 text-xs font-semibold">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 font-medium">
-                          
-                          {/* Folio SIISNE */}
-                          <div className="flex flex-col gap-1 md:col-span-2">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Folio SIISNE</label>
-                            <input
-                              type="text"
-                              placeholder="Ingrese Folio SIISNE"
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                              value={proxyCompanyForm.folioSIISNE || ''}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, folioSIISNE: e.target.value })}
-                            />
-                          </div>
-
-                          {/* Nombre */}
-                          <div className="flex flex-col gap-1 md:col-span-2">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Nombre / Razón Social</label>
-                            <input
-                              type="text"
-                              required
-                              placeholder="Ingrese Nombre de la Empresa"
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                              value={proxyCompanyForm.nombre || ''}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, nombre: e.target.value })}
-                            />
-                          </div>
-
-                          {/* RFC */}
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">RFC</label>
-                            <input
-                              type="text"
-                              required
-                              placeholder="Ingrese RFC"
-                              maxLength={13}
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 uppercase"
-                              value={proxyCompanyForm.rfc || ''}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, rfc: e.target.value.toUpperCase() })}
-                            />
-                          </div>
-
-                          {/* Password */}
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Password Acceso</label>
-                            <input
-                              type="text"
-                              required
-                              placeholder="Ingrese Contraseña para la Empresa"
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                              value={proxyCompanyForm.password || ''}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, password: e.target.value })}
-                            />
-                          </div>
-
-                          {/* CP */}
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Código Postal (C.P.)</label>
-                            <div className="relative">
-                              <input
-                                type="text"
-                                maxLength={5}
-                                placeholder="Ej. 96400"
-                                className="w-full border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                                value={proxyCompanyForm.cp || ''}
-                                onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, cp: e.target.value.replace(/\D/g, '') })}
-                              />
-                              {loadingProxyCP && (
-                                <span className="absolute right-3 top-3 text-[10px] text-slate-400 font-mono">Buscando...</span>
-                              )}
+                                    {isExpanded && (
+                                      <tr className="bg-slate-50">
+                                        <td colSpan={7} className="p-4 border-b border-slate-200 shadow-inner">
+                                          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                                            <h5 className="text-[10px] font-bold text-slate-600 uppercase mb-3">Candidatos Canalizados ({candidates.length})</h5>
+                                            {candidates.length > 0 ? (
+                                              <table className="w-full text-left border-collapse text-xs">
+                                                <thead>
+                                                  <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase tracking-wider text-[9px]">
+                                                    <th className="p-2">Candidato</th>
+                                                    <th className="p-2">Fecha</th>
+                                                    <th className="p-2">Estatus</th>
+                                                    <th className="p-2 text-right">Acciones</th>
+                                                  </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-slate-100">
+                                                  {candidates.map((ap: any) => (
+                                                    <tr key={ap.id} className="hover:bg-slate-50">
+                                                      <td className="p-2">
+                                                        <p className="font-bold text-slate-800">{ap.buscador?.nombre} {ap.buscador?.paterno}</p>
+                                                        <p className="text-[9px] text-slate-400 font-mono">{ap.buscador?.curp}</p>
+                                                      </td>
+                                                      <td className="p-2 font-mono text-[9px] text-slate-500">
+                                                        <div>Envío: {ap.fechaEnvio}</div>
+                                                        {(ap.colocado === 'S' || ap.status === 4) && ap.fechaCol && (
+                                                          <div className="text-green-600 mt-1">Colocación: {ap.fechaCol}</div>
+                                                        )}
+                                                        {ap.fechaRechazo && (
+                                                          <div className="text-red-600 mt-1">Rechazo: {ap.fechaRechazo}</div>
+                                                        )}
+                                                      </td>
+                                                      <td className="p-2">
+                                                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${ap.colocado === 'S' || ap.status === 4 ? 'bg-green-100 text-green-700' : (ap.fechaRechazo ? 'bg-red-100 text-red-700' : 'bg-yellow-50 text-yellow-700')}`}>
+                                                          {ap.colocado === 'S' || ap.status === 4 ? 'Colocado' : (ap.fechaRechazo ? 'Rechazado' : 'En Proceso')}
+                                                        </span>
+                                                      </td>
+                                                      <td className="p-2 text-right">
+                                                        <button
+                                                          type="button"
+                                                          onClick={() => handleNavigateToManageBuscador(ap.buscador?.id)}
+                                                          className="bg-[#6f1827]/10 hover:bg-[#6f1827]/20 text-[#6f1827] font-bold text-[9px] uppercase px-2.5 py-1 rounded transition-colors cursor-pointer"
+                                                        >
+                                                          Gestionar
+                                                        </button>
+                                                        <button
+                                                          type="button"
+                                                          onClick={() => handleOpenSeguimiento(ap)}
+                                                          className="bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-[9px] uppercase px-2.5 py-1 rounded transition-colors cursor-pointer ml-1.5"
+                                                        >
+                                                          Seguimiento
+                                                        </button>
+                                                      </td>
+                                                    </tr>
+                                                  ))}
+                                                </tbody>
+                                              </table>
+                                            ) : (
+                                              <p className="text-xs text-slate-400 italic text-center py-4">Sin candidatos para esta vacante.</p>
+                                            )}
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    )}
+                                    </Fragment>
+                                  )})}
+                                </tbody>
+                              </table>
                             </div>
-                          </div>
-
-                          {/* Colonia */}
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Colonia</label>
-                            {proxyColonias.length === 0 ? (
-                              <input
-                                type="text"
-                                placeholder="Escriba la colonia"
-                                className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 bg-white"
-                                value={proxyCompanyForm.colonia || ''}
-                                onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, colonia: e.target.value })}
-                              />
-                            ) : (
-                              <select
-                                className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 bg-white font-medium cursor-pointer"
-                                value={proxyCompanyForm.cveLocalidad || ''}
-                                onChange={e => {
-                                  const selId = Number(e.target.value);
-                                  const name = proxyColonias.find(c => c.id === selId)?.nombre || '';
-                                  setProxyCompanyForm({ ...proxyCompanyForm, cveLocalidad: selId, colonia: name });
-                                }}
-                              >
-                                {proxyColonias.map((col) => (
-                                  <option key={col.id} value={col.id}>{col.nombre}</option>
-                                ))}
-                              </select>
-                            )}
-                          </div>
-
-                          {/* Estado */}
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Estado</label>
-                            <input
-                              type="text"
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 bg-[#f5f5f7] cursor-not-allowed"
-                              value={proxyCompanyForm.estado || ''}
-                              disabled
-                            />
-                          </div>
-
-                          {/* Municipio */}
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Municipio / Alcaldía</label>
-                            <input
-                              type="text"
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 bg-[#f5f5f7] cursor-not-allowed"
-                              value={proxyCompanyForm.municipio || ''}
-                              disabled
-                            />
-                          </div>
-
-                          {/* Dirección */}
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Calle / Dirección</label>
-                            <input
-                              type="text"
-                              placeholder="Calle, Avenida..."
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                              value={proxyCompanyForm.direccion || ''}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, direccion: e.target.value })}
-                            />
-                          </div>
-
-                          {/* No. Exterior */}
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">No. Exterior</label>
-                            <input
-                              type="text"
-                              placeholder="No. Exterior"
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                              value={proxyCompanyForm.numExterior || ''}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, numExterior: e.target.value })}
-                            />
-                          </div>
-
-                          {/* Teléfono */}
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Teléfono</label>
-                            <input
-                              type="text"
-                              required
-                              placeholder="10 dígitos"
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                              value={proxyCompanyForm.telefono || ''}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, telefono: e.target.value })}
-                            />
-                          </div>
-
-                          {/* Email */}
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Email</label>
-                            <input
-                              type="email"
-                              required
-                              placeholder="correo@empresa.com"
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                              value={proxyCompanyForm.correo || ''}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, correo: e.target.value })}
-                            />
-                          </div>
-
-                          {/* Actividad Econo. */}
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Actividad Econo.</label>
-                            <select
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 bg-white"
-                              value={proxyCompanyForm.cveActividad || 1}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, cveActividad: Number(e.target.value) })}
-                            >
-                              <option value={1}>Agricultura, Ganadería, Silvicultura, Caza y Pesca</option>
-                              <option value={2}>Industrias Extractivas</option>
-                              <option value={3}>Industrias de Transformación</option>
-                              <option value={4}>Construcción</option>
-                              <option value={5}>Electricidad, Gas y Agua</option>
-                              <option value={6}>Comercio</option>
-                              <option value={7}>Transportes, Comunicaciones y Servicios</option>
-                            </select>
-                          </div>
-
-                          {/* No Trabajadores */}
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">No Trabajadores</label>
-                            <select
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 bg-white"
-                              value={proxyCompanyForm.cveNoTrab || 1}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, cveNoTrab: Number(e.target.value) })}
-                            >
-                              <option value={1}>1 a 10 trabajadores</option>
-                              <option value={2}>11 a 50 trabajadores</option>
-                              <option value={3}>51 a 250 trabajadores</option>
-                              <option value={4}>Más de 250 trabajadores</option>
-                            </select>
-                          </div>
-
-                          {/* Solicita Servicio & Puesto */}
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Solicita Servicio (Nombre)</label>
-                            <input
-                              type="text"
-                              placeholder="Nombre del Solicitante"
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                              value={proxyCompanyForm.contactoNombre || ''}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, contactoNombre: e.target.value })}
-                            />
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Puesto (Solicita)</label>
-                            <input
-                              type="text"
-                              placeholder="Puesto del Solicitante"
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                              value={proxyCompanyForm.contactoPuesto || ''}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, contactoPuesto: e.target.value })}
-                            />
-                          </div>
-
-                          {/* Entrevista & Puesto */}
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Entrevista (Nombre)</label>
-                            <input
-                              type="text"
-                              placeholder="Nombre del Entrevistador"
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                              value={proxyCompanyForm.entrevistador || ''}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, entrevistador: e.target.value })}
-                            />
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Puesto (Entrevista)</label>
-                            <input
-                              type="text"
-                              placeholder="Puesto del Entrevistador"
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                              value={proxyCompanyForm.entrevistaPuesto || ''}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, entrevistaPuesto: e.target.value })}
-                            />
-                          </div>
-
-                          {/* Hrio. Entrevista & Días Entrevista */}
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Hrio. Entrevista</label>
-                            <input
-                              type="text"
-                              placeholder="Ej. 09:00 a 14:00"
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                              value={proxyCompanyForm.horarioEntrevista || ''}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, horarioEntrevista: e.target.value })}
-                            />
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <label className="text-slate-500 uppercase text-[9px] font-bold">Días Entrevista</label>
-                            <input
-                              type="text"
-                              placeholder="Ej. Lunes a Viernes"
-                              className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                              value={proxyCompanyForm.diasEntrevista || ''}
-                              onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, diasEntrevista: e.target.value })}
-                            />
-                          </div>
-
+                          ) : (
+                            <p className="text-xs text-slate-400 italic text-center py-6">Esta empresa no tiene vacantes registradas.</p>
+                          )}
                         </div>
-
-                        <div className="flex justify-end pt-4 border-t border-gob-border">
-                          <button
-                            type="submit"
-                            className="bg-[#4a90e2] hover:bg-[#357abd] text-white font-bold text-xs uppercase px-5 py-2.5 rounded transition-all cursor-pointer shadow-sm"
-                          >
-                            Actualizar Registro de Empresa
-                          </button>
-                        </div>
-                      </form>
-                    </div>
-                  )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
