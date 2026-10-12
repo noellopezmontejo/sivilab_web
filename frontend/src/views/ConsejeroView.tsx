@@ -4,7 +4,7 @@ import 'react-quill-new/dist/quill.snow.css';
 import { api } from '../services/api';
 import { toast } from 'sonner';
 import { useAppContext } from '../context/AppContext';
-import { User, LogOut, CheckCircle2, ChevronRight, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX} from 'lucide-react';
+import { User, LogOut, CheckCircle2, ChevronRight, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck} from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
 import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
@@ -3191,7 +3191,7 @@ export default function ConsejeroView() {
                             <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">Acciones de Gestión</h4>
                           </div>
                           
-                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                             <button
                               onClick={async () => {
                                 try {
@@ -3219,6 +3219,18 @@ export default function ConsejeroView() {
                                 <FileText size={20} />
                               </div>
                               <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Expediente</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setShowSolicitudModal(true)}
+                              className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-200 hover:shadow-md transition-all group cursor-pointer"
+                              title="Ver y gestionar la solicitud activa de empleo"
+                            >
+                              <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-700 group-hover:bg-amber-600 group-hover:text-white flex items-center justify-center transition-colors">
+                                <FileCheck size={20} />
+                              </div>
+                              <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Solicitud Activa</span>
                             </button>
 
                             <button
@@ -4456,6 +4468,19 @@ export default function ConsejeroView() {
                toast.success('Candidato registrado exitosamente.');
              }
           }}
+        />
+      )}
+
+      {/* MODAL SOLICITUD ACTIVA DEL CANDIDATO */}
+      {showSolicitudModal && proxyBuscador && (
+        <BuscadorSolicitudModal
+          isOpen={true}
+          isInline={false}
+          onClose={() => setShowSolicitudModal(false)}
+          token={token || ''}
+          seekerId={proxyBuscador.id || proxyBuscador.cveSolicitante}
+          seekerName={`${proxyBuscador.nombre || ''} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`}
+          onSolicitudUpdated={refreshSeekerSolicitudes}
         />
       )}
 
