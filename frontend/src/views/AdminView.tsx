@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import { EscuelasCarrerasAdmin } from '../components/EscuelasCarrerasAdmin';
@@ -10,6 +10,8 @@ import { UsuarioFormModal } from '../components/UsuarioFormModal';
 import { AdminGamificacionModal } from '../components/AdminGamificacionModal';
 import { AdminPoliticasModal } from '../components/AdminPoliticasModal';
 import { FuncionariosAdmin } from '../components/FuncionariosAdmin';
+import { AuditoriaSistemaModal } from '../components/AuditoriaSistemaModal';
+import { api } from '../services/api';
 import Swal from 'sweetalert2';
 
 export default function AdminView() {
@@ -42,7 +44,22 @@ export default function AdminView() {
   const [showAdminGamificacionModal, setShowAdminGamificacionModal] = useState(false);
   const [showAdminPoliticasModal, setShowAdminPoliticasModal] = useState(false);
   const [showFuncionariosAdmin, setShowFuncionariosAdmin] = useState(false);
+  const [showAuditoriaModal, setShowAuditoriaModal] = useState(false);
+  const [recentAuditLogs, setRecentAuditLogs] = useState<any[]>([]);
+  const [isLoadingRecentAudit, setIsLoadingRecentAudit] = useState(false);
   const [userFormState, setUserFormState] = useState<{isOpen: boolean, mode: 'create' | 'edit' | 'migrate', user?: any}>({ isOpen: false, mode: 'create' });
+
+  useEffect(() => {
+    if (token) {
+      setIsLoadingRecentAudit(true);
+      api.getAuditoriaLogs(token, { pageSize: 4 })
+        .then((res) => {
+          if (res && res.items) setRecentAuditLogs(res.items);
+        })
+        .catch((err) => console.error("Error cargando auditoría en vivo:", err))
+        .finally(() => setIsLoadingRecentAudit(false));
+    }
+  }, [token, showAuditoriaModal]);
 
   const hasPermission = (tarea: string) => {
     if (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN') return true;
@@ -58,13 +75,51 @@ export default function AdminView() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         
-        <div className="bg-[#f5f5f7] p-6 rounded border border-gob-border space-y-4">
-          <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider border-b border-gob-border pb-1">Auditoría del Sistema</h3>
-          <div className="bg-white p-4 rounded text-xs font-mono space-y-2 text-slate-500 border border-gob-border">
-            <p>[2026-06-24 13:45:10] USER: admin - MODIFIED: CatUnOperativa ID: 1</p>
-            <p>[2026-06-24 13:30:45] USER: consejero_1 - INSERTED: AtencionSolicitante ID: 243</p>
-            <p>[2026-06-24 13:20:12] USER: empresa_92 - UPDATED: Vacante ID: 42493</p>
+        <div className="bg-[#f5f5f7] p-6 rounded border border-gob-border space-y-4 flex flex-col justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between border-b border-gob-border pb-1.5">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Auditoría del Sistema en Vivo</h3>
+              </div>
+              <span className="text-[10px] text-slate-400 font-mono">Tiempo Real</span>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg text-xs font-mono space-y-2 border border-gob-border min-h-[140px] flex flex-col justify-center">
+              {isLoadingRecentAudit ? (
+                <p className="text-slate-400 italic text-center py-4">Cargando eventos recientes...</p>
+              ) : recentAuditLogs.length > 0 ? (
+                recentAuditLogs.map((log) => (
+                  <div key={log.id} className="flex items-center justify-between gap-2 border-b border-slate-50 pb-1.5 last:border-0 last:pb-0">
+                    <div className="min-w-0">
+                      <span className="text-slate-400 text-[10px] block">[{new Date(log.fechaRegistro).toLocaleTimeString('es-MX')}] {log.nombreUsuario || log.userName}</span>
+                      <span className="font-semibold text-slate-700 text-[11px] truncate block" title={log.accion}>
+                        {log.accion}
+                      </span>
+                    </div>
+                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
+                      log.tipoOperacion === 'ELIMINACION' ? 'bg-rose-100 text-rose-800' :
+                      log.tipoOperacion === 'CREACION' ? 'bg-emerald-100 text-emerald-800' :
+                      log.tipoOperacion === 'MODIFICACION' ? 'bg-amber-100 text-amber-800' :
+                      'bg-indigo-50 text-indigo-700'
+                    }`}>
+                      {log.tipoOperacion || 'CONSULTA'}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-slate-400 italic text-center py-4">No hay eventos recientes registrados.</p>
+              )}
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setShowAuditoriaModal(true)}
+            className="w-full bg-[#611232] hover:bg-[#7e1741] text-white font-bold text-xs uppercase tracking-wider py-3 px-4 rounded-lg transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer mt-2"
+          >
+            <span>🛡️ Abrir Centro de Auditoría Completo (360°)</span>
+          </button>
         </div>
 
         <div className="bg-[#f5f5f7] p-6 rounded border border-gob-border space-y-4">
@@ -473,10 +528,11 @@ export default function AdminView() {
         <AdminPoliticasModal onClose={() => setShowAdminPoliticasModal(false)} />
       )}
 
-
-      {showAdminPoliticasModal && (
-        <AdminPoliticasModal onClose={() => setShowAdminPoliticasModal(false)} />
-      )}
+      <AuditoriaSistemaModal
+        isOpen={showAuditoriaModal}
+        onClose={() => setShowAuditoriaModal(false)}
+        token={token}
+      />
 
 </div>
   );

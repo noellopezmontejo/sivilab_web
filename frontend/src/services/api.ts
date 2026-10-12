@@ -1986,5 +1986,60 @@ export const api = {
     });
     if (!response.ok) throw new Error('Error al generar PDF');
     return await response.blob();
+  },
+
+  // ─── AUDITORÍA INTEGRAL DEL SISTEMA ───
+  async getAuditoriaLogs(token: string, params: {
+    fechaInicio?: string;
+    fechaFin?: string;
+    tipoAccion?: string;
+    modulo?: string;
+    usuarioId?: number;
+    busqueda?: string;
+    page?: number;
+    pageSize?: number;
+  } = {}) {
+    const q = new URLSearchParams();
+    if (params.fechaInicio) q.append('fechaInicio', params.fechaInicio);
+    if (params.fechaFin) q.append('fechaFin', params.fechaFin);
+    if (params.tipoAccion && params.tipoAccion !== 'TODOS') q.append('tipoAccion', params.tipoAccion);
+    if (params.modulo && params.modulo !== 'TODOS') q.append('modulo', params.modulo);
+    if (params.usuarioId) q.append('usuarioId', params.usuarioId.toString());
+    if (params.busqueda) q.append('busqueda', params.busqueda);
+    if (params.page) q.append('page', params.page.toString());
+    if (params.pageSize) q.append('pageSize', params.pageSize.toString());
+
+    const url = `/auditoria?${q.toString()}`;
+    return fetchApi<{
+      items: any[];
+      total: number;
+      page: number;
+      pageSize: number;
+      totalPages: number;
+    }>(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getAuditoriaResumen(token: string, params: { fechaInicio?: string; fechaFin?: string } = {}) {
+    const q = new URLSearchParams();
+    if (params.fechaInicio) q.append('fechaInicio', params.fechaInicio);
+    if (params.fechaFin) q.append('fechaFin', params.fechaFin);
+
+    const url = `/auditoria/resumen?${q.toString()}`;
+    return fetchApi<{
+      kpis: any;
+      topUsuarios: any[];
+      topModulos: any[];
+    }>(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getAuditoriaDetalle(token: string, id: number) {
+    return fetchApi<any>(`/auditoria/${id}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
   }
 };
+
