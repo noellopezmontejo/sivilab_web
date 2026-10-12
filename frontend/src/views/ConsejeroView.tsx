@@ -3352,7 +3352,50 @@ export default function ConsejeroView() {
                               <span className="text-[#bc955c] block text-[9px] font-extrabold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                                 <Award size={12} /> Habilidades
                               </span>
-                              <span className="text-slate-700 font-bold text-sm truncate" title={proxyBuscador.habilidades}>{proxyBuscador.habilidades || '—'}</span>
+                              {(() => {
+                                const activeSol = seekerSolicitudes?.find(s => s?.estatus === 1 || s?.Estatus === 1) || seekerSolicitudes?.[0];
+                                const raw = activeSol?.conocimientoyHabilidades || activeSol?.ConocimientoyHabilidades || activeSol?.habilidades || activeSol?.Habilidades || proxyBuscador?.habilidades || '';
+
+                                if (!raw || !raw.trim()) {
+                                  return <span className="text-slate-700 font-bold text-sm">—</span>;
+                                }
+
+                                let habPart = '';
+                                let compPart = '';
+                                if (raw.includes('[Habilidades:')) {
+                                  habPart = raw.split('[Habilidades:')[1]?.split(']')[0]?.trim() || '';
+                                }
+                                if (raw.includes('[Competencias:')) {
+                                  compPart = raw.split('[Competencias:')[1]?.split(']')[0]?.trim() || '';
+                                }
+                                const basePart = raw.split('[Competencias:')[0]?.split('[Habilidades:')[0]?.trim() || '';
+
+                                const mainSkills = habPart || compPart || basePart;
+                                const secondary = (habPart && compPart)
+                                  ? compPart
+                                  : ((habPart || compPart) && basePart)
+                                    ? basePart
+                                    : '';
+
+                                const tooltipText = [
+                                  habPart ? `Habilidades: ${habPart}` : '',
+                                  compPart ? `Competencias: ${compPart}` : '',
+                                  basePart ? `Conocimientos: ${basePart}` : ''
+                                ].filter(Boolean).join(' | ') || raw;
+
+                                return (
+                                  <div className="flex flex-col justify-center" title={tooltipText}>
+                                    <span className="text-slate-700 font-bold text-sm line-clamp-2 leading-tight">
+                                      {mainSkills}
+                                    </span>
+                                    {secondary && secondary !== mainSkills && (
+                                      <span className="text-slate-400 font-normal text-xs block mt-0.5 truncate" title={secondary}>
+                                        {secondary}
+                                      </span>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </div>
                         </div>
