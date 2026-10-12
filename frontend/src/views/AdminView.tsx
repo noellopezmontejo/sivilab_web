@@ -97,14 +97,24 @@ export default function AdminView() {
                         {log.accion}
                       </span>
                     </div>
-                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
-                      log.tipoOperacion === 'ELIMINACION' ? 'bg-rose-100 text-rose-800' :
-                      log.tipoOperacion === 'CREACION' ? 'bg-emerald-100 text-emerald-800' :
-                      log.tipoOperacion === 'MODIFICACION' ? 'bg-amber-100 text-amber-800' :
-                      'bg-indigo-50 text-indigo-700'
-                    }`}>
-                      {log.tipoOperacion || 'CONSULTA'}
-                    </span>
+                    {(() => {
+                      const isConsulta = log.tipoOperacion === 'CONSULTA' || log.accion?.includes('[GET]');
+                      const isCreacion = !isConsulta && (log.tipoOperacion === 'CREACION' || log.accion?.includes('[POST]'));
+                      const isModificacion = !isConsulta && !isCreacion && (log.tipoOperacion === 'MODIFICACION' || log.accion?.includes('[PUT]') || log.accion?.includes('[PATCH]'));
+                      const isEliminacion = !isConsulta && !isCreacion && !isModificacion && (log.tipoOperacion === 'ELIMINACION' || log.accion?.includes('[DELETE]'));
+
+                      return (
+                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
+                          isConsulta ? 'bg-indigo-50 text-indigo-700' :
+                          isCreacion ? 'bg-emerald-100 text-emerald-800' :
+                          isModificacion ? 'bg-amber-100 text-amber-800' :
+                          isEliminacion ? 'bg-rose-100 text-rose-800' :
+                          'bg-slate-100 text-slate-700'
+                        }`}>
+                          {isConsulta ? 'CONSULTA' : isCreacion ? 'ALTA' : isModificacion ? 'CAMBIO' : isEliminacion ? 'BAJA' : 'ACCIÓN'}
+                        </span>
+                      );
+                    })()}
                   </div>
                 ))
               ) : (

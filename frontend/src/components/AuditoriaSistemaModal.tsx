@@ -444,9 +444,11 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
                   {logs.map((item) => {
                     const meta = parseMetadata(item.valoresNuevos);
                     const motivo = meta.motivo || (item.valoresAnteriores?.startsWith('[MOTIVO]:') ? item.valoresAnteriores.replace('[MOTIVO]:', '').trim() : item.valoresAnteriores);
-                    const isEliminacion = item.tipoOperacion === 'ELIMINACION' || item.accion.includes('[DELETE]');
-                    const isModificacion = item.tipoOperacion === 'MODIFICACION' || item.accion.includes('[PUT]') || item.accion.includes('[PATCH]');
-                    const isCreacion = item.tipoOperacion === 'CREACION' || item.accion.includes('[POST]');
+                    const accionUpper = (item.accion || '').toUpperCase();
+                    const isConsulta = item.tipoOperacion === 'CONSULTA' || accionUpper.includes('[GET]');
+                    const isCreacion = !isConsulta && (item.tipoOperacion === 'CREACION' || accionUpper.includes('[POST]'));
+                    const isModificacion = !isConsulta && !isCreacion && (item.tipoOperacion === 'MODIFICACION' || accionUpper.includes('[PUT]') || accionUpper.includes('[PATCH]'));
+                    const isEliminacion = !isConsulta && !isCreacion && !isModificacion && (item.tipoOperacion === 'ELIMINACION' || accionUpper.includes('[DELETE]'));
 
                     return (
                       <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
@@ -479,9 +481,9 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
 
                         {/* Tipo de Operación Badge */}
                         <td className="p-3 text-center whitespace-nowrap">
-                          {isEliminacion ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-200">
-                              🗑️ BAJA / DEL
+                          {isConsulta ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200">
+                              🔍 CONSULTA
                             </span>
                           ) : isCreacion ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200">
@@ -491,9 +493,13 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">
                               ✏️ CAMBIO / PUT
                             </span>
+                          ) : isEliminacion ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-200">
+                              🗑️ BAJA / DEL
+                            </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200">
-                              🔍 CONSULTA
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 text-slate-700 border border-slate-200">
+                              ⚙️ ACCIÓN
                             </span>
                           )}
                         </td>

@@ -81,10 +81,10 @@ BEGIN
             ISNULL(u.Rol, ISNULL(a.UserType, 'Público')) AS Rol,
             a.Accion,
             CASE 
-                WHEN a.Accion LIKE '%[DELETE]%' OR a.Accion LIKE '%Eliminar%' OR a.Accion LIKE '%Baja%' THEN 'ELIMINACION'
-                WHEN a.Accion LIKE '%[POST]%' OR a.Accion LIKE '%Crear%' OR a.Accion LIKE '%Registrar%' OR a.Accion LIKE '%Insert%' THEN 'CREACION'
-                WHEN a.Accion LIKE '%[PUT]%' OR a.Accion LIKE '%[PATCH]%' OR a.Accion LIKE '%Actualizar%' OR a.Accion LIKE '%Update%' THEN 'MODIFICACION'
-                WHEN a.Accion LIKE '%[GET]%' OR a.Accion LIKE '%Consultar%' OR a.Accion LIKE '%Detalle%' THEN 'CONSULTA'
+                WHEN CHARINDEX('[GET]', a.Accion) > 0 OR a.Accion LIKE '%Consultar%' OR a.Accion LIKE '%Detalle%' THEN 'CONSULTA'
+                WHEN CHARINDEX('[POST]', a.Accion) > 0 OR a.Accion LIKE '%Crear%' OR a.Accion LIKE '%Registrar%' OR a.Accion LIKE '%Insert%' THEN 'CREACION'
+                WHEN CHARINDEX('[PUT]', a.Accion) > 0 OR CHARINDEX('[PATCH]', a.Accion) > 0 OR a.Accion LIKE '%Actualizar%' OR a.Accion LIKE '%Update%' THEN 'MODIFICACION'
+                WHEN CHARINDEX('[DELETE]', a.Accion) > 0 OR a.Accion LIKE '%Eliminar%' OR a.Accion LIKE '%Baja%' THEN 'ELIMINACION'
                 ELSE 'ACCION'
             END AS TipoOperacion,
             ISNULL(a.Tabla, 'General') AS Modulo,
@@ -103,10 +103,10 @@ BEGIN
             -- Filtro por tipo de acción
             AND (
                 @TipoAccion IS NULL OR @TipoAccion = '' OR @TipoAccion = 'TODOS'
-                OR (@TipoAccion IN ('CONSULTA', 'GET') AND (a.Accion LIKE '%[GET]%' OR a.Accion LIKE '%Consultar%'))
-                OR (@TipoAccion IN ('CREACION', 'POST') AND (a.Accion LIKE '%[POST]%' OR a.Accion LIKE '%Crear%'))
-                OR (@TipoAccion IN ('MODIFICACION', 'PUT', 'PATCH') AND (a.Accion LIKE '%[PUT]%' OR a.Accion LIKE '%[PATCH]%' OR a.Accion LIKE '%Actualizar%'))
-                OR (@TipoAccion IN ('ELIMINACION', 'DELETE') AND (a.Accion LIKE '%[DELETE]%' OR a.Accion LIKE '%Eliminar%' OR a.Accion LIKE '%Baja%'))
+                OR (@TipoAccion IN ('CONSULTA', 'GET') AND (CHARINDEX('[GET]', a.Accion) > 0 OR a.Accion LIKE '%Consultar%'))
+                OR (@TipoAccion IN ('CREACION', 'POST') AND (CHARINDEX('[POST]', a.Accion) > 0 OR a.Accion LIKE '%Crear%'))
+                OR (@TipoAccion IN ('MODIFICACION', 'PUT', 'PATCH') AND (CHARINDEX('[PUT]', a.Accion) > 0 OR CHARINDEX('[PATCH]', a.Accion) > 0 OR a.Accion LIKE '%Actualizar%'))
+                OR (@TipoAccion IN ('ELIMINACION', 'DELETE') AND (CHARINDEX('[DELETE]', a.Accion) > 0 OR a.Accion LIKE '%Eliminar%' OR a.Accion LIKE '%Baja%'))
             )
             -- Filtro por módulo/tabla
             AND (
@@ -157,17 +157,17 @@ BEGIN
         SUM(CASE WHEN a.FechaRegistro >= @Hoy THEN 1 ELSE 0 END) AS EventosHoy,
         SUM(CASE WHEN a.FechaRegistro >= @InicioMes THEN 1 ELSE 0 END) AS EventosMes,
         -- Consultas
-        SUM(CASE WHEN a.Accion LIKE '%[GET]%' THEN 1 ELSE 0 END) AS TotalConsultas,
-        SUM(CASE WHEN a.Accion LIKE '%[GET]%' AND a.FechaRegistro >= @Hoy THEN 1 ELSE 0 END) AS ConsultasHoy,
+        SUM(CASE WHEN CHARINDEX('[GET]', a.Accion) > 0 THEN 1 ELSE 0 END) AS TotalConsultas,
+        SUM(CASE WHEN CHARINDEX('[GET]', a.Accion) > 0 AND a.FechaRegistro >= @Hoy THEN 1 ELSE 0 END) AS ConsultasHoy,
         -- Altas
-        SUM(CASE WHEN a.Accion LIKE '%[POST]%' THEN 1 ELSE 0 END) AS TotalCreaciones,
-        SUM(CASE WHEN a.Accion LIKE '%[POST]%' AND a.FechaRegistro >= @Hoy THEN 1 ELSE 0 END) AS CreacionesHoy,
+        SUM(CASE WHEN CHARINDEX('[POST]', a.Accion) > 0 THEN 1 ELSE 0 END) AS TotalCreaciones,
+        SUM(CASE WHEN CHARINDEX('[POST]', a.Accion) > 0 AND a.FechaRegistro >= @Hoy THEN 1 ELSE 0 END) AS CreacionesHoy,
         -- Modificaciones
-        SUM(CASE WHEN a.Accion LIKE '%[PUT]%' OR a.Accion LIKE '%[PATCH]%' THEN 1 ELSE 0 END) AS TotalModificaciones,
-        SUM(CASE WHEN (a.Accion LIKE '%[PUT]%' OR a.Accion LIKE '%[PATCH]%') AND a.FechaRegistro >= @Hoy THEN 1 ELSE 0 END) AS ModificacionesHoy,
+        SUM(CASE WHEN CHARINDEX('[PUT]', a.Accion) > 0 OR CHARINDEX('[PATCH]', a.Accion) > 0 THEN 1 ELSE 0 END) AS TotalModificaciones,
+        SUM(CASE WHEN (CHARINDEX('[PUT]', a.Accion) > 0 OR CHARINDEX('[PATCH]', a.Accion) > 0) AND a.FechaRegistro >= @Hoy THEN 1 ELSE 0 END) AS ModificacionesHoy,
         -- Eliminaciones / Cancelaciones
-        SUM(CASE WHEN a.Accion LIKE '%[DELETE]%' OR a.Accion LIKE '%Eliminar%' OR a.Accion LIKE '%Baja%' THEN 1 ELSE 0 END) AS TotalEliminaciones,
-        SUM(CASE WHEN (a.Accion LIKE '%[DELETE]%' OR a.Accion LIKE '%Eliminar%' OR a.Accion LIKE '%Baja%') AND a.FechaRegistro >= @Hoy THEN 1 ELSE 0 END) AS EliminacionesHoy
+        SUM(CASE WHEN CHARINDEX('[DELETE]', a.Accion) > 0 OR a.Accion LIKE '%Eliminar%' OR a.Accion LIKE '%Baja%' THEN 1 ELSE 0 END) AS TotalEliminaciones,
+        SUM(CASE WHEN (CHARINDEX('[DELETE]', a.Accion) > 0 OR a.Accion LIKE '%Eliminar%' OR a.Accion LIKE '%Baja%') AND a.FechaRegistro >= @Hoy THEN 1 ELSE 0 END) AS EliminacionesHoy
     FROM dbo.AuditLog a WITH (NOLOCK)
     WHERE (@FechaInicio IS NULL OR a.FechaRegistro >= @FechaInicio)
       AND (@FechaFin IS NULL OR a.FechaRegistro <= @FechaFin);
@@ -179,9 +179,9 @@ BEGIN
         ISNULL(u.user_name, '—') AS UserName,
         ISNULL(u.Rol, 'Sin Rol') AS Rol,
         COUNT(*) AS TotalOperaciones,
-        SUM(CASE WHEN a.Accion LIKE '%[GET]%' THEN 1 ELSE 0 END) AS Consultas,
-        SUM(CASE WHEN a.Accion LIKE '%[POST]%' OR a.Accion LIKE '%[PUT]%' THEN 1 ELSE 0 END) AS Modificaciones,
-        SUM(CASE WHEN a.Accion LIKE '%[DELETE]%' THEN 1 ELSE 0 END) AS Eliminaciones
+        SUM(CASE WHEN CHARINDEX('[GET]', a.Accion) > 0 THEN 1 ELSE 0 END) AS Consultas,
+        SUM(CASE WHEN CHARINDEX('[POST]', a.Accion) > 0 OR CHARINDEX('[PUT]', a.Accion) > 0 OR CHARINDEX('[PATCH]', a.Accion) > 0 THEN 1 ELSE 0 END) AS Modificaciones,
+        SUM(CASE WHEN CHARINDEX('[DELETE]', a.Accion) > 0 THEN 1 ELSE 0 END) AS Eliminaciones
     FROM dbo.AuditLog a WITH (NOLOCK)
     LEFT JOIN dbo.Users u WITH (NOLOCK) ON a.UsuarioId = u.CveUser
     WHERE (@FechaInicio IS NULL OR a.FechaRegistro >= @FechaInicio)
