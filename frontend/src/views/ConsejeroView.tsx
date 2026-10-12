@@ -1461,34 +1461,6 @@ export default function ConsejeroView() {
             
             <button
               onClick={() => {
-                setConsejeroTab('asignar');
-                setCitaForm({
-                  buscadorId: 0,
-                  cveHorario: 1,
-                  fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
-                  cveOrigen: 1,
-                  cveUserConsejero: 0,
-                  cveUnOperativa: 1,
-                  cveTipoCita: 1,
-                  chkEvento: 0,
-                  cveEvento: 0,
-                  cveEstatus: 1,
-                  observaciones: ''
-                });
-                handleSearchBuscadores('');
-              }}
-              className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 ${
-                consejeroTab === 'asignar'
-                  ? 'bg-gradient-to-r from-[#6f1827] to-[#8c1c40] text-white shadow-md transform scale-[1.02]'
-                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#6f1827]'
-              }`}
-            >
-              <CalendarPlus className={`w-4 h-4 ${consejeroTab === 'asignar' ? 'text-white' : 'text-slate-400'}`} />
-              Asignación de Citas
-            </button>
-            
-            <button
-              onClick={() => {
                 setConsejeroTab('gestion');
                 setConsejeroSubView('menu');
                 handleSearchBuscadores('');
@@ -1545,10 +1517,20 @@ export default function ConsejeroView() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-fade-in">
               {/* List of Citas */}
               <div className="lg:col-span-2 bg-[#f5f5f7] p-6 rounded border border-gob-border space-y-4">
-                <div className="border-b border-gob-border pb-2 flex justify-between items-center flex-wrap gap-2">
-                  <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <div className="border-b border-gob-border pb-3 flex justify-between items-center flex-wrap gap-2">
+                  <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-[#9d2449]" />
                     Citas Programadas de Orientación Laboral
                   </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewBuscadorModal(true)}
+                    className="bg-gradient-to-r from-[#6f1827] to-[#8c1c40] hover:from-[#5a1320] hover:to-[#731633] text-white font-bold text-[10px] uppercase tracking-wider px-3.5 py-1.5 rounded-lg cursor-pointer flex items-center gap-1.5 shadow-sm hover:shadow-md transition-all shrink-0 transform hover:scale-[1.02]"
+                    title="Registrar nuevo candidato en el sistema"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Nuevo Candidato
+                  </button>
                 </div>
 
                 {/* FILTERS BAR */}
@@ -1741,6 +1723,18 @@ export default function ConsejeroView() {
                     <span className="text-[#9d2449] font-bold font-mono">
                       {counselorAppointments.filter((a: any) => a.estatus !== 'Atendido').length} por atender
                     </span>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setShowNewBuscadorModal(true)}
+                      className="w-full bg-gradient-to-r from-[#6f1827] to-[#8c1c40] hover:from-[#5a1320] hover:to-[#731633] text-white font-bold text-[10px] uppercase tracking-wider py-2.5 px-3 rounded-lg shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      title="Registrar nuevo candidato en el sistema"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Nuevo Candidato
+                    </button>
                   </div>
                 </div>
               </div>
@@ -4451,12 +4445,16 @@ export default function ConsejeroView() {
         </div>
       )}
 
-      {/* MODAL EDITAR PERFIL BUSCADOR POR CONSEJERO */}
+      {/* MODAL REGISTRAR NUEVO CANDIDATO POR CONSEJERO */}
       {showNewBuscadorModal && (
         <NuevoBuscadorModal 
           onClose={() => setShowNewBuscadorModal(false)}
           onSuccess={(nuevoId) => {
              setShowNewBuscadorModal(false);
+             if (nuevoId) {
+               handleNavigateToManageBuscador(nuevoId);
+               toast.success('Candidato registrado exitosamente.');
+             }
           }}
         />
       )}
