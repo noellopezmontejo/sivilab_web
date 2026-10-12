@@ -5,6 +5,14 @@ import 'react-quill-new/dist/quill.snow.css';
 import { useAppContext } from '../context/AppContext';
 import { api } from '../services/api';
 
+const quillModules = {
+  toolbar: [
+    ['bold', 'italic', 'underline', 'strike'],
+    [{ 'list': 'ordered' }, { 'list': 'bullet' }],
+    ['clean']
+  ]
+};
+
 export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion, onUpdateCita, onCreateObservacion }: any) {
   const { userInfo, origenesCitas, programasCitas, estatusCitas, token, centrosAtencion } = useAppContext();
   
