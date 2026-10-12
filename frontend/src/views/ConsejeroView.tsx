@@ -128,6 +128,26 @@ const LISTA_COMPETENCIAS = [
   'Comunicación'
 ];
 
+const cleanTextSnippet = (raw: string): string => {
+  if (!raw) return '';
+  return raw
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+};
+
+const renderObservacionHtml = (htmlContent: string) => {
+  if (!htmlContent) return null;
+  const clean = htmlContent.replace(/&nbsp;/g, ' ');
+  return (
+    <div 
+      className="quill-content [&_p]:mb-1 [&_p:last-child]:mb-0 [&_ul]:pl-4 [&_ul]:list-disc [&_ol]:pl-4 [&_ol]:list-decimal leading-relaxed break-words overflow-wrap-anywhere not-italic font-normal"
+      dangerouslySetInnerHTML={{ __html: clean }}
+    />
+  );
+};
+
 export default function ConsejeroView() {
   const {
     token,
@@ -1642,11 +1662,11 @@ export default function ConsejeroView() {
                           </div>
 
                           {app.observaciones && (
-                            <div className="bg-amber-50/50 border border-amber-200/60 p-3 rounded-md text-[11px] text-slate-700 italic font-sans shadow-xs mt-1">
+                            <div className="bg-amber-50/50 border border-amber-200/60 p-3 rounded-md text-[11px] text-slate-700 font-sans shadow-xs mt-1">
                               <span className="text-amber-800 font-bold not-italic mb-1 flex items-center gap-1.5 text-[10px] uppercase tracking-wider">
                                 <FileText size={12} /> Observaciones de seguimiento
                               </span>
-                              {app.observaciones}
+                              {renderObservacionHtml(app.observaciones)}
                             </div>
                           )}
                         </div>
@@ -5962,9 +5982,9 @@ export default function ConsejeroView() {
                                   </div>
                                 </div>
                               ) : (
-                                <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
-                                  {seg.observacion || <span className="italic text-slate-400">Sin detalles</span>}
-                                </p>
+                                <div className="text-xs text-slate-700 leading-relaxed">
+                                  {seg.observacion ? renderObservacionHtml(seg.observacion) : <span className="italic text-slate-400">Sin detalles</span>}
+                                </div>
                               )}
                           </div>
                         </div>
