@@ -363,6 +363,32 @@ export default function ConsejeroView() {
     setShowCitaExpedienteModal(true);
   };
 
+  const handleOpenNuevaCitaForCitado = (item: any) => {
+    const seekerId = item.id || item.buscador?.id || item.cveSolicitante;
+    const seekerNombre = (item.nombre || item.buscador?.nombre || '').trim();
+    const seekerPaterno = (item.paterno || item.buscador?.paterno || '').trim();
+    const seekerMaterno = (item.materno || item.buscador?.materno || '').trim();
+    const seekerFullName = `${seekerNombre} ${seekerPaterno} ${seekerMaterno}`.trim();
+
+    setCitaForm({
+      buscadorId: seekerId,
+      cveHorario: 1,
+      fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+      cveOrigen: 1,
+      cveUserConsejero: userInfo?.id || 0,
+      cveUnOperativa: seguimientoFilterOffice || centrosAtencion[0]?.id || userInfo?.cveUnOperativa || 1,
+      cveTipoCita: programasCitas[0]?.id || 1,
+      chkEvento: item.cveEvento ? 1 : 0,
+      cveEvento: item.cveEvento || 0,
+      cveEstatus: 1,
+      observaciones: `Cita de seguimiento (${item.nombreEvento || 'Evento Institucional'})`
+    });
+    if (seekerFullName) {
+      handleSearchBuscadores(seekerFullName);
+    }
+    setShowNewCitaModal(true);
+  };
+
   const loadSeguimientoContent = async (
     mainTab = seguimientoMainTab,
     subTabBusc = seguimientoBuscadoresSubTab,
@@ -2321,10 +2347,25 @@ export default function ConsejeroView() {
                                   </td>
                                   <td className="p-3 text-slate-600">
                                     {seekerCita ? (
-                                      <div>
-                                        <span className="font-semibold text-slate-700">{seekerCita.fecha}</span>
-                                        {seekerCita.hora && <span className="text-[10px] text-slate-500 font-mono ml-1.5">({seekerCita.hora})</span>}
-                                        <span className={`ml-2 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase border ${
+                                      <div 
+                                        className="cursor-pointer group flex items-center flex-wrap gap-1"
+                                        onClick={() => handleOpenCitaForCitado({
+                                          ...item,
+                                          id: seekerId,
+                                          nombre: seekerNombre,
+                                          paterno: seekerPaterno,
+                                          materno: seekerMaterno,
+                                          curp: seekerCurp,
+                                          folio: seekerFolio,
+                                          telefono: seekerTel,
+                                          email: seekerEmail,
+                                          ultimaCita: seekerCita
+                                        })}
+                                        title="Ver detalles de la cita actual"
+                                      >
+                                        <span className="font-semibold text-slate-700 group-hover:text-[#9d2449] group-hover:underline transition-colors">{seekerCita.fecha}</span>
+                                        {seekerCita.hora && <span className="text-[10px] text-slate-500 font-mono">({seekerCita.hora})</span>}
+                                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase border ${
                                           seekerCita.estatus?.toLowerCase().includes('atendid') 
                                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                             : seekerCita.estatus?.toLowerCase().includes('cancel')
@@ -2377,23 +2418,12 @@ export default function ConsejeroView() {
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={() => handleOpenCitaForCitado({
-                                          ...item,
-                                          id: seekerId,
-                                          nombre: seekerNombre,
-                                          paterno: seekerPaterno,
-                                          materno: seekerMaterno,
-                                          curp: seekerCurp,
-                                          folio: seekerFolio,
-                                          telefono: seekerTel,
-                                          email: seekerEmail,
-                                          ultimaCita: seekerCita
-                                        })}
+                                        onClick={() => handleOpenNuevaCitaForCitado(item)}
                                         className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[10px] uppercase px-2.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 shadow-xs"
-                                        title="Ver y gestionar cita de atención"
+                                        title="Agendar nueva cita para este buscador de empleo"
                                       >
-                                        <Calendar className="w-3 h-3" />
-                                        Cita
+                                        <CalendarPlus className="w-3 h-3 text-amber-600" />
+                                        Nueva Cita
                                       </button>
                                       <button
                                         type="button"
