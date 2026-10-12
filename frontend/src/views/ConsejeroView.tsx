@@ -704,7 +704,7 @@ export default function ConsejeroView() {
   const [cvActiveSolicitud, setCvActiveSolicitud] = useState<any>(null);
   const [cvCatEscuelas, setCvCatEscuelas] = useState<any[]>([]);
   const [cvCatCarreras, setCvCatCarreras] = useState<any[]>([]);
-  const [buscadorProxyTab, setBuscadorProxyTab] = useState<'perfil' | 'ofertas' | 'eventos' | 'solicitud' | 'evaluaciones' | 'seguimiento'>('perfil');
+  const [buscadorProxyTab, setBuscadorProxyTab] = useState<'perfil' | 'ofertas' | 'eventos' | 'evaluaciones' | 'seguimiento'>('perfil');
 
   // Expediente Buscador State
   const [showExpedienteModal, setShowExpedienteModal] = useState(false);
@@ -3157,7 +3157,6 @@ export default function ConsejeroView() {
                         { id: 'perfil', label: 'Perfil', icon: User },
                         { id: 'ofertas', label: 'Ofertas (Match)', icon: Zap },
                         { id: 'eventos', label: 'Eventos', icon: Calendar },
-                        { id: 'solicitud', label: 'Solicitud Activa', icon: FileText },
                         { id: 'evaluaciones', label: 'Psicometría', icon: Shield },
                         { id: 'seguimiento', label: 'Seguimiento', icon: BarChart2 }
                       ].map(tab => (
@@ -3835,20 +3834,6 @@ export default function ConsejeroView() {
                         </div>
                       )}
 
-                    {/* TAB 4: SOLICITUD ACTIVA */}
-                    {buscadorProxyTab === 'solicitud' && proxyBuscador && (
-                      <div className="animate-fade-in w-full">
-                        <BuscadorSolicitudModal
-                          isOpen={true}
-                          isInline={true}
-                          onClose={() => {}}
-                          token={token || ''}
-                          seekerId={proxyBuscador.id || proxyBuscador.cveSolicitante}
-                          seekerName={`${proxyBuscador.nombre || ''} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`}
-                          onSolicitudUpdated={refreshSeekerSolicitudes}
-                        />
-                      </div>
-                    )}
 
                     {/* TAB 5: EVALUACIONES PSICOMÉTRICAS */}
                     {buscadorProxyTab === 'evaluaciones' && (
