@@ -32,19 +32,37 @@ namespace Sivilab.WebApi.Controllers
         private async Task<(bool IsAllowed, int UserId, string Rol)> CheckAdminAuthorizationAsync()
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
+            int.TryParse(userIdClaim, out int userId);
+
+            // 1. Verificación directa mediante claims del token JWT
+            var roleClaim = User.FindFirst(ClaimTypes.Role)?.Value ?? User.FindFirst("rol")?.Value ?? User.FindFirst("UserType")?.Value;
+            if (string.Equals(roleClaim, "ADMINISTRADOR", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(roleClaim, "ADMIN", StringComparison.OrdinalIgnoreCase) ||
+                User.IsInRole("ADMINISTRADOR") || User.IsInRole("ADMIN") || User.IsInRole("Administrador"))
             {
-                return (false, 0, string.Empty);
+                return (true, userId, roleClaim ?? "ADMINISTRADOR");
             }
 
-            var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.CveUser == userId);
-            if (user == null) return (false, 0, string.Empty);
+            // 2. Verificación secundaria en base de datos si el claim no fue explícito
+            if (userId > 0)
+            {
+                try
+                {
+                    var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.CveUser == userId);
+                    if (user != null && (user.IdRol == 1 || 
+                        string.Equals(user.Rol, "ADMINISTRADOR", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(user.Rol, "ADMIN", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        return (true, userId, user.Rol ?? "ADMINISTRADOR");
+                    }
+                }
+                catch
+                {
+                    // Fallback
+                }
+            }
 
-            bool isAllowed = user.IdRol == 1 || 
-                             string.Equals(user.Rol, "ADMINISTRADOR", StringComparison.OrdinalIgnoreCase) ||
-                             string.Equals(user.Rol, "ADMIN", StringComparison.OrdinalIgnoreCase);
-
-            return (isAllowed, userId, user.Rol ?? "USER");
+            return (false, userId, string.Empty);
         }
 
         public class AuditLogDto
