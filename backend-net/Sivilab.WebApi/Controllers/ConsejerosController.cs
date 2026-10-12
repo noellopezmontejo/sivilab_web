@@ -68,41 +68,55 @@ namespace Sivilab.WebApi.Controllers
         [HttpGet("empleo")]
         public async Task<IActionResult> GetConsejerosEmpleo([FromQuery] int? cveUnOperativa, [FromQuery] bool forSupervisors = false)
         {
-            var query = from u in _context.Users
-                        join a in _context.AccesosWeb on u.UserName equals a.UserName
-                        where u.Activo == 1 
-                        && (forSupervisors ? (u.IdRol >= 1 && u.IdRol <= 6) : (u.IdRol == 2 || u.Rol == "Consejero" || a.Role.StartsWith("Consejero")))
-                        select new { u, a };
+            var list = new List<object>();
 
-            if (cveUnOperativa.HasValue && cveUnOperativa.Value > 0)
+            using (var command = _context.Database.GetDbConnection().CreateCommand())
             {
-                query = query.Where(x => x.u.CveUnOperativa == cveUnOperativa.Value);
-            }
+                command.CommandText = "dbo.sp_GetConsejerosEmpleo";
+                command.CommandType = CommandType.StoredProcedure;
 
-            var rawList = await query
-                .Select(x => new
+                var p1 = command.CreateParameter();
+                p1.ParameterName = "@CveUnOperativa";
+                p1.Value = (cveUnOperativa.HasValue && cveUnOperativa.Value > 0) ? cveUnOperativa.Value : (object)DBNull.Value;
+                command.Parameters.Add(p1);
+
+                var p2 = command.CreateParameter();
+                p2.ParameterName = "@ForSupervisors";
+                p2.Value = forSupervisors;
+                command.Parameters.Add(p2);
+
+                if (command.Connection.State != ConnectionState.Open)
                 {
-                    id = x.u.CveUser,
-                    aNombre = x.a.Nombre,
-                    aPaterno = x.a.Paterrno,
-                    aMaterno = x.a.Materno,
-                    uNombre = x.u.Nombre,
-                    uUserName = x.u.UserName,
-                    email = x.u.Email ?? "",
-                    activo = x.u.Activo
-                })
-                .Distinct()
-                .ToListAsync();
+                    await command.Connection.OpenAsync();
+                }
 
-            var list = rawList.Select(x => new 
-            {
-                id = x.id,
-                nombre = (!string.IsNullOrWhiteSpace(x.aNombre) || !string.IsNullOrWhiteSpace(x.aPaterno)) 
-                    ? string.Join(" ", new[] { x.aNombre, x.aPaterno, x.aMaterno }.Where(s => !string.IsNullOrWhiteSpace(s))) 
-                    : (x.uNombre ?? x.uUserName),
-                email = x.email,
-                activo = x.activo
-            }).ToList();
+                using (var reader = await command.ExecuteReaderAsync())
+                {
+                    while (await reader.ReadAsync())
+                    {
+                        var id = reader["id"] != DBNull.Value ? Convert.ToInt32(reader["id"]) : 0;
+                        var aNombre = reader["aNombre"] != DBNull.Value ? reader["aNombre"].ToString()?.Trim() : "";
+                        var aPaterno = reader["aPaterno"] != DBNull.Value ? reader["aPaterno"].ToString()?.Trim() : "";
+                        var aMaterno = reader["aMaterno"] != DBNull.Value ? reader["aMaterno"].ToString()?.Trim() : "";
+                        var uNombre = reader["uNombre"] != DBNull.Value ? reader["uNombre"].ToString()?.Trim() : "";
+                        var uUserName = reader["uUserName"] != DBNull.Value ? reader["uUserName"].ToString()?.Trim() : "";
+                        var email = reader["email"] != DBNull.Value ? reader["email"].ToString()?.Trim() : "";
+                        var activo = reader["activo"] != DBNull.Value ? Convert.ToInt32(reader["activo"]) : 1;
+
+                        string nombre = (!string.IsNullOrWhiteSpace(aNombre) || !string.IsNullOrWhiteSpace(aPaterno))
+                            ? string.Join(" ", new[] { aNombre, aPaterno, aMaterno }.Where(s => !string.IsNullOrWhiteSpace(s)))
+                            : (!string.IsNullOrWhiteSpace(uNombre) ? uNombre : uUserName);
+
+                        list.Add(new
+                        {
+                            id,
+                            nombre,
+                            email,
+                            activo
+                        });
+                    }
+                }
+            }
 
             return Ok(list);
         }

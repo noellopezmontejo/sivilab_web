@@ -15,7 +15,8 @@
           "Microsoft.EntityFrameworkCore.Design": "8.0.11",
           "QuestPDF": "2026.9.1",
           "Sivilab.Infrastructure": "1.0.0",
-          "Swashbuckle.AspNetCore": "6.6.2"
+          "Swashbuckle.AspNetCore": "6.6.2",
+          "System.IdentityModel.Tokens.Jwt": "7.1.2"
         },
         "runtime": {
           "Sivilab.WebApi.dll": {}

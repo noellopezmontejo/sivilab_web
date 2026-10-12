@@ -182,8 +182,15 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
                   </div>
                   <div className="flex flex-col gap-1">
                     <label className="text-xs text-slate-500 uppercase font-bold">Consejero Asignado</label>
-                    <select value={editCitaForm.cveUser} onChange={(e) => setEditCitaForm({...editCitaForm, cveUser: Number(e.target.value)})} className="p-2 border border-slate-300 rounded text-sm focus:border-[#bc955c] focus:outline-none">
+                    <select 
+                      value={editCitaForm.cveUser || ''} 
+                      onChange={(e) => setEditCitaForm({...editCitaForm, cveUser: e.target.value ? Number(e.target.value) : ''})} 
+                      className="p-2 border border-slate-300 rounded text-sm focus:border-[#bc955c] focus:outline-none"
+                    >
                       <option value="">-- Seleccionar --</option>
+                      {cita.consejero?.id && !consejeros.some((c: any) => c.id === cita.consejero.id) && (
+                        <option value={cita.consejero.id}>{cita.consejero.nombre}</option>
+                      )}
                       {consejeros.map((c: any) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                     </select>
                   </div>
