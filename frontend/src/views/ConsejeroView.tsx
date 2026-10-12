@@ -2285,12 +2285,24 @@ export default function ConsejeroView() {
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                              {seguimientoBuscadoresList.map((item: any) => (
+                              {seguimientoBuscadoresList.map((item: any) => {
+                                const seekerNombre = (item.nombre || item.buscador?.nombre || '').trim();
+                                const seekerPaterno = (item.paterno || item.buscador?.paterno || '').trim();
+                                const seekerMaterno = (item.materno || item.buscador?.materno || '').trim();
+                                const seekerFullName = `${seekerNombre} ${seekerPaterno} ${seekerMaterno}`.trim() || 'Candidato sin nombre';
+                                const seekerFolio = item.folio || item.buscador?.folio || '';
+                                const seekerCurp = item.curp || item.buscador?.curp || '—';
+                                const seekerTel = item.telefono || item.buscador?.telefono || '';
+                                const seekerEmail = item.email || item.buscador?.email || '';
+                                const seekerId = item.id || item.buscador?.id || item.cveSolicitante;
+                                const seekerCita = item.ultimaCita || (item.fechaEnvio ? { fecha: item.fechaEnvio, hora: '', estatus: item.statusDesc || 'Registrado' } : null);
+
+                                return (
                                 <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                                   <td className="p-3">
-                                    <span className="font-bold text-slate-800 block">{item.nombre} {item.paterno} {item.materno}</span>
+                                    <span className="font-bold text-slate-800 block">{seekerFullName}</span>
                                     <div className="flex items-center gap-2 mt-0.5">
-                                      <span className="text-[10px] text-slate-400 font-mono">Folio: {item.folio || '—'}</span>
+                                      <span className="text-[10px] text-slate-400 font-mono">Folio: {seekerFolio || '—'}</span>
                                       {item.nombreEvento && (
                                         <span className="text-[9px] bg-[#9d2449]/10 text-[#9d2449] font-bold px-1.5 py-0.2 rounded font-sans uppercase">
                                           {item.nombreEvento}
@@ -2298,28 +2310,28 @@ export default function ConsejeroView() {
                                       )}
                                     </div>
                                   </td>
-                                  <td className="p-3 font-mono text-[10px] text-slate-700">{item.curp}</td>
+                                  <td className="p-3 font-mono text-[10px] text-slate-700">{seekerCurp}</td>
                                   <td className="p-3">
                                     <div className="text-slate-600 font-mono text-[10px] flex items-center gap-1">
-                                      <Phone className="w-3 h-3 text-slate-400" /> {item.telefono || '—'}
+                                      <Phone className="w-3 h-3 text-slate-400" /> {seekerTel || '—'}
                                     </div>
                                     <div className="text-slate-400 font-mono text-[10px] mt-0.5 flex items-center gap-1">
-                                      <Mail className="w-3 h-3 text-slate-400" /> {item.email || '—'}
+                                      <Mail className="w-3 h-3 text-slate-400" /> {seekerEmail || '—'}
                                     </div>
                                   </td>
                                   <td className="p-3 text-slate-600">
-                                    {item.ultimaCita ? (
+                                    {seekerCita ? (
                                       <div>
-                                        <span className="font-semibold text-slate-700">{item.ultimaCita.fecha}</span>
-                                        <span className="text-[10px] text-slate-500 font-mono ml-1.5">({item.ultimaCita.hora})</span>
+                                        <span className="font-semibold text-slate-700">{seekerCita.fecha}</span>
+                                        {seekerCita.hora && <span className="text-[10px] text-slate-500 font-mono ml-1.5">({seekerCita.hora})</span>}
                                         <span className={`ml-2 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase border ${
-                                          item.ultimaCita.estatus?.toLowerCase().includes('atendid') 
+                                          seekerCita.estatus?.toLowerCase().includes('atendid') 
                                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                            : item.ultimaCita.estatus?.toLowerCase().includes('cancel')
+                                            : seekerCita.estatus?.toLowerCase().includes('cancel')
                                             ? 'bg-red-50 text-red-700 border-red-200'
                                             : 'bg-amber-50 text-amber-700 border-amber-200'
                                         }`}>
-                                          {item.ultimaCita.estatus}
+                                          {seekerCita.estatus}
                                         </span>
                                       </div>
                                     ) : (
@@ -2351,8 +2363,8 @@ export default function ConsejeroView() {
                                         type="button"
                                         onClick={() => {
                                           setSelectedExpedienteBuscador({
-                                            id: item.id,
-                                            nombre: `${item.nombre} ${item.paterno} ${item.materno || ''}`.trim()
+                                            id: seekerId,
+                                            nombre: seekerFullName
                                           });
                                           setExpedienteFromCitadosEventos(true);
                                           setShowExpedienteModal(true);
@@ -2365,7 +2377,18 @@ export default function ConsejeroView() {
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={() => handleOpenCitaForCitado(item)}
+                                        onClick={() => handleOpenCitaForCitado({
+                                          ...item,
+                                          id: seekerId,
+                                          nombre: seekerNombre,
+                                          paterno: seekerPaterno,
+                                          materno: seekerMaterno,
+                                          curp: seekerCurp,
+                                          folio: seekerFolio,
+                                          telefono: seekerTel,
+                                          email: seekerEmail,
+                                          ultimaCita: seekerCita
+                                        })}
                                         className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[10px] uppercase px-2.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 shadow-xs"
                                         title="Ver y gestionar cita de atención"
                                       >
@@ -2374,7 +2397,27 @@ export default function ConsejeroView() {
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={() => handleOpenSeguimiento(item)}
+                                        onClick={() => handleOpenSeguimiento({
+                                          ...item,
+                                          id: seekerId,
+                                          nombre: seekerNombre,
+                                          paterno: seekerPaterno,
+                                          materno: seekerMaterno,
+                                          curp: seekerCurp,
+                                          folio: seekerFolio,
+                                          telefono: seekerTel,
+                                          email: seekerEmail,
+                                          buscador: item.buscador || {
+                                            id: seekerId,
+                                            nombre: seekerNombre,
+                                            paterno: seekerPaterno,
+                                            materno: seekerMaterno,
+                                            curp: seekerCurp,
+                                            telefono: seekerTel,
+                                            email: seekerEmail,
+                                            folio: seekerFolio
+                                          }
+                                        })}
                                         className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[10px] uppercase px-2.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 shadow-xs"
                                         title="Registrar avance y notas de seguimiento"
                                       >
@@ -2384,7 +2427,8 @@ export default function ConsejeroView() {
                                     </div>
                                   </td>
                                 </tr>
-                              ))}
+                                );
+                              })}
                             </tbody>
                           </table>
                         </div>
