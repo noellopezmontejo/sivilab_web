@@ -41,10 +41,18 @@ type ReportType =
 export default function ReportesView() {
   const { token, userInfo } = useAppContext();
 
-  // Fechas por defecto: Todo el año en curso
+  // Helper para formatear fecha local en YYYY-MM-DD sin desfase horario UTC
+  const formatYMD = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
+  // Fechas por defecto: Todo el año en curso (01 de enero al 31 de diciembre)
   const currentYear = new Date().getFullYear();
   const [fechaInicio, setFechaInicio] = useState<string>(`${currentYear}-01-01`);
-  const [fechaFin, setFechaFin] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [fechaFin, setFechaFin] = useState<string>(`${currentYear}-12-31`);
   const [periodoPreset, setPeriodoPreset] = useState<'hoy' | 'semana' | 'mes' | 'año' | 'custom'>('año');
 
   // Estado del módulo
@@ -77,23 +85,31 @@ export default function ReportesView() {
   const handlePeriodoPreset = (preset: 'hoy' | 'semana' | 'mes' | 'año') => {
     setPeriodoPreset(preset);
     const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
 
     if (preset === 'hoy') {
+      const todayStr = formatYMD(today);
       setFechaInicio(todayStr);
       setFechaFin(todayStr);
     } else if (preset === 'semana') {
+      // Semana completa (de Lunes a Domingo)
       const startOfWeek = new Date(today);
-      startOfWeek.setDate(today.getDate() - today.getDay() + (today.getDay() === 0 ? -6 : 1));
-      setFechaInicio(startOfWeek.toISOString().split('T')[0]);
-      setFechaFin(todayStr);
+      const dayOfWeek = today.getDay(); // 0 es Domingo, 1 es Lunes
+      const diff = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      startOfWeek.setDate(today.getDate() + diff);
+      const endOfWeek = new Date(startOfWeek);
+      endOfWeek.setDate(startOfWeek.getDate() + 6);
+      setFechaInicio(formatYMD(startOfWeek));
+      setFechaFin(formatYMD(endOfWeek));
     } else if (preset === 'mes') {
+      // Mes completo: del día 1 al último día del mes en curso (ej. 01/10/2026 al 31/10/2026)
       const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-      setFechaInicio(startOfMonth.toISOString().split('T')[0]);
-      setFechaFin(todayStr);
+      const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+      setFechaInicio(formatYMD(startOfMonth));
+      setFechaFin(formatYMD(endOfMonth));
     } else if (preset === 'año') {
+      // Año completo (del 01 de enero al 31 de diciembre)
       setFechaInicio(`${today.getFullYear()}-01-01`);
-      setFechaFin(todayStr);
+      setFechaFin(`${today.getFullYear()}-12-31`);
     }
   };
 

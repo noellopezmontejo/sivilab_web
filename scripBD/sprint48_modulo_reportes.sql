@@ -34,12 +34,12 @@ BEGIN
     -- Buscadores en el periodo
     SELECT @TotalBuscadores = COUNT(*) 
     FROM dbo.Solicitante s
-    WHERE (s.FechaRegistro BETWEEN @FechaInicio AND @FechaFin OR (s.FechaRegistro IS NULL AND s.Fecha_Alta_dt >= @FechaInicio AND s.Fecha_Alta_dt <= @FechaFin));
+    WHERE (s.FechaRegistro BETWEEN @FechaInicio AND @FechaFin );
 
     -- Empresas en el periodo
     SELECT @TotalEmpresas = COUNT(*)
     FROM dbo.CatEmpresa e
-    WHERE (e.FechaRegistro BETWEEN @FechaInicio AND @FechaFin OR (e.FechaRegistro IS NULL AND e.FechaRegistro_dt >= @FechaInicio AND e.FechaRegistro_dt <= @FechaFin));
+    WHERE (e.FechaRegistro BETWEEN @FechaInicio AND @FechaFin );
 
     -- Vacantes en el periodo
     SELECT 
@@ -50,16 +50,31 @@ BEGIN
 
     -- Postulaciones en el periodo
     SELECT 
-        @TotalPostulaciones = COUNT(*),
-        @TotalColocaciones = SUM(CASE WHEN es.Status = 4 OR es.Colocado = 'S' THEN 1 ELSE 0 END),
-        @TotalRechazados = SUM(CASE WHEN es.Status = 3 OR es.Rechazado = 'S' THEN 1 ELSE 0 END)
+        @TotalPostulaciones = COUNT(*)
+       
     FROM dbo.EnvioSeguimiento es
     WHERE (CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin);
 
+	-- Colocaciones en el periodo
+    SELECT 
+       
+        @TotalColocaciones = SUM(CASE WHEN es.Status = 4 OR es.Colocado = 'S' THEN 1 ELSE 0 END)
+      
+    FROM dbo.EnvioSeguimiento es
+    WHERE (CAST(es.FechaCol AS DATE) BETWEEN @FechaInicio AND @FechaFin);
+
+
+	 -- Rechazos en el periodo
+    SELECT 
+        
+        @TotalRechazados = SUM(CASE WHEN es.Status = 3 OR es.Rechazado = 'S' THEN 1 ELSE 0 END)
+    FROM dbo.EnvioSeguimiento es
+    WHERE (CAST(es.FechaRechazo AS DATE) BETWEEN @FechaInicio AND @FechaFin);
+
     -- Citas
     SELECT @TotalCitas = COUNT(*)
-    FROM dbo.CitaSolicitante c
-    WHERE (CAST(c.Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin);
+    FROM AtencionSolicitante
+    WHERE (CAST(Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin);
 
     -- Eventos
     SELECT @TotalEventos = COUNT(*)
@@ -465,39 +480,33 @@ BEGIN
     IF @FechaFin IS NULL SET @FechaFin = CAST(GETDATE() AS DATE);
 
     SELECT TOP 1000
-        c.CveCita,
-        CAST(c.Fecha AS DATE) AS FechaCita,
-        CONVERT(VARCHAR(5), c.Fecha, 108) AS HoraCita,
+        a.CveAtencion AS CveCita,
+        CAST(a.Fecha AS DATE) AS FechaCita,
+        ISNULL(a.Hora, '09:00 a. m.') AS HoraCita,
         ISNULL(s.Curp, 'SIN CURP') AS Curp,
         RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS BuscadorNombre,
         ISNULL(s.Telefono, 'N/A') AS TelefonoBuscador,
-        ISNULL(u.Nombre, 'Consejero Asignado') AS ConsejeroNombre,
+        ISNULL(u.Nombre, ISNULL(a.Consejera, 'Consejero Asignado')) AS ConsejeroNombre,
         ISNULL(uo.Nombre, 'Oficina Central') AS CentroAtencion,
-        ISNULL(ec.Descripcion, CASE 
-            WHEN c.CveEstatus = 1 THEN 'Agendada'
-            WHEN c.CveEstatus = 2 THEN 'Atendida'
-            WHEN c.CveEstatus = 3 THEN 'Cancelada'
-            WHEN c.CveEstatus = 4 THEN 'Ausente'
-            ELSE 'Pendiente'
-        END) AS EstatusCita,
-        ISNULL(c.Observaciones, 'Atención personalizada') AS Observaciones
-    FROM dbo.CitaSolicitante c
-    LEFT JOIN dbo.Solicitante s ON c.CveSolicitante = s.CveSolicitante
-    LEFT JOIN dbo.Users u ON c.CveUserConsejero = u.CveUser
-    LEFT JOIN dbo.CatUnOperativa uo ON c.CveUnOperativa = uo.CveUnOperativa
-    LEFT JOIN dbo.CatEstatusCita ec ON c.CveEstatus = ec.CveEstatusCita
-    WHERE (CAST(c.Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin)
-    AND (@CveConsejero IS NULL OR c.CveUserConsejero = @CveConsejero)
-    AND (@CveEstatus IS NULL OR c.CveEstatus = @CveEstatus)
+        ISNULL(ec.Descripcion, 'Atendida') AS EstatusCita,
+        'Atención y Consejería SNE' AS Observaciones
+    FROM dbo.AtencionSolicitante a
+    LEFT JOIN dbo.Solicitante s ON a.CveSolicitante = s.CveSolicitante
+    LEFT JOIN dbo.Users u ON a.CveUser = u.CveUser
+    LEFT JOIN dbo.CatUnOperativa uo ON a.CveUnOperativa = uo.CveUnOperativa
+    LEFT JOIN dbo.CatEstatusCita ec ON a.CveEstatusCita = ec.CveEstatusCita
+    WHERE (CAST(a.Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+    AND (@CveConsejero IS NULL OR a.CveUser = @CveConsejero)
+    AND (@CveEstatus IS NULL OR a.CveEstatusCita = @CveEstatus)
     AND (
         @Busqueda IS NULL 
         OR s.Curp LIKE '%' + @Busqueda + '%'
         OR s.Nombre LIKE '%' + @Busqueda + '%'
         OR s.Paterno LIKE '%' + @Busqueda + '%'
         OR u.Nombre LIKE '%' + @Busqueda + '%'
-        OR c.Observaciones LIKE '%' + @Busqueda + '%'
+        OR a.Consejera LIKE '%' + @Busqueda + '%'
     )
-    ORDER BY c.Fecha DESC;
+    ORDER BY a.Fecha DESC, a.CveAtencion DESC;
 END
 GO
 

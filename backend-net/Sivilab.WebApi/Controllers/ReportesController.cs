@@ -101,10 +101,10 @@ namespace Sivilab.WebApi.Controllers
             {
                 // Fallback directo en caso de que el procedimiento aún no esté registrado en BD
                 var totalBuscadores = await connection.ExecuteScalarAsync<int>(
-                    "SELECT COUNT(*) FROM dbo.Solicitante WHERE (FechaRegistro BETWEEN @FechaInicio AND @FechaFin OR (FechaRegistro IS NULL AND CAST(Fecha_Alta_dt AS DATE) BETWEEN @FechaInicio AND @FechaFin))",
+                    "SELECT COUNT(*) FROM dbo.Solicitante WHERE (FechaRegistro BETWEEN @FechaInicio AND @FechaFin)",
                     parameters);
                 var totalEmpresas = await connection.ExecuteScalarAsync<int>(
-                    "SELECT COUNT(*) FROM dbo.CatEmpresa WHERE (FechaRegistro BETWEEN @FechaInicio AND @FechaFin OR (FechaRegistro IS NULL AND FechaRegistro_dt BETWEEN @FechaInicio AND @FechaFin))",
+                    "SELECT COUNT(*) FROM dbo.CatEmpresa WHERE (FechaRegistro BETWEEN @FechaInicio AND @FechaFin)",
                     parameters);
                 var totalVacantes = await connection.ExecuteScalarAsync<int>(
                     "SELECT COUNT(*) FROM dbo.Vacantes WHERE (Fecha BETWEEN @FechaInicio AND @FechaFin)",
@@ -116,13 +116,13 @@ namespace Sivilab.WebApi.Controllers
                     "SELECT COUNT(*) FROM dbo.EnvioSeguimiento WHERE (CAST(FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin)",
                     parameters);
                 var totalColocaciones = await connection.ExecuteScalarAsync<int>(
-                    "SELECT COUNT(*) FROM dbo.EnvioSeguimiento WHERE (Status = 4 OR Colocado = 'S') AND (CAST(FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin)",
+                    "SELECT COUNT(*) FROM dbo.EnvioSeguimiento WHERE (Status = 4 OR Colocado = 'S') AND (CAST(FechaCol AS DATE) BETWEEN @FechaInicio AND @FechaFin)",
                     parameters);
                 var totalRechazados = await connection.ExecuteScalarAsync<int>(
-                    "SELECT COUNT(*) FROM dbo.EnvioSeguimiento WHERE (Status = 3 OR Rechazado = 'S') AND (CAST(FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin)",
+                    "SELECT COUNT(*) FROM dbo.EnvioSeguimiento WHERE (Status = 3 OR Rechazado = 'S') AND (CAST(FechaRechazo AS DATE) BETWEEN @FechaInicio AND @FechaFin)",
                     parameters);
                 var totalCitas = await connection.ExecuteScalarAsync<int>(
-                    "SELECT COUNT(*) FROM dbo.CitaSolicitante WHERE (CAST(Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin)",
+                    "SELECT COUNT(*) FROM dbo.AtencionSolicitante WHERE (CAST(Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin)",
                     parameters);
                 var totalEventos = await connection.ExecuteScalarAsync<int>(
                     "SELECT COUNT(*) FROM dbo.Eventos WHERE (CAST(FechaEvento AS DATE) BETWEEN @FechaInicio AND @FechaFin)",
@@ -618,39 +618,33 @@ namespace Sivilab.WebApi.Controllers
             {
                 var sql = @"
                     SELECT TOP 1000
-                        c.CveCita,
-                        CAST(c.Fecha AS DATE) AS FechaCita,
-                        CONVERT(VARCHAR(5), c.Fecha, 108) AS HoraCita,
+                        a.CveAtencion AS CveCita,
+                        CAST(a.Fecha AS DATE) AS FechaCita,
+                        ISNULL(a.Hora, '09:00 a. m.') AS HoraCita,
                         ISNULL(s.Curp, 'SIN CURP') AS Curp,
                         RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS BuscadorNombre,
                         ISNULL(s.Telefono, 'N/A') AS TelefonoBuscador,
-                        ISNULL(u.Nombre, 'Consejero Asignado') AS ConsejeroNombre,
+                        ISNULL(u.Nombre, ISNULL(a.Consejera, 'Consejero Asignado')) AS ConsejeroNombre,
                         ISNULL(uo.Nombre, 'Oficina Central') AS CentroAtencion,
-                        ISNULL(ec.Descripcion, CASE 
-                            WHEN c.CveEstatus = 1 THEN 'Agendada'
-                            WHEN c.CveEstatus = 2 THEN 'Atendida'
-                            WHEN c.CveEstatus = 3 THEN 'Cancelada'
-                            WHEN c.CveEstatus = 4 THEN 'Ausente'
-                            ELSE 'Pendiente'
-                        END) AS EstatusCita,
-                        ISNULL(c.Observaciones, 'Atención personalizada') AS Observaciones
-                    FROM dbo.CitaSolicitante c
-                    LEFT JOIN dbo.Solicitante s ON c.CveSolicitante = s.CveSolicitante
-                    LEFT JOIN dbo.Users u ON c.CveUserConsejero = u.CveUser
-                    LEFT JOIN dbo.CatUnOperativa uo ON c.CveUnOperativa = uo.CveUnOperativa
-                    LEFT JOIN dbo.CatEstatusCita ec ON c.CveEstatus = ec.CveEstatusCita
-                    WHERE (CAST(c.Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin)
-                    AND (@CveConsejero IS NULL OR c.CveUserConsejero = @CveConsejero)
-                    AND (@CveEstatus IS NULL OR c.CveEstatus = @CveEstatus)
+                        ISNULL(ec.Descripcion, 'Atendida') AS EstatusCita,
+                        'Atención y Consejería SNE' AS Observaciones
+                    FROM dbo.AtencionSolicitante a
+                    LEFT JOIN dbo.Solicitante s ON a.CveSolicitante = s.CveSolicitante
+                    LEFT JOIN dbo.Users u ON a.CveUser = u.CveUser
+                    LEFT JOIN dbo.CatUnOperativa uo ON a.CveUnOperativa = uo.CveUnOperativa
+                    LEFT JOIN dbo.CatEstatusCita ec ON a.CveEstatusCita = ec.CveEstatusCita
+                    WHERE (CAST(a.Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+                    AND (@CveConsejero IS NULL OR a.CveUser = @CveConsejero)
+                    AND (@CveEstatus IS NULL OR a.CveEstatusCita = @CveEstatus)
                     AND (
                         @Busqueda IS NULL 
                         OR s.Curp LIKE '%' + @Busqueda + '%'
                         OR s.Nombre LIKE '%' + @Busqueda + '%'
                         OR s.Paterno LIKE '%' + @Busqueda + '%'
                         OR u.Nombre LIKE '%' + @Busqueda + '%'
-                        OR c.Observaciones LIKE '%' + @Busqueda + '%'
+                        OR a.Consejera LIKE '%' + @Busqueda + '%'
                     )
-                    ORDER BY c.Fecha DESC;";
+                    ORDER BY a.Fecha DESC, a.CveAtencion DESC;";
                 var data = await connection.QueryAsync(sql, p);
                 return Ok(data);
             }
@@ -1360,19 +1354,19 @@ namespace Sivilab.WebApi.Controllers
 
             var items = await connection.QueryAsync(@"
                 SELECT TOP 1000
-                    c.CveCita, CAST(c.Fecha AS DATE) AS FechaCita, CONVERT(VARCHAR(5), c.Fecha, 108) AS HoraCita,
+                    a.CveAtencion AS CveCita, CAST(a.Fecha AS DATE) AS FechaCita, ISNULL(a.Hora, '09:00 a. m.') AS HoraCita,
                     ISNULL(s.Curp, 'SIN CURP') AS Curp, RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS BuscadorNombre,
-                    ISNULL(s.Telefono, 'N/A') AS TelefonoBuscador, ISNULL(u.Nombre, 'Consejero Asignado') AS ConsejeroNombre,
+                    ISNULL(s.Telefono, 'N/A') AS TelefonoBuscador, ISNULL(u.Nombre, ISNULL(a.Consejera, 'Consejero Asignado')) AS ConsejeroNombre,
                     ISNULL(uo.Nombre, 'Oficina Central') AS CentroAtencion,
                     ISNULL(ec.Descripcion, 'Atendida') AS EstatusCita,
-                    ISNULL(c.Observaciones, 'Atención personalizada') AS Observaciones
-                FROM dbo.CitaSolicitante c
-                LEFT JOIN dbo.Solicitante s ON c.CveSolicitante = s.CveSolicitante
-                LEFT JOIN dbo.Users u ON c.CveUserConsejero = u.CveUser
-                LEFT JOIN dbo.CatUnOperativa uo ON c.CveUnOperativa = uo.CveUnOperativa
-                LEFT JOIN dbo.CatEstatusCita ec ON c.CveEstatus = ec.CveEstatusCita
-                WHERE (CAST(c.Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin)
-                ORDER BY c.Fecha DESC;", p);
+                    'Atención y Consejería SNE' AS Observaciones
+                FROM dbo.AtencionSolicitante a
+                LEFT JOIN dbo.Solicitante s ON a.CveSolicitante = s.CveSolicitante
+                LEFT JOIN dbo.Users u ON a.CveUser = u.CveUser
+                LEFT JOIN dbo.CatUnOperativa uo ON a.CveUnOperativa = uo.CveUnOperativa
+                LEFT JOIN dbo.CatEstatusCita ec ON a.CveEstatusCita = ec.CveEstatusCita
+                WHERE (CAST(a.Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+                ORDER BY a.Fecha DESC, a.CveAtencion DESC;", p);
 
             int r = startRow + 1;
             foreach (var item in items)
