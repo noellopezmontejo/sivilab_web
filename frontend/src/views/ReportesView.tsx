@@ -345,7 +345,7 @@ export default function ReportesView() {
       <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/90 shadow-2xs space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           {/* Presets Rápidos */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider mr-1 flex items-center gap-1">
               <Clock size={12} /> Periodo:
             </span>
@@ -412,7 +412,7 @@ export default function ReportesView() {
       </div>
 
       {/* ── 4. SELECTOR DE PESTAÑAS (TABS DE REPORTES) ── */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-slate-200 scrollbar-none">
+      <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-200">
         {[
           { id: 'buscadores', label: 'Buscadores de Empleo', icon: Users, count: resumen.totalBuscadores },
           { id: 'empresas', label: 'Empresas', icon: Building2, count: resumen.totalEmpresas },
@@ -433,16 +433,16 @@ export default function ReportesView() {
                 setActiveTab(tab.id as ReportType);
                 setBusqueda('');
               }}
-              className={`px-4 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer flex items-center gap-2 border ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 border ${
                 isActive
-                  ? 'bg-[#611232] text-white border-[#611232] shadow-sm transform scale-[1.02]'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                  ? 'bg-[#611232] text-white border-[#611232] shadow-sm ring-2 ring-[#611232]/20'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
-              <tab.icon size={15} className={isActive ? 'text-amber-300' : 'text-slate-400'} />
+              <tab.icon size={15} className={isActive ? 'text-amber-300 shrink-0' : 'text-slate-400 shrink-0'} />
               <span>{tab.label}</span>
               {tab.count !== undefined && (
-                <span className={`px-2 py-0.2 rounded-full text-[10px] font-mono font-extrabold ${
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold shrink-0 ${
                   isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                 }`}>
                   {tab.count}
