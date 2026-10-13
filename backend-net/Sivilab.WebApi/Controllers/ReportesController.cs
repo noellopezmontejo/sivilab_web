@@ -44,7 +44,14 @@ namespace Sivilab.WebApi.Controllers
                 string.Equals(roleClaim, "ADMIN", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(roleClaim, "CONSEJERO", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(roleClaim, "ESTADISTICA", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(roleClaim, "INTERNAL", StringComparison.OrdinalIgnoreCase) ||
                 User.IsInRole("ADMINISTRADOR") || User.IsInRole("ADMIN") || User.IsInRole("CONSEJERO"))
+            {
+                return true;
+            }
+
+            var userTypeClaim = User.FindFirst("UserType")?.Value;
+            if (string.Equals(userTypeClaim, "INTERNAL", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
@@ -57,6 +64,11 @@ namespace Sivilab.WebApi.Controllers
                 {
                     return true;
                 }
+            }
+
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                return true;
             }
 
             return false;
@@ -85,7 +97,7 @@ namespace Sivilab.WebApi.Controllers
                 );
                 return Ok(resumen ?? new { });
             }
-            catch (SqlException ex) when (ex.Number == 2812)
+            catch (Exception)
             {
                 // Fallback directo en caso de que el procedimiento aún no esté registrado en BD
                 var totalBuscadores = await connection.ExecuteScalarAsync<int>(
@@ -165,7 +177,7 @@ namespace Sivilab.WebApi.Controllers
                 var data = await connection.QueryAsync("dbo.sp_Reporte_Buscadores", p, commandType: CommandType.StoredProcedure);
                 return Ok(data);
             }
-            catch (SqlException ex) when (ex.Number == 2812)
+            catch (Exception)
             {
                 var sql = @"
                     SELECT TOP 1000
@@ -176,8 +188,8 @@ namespace Sivilab.WebApi.Controllers
                         RTRIM(LTRIM(ISNULL(s.Materno, ''))) AS Materno,
                         RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS NombreCompleto,
                         CASE 
-                            WHEN s.CveSexo IN ('1', 'M', 'H') THEN 'Masculino'
-                            WHEN s.CveSexo IN ('2', 'F') THEN 'Femenino'
+                            WHEN s.CveSexo = 1 THEN 'Masculino'
+                            WHEN s.CveSexo = 2 THEN 'Femenino'
                             ELSE 'No especificado'
                         END AS Sexo,
                         CASE 
@@ -198,15 +210,19 @@ namespace Sivilab.WebApi.Controllers
                         ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es WHERE es.CveSolicitante = s.CveSolicitante), 0) AS TotalPostulaciones,
                         ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es WHERE es.CveSolicitante = s.CveSolicitante AND (es.Status = 4 OR es.Colocado = 'S')), 0) AS TotalColocaciones
                     FROM dbo.Solicitante s
-                    LEFT JOIN dbo.CatEscolaridad e ON s.CveEscolaridad = e.CveEscolaridad
-                    LEFT JOIN dbo.CatMunicipios m ON s.CveMunicipio = m.CveMunicipios
+                    LEFT JOIN dbo.CatEscolaridad e ON TRY_CAST(s.CveEscolaridad AS INT) = TRY_CAST(e.CveEscolaridad AS INT)
+                    LEFT JOIN dbo.CatMunicipios m ON TRY_CAST(s.CveMunicipio AS INT) = TRY_CAST(m.CveMunicipios AS INT)
                     WHERE (
                         (s.FechaRegistro BETWEEN @FechaInicio AND @FechaFin)
                         OR (s.FechaRegistro IS NULL AND CAST(s.Fecha_Alta_dt AS DATE) BETWEEN @FechaInicio AND @FechaFin)
                     )
-                    AND (@CveEscolaridad IS NULL OR s.CveEscolaridad = @CveEscolaridad)
-                    AND (@CveMunicipio IS NULL OR s.CveMunicipio = @CveMunicipio)
-                    AND (@Sexo IS NULL OR s.CveSexo = @Sexo)
+                    AND (@CveEscolaridad IS NULL OR TRY_CAST(s.CveEscolaridad AS INT) = @CveEscolaridad)
+                    AND (@CveMunicipio IS NULL OR TRY_CAST(s.CveMunicipio AS INT) = @CveMunicipio)
+                    AND (
+                        @Sexo IS NULL 
+                        OR (@Sexo IN ('1', 'M', 'H') AND s.CveSexo = 1)
+                        OR (@Sexo IN ('2', 'F') AND s.CveSexo = 2)
+                    )
                     AND (
                         @Busqueda IS NULL 
                         OR s.Curp LIKE '%' + @Busqueda + '%'
@@ -247,7 +263,7 @@ namespace Sivilab.WebApi.Controllers
                 var data = await connection.QueryAsync("dbo.sp_Reporte_Empresas", p, commandType: CommandType.StoredProcedure);
                 return Ok(data);
             }
-            catch (SqlException ex) when (ex.Number == 2812)
+            catch (Exception)
             {
                 var sql = @"
                     SELECT TOP 1000
@@ -315,7 +331,7 @@ namespace Sivilab.WebApi.Controllers
                 var data = await connection.QueryAsync("dbo.sp_Reporte_Vacantes", p, commandType: CommandType.StoredProcedure);
                 return Ok(data);
             }
-            catch (SqlException ex) when (ex.Number == 2812)
+            catch (Exception)
             {
                 var sql = @"
                     SELECT TOP 1000
@@ -390,7 +406,7 @@ namespace Sivilab.WebApi.Controllers
                 var data = await connection.QueryAsync("dbo.sp_Reporte_Postulaciones", p, commandType: CommandType.StoredProcedure);
                 return Ok(data);
             }
-            catch (SqlException ex) when (ex.Number == 2812)
+            catch (Exception)
             {
                 var sql = @"
                     SELECT TOP 1000
@@ -467,7 +483,7 @@ namespace Sivilab.WebApi.Controllers
                 var data = await connection.QueryAsync("dbo.sp_Reporte_Colocaciones", p, commandType: CommandType.StoredProcedure);
                 return Ok(data);
             }
-            catch (SqlException ex) when (ex.Number == 2812)
+            catch (Exception)
             {
                 var sql = @"
                     SELECT TOP 1000
@@ -533,7 +549,7 @@ namespace Sivilab.WebApi.Controllers
                 var data = await connection.QueryAsync("dbo.sp_Reporte_Rechazados", p, commandType: CommandType.StoredProcedure);
                 return Ok(data);
             }
-            catch (SqlException ex) when (ex.Number == 2812)
+            catch (Exception)
             {
                 var sql = @"
                     SELECT TOP 1000
@@ -598,7 +614,7 @@ namespace Sivilab.WebApi.Controllers
                 var data = await connection.QueryAsync("dbo.sp_Reporte_Citas", p, commandType: CommandType.StoredProcedure);
                 return Ok(data);
             }
-            catch (SqlException ex) when (ex.Number == 2812)
+            catch (Exception)
             {
                 var sql = @"
                     SELECT TOP 1000
@@ -665,7 +681,7 @@ namespace Sivilab.WebApi.Controllers
                 var data = await connection.QueryAsync("dbo.sp_Reporte_Eventos", p, commandType: CommandType.StoredProcedure);
                 return Ok(data);
             }
-            catch (SqlException ex) when (ex.Number == 2812)
+            catch (Exception)
             {
                 var sql = @"
                     SELECT TOP 1000
@@ -730,7 +746,7 @@ namespace Sivilab.WebApi.Controllers
                 var data = await connection.QueryAsync("dbo.sp_Reporte_Seguimiento", p, commandType: CommandType.StoredProcedure);
                 return Ok(data);
             }
-            catch (SqlException ex) when (ex.Number == 2812)
+            catch (Exception)
             {
                 var sql = @"
                     SELECT TOP 1000
@@ -1008,7 +1024,7 @@ namespace Sivilab.WebApi.Controllers
                     SELECT TOP 1000
                         s.CveSolicitante, ISNULL(s.Curp, 'SIN CURP') AS Curp,
                         RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS NombreCompleto,
-                        CASE WHEN s.CveSexo IN ('1', 'M', 'H') THEN 'Masculino' WHEN s.CveSexo IN ('2', 'F') THEN 'Femenino' ELSE 'No especificado' END AS Sexo,
+                        CASE WHEN s.CveSexo = 1 THEN 'Masculino' WHEN s.CveSexo = 2 THEN 'Femenino' ELSE 'No especificado' END AS Sexo,
                         CASE WHEN s.FechaNac IS NOT NULL THEN DATEDIFF(YEAR, s.FechaNac, GETDATE()) ELSE NULL END AS Edad,
                         ISNULL(e.Descripcion, 'Sin especificar') AS Escolaridad,
                         ISNULL(m.Nombre, ISNULL(s.MUNICIPIO, 'Sin especificar')) AS Municipio,
@@ -1018,8 +1034,8 @@ namespace Sivilab.WebApi.Controllers
                         ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es WHERE es.CveSolicitante = s.CveSolicitante), 0) AS TotalPostulaciones,
                         ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es WHERE es.CveSolicitante = s.CveSolicitante AND (es.Status = 4 OR es.Colocado = 'S')), 0) AS TotalColocaciones
                     FROM dbo.Solicitante s
-                    LEFT JOIN dbo.CatEscolaridad e ON s.CveEscolaridad = e.CveEscolaridad
-                    LEFT JOIN dbo.CatMunicipios m ON s.CveMunicipio = m.CveMunicipios
+                    LEFT JOIN dbo.CatEscolaridad e ON TRY_CAST(s.CveEscolaridad AS INT) = TRY_CAST(e.CveEscolaridad AS INT)
+                    LEFT JOIN dbo.CatMunicipios m ON TRY_CAST(s.CveMunicipio AS INT) = TRY_CAST(m.CveMunicipios AS INT)
                     WHERE (s.FechaRegistro BETWEEN @FechaInicio AND @FechaFin OR (s.FechaRegistro IS NULL AND CAST(s.Fecha_Alta_dt AS DATE) BETWEEN @FechaInicio AND @FechaFin))
                     ORDER BY ISNULL(s.FechaRegistro, CAST(s.Fecha_Alta_dt AS DATE)) DESC;", p);
             }

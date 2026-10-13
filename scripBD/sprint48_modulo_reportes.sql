@@ -112,8 +112,8 @@ BEGIN
         RTRIM(LTRIM(ISNULL(s.Materno, ''))) AS Materno,
         RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS NombreCompleto,
         CASE 
-            WHEN s.CveSexo IN ('1', 'M', 'H') THEN 'Masculino'
-            WHEN s.CveSexo IN ('2', 'F', 'M') THEN 'Femenino'
+            WHEN s.CveSexo = 1 THEN 'Masculino'
+            WHEN s.CveSexo = 2 THEN 'Femenino'
             ELSE 'No especificado'
         END AS Sexo,
         CASE 
@@ -134,15 +134,19 @@ BEGIN
         ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es WHERE es.CveSolicitante = s.CveSolicitante), 0) AS TotalPostulaciones,
         ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es WHERE es.CveSolicitante = s.CveSolicitante AND (es.Status = 4 OR es.Colocado = 'S')), 0) AS TotalColocaciones
     FROM dbo.Solicitante s
-    LEFT JOIN dbo.CatEscolaridad e ON s.CveEscolaridad = e.CveEscolaridad
-    LEFT JOIN dbo.CatMunicipios m ON s.CveMunicipio = m.CveMunicipios
+    LEFT JOIN dbo.CatEscolaridad e ON TRY_CAST(s.CveEscolaridad AS INT) = TRY_CAST(e.CveEscolaridad AS INT)
+    LEFT JOIN dbo.CatMunicipios m ON TRY_CAST(s.CveMunicipio AS INT) = TRY_CAST(m.CveMunicipios AS INT)
     WHERE (
         (s.FechaRegistro BETWEEN @FechaInicio AND @FechaFin)
         OR (s.FechaRegistro IS NULL AND CAST(s.Fecha_Alta_dt AS DATE) BETWEEN @FechaInicio AND @FechaFin)
     )
-    AND (@CveEscolaridad IS NULL OR s.CveEscolaridad = @CveEscolaridad)
-    AND (@CveMunicipio IS NULL OR s.CveMunicipio = @CveMunicipio)
-    AND (@Sexo IS NULL OR s.CveSexo = @Sexo)
+    AND (@CveEscolaridad IS NULL OR TRY_CAST(s.CveEscolaridad AS INT) = @CveEscolaridad)
+    AND (@CveMunicipio IS NULL OR TRY_CAST(s.CveMunicipio AS INT) = @CveMunicipio)
+    AND (
+        @Sexo IS NULL 
+        OR (@Sexo IN ('1', 'M', 'H') AND s.CveSexo = 1)
+        OR (@Sexo IN ('2', 'F') AND s.CveSexo = 2)
+    )
     AND (
         @Busqueda IS NULL 
         OR s.Curp LIKE '%' + @Busqueda + '%'
