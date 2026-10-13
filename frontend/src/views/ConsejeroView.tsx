@@ -4430,7 +4430,7 @@ export default function ConsejeroView() {
                       const countVencidas = baseVacancies.filter((v: any) => getVacancyDiffDays(v.vigencia) < 0 || v.estatus === 2).length;
                       const countProximas = baseVacancies.filter((v: any) => {
                         const d = getVacancyDiffDays(v.vigencia);
-                        return d >= 0 && d <= 15 && v.estatus === 1;
+                        return d >= 0 && (v.estatus === 1 || (!v.estatus && v.estatus !== 2 && v.estatus !== 3));
                       }).length;
                       const countSinPostulaciones = baseVacancies.filter((v: any) => {
                         const cands = proxyEmpresaApplicants.filter((ap: any) => ap.vacante?.id == v.id);
@@ -4458,7 +4458,7 @@ export default function ConsejeroView() {
                         }
                         if (empresaVacancyFilter === 'proximas') {
                           const d = getVacancyDiffDays(v.vigencia);
-                          return d >= 0 && d <= 15 && v.estatus === 1;
+                          return d >= 0 && (v.estatus === 1 || (!v.estatus && v.estatus !== 2 && v.estatus !== 3));
                         }
                         if (empresaVacancyFilter === 'sin_postulaciones') {
                           const cands = proxyEmpresaApplicants.filter((ap: any) => ap.vacante?.id == v.id);
@@ -4472,6 +4472,8 @@ export default function ConsejeroView() {
 
                       if (empresaVacancyFilter === 'salario_alto') {
                         vacanciesList = [...vacanciesList].sort((a: any, b: any) => (b.salario || 0) - (a.salario || 0));
+                      } else if (empresaVacancyFilter === 'proximas') {
+                        vacanciesList = [...vacanciesList].sort((a: any, b: any) => getVacancyDiffDays(a.vigencia) - getVacancyDiffDays(b.vigencia));
                       }
 
                       return (
