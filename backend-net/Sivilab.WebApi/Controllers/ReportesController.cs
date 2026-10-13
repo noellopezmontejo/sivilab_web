@@ -741,35 +741,41 @@ namespace Sivilab.WebApi.Controllers
             try
             {
                 var data = await connection.QueryAsync("dbo.sp_Reporte_Seguimiento", p, commandType: CommandType.StoredProcedure);
-                return Ok(data);
+                if (data != null && data.Any())
+                {
+                    return Ok(data);
+                }
             }
             catch (Exception)
             {
-                var sql = @"
-                    SELECT TOP 1000
-                        a.Id AS IdSeguimiento,
-                        a.FechaRegistro,
-                        ISNULL(u.Nombre, ISNULL(a.UserType, 'Sistema')) AS ConsejeroNombre,
-                        ISNULL(u.Rol, a.UserType) AS Rol,
-                        a.Accion AS TipoAccion,
-                        ISNULL(a.Tabla, 'General') AS Modulo,
-                        a.FilaId AS RegistroId,
-                        ISNULL(a.ValoresNuevos, a.ValoresAnteriores) AS Detalle
-                    FROM dbo.AuditLog a
-                    LEFT JOIN dbo.Users u ON a.UsuarioId = u.CveUser
-                    WHERE (CAST(a.FechaRegistro AS DATE) BETWEEN @FechaInicio AND @FechaFin)
-                    AND (@UsuarioId IS NULL OR a.UsuarioId = @UsuarioId)
-                    AND (
-                        @Busqueda IS NULL 
-                        OR a.Accion LIKE '%' + @Busqueda + '%'
-                        OR a.Tabla LIKE '%' + @Busqueda + '%'
-                        OR u.Nombre LIKE '%' + @Busqueda + '%'
-                        OR a.ValoresNuevos LIKE '%' + @Busqueda + '%'
-                    )
-                    ORDER BY a.FechaRegistro DESC;";
-                var data = await connection.QueryAsync(sql, p);
-                return Ok(data);
             }
+
+            var sql = @"
+                SELECT TOP 1000
+                    a.Id AS IdSeguimiento,
+                    a.FechaRegistro,
+                    COALESCE(u.Nombre, JSON_VALUE(ISNULL(a.ValoresNuevos, a.ValoresAnteriores), '$.user_name'), a.UserType, 'Sistema') AS ConsejeroNombre,
+                    COALESCE(u.Rol, a.UserType) AS Rol,
+                    a.Accion AS TipoAccion,
+                    ISNULL(a.Tabla, 'General') AS Modulo,
+                    a.FilaId AS RegistroId,
+                    ISNULL(a.ValoresNuevos, a.ValoresAnteriores) AS Detalle
+                FROM dbo.AuditLog a
+                LEFT JOIN dbo.Users u ON a.UsuarioId = u.CveUser
+                    OR (a.UsuarioId IS NULL AND u.user_name = JSON_VALUE(ISNULL(a.ValoresNuevos, a.ValoresAnteriores), '$.user_name'))
+                WHERE (CAST(a.FechaRegistro AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+                AND (@UsuarioId IS NULL OR a.UsuarioId = @UsuarioId OR u.CveUser = @UsuarioId)
+                AND (
+                    @Busqueda IS NULL 
+                    OR a.Accion LIKE '%' + @Busqueda + '%'
+                    OR a.Tabla LIKE '%' + @Busqueda + '%'
+                    OR u.Nombre LIKE '%' + @Busqueda + '%'
+                    OR u.user_name LIKE '%' + @Busqueda + '%'
+                    OR a.ValoresNuevos LIKE '%' + @Busqueda + '%'
+                )
+                ORDER BY a.FechaRegistro DESC;";
+            var fallbackData = await connection.QueryAsync(sql, p);
+            return Ok(fallbackData);
         }
 
         // ==============================================================================
@@ -1468,12 +1474,13 @@ namespace Sivilab.WebApi.Controllers
             var items = await connection.QueryAsync(@"
                 SELECT TOP 1000
                     a.Id AS IdSeguimiento, a.FechaRegistro,
-                    ISNULL(u.Nombre, ISNULL(a.UserType, 'Sistema')) AS ConsejeroNombre,
-                    ISNULL(u.Rol, a.UserType) AS Rol, a.Accion AS TipoAccion,
+                    COALESCE(u.Nombre, JSON_VALUE(ISNULL(a.ValoresNuevos, a.ValoresAnteriores), '$.user_name'), a.UserType, 'Sistema') AS ConsejeroNombre,
+                    COALESCE(u.Rol, a.UserType) AS Rol, a.Accion AS TipoAccion,
                     ISNULL(a.Tabla, 'General') AS Modulo, a.FilaId AS RegistroId,
                     ISNULL(a.ValoresNuevos, a.ValoresAnteriores) AS Detalle
                 FROM dbo.AuditLog a
                 LEFT JOIN dbo.Users u ON a.UsuarioId = u.CveUser
+                    OR (a.UsuarioId IS NULL AND u.user_name = JSON_VALUE(ISNULL(a.ValoresNuevos, a.ValoresAnteriores), '$.user_name'))
                 WHERE (CAST(a.FechaRegistro AS DATE) BETWEEN @FechaInicio AND @FechaFin)
                 ORDER BY a.FechaRegistro DESC;", p);
 
