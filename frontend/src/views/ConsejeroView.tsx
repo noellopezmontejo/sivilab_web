@@ -4,7 +4,7 @@ import 'react-quill-new/dist/quill.snow.css';
 import { api } from '../services/api';
 import { toast } from 'sonner';
 import { useAppContext } from '../context/AppContext';
-import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck} from 'lucide-react';
+import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X} from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
 import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
@@ -1008,13 +1008,13 @@ export default function ConsejeroView() {
     e.preventDefault();
     try {
       await api.createCompany(token, newCompanyForm);
-      alert("Empresa registrada con éxito en el catálogo del sistema.");
+      toast.success("Empresa registrada con éxito en el catálogo del sistema.");
       setShowNewCompanyModal(false);
       if (empresaSearch.length >= 2) {
         handleSearchEmpresas(empresaSearch);
       }
     } catch (err: any) {
-      alert(err.message || "Error al registrar la empresa.");
+      toast.error(err.message || "Error al registrar la empresa.");
     }
   };
 
@@ -6854,307 +6854,457 @@ export default function ConsejeroView() {
         </div>
       )}
       {showNewCompanyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overflow-y-auto text-slate-800 text-left font-sans">
-          <div className="bg-white rounded-lg border border-gob-border max-w-4xl w-full p-6 space-y-4 shadow-xl my-8">
-            <div className="flex justify-between items-center border-b border-gob-border pb-3">
-              <h3 className="text-lg font-bold text-[#611232] uppercase tracking-wider flex items-center gap-2">
-                <Building2 className="w-5 h-5 text-[#bc955c]" />
-                Registrar Nueva Empresa
-              </h3>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-md p-3 md:p-6 animate-fade-in text-slate-800 text-left font-sans">
+          <div className="bg-slate-50 rounded-2xl border border-slate-200/90 shadow-2xl max-w-4xl w-full flex flex-col max-h-[92vh] overflow-hidden">
+            {/* Header Institucional Chiapas / SIVILAB */}
+            <div className="bg-gradient-to-r from-[#611232] via-[#78183e] to-[#4a0d26] text-white px-6 py-4.5 border-b-2 border-[#C5A572] flex items-center justify-between shrink-0 shadow-md">
+              <div className="flex items-center gap-3.5">
+                <div className="p-2.5 rounded-xl bg-white/10 border border-[#C5A572]/40 text-[#C5A572] shadow-inner flex items-center justify-center">
+                  <Building2 className="w-6 h-6 text-[#C5A572]" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base md:text-lg font-black tracking-wide text-white uppercase font-sans">
+                      Registrar Nueva Empresa
+                    </h3>
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#C5A572]/20 text-amber-200 border border-[#C5A572]/40 uppercase tracking-wider hidden sm:inline-block">
+                      SIVILAB SNE
+                    </span>
+                  </div>
+                  <p className="text-xs text-amber-100/80 font-normal mt-0.5">
+                    Alta oficial de empresa empleadora en el catálogo del Sistema Estatal de Empleo
+                  </p>
+                </div>
+              </div>
               <button 
+                type="button"
                 onClick={() => setShowNewCompanyModal(false)}
-                className="text-slate-400 hover:text-slate-650 text-xl font-bold cursor-pointer font-sans"
+                className="text-white/70 hover:text-white hover:bg-white/15 p-2 rounded-xl transition-all duration-200 cursor-pointer"
+                title="Cerrar ventana"
               >
-                &times;
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateEmpresaSubmit} className="space-y-6 text-xs font-semibold">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 font-medium">
-                {/* Folio SIISNE */}
-                <div className="flex flex-col gap-1 md:col-span-2">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Folio SIISNE</label>
-                  <input
-                    type="text"
-                    placeholder="Ingrese Folio SIISNE"
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                    value={newCompanyForm.folioSIISNE}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, folioSIISNE: e.target.value })}
-                  />
-                </div>
+            <form onSubmit={handleCreateEmpresaSubmit} className="flex flex-col flex-1 overflow-hidden">
+              <div className="p-6 space-y-6 overflow-y-auto flex-1 custom-scrollbar">
+                {/* 1. Identificación y Acceso */}
+                <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-[#611232]/10 text-[#611232] flex items-center justify-center font-bold text-xs">
+                        1
+                      </div>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-[#611232] flex items-center gap-2">
+                        <Building className="w-4 h-4 text-[#C5A572]" />
+                        Identificación y Credenciales de Acceso
+                      </h4>
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">Datos de cuenta y razón social</span>
+                  </div>
 
-                {/* Nombre */}
-                <div className="flex flex-col gap-1 md:col-span-2">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Nombre / Razón Social</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ingrese Nombre de la Empresa"
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                    value={newCompanyForm.nombre}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, nombre: e.target.value })}
-                  />
-                </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Folio SIISNE */}
+                    <div className="flex flex-col gap-1 md:col-span-2">
+                      <div className="flex justify-between items-center">
+                        <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Folio SIISNE</label>
+                        <span className="text-[10px] text-slate-400 font-medium">Opcional</span>
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="Ingrese Folio SIISNE (opcional)"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        value={newCompanyForm.folioSIISNE}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, folioSIISNE: e.target.value })}
+                      />
+                    </div>
 
-                {/* RFC */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">RFC</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ingrese RFC"
-                    maxLength={13}
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 uppercase"
-                    value={newCompanyForm.rfc}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, rfc: e.target.value.toUpperCase() })}
-                  />
-                </div>
+                    {/* Nombre / Razón Social */}
+                    <div className="flex flex-col gap-1 md:col-span-2">
+                      <div className="flex justify-between items-center">
+                        <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+                          Nombre / Razón Social <span className="text-red-500">*</span>
+                        </label>
+                        <span className="text-[10px] text-[#611232] font-semibold">Obligatorio</span>
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Ej. Innovación Tecnológica del Sureste S.A. de C.V."
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs font-semibold transition-all shadow-sm bg-white"
+                        value={newCompanyForm.nombre}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, nombre: e.target.value })}
+                      />
+                    </div>
 
-                {/* Password */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Password Acceso</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ingrese Contraseña para la Empresa"
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                    value={newCompanyForm.password}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, password: e.target.value })}
-                  />
-                </div>
+                    {/* RFC */}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex justify-between items-center">
+                        <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+                          RFC <span className="text-red-500">*</span>
+                        </label>
+                        <span className="text-[9px] text-slate-400">12 o 13 caracteres</span>
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        placeholder="RFC de la Empresa"
+                        maxLength={13}
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs font-bold uppercase tracking-wider transition-all shadow-sm bg-white"
+                        value={newCompanyForm.rfc}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, rfc: e.target.value.toUpperCase() })}
+                      />
+                    </div>
 
-                {/* CP */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Código Postal (C.P.)</label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      maxLength={5}
-                      placeholder="Ej. 96400"
-                      className="w-full border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                      value={newCompanyForm.codigoPostal || ''}
-                      onChange={e => setNewCompanyForm({ ...newCompanyForm, codigoPostal: e.target.value.replace(/\D/g, '') })}
-                    />
-                    {loadingNewCompanyCP && (
-                      <span className="absolute right-3 top-3 text-[10px] text-slate-400 font-mono">Buscando...</span>
-                    )}
+                    {/* Password Acceso */}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex justify-between items-center">
+                        <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+                          Contraseña de Acceso <span className="text-red-500">*</span>
+                        </label>
+                        <span className="text-[9px] text-slate-400">Portal Empresa</span>
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          required
+                          placeholder="Ingrese Contraseña para la Empresa"
+                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white font-mono"
+                          value={newCompanyForm.password}
+                          onChange={e => setNewCompanyForm({ ...newCompanyForm, password: e.target.value })}
+                        />
+                        <Key className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {/* Colonia */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Colonia</label>
-                  {newCompanyColonias.length === 0 ? (
-                    <input
-                      type="text"
-                      placeholder="Escriba la colonia"
-                      className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 bg-white"
-                      value={newCompanyForm.colonia || ''}
-                      onChange={e => setNewCompanyForm({ ...newCompanyForm, colonia: e.target.value })}
-                    />
-                  ) : (
-                    <select
-                      className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 bg-white font-medium cursor-pointer"
-                      value={newCompanyForm.cveLocalidad || ''}
-                      onChange={e => {
-                        const selId = Number(e.target.value);
-                        const name = newCompanyColonias.find(c => c.id === selId)?.nombre || '';
-                        setNewCompanyForm({ ...newCompanyForm, cveLocalidad: selId, colonia: name });
-                      }}
-                    >
-                      {newCompanyColonias.map((col) => (
-                        <option key={col.id} value={col.id}>{col.nombre}</option>
-                      ))}
-                    </select>
-                  )}
+                {/* 2. Ubicación Geográfica */}
+                <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-[#003B5C]/10 text-[#003B5C] flex items-center justify-center font-bold text-xs">
+                        2
+                      </div>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-[#003B5C] flex items-center gap-2">
+                        <MapPin className="w-4 h-4 text-[#003B5C]" />
+                        Ubicación Geográfica y Domicilio Fiscal
+                      </h4>
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">Autocompletado inteligente por C.P.</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Código Postal */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Código Postal (C.P.)</label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          maxLength={5}
+                          placeholder="Ej. 29000"
+                          className="w-full border border-slate-200 p-2.5 pr-24 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs font-bold transition-all shadow-sm bg-white"
+                          value={newCompanyForm.codigoPostal || ''}
+                          onChange={e => setNewCompanyForm({ ...newCompanyForm, codigoPostal: e.target.value.replace(/\D/g, '') })}
+                        />
+                        <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5 pointer-events-none">
+                          {loadingNewCompanyCP ? (
+                            <span className="text-[10px] text-amber-600 font-bold animate-pulse flex items-center gap-1">
+                              <RefreshCw className="w-3 h-3 animate-spin" /> Buscando...
+                            </span>
+                          ) : (
+                            <span className="text-[9px] uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold border border-slate-200">
+                              SEPOMEX
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Colonia */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Colonia</label>
+                      {newCompanyColonias.length === 0 ? (
+                        <input
+                          type="text"
+                          placeholder="Escriba la colonia"
+                          className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                          value={newCompanyForm.colonia || ''}
+                          onChange={e => setNewCompanyForm({ ...newCompanyForm, colonia: e.target.value })}
+                        />
+                      ) : (
+                        <select
+                          className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs bg-white font-medium cursor-pointer transition-all shadow-sm"
+                          value={newCompanyForm.cveLocalidad || ''}
+                          onChange={e => {
+                            const selId = Number(e.target.value);
+                            const name = newCompanyColonias.find(c => c.id === selId)?.nombre || '';
+                            setNewCompanyForm({ ...newCompanyForm, cveLocalidad: selId, colonia: name });
+                          }}
+                        >
+                          {newCompanyColonias.map((col) => (
+                            <option key={col.id} value={col.id}>{col.nombre}</option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+
+                    {/* Estado */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Estado</label>
+                      <input
+                        type="text"
+                        className="border border-slate-200 p-2.5 rounded-xl text-slate-600 bg-slate-100/80 cursor-not-allowed text-xs font-semibold"
+                        value={newCompanyForm.estado || ''}
+                        disabled
+                      />
+                    </div>
+
+                    {/* Municipio */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Municipio / Alcaldía</label>
+                      <input
+                        type="text"
+                        className="border border-slate-200 p-2.5 rounded-xl text-slate-600 bg-slate-100/80 cursor-not-allowed text-xs font-semibold"
+                        value={newCompanyForm.municipio || ''}
+                        disabled
+                      />
+                    </div>
+
+                    {/* Calle / Dirección */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Calle / Dirección</label>
+                      <input
+                        type="text"
+                        placeholder="Calle, Avenida o Boulevard..."
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        value={newCompanyForm.direccion || ''}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, direccion: e.target.value })}
+                      />
+                    </div>
+
+                    {/* No. Exterior */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">No. Exterior / Interior</label>
+                      <input
+                        type="text"
+                        placeholder="No. Exterior, Manzana o Lote"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        value={newCompanyForm.numExterior || ''}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, numExterior: e.target.value })}
+                      />
+                    </div>
+                  </div>
                 </div>
 
-                {/* Estado */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Estado</label>
-                  <input
-                    type="text"
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 bg-[#f5f5f7] cursor-not-allowed"
-                    value={newCompanyForm.estado || ''}
-                    disabled
-                  />
+                {/* 3. Perfil Empresarial y Contacto */}
+                <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-700/10 text-emerald-800 flex items-center justify-center font-bold text-xs">
+                        3
+                      </div>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-emerald-900 flex items-center gap-2">
+                        <Briefcase className="w-4 h-4 text-emerald-700" />
+                        Perfil Económico y Canales de Contacto
+                      </h4>
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">Comunicación y giro de negocio</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Teléfono */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+                        Teléfono Directo <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          required
+                          placeholder="10 dígitos telefónicos"
+                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs font-semibold transition-all shadow-sm bg-white"
+                          value={newCompanyForm.telefono}
+                          onChange={e => setNewCompanyForm({ ...newCompanyForm, telefono: e.target.value })}
+                        />
+                        <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                      </div>
+                    </div>
+
+                    {/* Email */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+                        Correo Electrónico <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="email"
+                          required
+                          placeholder="contacto@empresa.com"
+                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                          value={newCompanyForm.email}
+                          onChange={e => setNewCompanyForm({ ...newCompanyForm, email: e.target.value })}
+                        />
+                        <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                      </div>
+                    </div>
+
+                    {/* Actividad Económica */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Actividad Económica</label>
+                      <select
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs bg-white font-medium cursor-pointer transition-all shadow-sm"
+                        value={newCompanyForm.cveActividad}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, cveActividad: Number(e.target.value) })}
+                      >
+                        <option value={1}>Agricultura, Ganadería, Silvicultura, Caza y Pesca</option>
+                        <option value={2}>Industrias Extractivas</option>
+                        <option value={3}>Industrias de Transformación</option>
+                        <option value={4}>Construcción</option>
+                        <option value={5}>Electricidad, Gas y Agua</option>
+                        <option value={6}>Comercio</option>
+                        <option value={7}>Transportes, Comunicaciones y Servicios</option>
+                      </select>
+                    </div>
+
+                    {/* No. Trabajadores */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Número de Trabajadores</label>
+                      <select
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs bg-white font-medium cursor-pointer transition-all shadow-sm"
+                        value={newCompanyForm.cveNoTrab}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, cveNoTrab: Number(e.target.value) })}
+                      >
+                        <option value={1}>1 a 10 trabajadores (Microempresa)</option>
+                        <option value={2}>11 a 50 trabajadores (Pequeña)</option>
+                        <option value={3}>51 a 250 trabajadores (Mediana)</option>
+                        <option value={4}>Más de 250 trabajadores (Grande)</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
 
-                {/* Municipio */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Municipio / Alcaldía</label>
-                  <input
-                    type="text"
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 bg-[#f5f5f7] cursor-not-allowed"
-                    value={newCompanyForm.municipio || ''}
-                    disabled
-                  />
-                </div>
+                {/* 4. Esquema de Atención y Entrevistas */}
+                <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-amber-600/10 text-amber-800 flex items-center justify-center font-bold text-xs">
+                        4
+                      </div>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-amber-900 flex items-center gap-2">
+                        <Users className="w-4 h-4 text-[#C5A572]" />
+                        Enlace Institucional y Esquema de Entrevistas
+                      </h4>
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">Coordinación de postulaciones y reclutamiento</span>
+                  </div>
 
-                {/* Dirección */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Calle / Dirección</label>
-                  <input
-                    type="text"
-                    placeholder="Calle, Avenida..."
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                    value={newCompanyForm.direccion || ''}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, direccion: e.target.value })}
-                  />
-                </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Solicita Servicio (Nombre) */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Solicita Servicio (Nombre)</label>
+                      <input
+                        type="text"
+                        placeholder="Nombre del solicitante o representante"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        value={newCompanyForm.psServicio}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, psServicio: e.target.value })}
+                      />
+                    </div>
 
-                {/* No. Exterior */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">No. Exterior</label>
-                  <input
-                    type="text"
-                    placeholder="No. Exterior"
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                    value={newCompanyForm.numExterior || ''}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, numExterior: e.target.value })}
-                  />
-                </div>
+                    {/* Puesto (Solicita) */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Puesto del Solicitante</label>
+                      <input
+                        type="text"
+                        placeholder="Ej. Gerente de Recursos Humanos"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        value={newCompanyForm.puestoPSS}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, puestoPSS: e.target.value })}
+                      />
+                    </div>
 
-                {/* Teléfono */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Teléfono</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="10 dígitos"
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                    value={newCompanyForm.telefono}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, telefono: e.target.value })}
-                  />
-                </div>
+                    {/* Entrevista (Nombre) */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Responsable de Entrevista (Nombre)</label>
+                      <input
+                        type="text"
+                        placeholder="Nombre del reclutador o entrevistador"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        value={newCompanyForm.entrevistador}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, entrevistador: e.target.value })}
+                      />
+                    </div>
 
-                {/* Email */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Email</label>
-                  <input
-                    type="email"
-                    required
-                    placeholder="correo@empresa.com"
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                    value={newCompanyForm.email}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, email: e.target.value })}
-                  />
-                </div>
+                    {/* Puesto (Entrevista) */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Puesto del Entrevistador</label>
+                      <input
+                        type="text"
+                        placeholder="Ej. Coordinador de Selección"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        value={newCompanyForm.puestoEntr}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, puestoEntr: e.target.value })}
+                      />
+                    </div>
 
-                {/* Actividad Econo. */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Actividad Econo.</label>
-                  <select
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 bg-white"
-                    value={newCompanyForm.cveActividad}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, cveActividad: Number(e.target.value) })}
-                  >
-                    <option value={1}>Agricultura, Ganadería, Silvicultura, Caza y Pesca</option>
-                    <option value={2}>Industrias Extractivas</option>
-                    <option value={3}>Industrias de Transformación</option>
-                    <option value={4}>Construcción</option>
-                    <option value={5}>Electricidad, Gas y Agua</option>
-                    <option value={6}>Comercio</option>
-                    <option value={7}>Transportes, Comunicaciones y Servicios</option>
-                  </select>
-                </div>
+                    {/* Hrio. Entrevista */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Horario de Entrevistas</label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          placeholder="Ej. 09:00 a 14:00 hrs"
+                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                          value={newCompanyForm.horarioEntr}
+                          onChange={e => setNewCompanyForm({ ...newCompanyForm, horarioEntr: e.target.value })}
+                        />
+                        <Clock className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                      </div>
+                    </div>
 
-                {/* No Trabajadores */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">No Trabajadores</label>
-                  <select
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800 bg-white"
-                    value={newCompanyForm.cveNoTrab}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, cveNoTrab: Number(e.target.value) })}
-                  >
-                    <option value={1}>1 a 10 trabajadores</option>
-                    <option value={2}>11 a 50 trabajadores</option>
-                    <option value={3}>51 a 250 trabajadores</option>
-                    <option value={4}>Más de 250 trabajadores</option>
-                  </select>
-                </div>
-
-                {/* Solicita Servicio & Puesto */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Solicita Servicio (Nombre)</label>
-                  <input
-                    type="text"
-                    placeholder="Nombre del Solicitante"
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                    value={newCompanyForm.psServicio}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, psServicio: e.target.value })}
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Puesto (Solicita)</label>
-                  <input
-                    type="text"
-                    placeholder="Puesto del Solicitante"
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                    value={newCompanyForm.puestoPSS}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, puestoPSS: e.target.value })}
-                  />
-                </div>
-
-                {/* Entrevista & Puesto */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Entrevista (Nombre)</label>
-                  <input
-                    type="text"
-                    placeholder="Nombre del Entrevistador"
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                    value={newCompanyForm.entrevistador}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, entrevistador: e.target.value })}
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Puesto (Entrevista)</label>
-                  <input
-                    type="text"
-                    placeholder="Puesto del Entrevistador"
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                    value={newCompanyForm.puestoEntr}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, puestoEntr: e.target.value })}
-                  />
-                </div>
-
-                {/* Hrio. Entrevista & Días Entrevista */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Hrio. Entrevista</label>
-                  <input
-                    type="text"
-                    placeholder="Ej. 09:00 a 14:00"
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                    value={newCompanyForm.horarioEntr}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, horarioEntr: e.target.value })}
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-slate-500 uppercase text-[9px] font-bold">Días Entrevista</label>
-                  <input
-                    type="text"
-                    placeholder="Ej. Lunes a Viernes"
-                    className="border border-gob-border p-2.5 rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
-                    value={newCompanyForm.diaEntr}
-                    onChange={e => setNewCompanyForm({ ...newCompanyForm, diaEntr: e.target.value })}
-                  />
+                    {/* Días Entrevista */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Días de Entrevista</label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          placeholder="Ej. Lunes a Viernes"
+                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                          value={newCompanyForm.diaEntr}
+                          onChange={e => setNewCompanyForm({ ...newCompanyForm, diaEntr: e.target.value })}
+                        />
+                        <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3 pt-4 border-t border-gob-border mt-4">
-                <button
-                  type="button"
-                  onClick={() => setShowNewCompanyModal(false)}
-                  className="border border-gob-border hover:bg-slate-50 font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer text-slate-655 bg-white"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="bg-[#6f1827] hover:bg-[#53111d] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm"
-                >
-                  Guardar Empresa
-                </button>
+              {/* Footer Institucional Sticky */}
+              <div className="bg-white px-6 py-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0 shadow-lg">
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <Shield className="w-4 h-4 text-[#611232] shrink-0" />
+                  <span className="font-medium text-[11px]">
+                    Campos con <strong className="text-red-500 font-bold">*</strong> son obligatorios para el registro en SIVILAB.
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowNewCompanyModal(false)}
+                    className="px-5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs uppercase tracking-wider transition-all cursor-pointer shadow-sm"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#611232] to-[#8a1a48] hover:from-[#4d0d27] hover:to-[#73153c] text-white font-bold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all flex items-center gap-2 transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
+                  >
+                    <CheckCircle className="w-4 h-4 text-emerald-300" />
+                    Registrar Empresa
+                  </button>
+                </div>
               </div>
             </form>
           </div>
