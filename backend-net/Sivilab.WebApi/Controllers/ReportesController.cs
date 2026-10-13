@@ -612,10 +612,14 @@ namespace Sivilab.WebApi.Controllers
             try
             {
                 var data = await connection.QueryAsync("dbo.sp_Reporte_Citas", p, commandType: CommandType.StoredProcedure);
-                return Ok(data);
+                if (data != null && data.Any())
+                {
+                    return Ok(data);
+                }
             }
             catch (Exception)
             {
+            }
                 var sql = @"
                     SELECT TOP 1000
                         a.CveAtencion AS CveCita,
@@ -645,9 +649,8 @@ namespace Sivilab.WebApi.Controllers
                         OR a.Consejera LIKE '%' + @Busqueda + '%'
                     )
                     ORDER BY a.Fecha DESC, a.CveAtencion DESC;";
-                var data = await connection.QueryAsync(sql, p);
-                return Ok(data);
-            }
+            var dataFallback = await connection.QueryAsync(sql, p);
+            return Ok(dataFallback);
         }
 
         // 9. Reporte Eventos
