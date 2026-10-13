@@ -4,7 +4,7 @@ import 'react-quill-new/dist/quill.snow.css';
 import { api } from '../services/api';
 import { toast } from 'sonner';
 import { useAppContext } from '../context/AppContext';
-import { User, LogOut, CheckCircle2, ChevronRight, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck} from 'lucide-react';
+import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck} from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
 import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
@@ -1168,6 +1168,7 @@ export default function ConsejeroView() {
 
   const [seguimientoSubTab, setSeguimientoSubTab] = useState<'vinculados' | 'sin-vinculacion'>('vinculados');
   const [empresaProxyTab, setEmpresaProxyTab] = useState<'perfil' | 'ofertas'>('perfil');
+  const [empresaVacancyViewMode, setEmpresaVacancyViewMode] = useState<'cards' | 'table'>('cards');
 
   useEffect(() => {
     if (proxyEmpresa && !hasPermission('ADMIN_OFERTAS')) {
@@ -3982,7 +3983,7 @@ export default function ConsejeroView() {
                             <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">Acciones de Gestión</h4>
                           </div>
 
-                          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             {hasPermission('ADMIN_OFERTAS') && (
                               <button
                                 type="button"
@@ -4021,32 +4022,6 @@ export default function ConsejeroView() {
                                 <Edit2 size={20} />
                               </div>
                               <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Editar Empresa</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCitaForm({
-                                  buscadorId: 0,
-                                  cveHorario: 1,
-                                  fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
-                                  cveOrigen: 1,
-                                  cveUserConsejero: userInfo?.id || 0,
-                                  cveUnOperativa: centrosAtencion[0]?.id || 1,
-                                  cveTipoCita: programasCitas[0]?.id || 1,
-                                  chkEvento: 0,
-                                  cveEvento: 0,
-                                  cveEstatus: 1,
-                                  observaciones: `Atención empresarial: ${proxyEmpresa.nombre || proxyEmpresa.razonSocial || ''}`
-                                });
-                                setShowNewCitaModal(true);
-                              }}
-                              className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:shadow-md transition-all group cursor-pointer"
-                            >
-                              <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 group-hover:bg-rose-600 group-hover:text-white flex items-center justify-center transition-colors">
-                                <CalendarPlus size={20} />
-                              </div>
-                              <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Agendar Cita</span>
                             </button>
                           </div>
                         </div>
@@ -4436,206 +4411,518 @@ export default function ConsejeroView() {
                     )}
 
                     {/* TAB 2: Vacantes y Postulantes */}
-                    {empresaProxyTab === 'ofertas' && hasPermission('ADMIN_OFERTAS') && (
-                      <div className="space-y-6 animate-fade-in">
-                        {/* Vacantes de la Empresa */}
-                        <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-4">
-                          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-200 pb-4">
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6f1827]/10 to-[#6f1827]/5 text-[#6f1827] flex items-center justify-center border border-[#6f1827]/10 shadow-inner">
-                                <Briefcase size={18} strokeWidth={1.5} />
+                    {empresaProxyTab === 'ofertas' && hasPermission('ADMIN_OFERTAS') && (() => {
+                      const vacanciesList = proxyEmpresaVacancies.filter((v: any) => v.createdAt ? new Date(v.createdAt).getFullYear() === new Date().getFullYear() : true);
+
+                      return (
+                        <div className="space-y-6 animate-fade-in">
+                          {/* Vacantes de la Empresa */}
+                          <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-5">
+                            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-200 pb-4">
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6f1827]/10 to-[#6f1827]/5 text-[#6f1827] flex items-center justify-center border border-[#6f1827]/10 shadow-inner">
+                                  <Briefcase size={18} strokeWidth={1.5} />
+                                </div>
+                                <div>
+                                  <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">
+                                    Vacantes Publicadas del Año ({vacanciesList.length})
+                                  </h4>
+                                  <p className="text-[11px] text-slate-500">Gestión de convocatorias, postulaciones y canalizaciones de candidatos</p>
+                                </div>
                               </div>
-                              <div>
-                                <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">
-                                  Vacantes Publicadas del Año ({proxyEmpresaVacancies.filter((v:any) => v.createdAt ? new Date(v.createdAt).getFullYear() === new Date().getFullYear() : true).length})
-                                </h4>
-                                <p className="text-[11px] text-slate-500">Gestión de convocatorias, postulaciones y canalizaciones de candidatos</p>
+                              <div className="flex items-center gap-2.5 self-stretch sm:self-auto justify-between sm:justify-end">
+                                {/* Toggle Tarjetas / Tabla */}
+                                <div className="flex items-center bg-white p-1 rounded-xl border border-slate-200 shadow-xs">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEmpresaVacancyViewMode('cards')}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                                      empresaVacancyViewMode === 'cards'
+                                        ? 'bg-[#6f1827] text-white shadow-xs'
+                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                                    }`}
+                                    title="Vista de Tarjetas Elegantes"
+                                  >
+                                    <LayoutGrid size={14} />
+                                    <span className="text-[10px] uppercase font-bold tracking-wider">Tarjetas</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEmpresaVacancyViewMode('table')}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                                      empresaVacancyViewMode === 'table'
+                                        ? 'bg-[#6f1827] text-white shadow-xs'
+                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                                    }`}
+                                    title="Vista de Tabla"
+                                  >
+                                    <List size={14} />
+                                    <span className="text-[10px] uppercase font-bold tracking-wider">Tabla</span>
+                                  </button>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={handleOpenProxyVacancyModal}
+                                  className="bg-[#6f1827] hover:bg-[#591320] text-white text-[10px] uppercase tracking-wider font-bold px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                  Registrar Vacante
+                                </button>
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              onClick={handleOpenProxyVacancyModal}
-                              className="bg-[#6f1827] hover:bg-[#591320] text-white text-[10px] uppercase tracking-wider font-bold px-4 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              Registrar Vacante
-                            </button>
-                          </div>
-                          {proxyEmpresaVacancies.length > 0 ? (
-                            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                              <table className="w-full text-left border-collapse text-xs">
-                                <thead>
-                                  <tr className="bg-slate-50 text-slate-600 border-b border-slate-200 font-bold uppercase tracking-wider text-[10px]">
-                                    <th className="p-3">No. Vacante</th>
-                                    <th className="p-3">Puesto</th>
-                                    <th className="p-3">Plazas / Post.</th>
-                                    <th className="p-3">Salario</th>
-                                    <th className="p-3">Vigencia</th>
-                                    <th className="p-3">Estatus</th>
-                                    <th className="p-3 text-right">Acciones</th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100">
-                                  {proxyEmpresaVacancies.filter((v:any) => v.createdAt ? new Date(v.createdAt).getFullYear() === new Date().getFullYear() : true).map((v: any) => {
+
+                            {vacanciesList.length > 0 ? (
+                              empresaVacancyViewMode === 'cards' ? (
+                                /* ── VISTA DE TARJETAS PREMIUM / ELEGANTE ── */
+                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                                  {vacanciesList.map((v: any) => {
                                     const status = getVacancyStatusColor(v);
                                     const isExpanded = selectedVacancyForCandidates === v.id;
-                                    const candidates = proxyEmpresaApplicants.filter((ap:any) => ap.vacante?.id == v.id);
+                                    const candidates = proxyEmpresaApplicants.filter((ap: any) => ap.vacante?.id == v.id);
+                                    const vigenciaText = getVigenciaText(v.vigencia);
+                                    const isVencida = vigenciaText.toLowerCase().includes('vencid') || v.estatus === 2;
 
                                     return (
-                                    <Fragment key={v.id}>
-                                    <tr 
-                                      className={`transition-colors cursor-pointer ${isExpanded ? 'bg-[#6f1827]/5' : 'hover:bg-slate-50'}`}
-                                      onClick={() => setSelectedVacancyForCandidates(isExpanded ? null : v.id)}
-                                    >
-                                      <td className="p-3 font-mono text-[10px] text-slate-500">{v.noVacante}</td>
-                                      <td className="p-3 font-bold text-slate-800">{v.puestoOfrecido}</td>
-                                      <td className="p-3 font-medium text-slate-700">Plazas: {v.noPlazas || 1} <br/> <span className="text-[10px] text-slate-500">Postulados: {v.postuladosCount ?? candidates.length}</span></td>
-                                      <td className="p-3 font-mono text-slate-700">${(v.salario || 0).toLocaleString()}</td>
-                                      <td className="p-3 font-mono text-[10px] text-slate-500 whitespace-nowrap">{getVigenciaText(v.vigencia)}</td>
-                                      <td className="p-3">
-                                        {v.estatus === 3 ? (
-                                          <button
-                                            type="button"
-                                            onClick={(e) => { e.stopPropagation(); setViewingCancelDetails(v); }}
-                                            className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 uppercase cursor-pointer inline-flex items-center gap-1 transition-colors"
-                                            title="Ver motivo de cancelación"
-                                          >
-                                            <span>Cancelada</span>
-                                            <Info className="w-3 h-3 text-rose-600" />
-                                          </button>
-                                        ) : (
-                                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${status.bg} ${status.text}`}>
-                                            {status.label}
-                                          </span>
-                                        )}
-                                      </td>
-                                      <td className="p-3 text-right space-x-1.5 font-sans" onClick={e => e.stopPropagation()}>
-                                        {v.estatus === 1 && (
-                                          <button
-                                            type="button"
-                                            onClick={() => handleOpenMatchingCandidatesModal(v)}
-                                            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-emerald-200 cursor-pointer inline-flex items-center gap-1"
-                                            title="Buscar e invitar candidatos con Match SNE"
-                                          >
-                                            <Zap className="w-2.5 h-2.5" />
-                                            Match
-                                          </button>
-                                        )}
-                                        <button
-                                          type="button"
-                                          onClick={() => handleEditVacancyClick(v)}
-                                          className="bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-blue-200 cursor-pointer"
-                                        >
-                                          {v.estatus === 1 ? 'Editar' : 'Consultar'}
-                                        </button>
-                                        {v.estatus === 3 ? (
-                                          <>
-                                            <button
-                                              type="button"
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                if (confirm('¿Estás seguro de que deseas reactivar esta oferta?')) {
-                                                  handleReactivarVacante(v.id || v.cveVacante, { usuario: userInfo?.nombre || 'Usuario SIVILAB' });
-                                                }
-                                              }}
-                                              className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-emerald-200 cursor-pointer"
-                                              title="Reactivar Oferta de Empleo"
-                                            >
-                                              Reactivar
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={(e) => { e.stopPropagation(); setViewingCancelDetails(v); }}
-                                              className="bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-rose-200 cursor-pointer"
-                                            >
-                                              Ver Motivo
-                                            </button>
-                                          </>
-                                        ) : (
-                                          <button
-                                            type="button"
-                                            onClick={() => handleOpenCancelModal(v)}
-                                            className="bg-red-50 hover:bg-red-100 text-red-600 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-red-200 cursor-pointer"
-                                          >
-                                            Cancelar
-                                          </button>
-                                        )}
-                                      </td>
-                                    </tr>
-                                    {isExpanded && (
-                                      <tr className="bg-slate-50">
-                                        <td colSpan={7} className="p-4 border-b border-slate-200 shadow-inner">
-                                          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                                            <h5 className="text-[10px] font-bold text-slate-600 uppercase mb-3">Candidatos Canalizados ({candidates.length})</h5>
-                                            {candidates.length > 0 ? (
-                                              <table className="w-full text-left border-collapse text-xs">
-                                                <thead>
-                                                  <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase tracking-wider text-[9px]">
-                                                    <th className="p-2">Candidato</th>
-                                                    <th className="p-2">Fecha</th>
-                                                    <th className="p-2">Estatus</th>
-                                                    <th className="p-2 text-right">Acciones</th>
-                                                  </tr>
-                                                </thead>
-                                                <tbody className="divide-y divide-slate-100">
-                                                  {candidates.map((ap: any) => (
-                                                    <tr key={ap.id} className="hover:bg-slate-50">
-                                                      <td className="p-2">
-                                                        <p className="font-bold text-slate-800">{ap.buscador?.nombre} {ap.buscador?.paterno}</p>
-                                                        <p className="text-[9px] text-slate-400 font-mono">{ap.buscador?.curp}</p>
-                                                      </td>
-                                                      <td className="p-2 font-mono text-[9px] text-slate-500">
-                                                        <div>Envío: {ap.fechaEnvio}</div>
-                                                        {(ap.colocado === 'S' || ap.status === 4) && ap.fechaCol && (
-                                                          <div className="text-green-600 mt-1">Colocación: {ap.fechaCol}</div>
-                                                        )}
-                                                        {ap.fechaRechazo && (
-                                                          <div className="text-red-600 mt-1">Rechazo: {ap.fechaRechazo}</div>
-                                                        )}
-                                                      </td>
-                                                      <td className="p-2">
-                                                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${ap.colocado === 'S' || ap.status === 4 ? 'bg-green-100 text-green-700' : (ap.fechaRechazo ? 'bg-red-100 text-red-700' : 'bg-yellow-50 text-yellow-700')}`}>
-                                                          {ap.colocado === 'S' || ap.status === 4 ? 'Colocado' : (ap.fechaRechazo ? 'Rechazado' : 'En Proceso')}
-                                                        </span>
-                                                      </td>
-                                                      <td className="p-2 text-right">
-                                                        <button
-                                                          type="button"
-                                                          onClick={() => handleNavigateToManageBuscador(ap.buscador?.id)}
-                                                          className="bg-[#6f1827]/10 hover:bg-[#6f1827]/20 text-[#6f1827] font-bold text-[9px] uppercase px-2.5 py-1 rounded transition-colors cursor-pointer"
-                                                        >
-                                                          Gestionar
-                                                        </button>
-                                                        <button
-                                                          type="button"
-                                                          onClick={() => handleOpenSeguimiento(ap)}
-                                                          className="bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-[9px] uppercase px-2.5 py-1 rounded transition-colors cursor-pointer ml-1.5"
-                                                        >
-                                                          Seguimiento
-                                                        </button>
-                                                      </td>
-                                                    </tr>
-                                                  ))}
-                                                </tbody>
-                                              </table>
-                                            ) : (
-                                              <p className="text-xs text-slate-400 italic text-center py-4">Sin candidatos para esta vacante.</p>
+                                      <div
+                                        key={v.id}
+                                        className={`bg-white rounded-2xl border transition-all duration-200 flex flex-col justify-between shadow-xs hover:shadow-md relative overflow-hidden group ${
+                                          isExpanded 
+                                            ? 'border-[#6f1827] ring-1 ring-[#6f1827]/20 shadow-md' 
+                                            : 'border-slate-200/90 hover:border-[#6f1827]/40'
+                                        }`}
+                                      >
+                                        {/* Barra decorativa superior con degradado institucional */}
+                                        <div className={`h-1.5 w-full ${
+                                          v.estatus === 1 
+                                            ? 'bg-gradient-to-r from-[#611232] via-[#bc955c] to-emerald-500' 
+                                            : v.estatus === 3 
+                                              ? 'bg-gradient-to-r from-rose-400 to-rose-600' 
+                                              : 'bg-gradient-to-r from-slate-300 via-amber-400 to-slate-400'
+                                        }`} />
+
+                                        <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                                          {/* Cabecera de tarjeta: Folio y Estado */}
+                                          <div className="flex items-center justify-between gap-2">
+                                            <span className="font-mono text-[11px] font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/80 flex items-center gap-1.5">
+                                              <Briefcase size={12} className="text-[#611232]" />
+                                              {v.noVacante || `VAC-${v.id}`}
+                                            </span>
+                                            <div>
+                                              {v.estatus === 3 ? (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setViewingCancelDetails(v)}
+                                                  className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 uppercase cursor-pointer inline-flex items-center gap-1 transition-colors"
+                                                  title="Ver motivo de cancelación"
+                                                >
+                                                  <Info className="w-3 h-3 text-rose-600" />
+                                                  <span>Cancelada</span>
+                                                </button>
+                                              ) : (
+                                                <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold ${status.bg} ${status.text} border border-current/20 uppercase tracking-wide inline-flex items-center gap-1.5`}>
+                                                  <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse"></span>
+                                                  {status.label}
+                                                </span>
+                                              )}
+                                            </div>
+                                          </div>
+
+                                          {/* Título de la Vacante */}
+                                          <div>
+                                            <h4 className="text-base font-extrabold text-slate-800 tracking-tight leading-snug group-hover:text-[#611232] transition-colors">
+                                              {v.puestoOfrecido}
+                                            </h4>
+                                            {v.escolaridad && (
+                                              <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1.5">
+                                                <GraduationCap size={13} className="text-[#bc955c] shrink-0" />
+                                                <span>{v.escolaridad}</span>
+                                              </p>
                                             )}
                                           </div>
-                                        </td>
+
+                                          {/* Métricas Principales (Salario, Plazas, Vigencia) */}
+                                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+                                            {/* Salario */}
+                                            <div className="bg-emerald-50/70 border border-emerald-200/70 rounded-xl p-2.5 flex flex-col justify-center">
+                                              <span className="text-[9px] font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1">
+                                                <DollarSign size={11} /> Salario Mensual
+                                              </span>
+                                              <span className="text-sm font-extrabold text-emerald-950 mt-0.5">
+                                                ${(v.salario || 0).toLocaleString()}
+                                              </span>
+                                            </div>
+
+                                            {/* Plazas */}
+                                            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 flex flex-col justify-center">
+                                              <span className="text-[9px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                                                <Users size={11} /> Plazas Disp.
+                                              </span>
+                                              <span className="text-sm font-extrabold text-slate-800 mt-0.5">
+                                                {v.noPlazas || 1} {v.noPlazas === 1 ? 'plaza' : 'plazas'}
+                                              </span>
+                                            </div>
+
+                                            {/* Vigencia */}
+                                            <div className={`rounded-xl p-2.5 flex flex-col justify-center col-span-2 sm:col-span-1 border ${
+                                              isVencida 
+                                                ? 'bg-rose-50/60 border-rose-200/70 text-rose-800' 
+                                                : 'bg-slate-50 border border-slate-200/80 text-slate-700'
+                                            }`}>
+                                              <span className={`text-[9px] font-extrabold uppercase tracking-wider flex items-center gap-1 ${isVencida ? 'text-rose-600' : 'text-slate-500'}`}>
+                                                <Clock size={11} /> Vigencia
+                                              </span>
+                                              <span className="text-xs font-bold mt-0.5 truncate" title={vigenciaText}>
+                                                {vigenciaText}
+                                              </span>
+                                            </div>
+                                          </div>
+
+                                          {/* Acordeón de Candidatos Canalizados */}
+                                          <div className="pt-1">
+                                            <button
+                                              type="button"
+                                              onClick={() => setSelectedVacancyForCandidates(isExpanded ? null : v.id)}
+                                              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                                                isExpanded
+                                                  ? 'bg-[#6f1827]/5 border-[#6f1827]/30 text-[#6f1827]'
+                                                  : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                                              }`}
+                                            >
+                                              <div className="flex items-center gap-2">
+                                                <Users size={14} className={isExpanded ? 'text-[#6f1827]' : 'text-slate-500'} />
+                                                <span>Candidatos Canalizados</span>
+                                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                                                  candidates.length > 0 
+                                                    ? 'bg-[#6f1827] text-white' 
+                                                    : 'bg-slate-200 text-slate-600'
+                                                }`}>
+                                                  {v.postuladosCount ?? candidates.length}
+                                                </span>
+                                              </div>
+                                              <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                                                <span>{isExpanded ? 'Ocultar' : 'Ver postulados'}</span>
+                                                {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                              </div>
+                                            </button>
+
+                                            {/* Panel Desplegable de Candidatos */}
+                                            {isExpanded && (
+                                              <div className="mt-2.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200 shadow-inner space-y-2.5 animate-fade-in">
+                                                <h5 className="text-[10px] font-bold text-slate-600 uppercase tracking-wider flex items-center justify-between">
+                                                  <span>Postulaciones ({candidates.length})</span>
+                                                  <span className="text-[9px] text-slate-400 font-normal">SIVILAB SNE</span>
+                                                </h5>
+                                                {candidates.length > 0 ? (
+                                                  <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                                                    {candidates.map((ap: any) => (
+                                                      <div
+                                                        key={ap.id}
+                                                        className="p-2.5 rounded-lg bg-white border border-slate-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                                                      >
+                                                        <div className="min-w-0">
+                                                          <p className="font-bold text-xs text-slate-800 truncate">
+                                                            {ap.buscador?.nombre} {ap.buscador?.paterno || ''}
+                                                          </p>
+                                                          <p className="text-[10px] text-slate-400 font-mono">
+                                                            {ap.buscador?.curp || 'Sin CURP'}
+                                                          </p>
+                                                          <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
+                                                            Envío: {ap.fechaEnvio || '—'}
+                                                            {(ap.colocado === 'S' || ap.status === 4) && ap.fechaCol && (
+                                                              <span className="text-green-600 ml-1.5 font-bold">✓ Colocado ({ap.fechaCol})</span>
+                                                            )}
+                                                            {ap.fechaRechazo && (
+                                                              <span className="text-rose-600 ml-1.5 font-bold">✗ Rechazado ({ap.fechaRechazo})</span>
+                                                            )}
+                                                          </div>
+                                                        </div>
+
+                                                        <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0">
+                                                          <span className={`px-2 py-0.5 rounded text-[9px] font-bold ${
+                                                            ap.colocado === 'S' || ap.status === 4 
+                                                              ? 'bg-green-100 text-green-700' 
+                                                              : ap.fechaRechazo 
+                                                                ? 'bg-rose-100 text-rose-700' 
+                                                                : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                                          }`}>
+                                                            {ap.colocado === 'S' || ap.status === 4 ? 'Colocado' : (ap.fechaRechazo ? 'Rechazado' : 'En Proceso')}
+                                                          </span>
+                                                          <button
+                                                            type="button"
+                                                            onClick={() => handleNavigateToManageBuscador(ap.buscador?.id)}
+                                                            className="bg-[#6f1827]/10 hover:bg-[#6f1827]/20 text-[#6f1827] font-bold text-[9px] uppercase px-2.5 py-1 rounded transition-colors cursor-pointer"
+                                                          >
+                                                            Gestionar
+                                                          </button>
+                                                          <button
+                                                            type="button"
+                                                            onClick={() => handleOpenSeguimiento(ap)}
+                                                            className="bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-[9px] uppercase px-2.5 py-1 rounded transition-colors cursor-pointer"
+                                                          >
+                                                            Seguimiento
+                                                          </button>
+                                                        </div>
+                                                      </div>
+                                                    ))}
+                                                  </div>
+                                                ) : (
+                                                  <p className="text-xs text-slate-400 italic text-center py-3">Sin candidatos canalizados para esta vacante.</p>
+                                                )}
+                                              </div>
+                                            )}
+                                          </div>
+                                        </div>
+
+                                        {/* Barra de Acciones Inferior de la Tarjeta */}
+                                        <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                                          <div className="flex items-center gap-2">
+                                            {v.estatus === 1 && (
+                                              <button
+                                                type="button"
+                                                onClick={() => handleOpenMatchingCandidatesModal(v)}
+                                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg transition-all shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                                                title="Buscar e invitar candidatos con Match SNE"
+                                              >
+                                                <Zap className="w-3.5 h-3.5" />
+                                                Match SNE
+                                              </button>
+                                            )}
+                                            <button
+                                              type="button"
+                                              onClick={() => handleEditVacancyClick(v)}
+                                              className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1"
+                                            >
+                                              <Edit2 className="w-3 h-3 text-slate-500" />
+                                              {v.estatus === 1 ? 'Editar' : 'Consultar'}
+                                            </button>
+                                          </div>
+
+                                          <div className="flex items-center gap-2">
+                                            {v.estatus === 3 ? (
+                                              <>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    if (confirm('¿Estás seguro de que deseas reactivar esta oferta?')) {
+                                                      handleReactivarVacante(v.id || v.cveVacante, { usuario: userInfo?.nombre || 'Usuario SIVILAB' });
+                                                    }
+                                                  }}
+                                                  className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[10px] uppercase tracking-wider px-2.5 py-1.5 rounded-lg transition-colors border border-emerald-200 cursor-pointer inline-flex items-center gap-1"
+                                                  title="Reactivar Oferta de Empleo"
+                                                >
+                                                  <RefreshCw className="w-3 h-3" />
+                                                  Reactivar
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setViewingCancelDetails(v)}
+                                                  className="bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px] uppercase tracking-wider px-2.5 py-1.5 rounded-lg transition-colors border border-rose-200 cursor-pointer inline-flex items-center gap-1"
+                                                >
+                                                  <Info className="w-3 h-3" />
+                                                  Ver Motivo
+                                                </button>
+                                              </>
+                                            ) : (
+                                              <button
+                                                type="button"
+                                                onClick={() => handleOpenCancelModal(v)}
+                                                className="bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg transition-colors border border-rose-200 cursor-pointer inline-flex items-center gap-1"
+                                              >
+                                                <XCircle className="w-3 h-3" />
+                                                Cancelar
+                                              </button>
+                                            )}
+                                          </div>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                /* ── VISTA DE TABLA TRADICIONAL ── */
+                                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                                  <table className="w-full text-left border-collapse text-xs">
+                                    <thead>
+                                      <tr className="bg-slate-50 text-slate-600 border-b border-slate-200 font-bold uppercase tracking-wider text-[10px]">
+                                        <th className="p-3">No. Vacante</th>
+                                        <th className="p-3">Puesto</th>
+                                        <th className="p-3">Plazas / Post.</th>
+                                        <th className="p-3">Salario</th>
+                                        <th className="p-3">Vigencia</th>
+                                        <th className="p-3">Estatus</th>
+                                        <th className="p-3 text-right">Acciones</th>
                                       </tr>
-                                    )}
-                                    </Fragment>
-                                  )})}
-                                </tbody>
-                              </table>
-                            </div>
-                          ) : (
-                            <p className="text-xs text-slate-400 italic text-center py-6">Esta empresa no tiene vacantes registradas.</p>
-                          )}
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                      {vacanciesList.map((v: any) => {
+                                        const status = getVacancyStatusColor(v);
+                                        const isExpanded = selectedVacancyForCandidates === v.id;
+                                        const candidates = proxyEmpresaApplicants.filter((ap:any) => ap.vacante?.id == v.id);
+
+                                        return (
+                                        <Fragment key={v.id}>
+                                        <tr 
+                                          className={`transition-colors cursor-pointer ${isExpanded ? 'bg-[#6f1827]/5' : 'hover:bg-slate-50'}`}
+                                          onClick={() => setSelectedVacancyForCandidates(isExpanded ? null : v.id)}
+                                        >
+                                          <td className="p-3 font-mono text-[10px] text-slate-500">{v.noVacante}</td>
+                                          <td className="p-3 font-bold text-slate-800">{v.puestoOfrecido}</td>
+                                          <td className="p-3 font-medium text-slate-700">Plazas: {v.noPlazas || 1} <br/> <span className="text-[10px] text-slate-500">Postulados: {v.postuladosCount ?? candidates.length}</span></td>
+                                          <td className="p-3 font-mono text-slate-700">${(v.salario || 0).toLocaleString()}</td>
+                                          <td className="p-3 font-mono text-[10px] text-slate-500 whitespace-nowrap">{getVigenciaText(v.vigencia)}</td>
+                                          <td className="p-3">
+                                            {v.estatus === 3 ? (
+                                              <button
+                                                type="button"
+                                                onClick={(e) => { e.stopPropagation(); setViewingCancelDetails(v); }}
+                                                className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 uppercase cursor-pointer inline-flex items-center gap-1 transition-colors"
+                                                title="Ver motivo de cancelación"
+                                              >
+                                                <span>Cancelada</span>
+                                                <Info className="w-3 h-3 text-rose-600" />
+                                              </button>
+                                            ) : (
+                                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${status.bg} ${status.text}`}>
+                                                {status.label}
+                                              </span>
+                                            )}
+                                          </td>
+                                          <td className="p-3 text-right space-x-1.5 font-sans" onClick={e => e.stopPropagation()}>
+                                            {v.estatus === 1 && (
+                                              <button
+                                                type="button"
+                                                onClick={() => handleOpenMatchingCandidatesModal(v)}
+                                                className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-emerald-200 cursor-pointer inline-flex items-center gap-1"
+                                                title="Buscar e invitar candidatos con Match SNE"
+                                              >
+                                                <Zap className="w-2.5 h-2.5" />
+                                                Match
+                                              </button>
+                                            )}
+                                            <button
+                                              type="button"
+                                              onClick={() => handleEditVacancyClick(v)}
+                                              className="bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-blue-200 cursor-pointer"
+                                            >
+                                              {v.estatus === 1 ? 'Editar' : 'Consultar'}
+                                            </button>
+                                            {v.estatus === 3 ? (
+                                              <>
+                                                <button
+                                                  type="button"
+                                                  onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    if (confirm('¿Estás seguro de que deseas reactivar esta oferta?')) {
+                                                      handleReactivarVacante(v.id || v.cveVacante, { usuario: userInfo?.nombre || 'Usuario SIVILAB' });
+                                                    }
+                                                  }}
+                                                  className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-emerald-200 cursor-pointer"
+                                                  title="Reactivar Oferta de Empleo"
+                                                >
+                                                  Reactivar
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  onClick={(e) => { e.stopPropagation(); setViewingCancelDetails(v); }}
+                                                  className="bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-rose-200 cursor-pointer"
+                                                >
+                                                  Ver Motivo
+                                                </button>
+                                              </>
+                                            ) : (
+                                              <button
+                                                type="button"
+                                                onClick={() => handleOpenCancelModal(v)}
+                                                className="bg-red-50 hover:bg-red-100 text-red-600 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-red-200 cursor-pointer"
+                                              >
+                                                Cancelar
+                                              </button>
+                                            )}
+                                          </td>
+                                        </tr>
+                                        {isExpanded && (
+                                          <tr className="bg-slate-50">
+                                            <td colSpan={7} className="p-4 border-b border-slate-200 shadow-inner">
+                                              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                                                <h5 className="text-[10px] font-bold text-slate-600 uppercase mb-3">Candidatos Canalizados ({candidates.length})</h5>
+                                                {candidates.length > 0 ? (
+                                                  <table className="w-full text-left border-collapse text-xs">
+                                                    <thead>
+                                                      <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase tracking-wider text-[9px]">
+                                                        <th className="p-2">Candidato</th>
+                                                        <th className="p-2">Fecha</th>
+                                                        <th className="p-2">Estatus</th>
+                                                        <th className="p-2 text-right">Acciones</th>
+                                                      </tr>
+                                                    </thead>
+                                                    <tbody className="divide-y divide-slate-100">
+                                                      {candidates.map((ap: any) => (
+                                                        <tr key={ap.id} className="hover:bg-slate-50">
+                                                          <td className="p-2">
+                                                            <p className="font-bold text-slate-800">{ap.buscador?.nombre} {ap.buscador?.paterno}</p>
+                                                            <p className="text-[9px] text-slate-400 font-mono">{ap.buscador?.curp}</p>
+                                                          </td>
+                                                          <td className="p-2 font-mono text-[9px] text-slate-500">
+                                                            <div>Envío: {ap.fechaEnvio}</div>
+                                                            {(ap.colocado === 'S' || ap.status === 4) && ap.fechaCol && (
+                                                              <div className="text-green-600 mt-1">Colocación: {ap.fechaCol}</div>
+                                                            )}
+                                                            {ap.fechaRechazo && (
+                                                              <div className="text-red-600 mt-1">Rechazo: {ap.fechaRechazo}</div>
+                                                            )}
+                                                          </td>
+                                                          <td className="p-2">
+                                                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${ap.colocado === 'S' || ap.status === 4 ? 'bg-green-100 text-green-700' : (ap.fechaRechazo ? 'bg-red-100 text-red-700' : 'bg-yellow-50 text-yellow-700')}`}>
+                                                              {ap.colocado === 'S' || ap.status === 4 ? 'Colocado' : (ap.fechaRechazo ? 'Rechazado' : 'En Proceso')}
+                                                            </span>
+                                                          </td>
+                                                          <td className="p-2 text-right">
+                                                            <button
+                                                              type="button"
+                                                              onClick={() => handleNavigateToManageBuscador(ap.buscador?.id)}
+                                                              className="bg-[#6f1827]/10 hover:bg-[#6f1827]/20 text-[#6f1827] font-bold text-[9px] uppercase px-2.5 py-1 rounded transition-colors cursor-pointer"
+                                                            >
+                                                              Gestionar
+                                                            </button>
+                                                            <button
+                                                              type="button"
+                                                              onClick={() => handleOpenSeguimiento(ap)}
+                                                              className="bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-[9px] uppercase px-2.5 py-1 rounded transition-colors cursor-pointer ml-1.5"
+                                                            >
+                                                              Seguimiento
+                                                            </button>
+                                                          </td>
+                                                        </tr>
+                                                      ))}
+                                                    </tbody>
+                                                  </table>
+                                                ) : (
+                                                  <p className="text-xs text-slate-400 italic text-center py-4">Sin candidatos para esta vacante.</p>
+                                                )}
+                                              </div>
+                                            </td>
+                                          </tr>
+                                        )}
+                                        </Fragment>
+                                      )})}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              )
+                            ) : (
+                              <div className="bg-white p-12 rounded-xl border border-dashed border-slate-300 text-center space-y-3">
+                                <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
+                                  <Briefcase size={22} />
+                                </div>
+                                <h5 className="text-sm font-bold text-slate-700">Sin Vacantes Registradas</h5>
+                                <p className="text-xs text-slate-400 max-w-sm mx-auto">Esta empresa aún no cuenta con vacantes publicadas en el ejercicio en curso.</p>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
                   </div>
                 </div>
               )}
