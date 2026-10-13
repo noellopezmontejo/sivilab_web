@@ -23,7 +23,7 @@ BEGIN
 
     IF @CveUser IS NOT NULL AND @CveUser > 0
     BEGIN
-        SELECT TOP 1 @UserName = UserName FROM Users WHERE CveUser = @CveUser;
+        SELECT TOP 1 @UserName = user_name FROM Users WHERE CveUser = @CveUser;
     END
 
     -- Tabla temporal consolidada para todas las alertas
