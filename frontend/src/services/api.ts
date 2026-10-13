@@ -2055,6 +2055,133 @@ export const api = {
     return fetchApi<any>(`/auditoria/${id}`, {
       headers: { Authorization: `Bearer ${token}` }
     });
+  },
+
+  // ==========================================
+  // MÓDULO INTEGRAL DE REPORTES
+  // ==========================================
+  async getReportesResumen(token: string, params: { fechaInicio?: string; fechaFin?: string } = {}) {
+    const q = new URLSearchParams();
+    if (params.fechaInicio) q.append('fechaInicio', params.fechaInicio);
+    if (params.fechaFin) q.append('fechaFin', params.fechaFin);
+    return fetchApi<any>(`/reportes/resumen?${q.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getReporteBuscadores(token: string, params: any = {}) {
+    const q = new URLSearchParams();
+    Object.keys(params).forEach(k => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') q.append(k, params[k].toString());
+    });
+    return fetchApi<any[]>(`/reportes/buscadores?${q.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getReporteEmpresas(token: string, params: any = {}) {
+    const q = new URLSearchParams();
+    Object.keys(params).forEach(k => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') q.append(k, params[k].toString());
+    });
+    return fetchApi<any[]>(`/reportes/empresas?${q.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getReporteVacantes(token: string, params: any = {}) {
+    const q = new URLSearchParams();
+    Object.keys(params).forEach(k => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') q.append(k, params[k].toString());
+    });
+    return fetchApi<any[]>(`/reportes/vacantes?${q.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getReportePostulaciones(token: string, params: any = {}) {
+    const q = new URLSearchParams();
+    Object.keys(params).forEach(k => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') q.append(k, params[k].toString());
+    });
+    return fetchApi<any[]>(`/reportes/postulaciones?${q.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getReporteColocaciones(token: string, params: any = {}) {
+    const q = new URLSearchParams();
+    Object.keys(params).forEach(k => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') q.append(k, params[k].toString());
+    });
+    return fetchApi<any[]>(`/reportes/colocaciones?${q.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getReporteRechazados(token: string, params: any = {}) {
+    const q = new URLSearchParams();
+    Object.keys(params).forEach(k => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') q.append(k, params[k].toString());
+    });
+    return fetchApi<any[]>(`/reportes/rechazados?${q.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getReporteCitas(token: string, params: any = {}) {
+    const q = new URLSearchParams();
+    Object.keys(params).forEach(k => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') q.append(k, params[k].toString());
+    });
+    return fetchApi<any[]>(`/reportes/citas?${q.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getReporteEventos(token: string, params: any = {}) {
+    const q = new URLSearchParams();
+    Object.keys(params).forEach(k => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') q.append(k, params[k].toString());
+    });
+    return fetchApi<any[]>(`/reportes/eventos?${q.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getReporteSeguimiento(token: string, params: any = {}) {
+    const q = new URLSearchParams();
+    Object.keys(params).forEach(k => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') q.append(k, params[k].toString());
+    });
+    return fetchApi<any[]>(`/reportes/seguimiento?${q.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async descargarReporteExcel(token: string, tipo: string, params: any = {}) {
+    const q = new URLSearchParams();
+    Object.keys(params).forEach(k => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') q.append(k, params[k].toString());
+    });
+    const response = await fetch(`${API_BASE_URL}/reportes/exportar-excel/${tipo}?${q.toString()}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!response.ok) throw new Error('Error al descargar el reporte en Excel');
+    return await response.blob();
+  },
+
+  async descargarReporteConsolidado(token: string, params: any = {}) {
+    const q = new URLSearchParams();
+    if (params.fechaInicio) q.append('fechaInicio', params.fechaInicio);
+    if (params.fechaFin) q.append('fechaFin', params.fechaFin);
+    const response = await fetch(`${API_BASE_URL}/reportes/exportar-excel/consolidado?${q.toString()}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!response.ok) throw new Error('Error al descargar el cuaderno consolidado en Excel');
+    return await response.blob();
   }
 };
 

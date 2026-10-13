@@ -1,0 +1,900 @@
+import React, { useEffect, useState, useMemo } from 'react';
+import {
+  FileSpreadsheet,
+  Users,
+  Building2,
+  Briefcase,
+  Send,
+  Award,
+  XCircle,
+  Calendar,
+  Sparkles,
+  Search,
+  Filter,
+  Download,
+  RefreshCw,
+  ChevronLeft,
+  ChevronRight,
+  TrendingUp,
+  Clock,
+  MapPin,
+  CheckCircle2,
+  AlertCircle,
+  ShieldCheck,
+  FileText
+} from 'lucide-react';
+import { api } from '../services/api';
+import { useAppContext } from '../context/AppContext';
+import * as XLSX from 'xlsx';
+
+type ReportType =
+  | 'buscadores'
+  | 'empresas'
+  | 'vacantes'
+  | 'postulaciones'
+  | 'colocaciones'
+  | 'rechazados'
+  | 'citas'
+  | 'eventos'
+  | 'seguimiento';
+
+export default function ReportesView() {
+  const { token, userInfo } = useAppContext();
+
+  // Fechas por defecto: Todo el año en curso
+  const currentYear = new Date().getFullYear();
+  const [fechaInicio, setFechaInicio] = useState<string>(`${currentYear}-01-01`);
+  const [fechaFin, setFechaFin] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [periodoPreset, setPeriodoPreset] = useState<'hoy' | 'semana' | 'mes' | 'año' | 'custom'>('año');
+
+  // Estado del módulo
+  const [activeTab, setActiveTab] = useState<ReportType>('buscadores');
+  const [busqueda, setBusqueda] = useState<string>('');
+  const [loading, setLoading] = useState<boolean>(false);
+  const [downloading, setDownloading] = useState<boolean>(false);
+
+  // Datos
+  const [resumen, setResumen] = useState<any>({
+    totalBuscadores: 0,
+    totalEmpresas: 0,
+    totalVacantes: 0,
+    vacantesActivas: 0,
+    totalPostulaciones: 0,
+    totalColocaciones: 0,
+    totalRechazados: 0,
+    tasaColocacion: 0,
+    totalCitas: 0,
+    totalEventos: 0
+  });
+
+  const [reportData, setReportData] = useState<any[]>([]);
+
+  // Paginación
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(15);
+
+  // Manejador de presets de periodo
+  const handlePeriodoPreset = (preset: 'hoy' | 'semana' | 'mes' | 'año') => {
+    setPeriodoPreset(preset);
+    const today = new Date();
+    const todayStr = today.toISOString().split('T')[0];
+
+    if (preset === 'hoy') {
+      setFechaInicio(todayStr);
+      setFechaFin(todayStr);
+    } else if (preset === 'semana') {
+      const startOfWeek = new Date(today);
+      startOfWeek.setDate(today.getDate() - today.getDay() + (today.getDay() === 0 ? -6 : 1));
+      setFechaInicio(startOfWeek.toISOString().split('T')[0]);
+      setFechaFin(todayStr);
+    } else if (preset === 'mes') {
+      const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+      setFechaInicio(startOfMonth.toISOString().split('T')[0]);
+      setFechaFin(todayStr);
+    } else if (preset === 'año') {
+      setFechaInicio(`${today.getFullYear()}-01-01`);
+      setFechaFin(todayStr);
+    }
+  };
+
+  // Carga de Resumen Ejecutivo
+  const fetchResumen = async () => {
+    if (!token) return;
+    try {
+      const res = await api.getReportesResumen(token, { fechaInicio, fechaFin });
+      if (res) setResumen(res);
+    } catch (err) {
+      console.error('Error al cargar resumen ejecutivo:', err);
+    }
+  };
+
+  // Carga de Datos según pestaña
+  const fetchReportData = async () => {
+    if (!token) return;
+    setLoading(true);
+    setCurrentPage(1);
+    try {
+      let data: any[] = [];
+      const params = { fechaInicio, fechaFin, busqueda };
+
+      switch (activeTab) {
+        case 'buscadores':
+          data = await api.getReporteBuscadores(token, params);
+          break;
+        case 'empresas':
+          data = await api.getReporteEmpresas(token, params);
+          break;
+        case 'vacantes':
+          data = await api.getReporteVacantes(token, params);
+          break;
+        case 'postulaciones':
+          data = await api.getReportePostulaciones(token, params);
+          break;
+        case 'colocaciones':
+          data = await api.getReporteColocaciones(token, params);
+          break;
+        case 'rechazados':
+          data = await api.getReporteRechazados(token, params);
+          break;
+        case 'citas':
+          data = await api.getReporteCitas(token, params);
+          break;
+        case 'eventos':
+          data = await api.getReporteEventos(token, params);
+          break;
+        case 'seguimiento':
+          data = await api.getReporteSeguimiento(token, params);
+          break;
+      }
+      setReportData(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Error al cargar datos del reporte:', err);
+      setReportData([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchResumen();
+  }, [fechaInicio, fechaFin, token]);
+
+  useEffect(() => {
+    fetchReportData();
+  }, [activeTab, fechaInicio, fechaFin, token]);
+
+  // Filtrado en vivo sobre el conjunto obtenido
+  const filteredData = useMemo(() => {
+    if (!busqueda.trim()) return reportData;
+    const q = busqueda.toLowerCase().trim();
+    return reportData.filter((item) => {
+      return Object.values(item).some((val) => {
+        if (val === null || val === undefined) return false;
+        return String(val).toLowerCase().includes(q);
+      });
+    });
+  }, [reportData, busqueda]);
+
+  // Paginación
+  const totalPages = Math.ceil(filteredData.length / pageSize) || 1;
+  const paginatedData = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredData.slice(start, start + pageSize);
+  }, [filteredData, currentPage, pageSize]);
+
+  // Exportar Excel individual (Endpoint servidor con respaldo en cliente)
+  const handleExportIndividual = async () => {
+    if (!token) return;
+    setDownloading(true);
+    try {
+      const blob = await api.descargarReporteExcel(token, activeTab, { fechaInicio, fechaFin, busqueda });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SIVILAB_Reporte_${activeTab}_${fechaInicio}_${fechaFin}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      a.remove();
+    } catch (err) {
+      console.warn('Fallo descarga servidor, usando exportación XLSX local:', err);
+      // Fallback local con SheetJS
+      if (filteredData.length > 0) {
+        const ws = XLSX.utils.json_to_sheet(filteredData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, activeTab);
+        XLSX.writeFile(wb, `SIVILAB_Reporte_${activeTab}_${fechaInicio}_${fechaFin}.xlsx`);
+      } else {
+        alert('No hay datos disponibles para exportar con los filtros seleccionados.');
+      }
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  // Exportar Cuaderno Consolidado
+  const handleExportConsolidado = async () => {
+    if (!token) return;
+    setDownloading(true);
+    try {
+      const blob = await api.descargarReporteConsolidado(token, { fechaInicio, fechaFin });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SIVILAB_Reporte_Consolidado_${fechaInicio}_${fechaFin}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      a.remove();
+    } catch (err) {
+      console.error('Error al descargar consolidado:', err);
+      alert('Error al generar el cuaderno consolidado. Por favor, intente descargar el reporte individual.');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-8 animate-fade-in gob-card p-6 sm:p-8 bg-white text-left">
+      {/* ── 1. CABECERA INSTITUCIONAL Y ACCIONES GLOBALES ── */}
+      <div className="pb-6 border-b border-gob-border flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#611232] to-[#8d1d49] text-white flex items-center justify-center shadow-md border border-[#bc955c]/30">
+              <FileSpreadsheet size={24} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-2xl font-extrabold text-[#611232] tracking-tight">
+                  Módulo Integral de Reportes SIVILAB
+                </h2>
+                <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-[#bc955c]/15 text-[#8d662c] border border-[#bc955c]/30 uppercase font-mono">
+                  Excel Pro
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Generación, auditoría y exportación ejecutiva de indicadores del Servicio Nacional de Empleo Chiapas
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 self-stretch sm:self-auto justify-end">
+          <button
+            type="button"
+            onClick={handleExportConsolidado}
+            disabled={downloading}
+            className="bg-[#611232] hover:bg-[#4d0e27] text-white text-xs font-extrabold uppercase tracking-wider px-5 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 shadow-sm disabled:opacity-50"
+            title="Descargar libro Excel con todas las hojas consolidadas"
+          >
+            <FileSpreadsheet size={16} />
+            <span>{downloading ? 'Generando...' : 'Cuaderno Consolidado (.xlsx)'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* ── 2. TARJETAS DE KPIS EJECUTIVOS DEL PERIODO ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+        {[
+          { label: 'Buscadores', value: resumen.totalBuscadores, icon: Users, color: 'text-sky-600', bg: 'bg-sky-50', border: 'border-sky-200' },
+          { label: 'Empresas', value: resumen.totalEmpresas, icon: Building2, color: 'text-indigo-600', bg: 'bg-indigo-50', border: 'border-indigo-200' },
+          { label: 'Ofertas Totales', value: resumen.totalVacantes, icon: Briefcase, color: 'text-[#611232]', bg: 'bg-rose-50', border: 'border-rose-200' },
+          { label: 'Postulaciones', value: resumen.totalPostulaciones, icon: Send, color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
+          { label: 'Colocaciones', value: resumen.totalColocaciones, icon: Award, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200', badge: `${resumen.tasaColocacion || 0}% tasa` },
+          { label: 'Rechazados', value: resumen.totalRechazados, icon: XCircle, color: 'text-rose-600', bg: 'bg-rose-50', border: 'border-rose-200' },
+          { label: 'Citas', value: resumen.totalCitas, icon: Calendar, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
+          { label: 'Eventos SNE', value: resumen.totalEventos, icon: Sparkles, color: 'text-purple-600', bg: 'bg-purple-50', border: 'border-purple-200' },
+        ].map((kpi, idx) => (
+          <div
+            key={idx}
+            className={`p-3.5 rounded-xl border ${kpi.border} ${kpi.bg} flex flex-col justify-between shadow-2xs transition-all hover:shadow-xs`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{kpi.label}</span>
+              <kpi.icon size={14} className={kpi.color} />
+            </div>
+            <div className="mt-2">
+              <h4 className="text-xl font-extrabold text-slate-900 font-mono tracking-tight leading-none">
+                {(kpi.value || 0).toLocaleString()}
+              </h4>
+              {kpi.badge && (
+                <span className="text-[9px] font-extrabold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.2 rounded-full mt-1.5 inline-block">
+                  {kpi.badge}
+                </span>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* ── 3. BARRA DE FILTROS TEMPORALES Y BÚSQUEDA ── */}
+      <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/90 shadow-2xs space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {/* Presets Rápidos */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
+            <span className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider mr-1 flex items-center gap-1">
+              <Clock size={12} /> Periodo:
+            </span>
+            {[
+              { id: 'hoy', label: 'Hoy' },
+              { id: 'semana', label: 'Esta Semana' },
+              { id: 'mes', label: 'Este Mes' },
+              { id: 'año', label: `Año ${currentYear}` }
+            ].map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => handlePeriodoPreset(p.id as any)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer border ${
+                  periodoPreset === p.id
+                    ? 'bg-[#611232] text-white border-[#611232] shadow-2xs'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Rango de Fechas Personalizado */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+              <span className="text-[10px] font-bold text-slate-400 uppercase">Del:</span>
+              <input
+                type="date"
+                value={fechaInicio}
+                onChange={(e) => {
+                  setFechaInicio(e.target.value);
+                  setPeriodoPreset('custom');
+                }}
+                className="text-xs font-semibold text-slate-700 bg-transparent focus:outline-none cursor-pointer"
+              />
+            </div>
+            <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+              <span className="text-[10px] font-bold text-slate-400 uppercase">Al:</span>
+              <input
+                type="date"
+                value={fechaFin}
+                onChange={(e) => {
+                  setFechaFin(e.target.value);
+                  setPeriodoPreset('custom');
+                }}
+                className="text-xs font-semibold text-slate-700 bg-transparent focus:outline-none cursor-pointer"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                fetchResumen();
+                fetchReportData();
+              }}
+              className="bg-slate-200 hover:bg-slate-300 text-slate-700 p-2 rounded-lg transition-colors cursor-pointer"
+              title="Actualizar datos"
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ── 4. SELECTOR DE PESTAÑAS (TABS DE REPORTES) ── */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-slate-200 scrollbar-none">
+        {[
+          { id: 'buscadores', label: 'Buscadores de Empleo', icon: Users, count: resumen.totalBuscadores },
+          { id: 'empresas', label: 'Empresas', icon: Building2, count: resumen.totalEmpresas },
+          { id: 'vacantes', label: 'Ofertas / Vacantes', icon: Briefcase, count: resumen.totalVacantes },
+          { id: 'postulaciones', label: 'Postulaciones', icon: Send, count: resumen.totalPostulaciones },
+          { id: 'colocaciones', label: 'Colocaciones', icon: Award, count: resumen.totalColocaciones },
+          { id: 'rechazados', label: 'Rechazados', icon: XCircle, count: resumen.totalRechazados },
+          { id: 'citas', label: 'Citas y Atención', icon: Calendar, count: resumen.totalCitas },
+          { id: 'eventos', label: 'Eventos y Ferias', icon: Sparkles, count: resumen.totalEventos },
+          { id: 'seguimiento', label: 'Seguimiento / Auditoría', icon: ShieldCheck }
+        ].map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setActiveTab(tab.id as ReportType);
+                setBusqueda('');
+              }}
+              className={`px-4 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer flex items-center gap-2 border ${
+                isActive
+                  ? 'bg-[#611232] text-white border-[#611232] shadow-sm transform scale-[1.02]'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              <tab.icon size={15} className={isActive ? 'text-amber-300' : 'text-slate-400'} />
+              <span>{tab.label}</span>
+              {tab.count !== undefined && (
+                <span className={`px-2 py-0.2 rounded-full text-[10px] font-mono font-extrabold ${
+                  isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                }`}>
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ── 5. BARRA DE HERRAMIENTAS Y BÚSQUEDA DEL REPORTE ACTIVO ── */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+        {/* Buscador de texto */}
+        <div className="relative w-full sm:w-80">
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Buscar en este reporte (CURP, nombre, folio, etc.)..."
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            className="w-full bg-white border border-slate-200 rounded-lg pl-9.5 pr-8 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#611232] focus:ring-1 focus:ring-[#611232]"
+          />
+          {busqueda && (
+            <button
+              type="button"
+              onClick={() => setBusqueda('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 font-bold text-xs cursor-pointer"
+            >
+              ×
+            </button>
+          )}
+        </div>
+
+        {/* Acciones de exportación y paginado */}
+        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+          <div className="text-xs text-slate-500 font-medium">
+            Mostrando <strong>{paginatedData.length}</strong> de <strong>{filteredData.length}</strong> registros
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportIndividual}
+            disabled={downloading || filteredData.length === 0}
+            className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+          >
+            <Download size={14} />
+            <span>Exportar Reporte (.xlsx)</span>
+          </button>
+        </div>
+      </div>
+
+      {/* ── 6. TABLA DE DATOS INTERACTIVA ── */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        {loading ? (
+          <div className="p-16 text-center space-y-3">
+            <RefreshCw className="w-8 h-8 text-[#611232] animate-spin mx-auto" />
+            <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">Cargando reporte institucional...</p>
+          </div>
+        ) : filteredData.length === 0 ? (
+          <div className="p-16 text-center space-y-3">
+            <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
+              <AlertCircle size={22} />
+            </div>
+            <h5 className="text-sm font-bold text-slate-700">Sin datos en el periodo</h5>
+            <p className="text-xs text-slate-400 max-w-sm mx-auto">
+              No se encontraron registros en el rango de fechas seleccionado o con los términos de búsqueda ingresados.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-100/80 text-slate-700 border-b border-slate-200 font-extrabold uppercase tracking-wider text-[10px]">
+                  {renderTableHeaders(activeTab)}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
+                {paginatedData.map((row, idx) => (
+                  <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
+                    {renderTableRow(activeTab, row)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* ── 7. PIE DE TABLA Y PAGINACIÓN ── */}
+        <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-slate-500 font-semibold">Mostrar</span>
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="bg-white border border-slate-200 rounded px-2 py-1 text-xs font-bold text-slate-700 focus:outline-none"
+            >
+              <option value={10}>10</option>
+              <option value={15}>15</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+            <span className="text-slate-500 font-semibold">registros por página</span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-500 mr-2 font-mono text-[11px]">
+              Página {currentPage} de {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button
+              type="button"
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── RENDERIZADO DE ENCABEZADOS POR PESTAÑA ──
+function renderTableHeaders(tab: ReportType) {
+  switch (tab) {
+    case 'buscadores':
+      return (
+        <>
+          <th className="p-3">CURP / Folio</th>
+          <th className="p-3">Nombre Completo</th>
+          <th className="p-3">Sexo</th>
+          <th className="p-3">Edad</th>
+          <th className="p-3">Escolaridad</th>
+          <th className="p-3">Municipio</th>
+          <th className="p-3">Contacto</th>
+          <th className="p-3">Fecha Registro</th>
+          <th className="p-3">Estatus</th>
+          <th className="p-3 text-center">Postulaciones</th>
+          <th className="p-3 text-center">Colocaciones</th>
+        </>
+      );
+    case 'empresas':
+      return (
+        <>
+          <th className="p-3">RFC</th>
+          <th className="p-3">Razón Social / Comercial</th>
+          <th className="p-3">Municipio</th>
+          <th className="p-3">Contacto</th>
+          <th className="p-3">Teléfono / Correo</th>
+          <th className="p-3">Fecha Registro</th>
+          <th className="p-3 text-center">Vacantes Totales</th>
+          <th className="p-3 text-center">Activas</th>
+          <th className="p-3 text-center">Plazas</th>
+          <th className="p-3 text-center">Colocados</th>
+        </>
+      );
+    case 'vacantes':
+      return (
+        <>
+          <th className="p-3">No. Vacante</th>
+          <th className="p-3">Puesto Ofrecido</th>
+          <th className="p-3">Empresa</th>
+          <th className="p-3 text-center">Plazas</th>
+          <th className="p-3">Salario</th>
+          <th className="p-3">Vigencia</th>
+          <th className="p-3">Fecha Publicación</th>
+          <th className="p-3">Estatus</th>
+          <th className="p-3 text-center">Postulados</th>
+          <th className="p-3 text-center">Colocados</th>
+        </>
+      );
+    case 'postulaciones':
+      return (
+        <>
+          <th className="p-3">Folio</th>
+          <th className="p-3">Buscador</th>
+          <th className="p-3">Puesto / Vacante</th>
+          <th className="p-3">Empresa</th>
+          <th className="p-3">Fecha Envío</th>
+          <th className="p-3">Estatus Postulación</th>
+          <th className="p-3">Fecha Res.</th>
+          <th className="p-3">Observaciones</th>
+          <th className="p-3">Consejero</th>
+        </>
+      );
+    case 'colocaciones':
+      return (
+        <>
+          <th className="p-3">Folio</th>
+          <th className="p-3">Candidato Colocado</th>
+          <th className="p-3">Puesto</th>
+          <th className="p-3">Empresa Contratante</th>
+          <th className="p-3">Salario</th>
+          <th className="p-3">Fecha Colocación</th>
+          <th className="p-3">Municipio</th>
+          <th className="p-3">Consejero Responsable</th>
+        </>
+      );
+    case 'rechazados':
+      return (
+        <>
+          <th className="p-3">Folio</th>
+          <th className="p-3">Candidato</th>
+          <th className="p-3">Puesto Solicitado</th>
+          <th className="p-3">Empresa Evaluadora</th>
+          <th className="p-3">Fecha Rechazo</th>
+          <th className="p-3">Motivo / Causa Rechazo</th>
+          <th className="p-3">Consejero</th>
+        </>
+      );
+    case 'citas':
+      return (
+        <>
+          <th className="p-3">Folio</th>
+          <th className="p-3">Fecha / Hora</th>
+          <th className="p-3">Buscador</th>
+          <th className="p-3">Teléfono</th>
+          <th className="p-3">Consejero Asignado</th>
+          <th className="p-3">Sede / Centro</th>
+          <th className="p-3">Estatus Cita</th>
+          <th className="p-3">Observaciones</th>
+        </>
+      );
+    case 'eventos':
+      return (
+        <>
+          <th className="p-3">ID</th>
+          <th className="p-3">Evento</th>
+          <th className="p-3">Tipo</th>
+          <th className="p-3">Sede</th>
+          <th className="p-3">Fecha Evento</th>
+          <th className="p-3 text-center">Empresas</th>
+          <th className="p-3 text-center">Vacantes</th>
+          <th className="p-3 text-center">Inscritos</th>
+          <th className="p-3 text-center">Colocados</th>
+          <th className="p-3">Estatus</th>
+        </>
+      );
+    case 'seguimiento':
+      return (
+        <>
+          <th className="p-3">ID</th>
+          <th className="p-3">Fecha / Hora</th>
+          <th className="p-3">Usuario / Consejero</th>
+          <th className="p-3">Rol</th>
+          <th className="p-3">Acción</th>
+          <th className="p-3">Módulo</th>
+          <th className="p-3">Detalle</th>
+        </>
+      );
+  }
+}
+
+// ── RENDERIZADO DE FILAS POR PESTAÑA ──
+function renderTableRow(tab: ReportType, row: any) {
+  const formatDate = (dateStr: any) => {
+    if (!dateStr) return 'N/A';
+    try {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    } catch {
+      return String(dateStr);
+    }
+  };
+
+  const formatCurrency = (val: any) => {
+    const num = Number(val) || 0;
+    return `$${num.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+
+  switch (tab) {
+    case 'buscadores':
+      return (
+        <>
+          <td className="p-3 font-mono text-[10px] text-slate-600 font-bold">{row.curp || `SOL-${row.cveSolicitante}`}</td>
+          <td className="p-3 font-bold text-slate-800">{row.nombreCompleto}</td>
+          <td className="p-3">{row.sexo}</td>
+          <td className="p-3 font-mono">{row.edad ? `${row.edad} años` : 'N/D'}</td>
+          <td className="p-3 text-[11px] text-slate-600">{row.escolaridad}</td>
+          <td className="p-3">{row.municipio}</td>
+          <td className="p-3 text-[11px]">
+            <div>{row.telefono}</div>
+            <div className="text-[10px] text-slate-400">{row.correo}</div>
+          </td>
+          <td className="p-3 font-mono text-[11px]">{formatDate(row.fechaRegistro)}</td>
+          <td className="p-3">
+            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+              row.estatusDescripcion === 'Colocado'
+                ? 'bg-emerald-100 text-emerald-800'
+                : row.estatusDescripcion === 'Activo'
+                ? 'bg-blue-100 text-blue-800'
+                : 'bg-slate-100 text-slate-600'
+            }`}>
+              {row.estatusDescripcion}
+            </span>
+          </td>
+          <td className="p-3 text-center font-mono font-bold text-slate-700">{row.totalPostulaciones}</td>
+          <td className="p-3 text-center font-mono font-bold text-emerald-700">{row.totalColocaciones}</td>
+        </>
+      );
+    case 'empresas':
+      return (
+        <>
+          <td className="p-3 font-mono text-[10px] text-slate-600 font-bold">{row.rfc || `EMP-${row.cveEmpresa}`}</td>
+          <td className="p-3 font-bold text-slate-800">{row.nombreComercial}</td>
+          <td className="p-3">{row.municipio}</td>
+          <td className="p-3 text-[11px] text-slate-600">{row.contacto}</td>
+          <td className="p-3 text-[11px]">
+            <div>{row.telefono}</div>
+            <div className="text-[10px] text-slate-400">{row.correo}</div>
+          </td>
+          <td className="p-3 font-mono text-[11px]">{formatDate(row.fechaRegistro)}</td>
+          <td className="p-3 text-center font-mono font-bold">{row.totalVacantes}</td>
+          <td className="p-3 text-center font-mono font-bold text-emerald-700">{row.totalVacantesActivas}</td>
+          <td className="p-3 text-center font-mono font-bold text-slate-700">{row.totalPlazasOfertadas}</td>
+          <td className="p-3 text-center font-mono font-bold text-blue-700">{row.totalColocados}</td>
+        </>
+      );
+    case 'vacantes':
+      return (
+        <>
+          <td className="p-3 font-mono text-[10px] text-slate-600 font-bold">{row.noVacante || `VAC-${row.cveVacante}`}</td>
+          <td className="p-3 font-bold text-slate-800">{row.puestoOfrecido}</td>
+          <td className="p-3 text-slate-600">{row.empresaNombre}</td>
+          <td className="p-3 text-center font-mono font-bold">{row.noPlazas}</td>
+          <td className="p-3 font-mono font-bold text-emerald-700">{formatCurrency(row.salario)}</td>
+          <td className="p-3 font-mono text-[11px]">{formatDate(row.vigencia)}</td>
+          <td className="p-3 font-mono text-[11px]">{formatDate(row.fechaRegistro)}</td>
+          <td className="p-3">
+            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+              row.estatusDescripcion === 'Activa'
+                ? 'bg-emerald-100 text-emerald-800'
+                : row.estatusDescripcion === 'Vencida'
+                ? 'bg-amber-100 text-amber-800'
+                : 'bg-rose-100 text-rose-800'
+            }`}>
+              {row.estatusDescripcion}
+            </span>
+          </td>
+          <td className="p-3 text-center font-mono font-bold text-slate-700">{row.postuladosCount}</td>
+          <td className="p-3 text-center font-mono font-bold text-emerald-700">{row.colocadosCount}</td>
+        </>
+      );
+    case 'postulaciones':
+      return (
+        <>
+          <td className="p-3 font-mono text-[10px] font-bold text-slate-600">POST-{row.idPostulacion}</td>
+          <td className="p-3">
+            <p className="font-bold text-slate-800">{row.buscadorNombre}</p>
+            <p className="font-mono text-[10px] text-slate-400">{row.curp}</p>
+          </td>
+          <td className="p-3 text-slate-700">
+            <p className="font-semibold">{row.puestoOfrecido}</p>
+            <p className="font-mono text-[10px] text-slate-400">{row.noVacante}</p>
+          </td>
+          <td className="p-3 text-slate-600">{row.empresaNombre}</td>
+          <td className="p-3 font-mono text-[11px]">{formatDate(row.fechaEnvio)}</td>
+          <td className="p-3">
+            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+              row.estatusPostulacion === 'Colocado'
+                ? 'bg-emerald-100 text-emerald-800'
+                : row.estatusPostulacion === 'Rechazado'
+                ? 'bg-rose-100 text-rose-800'
+                : 'bg-amber-100 text-amber-800'
+            }`}>
+              {row.estatusPostulacion}
+            </span>
+          </td>
+          <td className="p-3 font-mono text-[11px] text-slate-500">
+            {formatDate(row.fechaColocacion || row.fechaRechazo)}
+          </td>
+          <td className="p-3 text-[11px] text-slate-500 max-w-xs truncate" title={row.motivoOObservacion}>
+            {row.motivoOObservacion}
+          </td>
+          <td className="p-3 text-[11px] text-slate-600">{row.consejeroEnvio}</td>
+        </>
+      );
+    case 'colocaciones':
+      return (
+        <>
+          <td className="p-3 font-mono text-[10px] font-bold text-emerald-700">COL-{row.idColocacion}</td>
+          <td className="p-3">
+            <p className="font-bold text-slate-800">{row.buscadorNombre}</p>
+            <p className="font-mono text-[10px] text-slate-400">{row.curp}</p>
+          </td>
+          <td className="p-3 text-slate-800 font-semibold">{row.puestoOfrecido}</td>
+          <td className="p-3 text-slate-600">{row.empresaNombre}</td>
+          <td className="p-3 font-mono font-bold text-emerald-700">{formatCurrency(row.salario)}</td>
+          <td className="p-3 font-mono font-bold text-emerald-800">{formatDate(row.fechaColocacion)}</td>
+          <td className="p-3 text-slate-600">{row.municipioEmpresa}</td>
+          <td className="p-3 text-slate-600 text-[11px]">{row.consejeroResponsable}</td>
+        </>
+      );
+    case 'rechazados':
+      return (
+        <>
+          <td className="p-3 font-mono text-[10px] font-bold text-rose-700">REC-{row.idRechazo}</td>
+          <td className="p-3">
+            <p className="font-bold text-slate-800">{row.buscadorNombre}</p>
+            <p className="font-mono text-[10px] text-slate-400">{row.curp}</p>
+          </td>
+          <td className="p-3 text-slate-800 font-semibold">{row.puestoOfrecido}</td>
+          <td className="p-3 text-slate-600">{row.empresaNombre}</td>
+          <td className="p-3 font-mono font-bold text-rose-800">{formatDate(row.fechaRechazo)}</td>
+          <td className="p-3 text-rose-700 font-medium text-[11px] max-w-xs truncate" title={row.motivoRechazo}>
+            {row.motivoRechazo}
+          </td>
+          <td className="p-3 text-slate-600 text-[11px]">{row.consejeroResponsable}</td>
+        </>
+      );
+    case 'citas':
+      return (
+        <>
+          <td className="p-3 font-mono text-[10px] font-bold text-slate-600">CITA-{row.cveCita}</td>
+          <td className="p-3 font-mono text-[11px]">
+            <div>{formatDate(row.fechaCita)}</div>
+            <div className="text-[10px] text-slate-400">{row.horaCita} hrs</div>
+          </td>
+          <td className="p-3">
+            <p className="font-bold text-slate-800">{row.buscadorNombre}</p>
+            <p className="font-mono text-[10px] text-slate-400">{row.curp}</p>
+          </td>
+          <td className="p-3 text-[11px] text-slate-600">{row.telefonoBuscador}</td>
+          <td className="p-3 font-semibold text-slate-700">{row.consejeroNombre}</td>
+          <td className="p-3 text-slate-600">{row.centroAtencion}</td>
+          <td className="p-3">
+            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+              row.estatusCita === 'Atendida'
+                ? 'bg-emerald-100 text-emerald-800'
+                : row.estatusCita === 'Ausente'
+                ? 'bg-rose-100 text-rose-800'
+                : 'bg-blue-100 text-blue-800'
+            }`}>
+              {row.estatusCita}
+            </span>
+          </td>
+          <td className="p-3 text-[11px] text-slate-500 max-w-xs truncate" title={row.observaciones}>
+            {row.observaciones}
+          </td>
+        </>
+      );
+    case 'eventos':
+      return (
+        <>
+          <td className="p-3 font-mono text-[10px] font-bold text-slate-600">EVT-{row.cveEvento}</td>
+          <td className="p-3 font-bold text-slate-800">{row.nombreEvento}</td>
+          <td className="p-3 text-[11px] text-slate-600">{row.tipoEvento}</td>
+          <td className="p-3 text-slate-600">{row.sede}</td>
+          <td className="p-3 font-mono text-[11px]">{formatDate(row.fechaEvento)}</td>
+          <td className="p-3 text-center font-mono font-bold text-slate-700">{row.empresasParticipantes}</td>
+          <td className="p-3 text-center font-mono font-bold text-slate-700">{row.vacantesOfertadas}</td>
+          <td className="p-3 text-center font-mono font-bold text-sky-700">{row.buscadoresInscritos}</td>
+          <td className="p-3 text-center font-mono font-bold text-emerald-700">{row.colocadosEnEvento}</td>
+          <td className="p-3">
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800">
+              {row.estatusEvento}
+            </span>
+          </td>
+        </>
+      );
+    case 'seguimiento':
+      return (
+        <>
+          <td className="p-3 font-mono text-[10px] font-bold text-slate-600">AUD-{row.idSeguimiento}</td>
+          <td className="p-3 font-mono text-[11px]">{formatDate(row.fechaRegistro)}</td>
+          <td className="p-3 font-bold text-slate-800">{row.consejeroNombre}</td>
+          <td className="p-3 text-[11px] text-slate-500">{row.rol}</td>
+          <td className="p-3 font-mono text-[11px] text-indigo-700 font-bold">{row.tipoAccion}</td>
+          <td className="p-3 text-slate-600">{row.modulo}</td>
+          <td className="p-3 text-[11px] text-slate-500 max-w-sm truncate" title={row.detalle}>
+            {row.detalle}
+          </td>
+        </>
+      );
+  }
+}

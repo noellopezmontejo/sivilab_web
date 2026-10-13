@@ -18,6 +18,7 @@ import { ConsejeroDashboard } from './components/ConsejeroDashboard';
 import EstadisticaView from './views/EstadisticaView';
 import AdminView from './views/AdminView';
 import EventosView from './views/EventosView';
+import ReportesView from './views/ReportesView';
 import TalonControlPrintView from './views/TalonControlPrintView';
 import BuzonBueView from './views/BuzonBueView';
 import { AtencionCiudadanaView } from './views/AtencionCiudadanaView';
@@ -259,6 +260,24 @@ function AppContent() {
               </button>
             )}
 
+            {/* Botón de Reportes (Gama completa con exportación a Excel) */}
+            {token && !userInfo?.rol?.includes('CALL CENTER') && (userInfo?.idRol === 1 || (userInfo?.idRol ?? 0) >= 2 || userInfo?.rol?.includes('CONSEJERO') || userInfo?.rol === 'OPERADOR OFICINA' || userInfo?.rol === 'ADMIN' || userInfo?.rol === 'ESTADISTICA') && (
+              <button
+                onClick={() => {
+                  navigate('/reportes');
+                }}
+                className={`px-3 py-1.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer relative ${location.pathname === '/reportes'
+                  ? 'bg-white text-[#6f1827] shadow-md scale-[1.02]'
+                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                  }`}
+              >
+                {location.pathname === '/reportes' && (
+                  <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
+                )}
+                Reportes
+              </button>
+            )}
+
 
             {/* Botón de Panel Admin (Solo Administradores) */}
             {(userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN') && (
@@ -451,6 +470,7 @@ function AppContent() {
           <Route path="/callcenter" element={token && activeRole === 'CALL_CENTER' ? <ConsejeroView /> : <Navigate to="/" replace />} />
           <Route path="/estadistica" element={token && activeRole === 'ESTADISTICA' ? <EstadisticaView /> : <Navigate to="/" replace />} />
           <Route path="/eventos" element={token ? <EventosView /> : <Navigate to="/" replace />} />
+          <Route path="/reportes" element={token ? <ReportesView /> : <Navigate to="/" replace />} />
           <Route path="/admin" element={token && activeRole === 'ADMIN' ? <AdminView /> : <Navigate to="/" replace />} />
           <Route path="/buzonbue" element={token && activeRole === 'ADMIN' ? <BuzonBueView /> : <Navigate to="/" replace />} />
           <Route path="/imprimir-talon/:id" element={<TalonControlPrintView />} />

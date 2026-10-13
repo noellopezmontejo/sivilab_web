@@ -1,0 +1,593 @@
+-- ==============================================================================
+-- sprint48_modulo_reportes.sql
+-- Módulo Integral de Reportes SIVILAB: Buscadores, Empresas, Ofertas,
+-- Postulaciones, Colocaciones, Rechazados, Citas, Eventos y Seguimiento
+-- ==============================================================================
+USE [dbempleos];
+GO
+
+-- 1. SP: sp_Reporte_ResumenEjecutivo
+IF OBJECT_ID('dbo.sp_Reporte_ResumenEjecutivo', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.sp_Reporte_ResumenEjecutivo;
+GO
+
+CREATE PROCEDURE dbo.sp_Reporte_ResumenEjecutivo
+    @FechaInicio DATE = NULL,
+    @FechaFin DATE = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @FechaInicio IS NULL SET @FechaInicio = DATEFROMPARTS(YEAR(GETDATE()), 1, 1);
+    IF @FechaFin IS NULL SET @FechaFin = CAST(GETDATE() AS DATE);
+
+    DECLARE @TotalBuscadores INT = 0;
+    DECLARE @TotalEmpresas INT = 0;
+    DECLARE @TotalVacantes INT = 0;
+    DECLARE @VacantesActivas INT = 0;
+    DECLARE @TotalPostulaciones INT = 0;
+    DECLARE @TotalColocaciones INT = 0;
+    DECLARE @TotalRechazados INT = 0;
+    DECLARE @TotalCitas INT = 0;
+    DECLARE @TotalEventos INT = 0;
+
+    -- Buscadores en el periodo
+    SELECT @TotalBuscadores = COUNT(*) 
+    FROM dbo.Solicitante s
+    WHERE (s.FechaRegistro BETWEEN @FechaInicio AND @FechaFin OR (s.FechaRegistro IS NULL AND s.Fecha_Alta_dt >= @FechaInicio AND s.Fecha_Alta_dt <= @FechaFin));
+
+    -- Empresas en el periodo
+    SELECT @TotalEmpresas = COUNT(*)
+    FROM dbo.CatEmpresa e
+    WHERE (e.FechaRegistro BETWEEN @FechaInicio AND @FechaFin OR (e.FechaRegistro IS NULL AND e.FechaRegistro_dt >= @FechaInicio AND e.FechaRegistro_dt <= @FechaFin));
+
+    -- Vacantes en el periodo
+    SELECT 
+        @TotalVacantes = COUNT(*),
+        @VacantesActivas = SUM(CASE WHEN v.Estatus = 1 AND (v.Vigencia >= CAST(GETDATE() AS DATE) OR v.Vigencia IS NULL) THEN 1 ELSE 0 END)
+    FROM dbo.Vacantes v
+    WHERE (v.Fecha BETWEEN @FechaInicio AND @FechaFin);
+
+    -- Postulaciones en el periodo
+    SELECT 
+        @TotalPostulaciones = COUNT(*),
+        @TotalColocaciones = SUM(CASE WHEN es.Status = 4 OR es.Colocado = 'S' THEN 1 ELSE 0 END),
+        @TotalRechazados = SUM(CASE WHEN es.Status = 3 OR es.Rechazado = 'S' THEN 1 ELSE 0 END)
+    FROM dbo.EnvioSeguimiento es
+    WHERE (CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin);
+
+    -- Citas
+    SELECT @TotalCitas = COUNT(*)
+    FROM dbo.CitaSolicitante c
+    WHERE (CAST(c.Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin);
+
+    -- Eventos
+    SELECT @TotalEventos = COUNT(*)
+    FROM dbo.Eventos ev
+    WHERE (CAST(ev.FechaEvento AS DATE) BETWEEN @FechaInicio AND @FechaFin);
+
+    DECLARE @TasaColocacion DECIMAL(5,2) = 0.0;
+    IF @TotalPostulaciones > 0
+        SET @TasaColocacion = ROUND((CAST(@TotalColocaciones AS DECIMAL(10,2)) / CAST(@TotalPostulaciones AS DECIMAL(10,2))) * 100.0, 2);
+
+    SELECT 
+        ISNULL(@TotalBuscadores, 0) AS TotalBuscadores,
+        ISNULL(@TotalEmpresas, 0) AS TotalEmpresas,
+        ISNULL(@TotalVacantes, 0) AS TotalVacantes,
+        ISNULL(@VacantesActivas, 0) AS VacantesActivas,
+        ISNULL(@TotalPostulaciones, 0) AS TotalPostulaciones,
+        ISNULL(@TotalColocaciones, 0) AS TotalColocaciones,
+        ISNULL(@TotalRechazados, 0) AS TotalRechazados,
+        ISNULL(@TasaColocacion, 0.0) AS TasaColocacion,
+        ISNULL(@TotalCitas, 0) AS TotalCitas,
+        ISNULL(@TotalEventos, 0) AS TotalEventos;
+END
+GO
+
+
+-- 2. SP: sp_Reporte_Buscadores
+IF OBJECT_ID('dbo.sp_Reporte_Buscadores', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.sp_Reporte_Buscadores;
+GO
+
+CREATE PROCEDURE dbo.sp_Reporte_Buscadores
+    @FechaInicio DATE = NULL,
+    @FechaFin DATE = NULL,
+    @CveEscolaridad INT = NULL,
+    @CveMunicipio INT = NULL,
+    @Sexo VARCHAR(5) = NULL,
+    @Busqueda VARCHAR(150) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @FechaInicio IS NULL SET @FechaInicio = DATEFROMPARTS(YEAR(GETDATE()), 1, 1);
+    IF @FechaFin IS NULL SET @FechaFin = CAST(GETDATE() AS DATE);
+
+    SELECT TOP 1000
+        s.CveSolicitante,
+        ISNULL(s.Curp, 'SIN CURP') AS Curp,
+        RTRIM(LTRIM(ISNULL(s.Nombre, ''))) AS Nombre,
+        RTRIM(LTRIM(ISNULL(s.Paterno, ''))) AS Paterno,
+        RTRIM(LTRIM(ISNULL(s.Materno, ''))) AS Materno,
+        RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS NombreCompleto,
+        CASE 
+            WHEN s.CveSexo IN ('1', 'M', 'H') THEN 'Masculino'
+            WHEN s.CveSexo IN ('2', 'F', 'M') THEN 'Femenino'
+            ELSE 'No especificado'
+        END AS Sexo,
+        CASE 
+            WHEN s.FechaNac IS NOT NULL THEN DATEDIFF(YEAR, s.FechaNac, GETDATE())
+            ELSE NULL 
+        END AS Edad,
+        ISNULL(e.Descripcion, 'Sin especificar') AS Escolaridad,
+        ISNULL(m.Nombre, ISNULL(s.MUNICIPIO, 'Sin especificar')) AS Municipio,
+        ISNULL(s.Telefono, 'N/A') AS Telefono,
+        ISNULL(s.Email, 'N/A') AS Correo,
+        ISNULL(s.FechaRegistro, CAST(s.Fecha_Alta_dt AS DATE)) AS FechaRegistro,
+        CASE 
+            WHEN s.Estatus = 1 THEN 'Activo'
+            WHEN s.Estatus = 2 THEN 'Colocado'
+            WHEN s.Estatus = 3 THEN 'Inactivo'
+            ELSE 'Registrado'
+        END AS EstatusDescripcion,
+        ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es WHERE es.CveSolicitante = s.CveSolicitante), 0) AS TotalPostulaciones,
+        ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es WHERE es.CveSolicitante = s.CveSolicitante AND (es.Status = 4 OR es.Colocado = 'S')), 0) AS TotalColocaciones
+    FROM dbo.Solicitante s
+    LEFT JOIN dbo.CatEscolaridad e ON s.CveEscolaridad = e.CveEscolaridad
+    LEFT JOIN dbo.CatMunicipios m ON s.CveMunicipio = m.CveMunicipios
+    WHERE (
+        (s.FechaRegistro BETWEEN @FechaInicio AND @FechaFin)
+        OR (s.FechaRegistro IS NULL AND CAST(s.Fecha_Alta_dt AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+    )
+    AND (@CveEscolaridad IS NULL OR s.CveEscolaridad = @CveEscolaridad)
+    AND (@CveMunicipio IS NULL OR s.CveMunicipio = @CveMunicipio)
+    AND (@Sexo IS NULL OR s.CveSexo = @Sexo)
+    AND (
+        @Busqueda IS NULL 
+        OR s.Curp LIKE '%' + @Busqueda + '%'
+        OR s.Nombre LIKE '%' + @Busqueda + '%'
+        OR s.Paterno LIKE '%' + @Busqueda + '%'
+        OR s.Materno LIKE '%' + @Busqueda + '%'
+        OR s.Email LIKE '%' + @Busqueda + '%'
+        OR s.Telefono LIKE '%' + @Busqueda + '%'
+    )
+    ORDER BY ISNULL(s.FechaRegistro, CAST(s.Fecha_Alta_dt AS DATE)) DESC;
+END
+GO
+
+
+-- 3. SP: sp_Reporte_Empresas
+IF OBJECT_ID('dbo.sp_Reporte_Empresas', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.sp_Reporte_Empresas;
+GO
+
+CREATE PROCEDURE dbo.sp_Reporte_Empresas
+    @FechaInicio DATE = NULL,
+    @FechaFin DATE = NULL,
+    @CveMunicipio INT = NULL,
+    @Busqueda VARCHAR(150) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @FechaInicio IS NULL SET @FechaInicio = DATEFROMPARTS(YEAR(GETDATE()), 1, 1);
+    IF @FechaFin IS NULL SET @FechaFin = CAST(GETDATE() AS DATE);
+
+    SELECT TOP 1000
+        e.CveEmpresa,
+        ISNULL(e.RFC, 'SIN RFC') AS RFC,
+        ISNULL(e.Nombre, 'Sin Nombre') AS NombreComercial,
+        ISNULL(m.Nombre, 'Sin especificar') AS Municipio,
+        ISNULL(e.Telefono, 'N/A') AS Telefono,
+        ISNULL(e.Email, 'N/A') AS Correo,
+        ISNULL(e.Entrevistador, ISNULL(e.PSServicio, 'N/A')) AS Contacto,
+        ISNULL(e.FechaRegistro, e.FechaRegistro_dt) AS FechaRegistro,
+        ISNULL((SELECT COUNT(*) FROM dbo.Vacantes v WHERE v.CveEmpresa = e.CveEmpresa), 0) AS TotalVacantes,
+        ISNULL((SELECT COUNT(*) FROM dbo.Vacantes v WHERE v.CveEmpresa = e.CveEmpresa AND v.Estatus = 1 AND (v.Vigencia >= CAST(GETDATE() AS DATE) OR v.Vigencia IS NULL)), 0) AS TotalVacantesActivas,
+        ISNULL((SELECT SUM(ISNULL(v.NoPlazas, 1)) FROM dbo.Vacantes v WHERE v.CveEmpresa = e.CveEmpresa), 0) AS TotalPlazasOfertadas,
+        ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es JOIN dbo.Vacantes v ON es.CveVacante = v.CveVacante WHERE v.CveEmpresa = e.CveEmpresa AND (es.Status = 4 OR es.Colocado = 'S')), 0) AS TotalColocados
+    FROM dbo.CatEmpresa e
+    LEFT JOIN dbo.CatMunicipios m ON e.CveMunicipios = m.CveMunicipios
+    WHERE (
+        (e.FechaRegistro BETWEEN @FechaInicio AND @FechaFin)
+        OR (e.FechaRegistro IS NULL AND e.FechaRegistro_dt BETWEEN @FechaInicio AND @FechaFin)
+    )
+    AND (@CveMunicipio IS NULL OR e.CveMunicipios = @CveMunicipio)
+    AND (
+        @Busqueda IS NULL 
+        OR e.RFC LIKE '%' + @Busqueda + '%'
+        OR e.Nombre LIKE '%' + @Busqueda + '%'
+        OR e.Email LIKE '%' + @Busqueda + '%'
+        OR e.Telefono LIKE '%' + @Busqueda + '%'
+        OR e.Entrevistador LIKE '%' + @Busqueda + '%'
+    )
+    ORDER BY ISNULL(e.FechaRegistro, e.FechaRegistro_dt) DESC;
+END
+GO
+
+
+-- 4. SP: sp_Reporte_Vacantes
+IF OBJECT_ID('dbo.sp_Reporte_Vacantes', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.sp_Reporte_Vacantes;
+GO
+
+CREATE PROCEDURE dbo.sp_Reporte_Vacantes
+    @FechaInicio DATE = NULL,
+    @FechaFin DATE = NULL,
+    @CveEmpresa INT = NULL,
+    @Estatus INT = NULL,
+    @SalarioMin DECIMAL(10,2) = NULL,
+    @SalarioMax DECIMAL(10,2) = NULL,
+    @Busqueda VARCHAR(150) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @FechaInicio IS NULL SET @FechaInicio = DATEFROMPARTS(YEAR(GETDATE()), 1, 1);
+    IF @FechaFin IS NULL SET @FechaFin = CAST(GETDATE() AS DATE);
+
+    SELECT TOP 1000
+        v.CveVacante,
+        ISNULL(v.NoVacante, CONCAT('VAC-', v.CveVacante)) AS NoVacante,
+        ISNULL(v.PuestoOfrecido, 'Puesto no especificado') AS PuestoOfrecido,
+        ISNULL(e.Nombre, 'Empresa Desconocida') AS EmpresaNombre,
+        ISNULL(v.NoPlazas, 1) AS NoPlazas,
+        ISNULL(v.Salario, 0) AS Salario,
+        v.Vigencia,
+        v.Fecha AS FechaRegistro,
+        CASE 
+            WHEN v.Vigencia IS NOT NULL THEN DATEDIFF(DAY, CAST(GETDATE() AS DATE), v.Vigencia)
+            ELSE 999 
+        END AS DiasRestantes,
+        CASE 
+            WHEN v.Estatus = 3 THEN 'Cancelada'
+            WHEN v.Estatus = 2 OR (v.Vigencia IS NOT NULL AND v.Vigencia < CAST(GETDATE() AS DATE)) THEN 'Vencida'
+            WHEN v.Estatus = 1 THEN 'Activa'
+            WHEN v.Estatus = 4 THEN 'Cubierta'
+            ELSE 'Registrada'
+        END AS EstatusDescripcion,
+        ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es WHERE es.CveVacante = v.CveVacante), 0) AS PostuladosCount,
+        ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es WHERE es.CveVacante = v.CveVacante AND (es.Status = 4 OR es.Colocado = 'S')), 0) AS ColocadosCount
+    FROM dbo.Vacantes v
+    LEFT JOIN dbo.CatEmpresa e ON v.CveEmpresa = e.CveEmpresa
+    WHERE (v.Fecha BETWEEN @FechaInicio AND @FechaFin)
+    AND (@CveEmpresa IS NULL OR v.CveEmpresa = @CveEmpresa)
+    AND (
+        @Estatus IS NULL 
+        OR v.Estatus = @Estatus
+        OR (@Estatus = 2 AND (v.Estatus = 2 OR (v.Vigencia IS NOT NULL AND v.Vigencia < CAST(GETDATE() AS DATE))))
+    )
+    AND (@SalarioMin IS NULL OR v.Salario >= @SalarioMin)
+    AND (@SalarioMax IS NULL OR v.Salario <= @SalarioMax)
+    AND (
+        @Busqueda IS NULL 
+        OR v.NoVacante LIKE '%' + @Busqueda + '%'
+        OR v.PuestoOfrecido LIKE '%' + @Busqueda + '%'
+        OR e.Nombre LIKE '%' + @Busqueda + '%'
+    )
+    ORDER BY v.Fecha DESC;
+END
+GO
+
+
+-- 5. SP: sp_Reporte_Postulaciones
+IF OBJECT_ID('dbo.sp_Reporte_Postulaciones', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.sp_Reporte_Postulaciones;
+GO
+
+CREATE PROCEDURE dbo.sp_Reporte_Postulaciones
+    @FechaInicio DATE = NULL,
+    @FechaFin DATE = NULL,
+    @CveEmpresa INT = NULL,
+    @Status INT = NULL,
+    @Busqueda VARCHAR(150) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @FechaInicio IS NULL SET @FechaInicio = DATEFROMPARTS(YEAR(GETDATE()), 1, 1);
+    IF @FechaFin IS NULL SET @FechaFin = CAST(GETDATE() AS DATE);
+
+    SELECT TOP 1000
+        es.CveEnvio AS IdPostulacion,
+        ISNULL(v.NoVacante, CONCAT('VAC-', es.CveVacante)) AS NoVacante,
+        ISNULL(v.PuestoOfrecido, 'Oferta General') AS PuestoOfrecido,
+        ISNULL(emp.Nombre, 'Empresa General') AS EmpresaNombre,
+        s.CveSolicitante,
+        ISNULL(s.Curp, 'SIN CURP') AS Curp,
+        RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS BuscadorNombre,
+        ISNULL(s.Telefono, 'N/A') AS TelefonoBuscador,
+        ISNULL(s.Email, 'N/A') AS CorreoBuscador,
+        CAST(es.FechaEnvio AS DATE) AS FechaEnvio,
+        CASE 
+            WHEN es.Status = 4 OR es.Colocado = 'S' THEN 'Colocado'
+            WHEN es.Status = 3 OR es.Rechazado = 'S' THEN 'Rechazado'
+            WHEN es.Status = 2 THEN 'En Proceso'
+            ELSE 'Enviado'
+        END AS EstatusPostulacion,
+        es.FechaCol AS FechaColocacion,
+        es.FechaRechazo AS FechaRechazo,
+        ISNULL(es.Observacion, 'Sin observaciones') AS MotivoOObservacion,
+        ISNULL(es.CveConsejeroEnvio, 'Sistema') AS ConsejeroEnvio
+    FROM dbo.EnvioSeguimiento es
+    LEFT JOIN dbo.Solicitante s ON es.CveSolicitante = s.CveSolicitante
+    LEFT JOIN dbo.Vacantes v ON es.CveVacante = v.CveVacante
+    LEFT JOIN dbo.CatEmpresa emp ON v.CveEmpresa = emp.CveEmpresa
+    WHERE (CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+    AND (@CveEmpresa IS NULL OR v.CveEmpresa = @CveEmpresa)
+    AND (
+        @Status IS NULL
+        OR (@Status = 4 AND (es.Status = 4 OR es.Colocado = 'S'))
+        OR (@Status = 3 AND (es.Status = 3 OR es.Rechazado = 'S'))
+        OR (@Status = 2 AND es.Status = 2)
+        OR (@Status = 1 AND (es.Status = 1 OR es.Status IS NULL))
+    )
+    AND (
+        @Busqueda IS NULL 
+        OR s.Curp LIKE '%' + @Busqueda + '%'
+        OR s.Nombre LIKE '%' + @Busqueda + '%'
+        OR s.Paterno LIKE '%' + @Busqueda + '%'
+        OR v.PuestoOfrecido LIKE '%' + @Busqueda + '%'
+        OR emp.Nombre LIKE '%' + @Busqueda + '%'
+        OR es.CveConsejeroEnvio LIKE '%' + @Busqueda + '%'
+    )
+    ORDER BY es.FechaEnvio DESC;
+END
+GO
+
+
+-- 6. SP: sp_Reporte_Colocaciones
+IF OBJECT_ID('dbo.sp_Reporte_Colocaciones', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.sp_Reporte_Colocaciones;
+GO
+
+CREATE PROCEDURE dbo.sp_Reporte_Colocaciones
+    @FechaInicio DATE = NULL,
+    @FechaFin DATE = NULL,
+    @CveEmpresa INT = NULL,
+    @Busqueda VARCHAR(150) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @FechaInicio IS NULL SET @FechaInicio = DATEFROMPARTS(YEAR(GETDATE()), 1, 1);
+    IF @FechaFin IS NULL SET @FechaFin = CAST(GETDATE() AS DATE);
+
+    SELECT TOP 1000
+        es.CveEnvio AS IdColocacion,
+        ISNULL(s.Curp, 'SIN CURP') AS Curp,
+        RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS BuscadorNombre,
+        ISNULL(v.NoVacante, CONCAT('VAC-', es.CveVacante)) AS NoVacante,
+        ISNULL(v.PuestoOfrecido, 'Puesto Asignado') AS PuestoOfrecido,
+        ISNULL(emp.Nombre, 'Empresa Contratante') AS EmpresaNombre,
+        ISNULL(v.Salario, 0) AS Salario,
+        ISNULL(es.FechaCol, CAST(es.FechaEnvio AS DATE)) AS FechaColocacion,
+        ISNULL(es.CveConsejeroEnvio, 'Consejero SIVILAB') AS ConsejeroResponsable,
+        ISNULL(m.Nombre, 'Chiapas') AS MunicipioEmpresa,
+        ISNULL(es.Observacion, 'Colocación confirmada') AS Observacion
+    FROM dbo.EnvioSeguimiento es
+    JOIN dbo.Solicitante s ON es.CveSolicitante = s.CveSolicitante
+    LEFT JOIN dbo.Vacantes v ON es.CveVacante = v.CveVacante
+    LEFT JOIN dbo.CatEmpresa emp ON v.CveEmpresa = emp.CveEmpresa
+    LEFT JOIN dbo.CatMunicipios m ON emp.CveMunicipios = m.CveMunicipios
+    WHERE (es.Status = 4 OR es.Colocado = 'S')
+    AND (
+        (es.FechaCol IS NOT NULL AND CAST(es.FechaCol AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+        OR (es.FechaCol IS NULL AND CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+    )
+    AND (@CveEmpresa IS NULL OR v.CveEmpresa = @CveEmpresa)
+    AND (
+        @Busqueda IS NULL 
+        OR s.Curp LIKE '%' + @Busqueda + '%'
+        OR s.Nombre LIKE '%' + @Busqueda + '%'
+        OR s.Paterno LIKE '%' + @Busqueda + '%'
+        OR v.PuestoOfrecido LIKE '%' + @Busqueda + '%'
+        OR emp.Nombre LIKE '%' + @Busqueda + '%'
+        OR es.CveConsejeroEnvio LIKE '%' + @Busqueda + '%'
+    )
+    ORDER BY ISNULL(es.FechaCol, es.FechaEnvio) DESC;
+END
+GO
+
+
+-- 7. SP: sp_Reporte_Rechazados
+IF OBJECT_ID('dbo.sp_Reporte_Rechazados', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.sp_Reporte_Rechazados;
+GO
+
+CREATE PROCEDURE dbo.sp_Reporte_Rechazados
+    @FechaInicio DATE = NULL,
+    @FechaFin DATE = NULL,
+    @CveEmpresa INT = NULL,
+    @Busqueda VARCHAR(150) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @FechaInicio IS NULL SET @FechaInicio = DATEFROMPARTS(YEAR(GETDATE()), 1, 1);
+    IF @FechaFin IS NULL SET @FechaFin = CAST(GETDATE() AS DATE);
+
+    SELECT TOP 1000
+        es.CveEnvio AS IdRechazo,
+        ISNULL(s.Curp, 'SIN CURP') AS Curp,
+        RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS BuscadorNombre,
+        ISNULL(v.NoVacante, CONCAT('VAC-', es.CveVacante)) AS NoVacante,
+        ISNULL(v.PuestoOfrecido, 'Vacante Solicitada') AS PuestoOfrecido,
+        ISNULL(emp.Nombre, 'Empresa Evaluadora') AS EmpresaNombre,
+        ISNULL(es.FechaRechazo, CAST(es.FechaEnvio AS DATE)) AS FechaRechazo,
+        ISNULL(es.Observacion, 'No cubrió el perfil solicitado') AS MotivoRechazo,
+        ISNULL(es.CveConsejeroEnvio, 'Consejero SIVILAB') AS ConsejeroResponsable
+    FROM dbo.EnvioSeguimiento es
+    JOIN dbo.Solicitante s ON es.CveSolicitante = s.CveSolicitante
+    LEFT JOIN dbo.Vacantes v ON es.CveVacante = v.CveVacante
+    LEFT JOIN dbo.CatEmpresa emp ON v.CveEmpresa = emp.CveEmpresa
+    WHERE (es.Status = 3 OR es.Rechazado = 'S')
+    AND (
+        (es.FechaRechazo IS NOT NULL AND CAST(es.FechaRechazo AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+        OR (es.FechaRechazo IS NULL AND CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+    )
+    AND (@CveEmpresa IS NULL OR v.CveEmpresa = @CveEmpresa)
+    AND (
+        @Busqueda IS NULL 
+        OR s.Curp LIKE '%' + @Busqueda + '%'
+        OR s.Nombre LIKE '%' + @Busqueda + '%'
+        OR s.Paterno LIKE '%' + @Busqueda + '%'
+        OR v.PuestoOfrecido LIKE '%' + @Busqueda + '%'
+        OR emp.Nombre LIKE '%' + @Busqueda + '%'
+        OR es.Observacion LIKE '%' + @Busqueda + '%'
+    )
+    ORDER BY ISNULL(es.FechaRechazo, es.FechaEnvio) DESC;
+END
+GO
+
+
+-- 8. SP: sp_Reporte_Citas
+IF OBJECT_ID('dbo.sp_Reporte_Citas', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.sp_Reporte_Citas;
+GO
+
+CREATE PROCEDURE dbo.sp_Reporte_Citas
+    @FechaInicio DATE = NULL,
+    @FechaFin DATE = NULL,
+    @CveConsejero INT = NULL,
+    @CveEstatus INT = NULL,
+    @Busqueda VARCHAR(150) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @FechaInicio IS NULL SET @FechaInicio = DATEFROMPARTS(YEAR(GETDATE()), 1, 1);
+    IF @FechaFin IS NULL SET @FechaFin = CAST(GETDATE() AS DATE);
+
+    SELECT TOP 1000
+        c.CveCita,
+        CAST(c.Fecha AS DATE) AS FechaCita,
+        CONVERT(VARCHAR(5), c.Fecha, 108) AS HoraCita,
+        ISNULL(s.Curp, 'SIN CURP') AS Curp,
+        RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS BuscadorNombre,
+        ISNULL(s.Telefono, 'N/A') AS TelefonoBuscador,
+        ISNULL(u.Nombre, 'Consejero Asignado') AS ConsejeroNombre,
+        ISNULL(uo.Descripcion, 'Oficina Central') AS CentroAtencion,
+        ISNULL(ec.Descripcion, CASE 
+            WHEN c.CveEstatus = 1 THEN 'Agendada'
+            WHEN c.CveEstatus = 2 THEN 'Atendida'
+            WHEN c.CveEstatus = 3 THEN 'Cancelada'
+            WHEN c.CveEstatus = 4 THEN 'Ausente'
+            ELSE 'Pendiente'
+        END) AS EstatusCita,
+        ISNULL(c.Observaciones, 'Atención personalizada') AS Observaciones
+    FROM dbo.CitaSolicitante c
+    LEFT JOIN dbo.Solicitante s ON c.CveSolicitante = s.CveSolicitante
+    LEFT JOIN dbo.Users u ON c.CveUserConsejero = u.CveUser
+    LEFT JOIN dbo.CatUnOperativas uo ON c.CveUnOperativa = uo.CveUnOperativa
+    LEFT JOIN dbo.CatEstatusCitas ec ON c.CveEstatus = ec.CveEstatusCita
+    WHERE (CAST(c.Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+    AND (@CveConsejero IS NULL OR c.CveUserConsejero = @CveConsejero)
+    AND (@CveEstatus IS NULL OR c.CveEstatus = @CveEstatus)
+    AND (
+        @Busqueda IS NULL 
+        OR s.Curp LIKE '%' + @Busqueda + '%'
+        OR s.Nombre LIKE '%' + @Busqueda + '%'
+        OR s.Paterno LIKE '%' + @Busqueda + '%'
+        OR u.Nombre LIKE '%' + @Busqueda + '%'
+        OR c.Observaciones LIKE '%' + @Busqueda + '%'
+    )
+    ORDER BY c.Fecha DESC;
+END
+GO
+
+
+-- 9. SP: sp_Reporte_Eventos
+IF OBJECT_ID('dbo.sp_Reporte_Eventos', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.sp_Reporte_Eventos;
+GO
+
+CREATE PROCEDURE dbo.sp_Reporte_Eventos
+    @FechaInicio DATE = NULL,
+    @FechaFin DATE = NULL,
+    @CveTipoEvento INT = NULL,
+    @Busqueda VARCHAR(150) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @FechaInicio IS NULL SET @FechaInicio = DATEFROMPARTS(YEAR(GETDATE()), 1, 1);
+    IF @FechaFin IS NULL SET @FechaFin = CAST(GETDATE() AS DATE);
+
+    SELECT TOP 1000
+        ev.CveEvento,
+        ISNULL(ev.Descripcion, 'Feria de Empleo SNE') AS NombreEvento,
+        CASE 
+            WHEN ev.CveTipoEvento = 1 THEN 'Feria de Empleo Presencial'
+            WHEN ev.CveTipoEvento = 2 THEN 'Jornada Laboral Comunitaria'
+            WHEN ev.CveTipoEvento = 3 THEN 'Reclutamiento Masivo'
+            WHEN ev.CveTipoEvento = 4 THEN 'Feria Virtual de Empleo'
+            ELSE 'Evento Institucional'
+        END AS TipoEvento,
+        ISNULL(uo.Descripcion, 'Sede Regional Chiapas') AS Sede,
+        CAST(ev.FechaEvento AS DATE) AS FechaEvento,
+        ISNULL(ev.NoEmpresa, (SELECT COUNT(DISTINCT d.CveVacante) FROM dbo.EventoDetalleOferta d WHERE d.CveEvento = ev.CveEvento)) AS EmpresasParticipantes,
+        ISNULL(ev.NoOfertas, (SELECT COUNT(*) FROM dbo.EventoDetalleOferta d WHERE d.CveEvento = ev.CveEvento)) AS VacantesOfertadas,
+        ISNULL(ev.NoPlazas, 0) AS PlazasDisponibles,
+        ISNULL((SELECT COUNT(*) FROM dbo.EventoDetalleSolicitante ds WHERE ds.CveEvento = ev.CveEvento), (ISNULL(ev.AtendidosH, 0) + ISNULL(ev.AtendidosM, 0))) AS BuscadoresInscritos,
+        (ISNULL(ev.ColocadosH, 0) + ISNULL(ev.ColocadosM, 0)) AS ColocadosEnEvento,
+        CASE 
+            WHEN ev.Vigente = 1 AND ev.FechaEvento >= CAST(GETDATE() AS DATE) THEN 'En Convocatoria'
+            WHEN ev.Vigente = 1 THEN 'Realizado'
+            ELSE 'Concluido'
+        END AS EstatusEvento
+    FROM dbo.Eventos ev
+    LEFT JOIN dbo.CatUnOperativas uo ON ev.CveUnOperativa = uo.CveUnOperativa
+    WHERE (CAST(ev.FechaEvento AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+    AND (@CveTipoEvento IS NULL OR ev.CveTipoEvento = @CveTipoEvento)
+    AND (
+        @Busqueda IS NULL 
+        OR ev.Descripcion LIKE '%' + @Busqueda + '%'
+        OR uo.Descripcion LIKE '%' + @Busqueda + '%'
+    )
+    ORDER BY ev.FechaEvento DESC;
+END
+GO
+
+
+-- 10. SP: sp_Reporte_Seguimiento
+IF OBJECT_ID('dbo.sp_Reporte_Seguimiento', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.sp_Reporte_Seguimiento;
+GO
+
+CREATE PROCEDURE dbo.sp_Reporte_Seguimiento
+    @FechaInicio DATE = NULL,
+    @FechaFin DATE = NULL,
+    @UsuarioId INT = NULL,
+    @Busqueda VARCHAR(150) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @FechaInicio IS NULL SET @FechaInicio = DATEFROMPARTS(YEAR(GETDATE()), 1, 1);
+    IF @FechaFin IS NULL SET @FechaFin = CAST(GETDATE() AS DATE);
+
+    SELECT TOP 1000
+        a.Id AS IdSeguimiento,
+        a.FechaRegistro,
+        ISNULL(u.Nombre, ISNULL(a.UserType, 'Sistema')) AS ConsejeroNombre,
+        ISNULL(u.Rol, a.UserType) AS Rol,
+        a.Accion AS TipoAccion,
+        ISNULL(a.Tabla, 'General') AS Modulo,
+        a.FilaId AS RegistroId,
+        ISNULL(a.ValoresNuevos, a.ValoresAnteriores) AS Detalle
+    FROM dbo.AuditLog a
+    LEFT JOIN dbo.Users u ON a.UsuarioId = u.CveUser
+    WHERE (CAST(a.FechaRegistro AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+    AND (@UsuarioId IS NULL OR a.UsuarioId = @UsuarioId)
+    AND (
+        @Busqueda IS NULL 
+        OR a.Accion LIKE '%' + @Busqueda + '%'
+        OR a.Tabla LIKE '%' + @Busqueda + '%'
+        OR u.Nombre LIKE '%' + @Busqueda + '%'
+        OR a.ValoresNuevos LIKE '%' + @Busqueda + '%'
+    )
+    ORDER BY a.FechaRegistro DESC;
+END
+GO
