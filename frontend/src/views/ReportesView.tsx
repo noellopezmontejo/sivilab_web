@@ -97,12 +97,29 @@ export default function ReportesView() {
     }
   };
 
+  // Normalizador universal de objetos (resuelve diferencias de casing PascalCase / camelCase de SQL)
+  const normalizeRow = (item: any) => {
+    if (!item || typeof item !== 'object') return item;
+    const norm: Record<string, any> = {};
+    for (const [key, val] of Object.entries(item)) {
+      norm[key] = val;
+      // Convertir PascalCase a camelCase: 'NombreCompleto' -> 'nombreCompleto'
+      const camel = key.charAt(0).toLowerCase() + key.slice(1);
+      norm[camel] = val;
+      // Versión completamente lowercase
+      norm[key.toLowerCase()] = val;
+    }
+    return norm;
+  };
+
   // Carga de Resumen Ejecutivo
   const fetchResumen = async () => {
     if (!token) return;
     try {
       const res = await api.getReportesResumen(token, { fechaInicio, fechaFin });
-      if (res) setResumen(res);
+      if (res) {
+        setResumen(normalizeRow(res) as ReporteResumen);
+      }
     } catch (err) {
       console.error('Error al cargar resumen ejecutivo:', err);
     }
@@ -146,7 +163,8 @@ export default function ReportesView() {
           data = await api.getReporteSeguimiento(token, params);
           break;
       }
-      setReportData(Array.isArray(data) ? data : []);
+      const rawList = Array.isArray(data) ? data : [];
+      setReportData(rawList.map(normalizeRow));
     } catch (err) {
       console.error('Error al cargar datos del reporte:', err);
       setReportData([]);

@@ -625,7 +625,7 @@ namespace Sivilab.WebApi.Controllers
                         RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS BuscadorNombre,
                         ISNULL(s.Telefono, 'N/A') AS TelefonoBuscador,
                         ISNULL(u.Nombre, 'Consejero Asignado') AS ConsejeroNombre,
-                        ISNULL(uo.Descripcion, 'Oficina Central') AS CentroAtencion,
+                        ISNULL(uo.Nombre, 'Oficina Central') AS CentroAtencion,
                         ISNULL(ec.Descripcion, CASE 
                             WHEN c.CveEstatus = 1 THEN 'Agendada'
                             WHEN c.CveEstatus = 2 THEN 'Atendida'
@@ -637,8 +637,8 @@ namespace Sivilab.WebApi.Controllers
                     FROM dbo.CitaSolicitante c
                     LEFT JOIN dbo.Solicitante s ON c.CveSolicitante = s.CveSolicitante
                     LEFT JOIN dbo.Users u ON c.CveUserConsejero = u.CveUser
-                    LEFT JOIN dbo.CatUnOperativas uo ON c.CveUnOperativa = uo.CveUnOperativa
-                    LEFT JOIN dbo.CatEstatusCitas ec ON c.CveEstatus = ec.CveEstatusCita
+                    LEFT JOIN dbo.CatUnOperativa uo ON c.CveUnOperativa = uo.CveUnOperativa
+                    LEFT JOIN dbo.CatEstatusCita ec ON c.CveEstatus = ec.CveEstatusCita
                     WHERE (CAST(c.Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin)
                     AND (@CveConsejero IS NULL OR c.CveUserConsejero = @CveConsejero)
                     AND (@CveEstatus IS NULL OR c.CveEstatus = @CveEstatus)
@@ -694,7 +694,7 @@ namespace Sivilab.WebApi.Controllers
                             WHEN ev.CveTipoEvento = 4 THEN 'Feria Virtual de Empleo'
                             ELSE 'Evento Institucional'
                         END AS TipoEvento,
-                        ISNULL(uo.Descripcion, 'Sede Regional Chiapas') AS Sede,
+                        ISNULL(uo.Nombre, 'Sede Regional Chiapas') AS Sede,
                         CAST(ev.FechaEvento AS DATE) AS FechaEvento,
                         ISNULL(ev.NoEmpresa, (SELECT COUNT(DISTINCT d.CveVacante) FROM dbo.EventoDetalleOferta d WHERE d.CveEvento = ev.CveEvento)) AS EmpresasParticipantes,
                         ISNULL(ev.NoOfertas, (SELECT COUNT(*) FROM dbo.EventoDetalleOferta d WHERE d.CveEvento = ev.CveEvento)) AS VacantesOfertadas,
@@ -707,13 +707,13 @@ namespace Sivilab.WebApi.Controllers
                             ELSE 'Concluido'
                         END AS EstatusEvento
                     FROM dbo.Eventos ev
-                    LEFT JOIN dbo.CatUnOperativas uo ON ev.CveUnOperativa = uo.CveUnOperativa
+                    LEFT JOIN dbo.CatUnOperativa uo ON ev.CveUnOperativa = uo.CveUnOperativa
                     WHERE (CAST(ev.FechaEvento AS DATE) BETWEEN @FechaInicio AND @FechaFin)
                     AND (@CveTipoEvento IS NULL OR ev.CveTipoEvento = @CveTipoEvento)
                     AND (
                         @Busqueda IS NULL 
                         OR ev.Descripcion LIKE '%' + @Busqueda + '%'
-                        OR uo.Descripcion LIKE '%' + @Busqueda + '%'
+                        OR uo.Nombre LIKE '%' + @Busqueda + '%'
                     )
                     ORDER BY ev.FechaEvento DESC;";
                 var data = await connection.QueryAsync(sql, p);
@@ -1363,14 +1363,14 @@ namespace Sivilab.WebApi.Controllers
                     c.CveCita, CAST(c.Fecha AS DATE) AS FechaCita, CONVERT(VARCHAR(5), c.Fecha, 108) AS HoraCita,
                     ISNULL(s.Curp, 'SIN CURP') AS Curp, RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS BuscadorNombre,
                     ISNULL(s.Telefono, 'N/A') AS TelefonoBuscador, ISNULL(u.Nombre, 'Consejero Asignado') AS ConsejeroNombre,
-                    ISNULL(uo.Descripcion, 'Oficina Central') AS CentroAtencion,
+                    ISNULL(uo.Nombre, 'Oficina Central') AS CentroAtencion,
                     ISNULL(ec.Descripcion, 'Atendida') AS EstatusCita,
                     ISNULL(c.Observaciones, 'Atención personalizada') AS Observaciones
                 FROM dbo.CitaSolicitante c
                 LEFT JOIN dbo.Solicitante s ON c.CveSolicitante = s.CveSolicitante
                 LEFT JOIN dbo.Users u ON c.CveUserConsejero = u.CveUser
-                LEFT JOIN dbo.CatUnOperativas uo ON c.CveUnOperativa = uo.CveUnOperativa
-                LEFT JOIN dbo.CatEstatusCitas ec ON c.CveEstatus = ec.CveEstatusCita
+                LEFT JOIN dbo.CatUnOperativa uo ON c.CveUnOperativa = uo.CveUnOperativa
+                LEFT JOIN dbo.CatEstatusCita ec ON c.CveEstatus = ec.CveEstatusCita
                 WHERE (CAST(c.Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin)
                 ORDER BY c.Fecha DESC;", p);
 
@@ -1419,7 +1419,7 @@ namespace Sivilab.WebApi.Controllers
                         WHEN ev.CveTipoEvento = 4 THEN 'Feria Virtual de Empleo'
                         ELSE 'Evento Institucional'
                     END AS TipoEvento,
-                    ISNULL(uo.Descripcion, 'Sede Regional Chiapas') AS Sede,
+                    ISNULL(uo.Nombre, 'Sede Regional Chiapas') AS Sede,
                     CAST(ev.FechaEvento AS DATE) AS FechaEvento,
                     ISNULL(ev.NoEmpresa, 0) AS EmpresasParticipantes,
                     ISNULL(ev.NoOfertas, 0) AS VacantesOfertadas,
@@ -1428,7 +1428,7 @@ namespace Sivilab.WebApi.Controllers
                     (ISNULL(ev.ColocadosH, 0) + ISNULL(ev.ColocadosM, 0)) AS ColocadosEnEvento,
                     CASE WHEN ev.Vigente = 1 THEN 'Realizado / Vigente' ELSE 'Concluido' END AS EstatusEvento
                 FROM dbo.Eventos ev
-                LEFT JOIN dbo.CatUnOperativas uo ON ev.CveUnOperativa = uo.CveUnOperativa
+                LEFT JOIN dbo.CatUnOperativa uo ON ev.CveUnOperativa = uo.CveUnOperativa
                 WHERE (CAST(ev.FechaEvento AS DATE) BETWEEN @FechaInicio AND @FechaFin)
                 ORDER BY ev.FechaEvento DESC;", p);
 
