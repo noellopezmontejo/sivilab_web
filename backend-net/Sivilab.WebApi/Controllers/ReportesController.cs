@@ -754,7 +754,16 @@ namespace Sivilab.WebApi.Controllers
                 SELECT TOP 1000
                     a.Id AS IdSeguimiento,
                     a.FechaRegistro,
-                    COALESCE(u.Nombre, JSON_VALUE(ISNULL(a.ValoresNuevos, a.ValoresAnteriores), '$.user_name'), a.UserType, 'Sistema') AS ConsejeroNombre,
+                    COALESCE(
+                        u.Nombre, 
+                        CASE 
+                            WHEN a.ValoresNuevos IS NOT NULL AND ISJSON(a.ValoresNuevos) = 1 THEN JSON_VALUE(a.ValoresNuevos, '$.user_name')
+                            WHEN a.ValoresAnteriores IS NOT NULL AND ISJSON(a.ValoresAnteriores) = 1 THEN JSON_VALUE(a.ValoresAnteriores, '$.user_name')
+                            ELSE NULL 
+                        END,
+                        a.UserType, 
+                        'Sistema'
+                    ) AS ConsejeroNombre,
                     COALESCE(u.Rol, a.UserType) AS Rol,
                     a.Accion AS TipoAccion,
                     ISNULL(a.Tabla, 'General') AS Modulo,
@@ -762,7 +771,13 @@ namespace Sivilab.WebApi.Controllers
                     ISNULL(a.ValoresNuevos, a.ValoresAnteriores) AS Detalle
                 FROM dbo.AuditLog a
                 LEFT JOIN dbo.Users u ON a.UsuarioId = u.CveUser
-                    OR (a.UsuarioId IS NULL AND u.user_name = JSON_VALUE(ISNULL(a.ValoresNuevos, a.ValoresAnteriores), '$.user_name'))
+                    OR (a.UsuarioId IS NULL AND u.user_name = (
+                        CASE 
+                            WHEN a.ValoresNuevos IS NOT NULL AND ISJSON(a.ValoresNuevos) = 1 THEN JSON_VALUE(a.ValoresNuevos, '$.user_name')
+                            WHEN a.ValoresAnteriores IS NOT NULL AND ISJSON(a.ValoresAnteriores) = 1 THEN JSON_VALUE(a.ValoresAnteriores, '$.user_name')
+                            ELSE NULL 
+                        END
+                    ))
                 WHERE (CAST(a.FechaRegistro AS DATE) BETWEEN @FechaInicio AND @FechaFin)
                 AND (@UsuarioId IS NULL OR a.UsuarioId = @UsuarioId OR u.CveUser = @UsuarioId)
                 AND (
@@ -1474,13 +1489,28 @@ namespace Sivilab.WebApi.Controllers
             var items = await connection.QueryAsync(@"
                 SELECT TOP 1000
                     a.Id AS IdSeguimiento, a.FechaRegistro,
-                    COALESCE(u.Nombre, JSON_VALUE(ISNULL(a.ValoresNuevos, a.ValoresAnteriores), '$.user_name'), a.UserType, 'Sistema') AS ConsejeroNombre,
+                    COALESCE(
+                        u.Nombre, 
+                        CASE 
+                            WHEN a.ValoresNuevos IS NOT NULL AND ISJSON(a.ValoresNuevos) = 1 THEN JSON_VALUE(a.ValoresNuevos, '$.user_name')
+                            WHEN a.ValoresAnteriores IS NOT NULL AND ISJSON(a.ValoresAnteriores) = 1 THEN JSON_VALUE(a.ValoresAnteriores, '$.user_name')
+                            ELSE NULL 
+                        END,
+                        a.UserType, 
+                        'Sistema'
+                    ) AS ConsejeroNombre,
                     COALESCE(u.Rol, a.UserType) AS Rol, a.Accion AS TipoAccion,
                     ISNULL(a.Tabla, 'General') AS Modulo, a.FilaId AS RegistroId,
                     ISNULL(a.ValoresNuevos, a.ValoresAnteriores) AS Detalle
                 FROM dbo.AuditLog a
                 LEFT JOIN dbo.Users u ON a.UsuarioId = u.CveUser
-                    OR (a.UsuarioId IS NULL AND u.user_name = JSON_VALUE(ISNULL(a.ValoresNuevos, a.ValoresAnteriores), '$.user_name'))
+                    OR (a.UsuarioId IS NULL AND u.user_name = (
+                        CASE 
+                            WHEN a.ValoresNuevos IS NOT NULL AND ISJSON(a.ValoresNuevos) = 1 THEN JSON_VALUE(a.ValoresNuevos, '$.user_name')
+                            WHEN a.ValoresAnteriores IS NOT NULL AND ISJSON(a.ValoresAnteriores) = 1 THEN JSON_VALUE(a.ValoresAnteriores, '$.user_name')
+                            ELSE NULL 
+                        END
+                    ))
                 WHERE (CAST(a.FechaRegistro AS DATE) BETWEEN @FechaInicio AND @FechaFin)
                 ORDER BY a.FechaRegistro DESC;", p);
 
