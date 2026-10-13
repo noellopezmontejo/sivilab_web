@@ -528,8 +528,8 @@ export default function ConsejeroView() {
   };
 
   useEffect(() => {
+    loadNotificacionesResumen();
     if (consejeroTab === 'seguimiento') {
-      loadNotificacionesResumen();
       if (seguimientoMainTab === 'notificaciones') {
         loadNotificacionesList(notifFilterTipo);
       } else if (seguimientoFilterMonth && seguimientoFilterMonth.trim()) {
@@ -1564,21 +1564,50 @@ export default function ConsejeroView() {
                 Prospectos
               </button>
             )}
-            {hasPermission('SEGUIMIENTO_CANDIDATOS') && (
-              <button
-                onClick={() => {
-                  setConsejeroTab('seguimiento');
-                }}
-                className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 ${
-                  consejeroTab === 'seguimiento'
-                    ? 'bg-gradient-to-r from-[#8c1c40] to-[#b02350] text-white shadow-md transform scale-[1.02]'
-                    : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#8c1c40]'
-                }`}
-              >
-                <Activity className={`w-4 h-4 ${consejeroTab === 'seguimiento' ? 'text-white' : 'text-slate-400'}`} />
-                Seguimiento
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                setConsejeroTab('seguimiento');
+                setSeguimientoMainTab('notificaciones');
+                loadNotificacionesResumen();
+                loadNotificacionesList('ALL');
+              }}
+              className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer ${
+                consejeroTab === 'seguimiento' && seguimientoMainTab === 'notificaciones'
+                  ? 'bg-gradient-to-r from-[#611232] to-[#80183b] text-white shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#611232]'
+              }`}
+            >
+              <Bell className={`w-4 h-4 ${consejeroTab === 'seguimiento' && seguimientoMainTab === 'notificaciones' ? 'text-[#C5A572]' : 'text-slate-400'}`} />
+              Notificaciones
+              {notifResumen.totalAlertas > 0 && (
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-normal transition-all ${
+                  consejeroTab === 'seguimiento' && seguimientoMainTab === 'notificaciones'
+                    ? 'bg-[#C5A572] text-[#4A0E26] shadow-xs'
+                    : 'bg-rose-600 text-white animate-pulse'
+                }`}>
+                  {notifResumen.totalAlertas > 99 ? '99+' : notifResumen.totalAlertas}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setConsejeroTab('seguimiento');
+                if (seguimientoMainTab === 'notificaciones') {
+                  setSeguimientoMainTab('buscadores');
+                }
+              }}
+              className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer ${
+                consejeroTab === 'seguimiento' && seguimientoMainTab !== 'notificaciones'
+                  ? 'bg-gradient-to-r from-[#8c1c40] to-[#b02350] text-white shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#8c1c40]'
+              }`}
+            >
+              <Activity className={`w-4 h-4 ${consejeroTab === 'seguimiento' && seguimientoMainTab !== 'notificaciones' ? 'text-white' : 'text-slate-400'}`} />
+              Seguimiento
+            </button>
           </div>
 
 
@@ -2054,7 +2083,7 @@ export default function ConsejeroView() {
             </div>
           ) : consejeroTab === 'prospectos' && (activeRole === 'CALL_CENTER' || userInfo?.rol?.includes('CALL CENTER')) ? (
               <CallCenterProspectosTab token={token} userInfo={userInfo} />
-            ) : consejeroTab === 'seguimiento' && hasPermission('SEGUIMIENTO_CANDIDATOS') ? (
+            ) : consejeroTab === 'seguimiento' ? (
             /* ── SEGUIMIENTO INTEGRAL (BUSCADORES Y OFERTAS) ── */
             <div className="animate-fade-in space-y-6 text-slate-800">
               {/* HEADER DEL MÓDULO */}
