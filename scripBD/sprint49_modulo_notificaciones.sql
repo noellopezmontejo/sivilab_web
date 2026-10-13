@@ -1,0 +1,208 @@
+-- ==========================================================================================
+-- SPRINT 49: MÓDULO DE NOTIFICACIONES Y ALERTAS DEL SISTEMA SIVILAB
+-- Descripción: Procedimiento almacenado para consultar alertas proactivas:
+--   1. Citas de atención vencidas no atendidas (Fecha < Hoy y CveEstatusCita = 1).
+--   2. Postulaciones enviadas sin seguimiento (> 5 días sin estatus final).
+--   3. Ofertas de empleo vigentes capturadas sin postulaciones activas.
+--   4. Buscadores con baterías psicométricas asignadas pendientes de evaluación.
+-- ==========================================================================================
+
+IF OBJECT_ID('dbo.sp_ObtenerNotificacionesSistema', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.sp_ObtenerNotificacionesSistema;
+GO
+
+CREATE PROCEDURE dbo.sp_ObtenerNotificacionesSistema
+    @CveUser INT = NULL,
+    @TipoFiltro VARCHAR(50) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @Hoy DATE = CAST(GETDATE() AS DATE);
+    DECLARE @UserName VARCHAR(100) = NULL;
+
+    IF @CveUser IS NOT NULL AND @CveUser > 0
+    BEGIN
+        SELECT TOP 1 @UserName = UserName FROM Users WHERE CveUser = @CveUser;
+    END
+
+    -- Tabla temporal consolidada para todas las alertas
+    CREATE TABLE #AlertasConsolidadas (
+        Id VARCHAR(100) NOT NULL,
+        Tipo VARCHAR(50) NOT NULL,
+        Categoria VARCHAR(50) NOT NULL,
+        Severidad VARCHAR(20) NOT NULL, -- CRITICA, ALTA, MEDIA, INFO
+        IdReferencia INT NOT NULL,
+        IdSecundario INT NULL,
+        Titulo NVARCHAR(200) NOT NULL,
+        Subtitulo NVARCHAR(200) NULL,
+        Detalle NVARCHAR(500) NULL,
+        PersonaNombre NVARCHAR(200) NULL,
+        PersonaCurp NVARCHAR(50) NULL,
+        PersonaEmail NVARCHAR(150) NULL,
+        PersonaTelefono NVARCHAR(50) NULL,
+        EmpresaNombre NVARCHAR(200) NULL,
+        Puesto NVARCHAR(200) NULL,
+        FechaEvento DATETIME NULL,
+        DiasTranscurridos INT NULL,
+        ConsejeroResponsable NVARCHAR(100) NULL,
+        AccionSugerida VARCHAR(50) NOT NULL -- ATENDER_CITA, DAR_SEGUIMIENTO, BUSCAR_CANDIDATOS, ENVIAR_GUIA_CORREO
+    );
+
+    -- --------------------------------------------------------------------------------------
+    -- 1. CITAS VENCIDAS NO ATENDIDAS (Fecha < Hoy y CveEstatusCita = 1)
+    -- --------------------------------------------------------------------------------------
+    IF @TipoFiltro IS NULL OR @TipoFiltro = 'ALL' OR @TipoFiltro = 'CITAS_VENCIDAS'
+    BEGIN
+        INSERT INTO #AlertasConsolidadas
+        SELECT 
+            'CITA-' + CAST(a.CveAtencion AS VARCHAR(20)) AS Id,
+            'CITA_VENCIDA' AS Tipo,
+            'Citas y Agenda' AS Categoria,
+            CASE 
+                WHEN DATEDIFF(DAY, a.Fecha, @Hoy) >= 3 THEN 'CRITICA'
+                ELSE 'ALTA'
+            END AS Severidad,
+            a.CveAtencion AS IdReferencia,
+            a.CveSolicitante AS IdSecundario,
+            'Cita de atención vencida sin atender' AS Titulo,
+            ISNULL(s.Nombre, '') + ' ' + ISNULL(s.Paterno, '') + ' ' + ISNULL(s.Materno, '') AS Subtitulo,
+            'La cita programada para el ' + CONVERT(VARCHAR(10), a.Fecha, 103) + ' a las ' + ISNULL(a.Hora, 'S/H') + ' no ha sido atendida por el consejero.' AS Detalle,
+            ISNULL(s.Nombre, '') + ' ' + ISNULL(s.Paterno, '') + ' ' + ISNULL(s.Materno, '') AS PersonaNombre,
+            s.Curp AS PersonaCurp,
+            s.Email AS PersonaEmail,
+            s.Telefono AS PersonaTelefono,
+            NULL AS EmpresaNombre,
+            NULL AS Puesto,
+            a.Fecha AS FechaEvento,
+            DATEDIFF(DAY, a.Fecha, @Hoy) AS DiasTranscurridos,
+            ISNULL(a.Consejera, 'Consejero SIVILAB') AS ConsejeroResponsable,
+            'ATENDER_CITA' AS AccionSugerida
+        FROM AtencionSolicitante a
+        LEFT JOIN Solicitante s ON a.CveSolicitante = s.CveSolicitante
+        WHERE CAST(a.Fecha AS DATE) < @Hoy
+          AND a.CveEstatusCita = 1
+          AND (@CveUser IS NULL OR a.CveUser = @CveUser OR (@UserName IS NOT NULL AND a.Consejera = @UserName));
+    END
+
+    -- --------------------------------------------------------------------------------------
+    -- 2. POSTULACIONES ENVIADAS SIN SEGUIMIENTO (> 5 DÍAS)
+    -- --------------------------------------------------------------------------------------
+    IF @TipoFiltro IS NULL OR @TipoFiltro = 'ALL' OR @TipoFiltro = 'POSTULACIONES_SIN_SEG'
+    BEGIN
+        INSERT INTO #AlertasConsolidadas
+        SELECT 
+            'ENVIO-' + CAST(e.CveEnvio AS VARCHAR(20)) AS Id,
+            'POSTULACION_SIN_SEGUIMIENTO' AS Tipo,
+            'Seguimiento a Candidatos' AS Categoria,
+            CASE 
+                WHEN DATEDIFF(DAY, e.FechaEnvio, @Hoy) >= 10 THEN 'CRITICA'
+                ELSE 'ALTA'
+            END AS Severidad,
+            e.CveEnvio AS IdReferencia,
+            e.CveSolicitante AS IdSecundario,
+            'Canalización sin estatus ni seguimiento registrado' AS Titulo,
+            ISNULL(s.Nombre, '') + ' ' + ISNULL(s.Paterno, '') + ' ' + ISNULL(s.Materno, '') + ' — ' + ISNULL(v.PuestoOfrecido, 'Vacante') AS Subtitulo,
+            'Candidato enviado hace ' + CAST(DATEDIFF(DAY, e.FechaEnvio, @Hoy) AS VARCHAR(10)) + ' días a la empresa ' + ISNULL(emp.Nombre, 'S/E') + ' sin registrar resultado (Colocado/Rechazado).' AS Detalle,
+            ISNULL(s.Nombre, '') + ' ' + ISNULL(s.Paterno, '') + ' ' + ISNULL(s.Materno, '') AS PersonaNombre,
+            s.Curp AS PersonaCurp,
+            s.Email AS PersonaEmail,
+            s.Telefono AS PersonaTelefono,
+            emp.Nombre AS EmpresaNombre,
+            v.PuestoOfrecido AS Puesto,
+            e.FechaEnvio AS FechaEvento,
+            DATEDIFF(DAY, e.FechaEnvio, @Hoy) AS DiasTranscurridos,
+            ISNULL(e.CveConsejeroEnvio, 'Consejero SIVILAB') AS ConsejeroResponsable,
+            'DAR_SEGUIMIENTO' AS AccionSugerida
+        FROM EnvioSeguimiento e
+        LEFT JOIN Solicitante s ON e.CveSolicitante = s.CveSolicitante
+        LEFT JOIN Vacantes v ON e.CveVacante = v.CveVacante
+        LEFT JOIN CatEmpresa emp ON v.CveEmpresa = emp.CveEmpresa
+        WHERE (e.FechaSeg IS NULL AND e.FechaCol IS NULL AND e.FechaRechazo IS NULL AND e.FechaCancelado IS NULL)
+          AND e.FechaEnvio <= DATEADD(DAY, -5, @Hoy)
+          AND (e.Colocado IS NULL OR e.Colocado = 0)
+          AND (e.Rechazado IS NULL OR e.Rechazado = 0)
+          AND (e.Cancelado IS NULL OR e.Cancelado = 0)
+          AND (@CveUser IS NULL OR e.CveConsejeroEnvio2 = @CveUser OR (@UserName IS NOT NULL AND e.CveConsejeroEnvio = @UserName));
+    END
+
+    -- --------------------------------------------------------------------------------------
+    -- 3. OFERTAS CAPTURADAS SIN POSTULACIONES (Vigentes y Plazas > 0)
+    -- --------------------------------------------------------------------------------------
+    IF @TipoFiltro IS NULL OR @TipoFiltro = 'ALL' OR @TipoFiltro = 'OFERTAS_SIN_POST'
+    BEGIN
+        INSERT INTO #AlertasConsolidadas
+        SELECT 
+            'VACANTE-' + CAST(v.CveVacante AS VARCHAR(20)) AS Id,
+            'OFERTA_SIN_POSTULANTES' AS Tipo,
+            'Ofertas de Empleo' AS Categoria,
+            'MEDIA' AS Severidad,
+            v.CveVacante AS IdReferencia,
+            ISNULL(v.CveEmpresa, 0) AS IdSecundario,
+            'Vacante activa sin candidatos postulados' AS Titulo,
+            ISNULL(v.PuestoOfrecido, 'Vacante') + ' — ' + ISNULL(emp.Nombre, 'Empresa') AS Subtitulo,
+            'Oferta disponible con ' + CAST(ISNULL(v.NoPlazas, 1) AS VARCHAR(10)) + ' plazas libres sin postulaciones registradas. Vigencia hasta ' + CONVERT(VARCHAR(10), v.Vigencia, 103) + '.' AS Detalle,
+            NULL AS PersonaNombre,
+            NULL AS PersonaCurp,
+            NULL AS PersonaEmail,
+            NULL AS PersonaTelefono,
+            emp.Nombre AS EmpresaNombre,
+            v.PuestoOfrecido AS Puesto,
+            v.Vigencia AS FechaEvento,
+            DATEDIFF(DAY, @Hoy, v.Vigencia) AS DiasTranscurridos,
+            ISNULL(v.user_name, 'Consejero SIVILAB') AS ConsejeroResponsable,
+            'BUSCAR_CANDIDATOS' AS AccionSugerida
+        FROM Vacantes v
+        LEFT JOIN CatEmpresa emp ON v.CveEmpresa = emp.CveEmpresa
+        WHERE v.Estatus = 1
+          AND v.Vigencia >= @Hoy
+          AND NOT EXISTS (SELECT 1 FROM EnvioSeguimiento e WHERE e.CveVacante = v.CveVacante)
+          AND (@UserName IS NULL OR v.user_name = @UserName);
+    END
+
+    -- --------------------------------------------------------------------------------------
+    -- 4. BUSCADORES CON BATERÍA PSICOMÉTRICA ASIGNADA
+    -- --------------------------------------------------------------------------------------
+    IF @TipoFiltro IS NULL OR @TipoFiltro = 'ALL' OR @TipoFiltro = 'PSICOMETRIA'
+    BEGIN
+        INSERT INTO #AlertasConsolidadas
+        SELECT 
+            'PSICO-' + CAST(p.Id AS VARCHAR(20)) AS Id,
+            'PSICOMETRIA_ASIGNADA' AS Tipo,
+            'Pruebas Psicométricas' AS Categoria,
+            'INFO' AS Severidad,
+            p.CveSolicitante AS IdReferencia,
+            p.Id AS IdSecundario,
+            'Evaluación psicométrica (' + p.TipoPrueba + ') registrada' AS Titulo,
+            ISNULL(s.Nombre, '') + ' ' + ISNULL(s.Paterno, '') + ' ' + ISNULL(s.Materno, '') + ' — ' + p.TipoPrueba AS Subtitulo,
+            'El candidato cuenta con prueba psicométrica en el sistema. Puede enviarle la guía de aplicación y credenciales de acceso por correo.' AS Detalle,
+            ISNULL(s.Nombre, '') + ' ' + ISNULL(s.Paterno, '') + ' ' + ISNULL(s.Materno, '') AS PersonaNombre,
+            s.Curp AS PersonaCurp,
+            s.Email AS PersonaEmail,
+            s.Telefono AS PersonaTelefono,
+            NULL AS EmpresaNombre,
+            p.TipoPrueba AS Puesto,
+            p.FechaRegistro AS FechaEvento,
+            DATEDIFF(DAY, p.FechaRegistro, @Hoy) AS DiasTranscurridos,
+            ISNULL(p.EvaluadorUser, 'Consejero SIVILAB') AS ConsejeroResponsable,
+            'ENVIAR_GUIA_CORREO' AS AccionSugerida
+        FROM BuscadorPsicometria p
+        LEFT JOIN Solicitante s ON p.CveSolicitante = s.CveSolicitante
+        WHERE (@UserName IS NULL OR p.EvaluadorUser = @UserName);
+    END
+
+    -- Consulta final ordenada por severidad y fecha
+    SELECT * 
+    FROM #AlertasConsolidadas
+    ORDER BY 
+        CASE Severidad 
+            WHEN 'CRITICA' THEN 1 
+            WHEN 'ALTA' THEN 2 
+            WHEN 'MEDIA' THEN 3 
+            ELSE 4 
+        END,
+        DiasTranscurridos DESC;
+
+    DROP TABLE #AlertasConsolidadas;
+END;
+GO

@@ -1,21 +1,59 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sivilab.Infrastructure.Data;
+using Sivilab.Core.Entities;
+using Sivilab.Core.Services;
 using System.Security.Claims;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Collections.Generic;
+using System;
+using Microsoft.Data.SqlClient;
+using Dapper;
 
 namespace Sivilab.WebApi.Controllers
 {
+    public class AlertaSistemaDto
+    {
+        public string Id { get; set; } = "";
+        public string Tipo { get; set; } = "";
+        public string Categoria { get; set; } = "";
+        public string Severidad { get; set; } = "MEDIA"; // CRITICA, ALTA, MEDIA, INFO
+        public int IdReferencia { get; set; }
+        public int? IdSecundario { get; set; }
+        public string Titulo { get; set; } = "";
+        public string? Subtitulo { get; set; }
+        public string? Detalle { get; set; }
+        public string? PersonaNombre { get; set; }
+        public string? PersonaCurp { get; set; }
+        public string? PersonaEmail { get; set; }
+        public string? PersonaTelefono { get; set; }
+        public string? EmpresaNombre { get; set; }
+        public string? Puesto { get; set; }
+        public DateTime? FechaEvento { get; set; }
+        public int? DiasTranscurridos { get; set; }
+        public string? ConsejeroResponsable { get; set; }
+        public string AccionSugerida { get; set; } = "";
+    }
+
+    public class EnviarGuiaPsicometriaRequest
+    {
+        public int SeekerId { get; set; }
+        public string? Email { get; set; }
+        public string? TipoPrueba { get; set; }
+    }
+
     [ApiController]
     [Route("api/[controller]")]
     public class NotificacionesController : ControllerBase
     {
         private readonly SivilabDbContext _context;
+        private readonly IEmailService _emailService;
 
-        public NotificacionesController(SivilabDbContext context)
+        public NotificacionesController(SivilabDbContext context, IEmailService emailService)
         {
             _context = context;
+            _emailService = emailService;
         }
 
         [HttpGet("consejeros")]
@@ -50,13 +88,494 @@ namespace Sivilab.WebApi.Controllers
 
             if (notif == null)
             {
-                return NotFound(new { error = "Notificaci�n no encontrada." });
+                return NotFound(new { error = "NotificaciÃ³n no encontrada." });
             }
 
             notif.Leida = true;
             await _context.SaveChangesAsync();
 
-            return Ok(new { message = "Notificaci�n marcada como le�da." });
+            return Ok(new { message = "NotificaciÃ³n marcada como leÃ­da." });
+        }
+
+        [HttpGet("resumen-alertas")]
+        public async Task<IActionResult> GetResumenAlertas()
+        {
+            var hoy = DateTime.Today;
+
+            // 1. Citas vencidas no atendidas
+            var citasVencidas = await _context.AtencionesSolicitante
+                .Where(a => a.Fecha.HasValue && a.Fecha.Value.Date < hoy && a.CveEstatusCita == 1)
+                .CountAsync();
+
+            // 2. Postulaciones sin seguimiento (> 5 dias)
+            var limiteSeg = hoy.AddDays(-5);
+            var postulacionesSinSeg = await _context.EnvioSeguimientos
+                .Where(e => e.FechaEnvio <= limiteSeg &&
+                            e.FechaCol == null && e.FechaRechazo == null && e.FechaCancelado == null &&
+                            (e.Colocado == null || e.Colocado == "" || e.Colocado == "0") &&
+                            (e.Rechazado == null || e.Rechazado == "" || e.Rechazado == "0") &&
+                            (e.Cancelado == null || e.Cancelado == "" || e.Cancelado == "0"))
+                .CountAsync();
+
+            // 3. Ofertas capturadas sin postulaciones
+            var ofertasSinPostulantes = await _context.Vacantes
+                .Where(v => v.Estatus == 1 && v.Vigencia >= hoy &&
+                            !_context.EnvioSeguimientos.Any(e => e.CveVacante == v.CveVacante))
+                .CountAsync();
+
+            // 4. Baterias psicometricas registradas
+            int psicometriaCount = 0;
+            try
+            {
+                using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                psicometriaCount = await conn.ExecuteScalarAsync<int>("SELECT COUNT(DISTINCT CveSolicitante) FROM BuscadorPsicometria");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Notificaciones] Error contando psicometria: {ex.Message}");
+            }
+
+            return Ok(new
+            {
+                citasVencidas,
+                postulacionesSinSeg,
+                ofertasSinPostulantes,
+                psicometriaCount,
+                totalAlertas = citasVencidas + postulacionesSinSeg + ofertasSinPostulantes
+            });
+        }
+
+        [HttpGet("alertas-sistema")]
+        public async Task<IActionResult> GetAlertasSistema([FromQuery] string? tipo, [FromQuery] string? consejero)
+        {
+            var hoy = DateTime.Today;
+            var listado = new List<AlertaSistemaDto>();
+
+            // Intento 1: Ejecutar Stored Procedure sp_ObtenerNotificacionesSistema si existe en base de datos
+            try
+            {
+                var pUser = new SqlParameter("@CveUser", DBNull.Value);
+                var pTipo = new SqlParameter("@TipoFiltro", string.IsNullOrWhiteSpace(tipo) ? (object)DBNull.Value : tipo.ToUpper());
+
+                var spResult = await _context.Database.SqlQueryRaw<AlertaSistemaDto>(
+                    "EXEC dbo.sp_ObtenerNotificacionesSistema @CveUser, @TipoFiltro",
+                    pUser, pTipo
+                ).ToListAsync();
+
+                if (spResult != null && spResult.Count > 0)
+                {
+                    if (!string.IsNullOrWhiteSpace(consejero))
+                    {
+                        spResult = spResult.Where(r => 
+                            (r.ConsejeroResponsable != null && r.ConsejeroResponsable.Contains(consejero, StringComparison.OrdinalIgnoreCase))
+                        ).ToList();
+                    }
+                    return Ok(spResult);
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Notificaciones] SP no disponible aun en base de datos, usando motor nativo: {ex.Message}");
+            }
+
+            // Fallback directo optimizado con EF Core para disponibilidad inmediata:
+            
+            // 1. Citas Vencidas
+            if (string.IsNullOrEmpty(tipo) || tipo.Equals("ALL", StringComparison.OrdinalIgnoreCase) || tipo.Equals("CITAS_VENCIDAS", StringComparison.OrdinalIgnoreCase))
+            {
+                var citas = await _context.AtencionesSolicitante
+                    .Where(a => a.Fecha.HasValue && a.Fecha.Value.Date < hoy && a.CveEstatusCita == 1)
+                    .OrderByDescending(a => a.Fecha)
+                    .Take(100)
+                    .Select(a => new
+                    {
+                        a.CveAtencion,
+                        a.CveSolicitante,
+                        Fecha = a.Fecha.Value,
+                        a.Hora,
+                        a.Consejera
+                    })
+                    .ToListAsync();
+
+                var seekerIds = citas.Where(c => c.CveSolicitante.HasValue).Select(c => c.CveSolicitante!.Value).Distinct().ToList();
+                var seekers = await _context.Solicitantes
+                    .Where(s => seekerIds.Contains(s.CveSolicitante))
+                    .ToDictionaryAsync(s => s.CveSolicitante);
+
+                foreach (var c in citas)
+                {
+                    Solicitante? seeker = null;
+                    if (c.CveSolicitante.HasValue)
+                    {
+                        seekers.TryGetValue(c.CveSolicitante.Value, out seeker);
+                    }
+
+                    var nombre = seeker != null ? $"{seeker.Nombre} {seeker.Paterno} {seeker.Materno}".Trim() : "Buscador de Empleo";
+                    var dias = (int)(hoy - c.Fecha.Date).TotalDays;
+
+                    listado.Add(new AlertaSistemaDto
+                    {
+                        Id = $"CITA-{c.CveAtencion}",
+                        Tipo = "CITA_VENCIDA",
+                        Categoria = "Citas y Agenda",
+                        Severidad = dias >= 3 ? "CRITICA" : "ALTA",
+                        IdReferencia = c.CveAtencion,
+                        IdSecundario = c.CveSolicitante,
+                        Titulo = "Cita de atencion vencida sin atender",
+                        Subtitulo = nombre,
+                        Detalle = $"La cita programada para el {c.Fecha:dd/MM/yyyy} a las {c.Hora ?? "S/H"} no fue atendida el dia correspondiente.",
+                        PersonaNombre = nombre,
+                        PersonaCurp = seeker?.Curp,
+                        PersonaEmail = seeker?.Email,
+                        PersonaTelefono = seeker?.Telefono,
+                        FechaEvento = c.Fecha,
+                        DiasTranscurridos = dias,
+                        ConsejeroResponsable = c.Consejera ?? "Consejero SIVILAB",
+                        AccionSugerida = "ATENDER_CITA"
+                    });
+                }
+            }
+
+            // 2. Postulaciones Sin Seguimiento (> 5 dias)
+            if (string.IsNullOrEmpty(tipo) || tipo.Equals("ALL", StringComparison.OrdinalIgnoreCase) || tipo.Equals("POSTULACIONES_SIN_SEG", StringComparison.OrdinalIgnoreCase))
+            {
+                var limite = hoy.AddDays(-5);
+                var envios = await _context.EnvioSeguimientos
+                    .Where(e => e.FechaEnvio <= limite &&
+                                e.FechaCol == null && e.FechaRechazo == null && e.FechaCancelado == null &&
+                                (e.Colocado == null || e.Colocado == "" || e.Colocado == "0") &&
+                                (e.Rechazado == null || e.Rechazado == "" || e.Rechazado == "0") &&
+                                (e.Cancelado == null || e.Cancelado == "" || e.Cancelado == "0"))
+                    .OrderByDescending(e => e.FechaEnvio)
+                    .Take(100)
+                    .Select(e => new
+                    {
+                        e.CveEnvio,
+                        e.CveSolicitante,
+                        e.CveVacante,
+                        e.FechaEnvio,
+                        e.CveConsejeroEnvio
+                    })
+                    .ToListAsync();
+
+                var eSeekerIds = envios.Where(e => e.CveSolicitante.HasValue).Select(e => e.CveSolicitante!.Value).Distinct().ToList();
+                var eSeekers = await _context.Solicitantes.Where(s => eSeekerIds.Contains(s.CveSolicitante)).ToDictionaryAsync(s => s.CveSolicitante);
+                
+                var eVacancyIds = envios.Where(e => e.CveVacante.HasValue).Select(e => e.CveVacante!.Value).Distinct().ToList();
+                var eVacancies = await _context.Vacantes.Where(v => eVacancyIds.Contains(v.CveVacante)).ToDictionaryAsync(v => v.CveVacante);
+
+                var eCompanyIds = eVacancies.Values.Where(v => v.CveEmpresa.HasValue).Select(v => v.CveEmpresa!.Value).Distinct().ToList();
+                var eCompanies = await _context.Empresas.Where(em => eCompanyIds.Contains(em.CveEmpresa)).ToDictionaryAsync(em => em.CveEmpresa);
+
+                foreach (var e in envios)
+                {
+                    Solicitante? seeker = null;
+                    if (e.CveSolicitante.HasValue) eSeekers.TryGetValue(e.CveSolicitante.Value, out seeker);
+
+                    Vacante? vac = null;
+                    if (e.CveVacante.HasValue) eVacancies.TryGetValue(e.CveVacante.Value, out vac);
+
+                    string empresaNombre = "Empresa no especificada";
+                    if (vac?.CveEmpresa != null && eCompanies.TryGetValue(vac.CveEmpresa.Value, out var emp))
+                    {
+                        empresaNombre = emp.Nombre ?? empresaNombre;
+                    }
+
+                    var nombre = seeker != null ? $"{seeker.Nombre} {seeker.Paterno} {seeker.Materno}".Trim() : "Buscador de Empleo";
+                    var dias = e.FechaEnvio.HasValue ? (int)(hoy - e.FechaEnvio.Value.Date).TotalDays : 6;
+
+                    listado.Add(new AlertaSistemaDto
+                    {
+                        Id = $"ENVIO-{e.CveEnvio}",
+                        Tipo = "POSTULACION_SIN_SEGUIMIENTO",
+                        Categoria = "Seguimiento a Candidatos",
+                        Severidad = dias >= 10 ? "CRITICA" : "ALTA",
+                        IdReferencia = e.CveEnvio,
+                        IdSecundario = e.CveSolicitante,
+                        Titulo = "Canalizacion sin seguimiento registrado",
+                        Subtitulo = $"{nombre} - {vac?.PuestoOfrecido ?? "Vacante"}",
+                        Detalle = $"Candidato canalizado a {empresaNombre} hace {dias} dias sin registrar resultado (Colocado, Rechazado o No se presento).",
+                        PersonaNombre = nombre,
+                        PersonaCurp = seeker?.Curp,
+                        PersonaEmail = seeker?.Email,
+                        PersonaTelefono = seeker?.Telefono,
+                        EmpresaNombre = empresaNombre,
+                        Puesto = vac?.PuestoOfrecido,
+                        FechaEvento = e.FechaEnvio,
+                        DiasTranscurridos = dias,
+                        ConsejeroResponsable = e.CveConsejeroEnvio ?? "Consejero SIVILAB",
+                        AccionSugerida = "DAR_SEGUIMIENTO"
+                    });
+                }
+            }
+
+            // 3. Ofertas Capturadas Sin Postulaciones
+            if (string.IsNullOrEmpty(tipo) || tipo.Equals("ALL", StringComparison.OrdinalIgnoreCase) || tipo.Equals("OFERTAS_SIN_POST", StringComparison.OrdinalIgnoreCase))
+            {
+                var vacantes = await _context.Vacantes
+                    .Where(v => v.Estatus == 1 && v.Vigencia >= hoy &&
+                                !_context.EnvioSeguimientos.Any(e => e.CveVacante == v.CveVacante))
+                    .OrderByDescending(v => v.CveVacante)
+                    .Take(100)
+                    .Select(v => new
+                    {
+                        v.CveVacante,
+                        v.PuestoOfrecido,
+                        v.CveEmpresa,
+                        v.Salario,
+                        v.NoPlazas,
+                        v.Vigencia,
+                        v.Entrevistador
+                    })
+                    .ToListAsync();
+
+                var vCompanyIds = vacantes.Where(v => v.CveEmpresa.HasValue).Select(v => v.CveEmpresa!.Value).Distinct().ToList();
+                var vCompanies = await _context.Empresas.Where(em => vCompanyIds.Contains(em.CveEmpresa)).ToDictionaryAsync(em => em.CveEmpresa);
+
+                foreach (var v in vacantes)
+                {
+                    string empresaNombre = "Empresa Empleadora";
+                    if (v.CveEmpresa != null && vCompanies.TryGetValue(v.CveEmpresa.Value, out var emp))
+                    {
+                        empresaNombre = emp.Nombre ?? empresaNombre;
+                    }
+
+                    var diasVigencia = v.Vigencia.HasValue ? (int)(v.Vigencia.Value.Date - hoy).TotalDays : 0;
+
+                    listado.Add(new AlertaSistemaDto
+                    {
+                        Id = $"VACANTE-{v.CveVacante}",
+                        Tipo = "OFERTA_SIN_POSTULANTES",
+                        Categoria = "Ofertas de Empleo",
+                        Severidad = "MEDIA",
+                        IdReferencia = v.CveVacante,
+                        IdSecundario = v.CveEmpresa,
+                        Titulo = "Oferta activa sin candidatos postulados",
+                        Subtitulo = $"{v.PuestoOfrecido ?? "Vacante"} - {empresaNombre}",
+                        Detalle = $"Vacante disponible con {v.NoPlazas ?? 1} plazas libres sin postulaciones registradas. Vigencia hasta el {v.Vigencia:dd/MM/yyyy}.",
+                        EmpresaNombre = empresaNombre,
+                        Puesto = v.PuestoOfrecido,
+                        FechaEvento = v.Vigencia,
+                        DiasTranscurridos = diasVigencia,
+                        ConsejeroResponsable = v.Entrevistador ?? "Consejero SIVILAB",
+                        AccionSugerida = "BUSCAR_CANDIDATOS"
+                    });
+                }
+            }
+
+            // 4. Baterias Psicometricas Asignadas
+            if (string.IsNullOrEmpty(tipo) || tipo.Equals("ALL", StringComparison.OrdinalIgnoreCase) || tipo.Equals("PSICOMETRIA", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                    var pruebas = (await conn.QueryAsync<dynamic>(
+                        "SELECT TOP 100 Id, CveSolicitante, TipoPrueba, FechaRegistro, EvaluadorUser, RangoResultado FROM BuscadorPsicometria ORDER BY Id DESC"
+                    )).ToList();
+
+                    var pSeekerIds = pruebas.Select(p => (int)p.CveSolicitante).Distinct().ToList();
+                    var pSeekers = await _context.Solicitantes.Where(s => pSeekerIds.Contains(s.CveSolicitante)).ToDictionaryAsync(s => s.CveSolicitante);
+
+                    foreach (var p in pruebas)
+                    {
+                        int cveSol = (int)p.CveSolicitante;
+                        pSeekers.TryGetValue(cveSol, out var seeker);
+                        var nombre = seeker != null ? $"{seeker.Nombre} {seeker.Paterno} {seeker.Materno}".Trim() : "Buscador de Empleo";
+                        DateTime? fechaReg = p.FechaRegistro != null ? (DateTime)p.FechaRegistro : null;
+                        var dias = fechaReg.HasValue ? (int)(hoy - fechaReg.Value.Date).TotalDays : 0;
+                        string tipoPruebaStr = p.TipoPrueba != null ? (string)p.TipoPrueba : "Evaluacion";
+
+                        listado.Add(new AlertaSistemaDto
+                        {
+                            Id = $"PSICO-{p.Id}",
+                            Tipo = "PSICOMETRIA_ASIGNADA",
+                            Categoria = "Pruebas Psicometricas",
+                            Severidad = "INFO",
+                            IdReferencia = cveSol,
+                            IdSecundario = (int)p.Id,
+                            Titulo = $"Bateria psicometrica ({tipoPruebaStr}) asignada",
+                            Subtitulo = $"{nombre} - {tipoPruebaStr}",
+                            Detalle = $"El candidato cuenta con evaluacion {tipoPruebaStr} en el sistema. Puede notificarle la guia oficial y credenciales via correo electronico.",
+                            PersonaNombre = nombre,
+                            PersonaCurp = seeker?.Curp,
+                            PersonaEmail = seeker?.Email,
+                            PersonaTelefono = seeker?.Telefono,
+                            Puesto = tipoPruebaStr,
+                            FechaEvento = fechaReg,
+                            DiasTranscurridos = dias,
+                            ConsejeroResponsable = p.EvaluadorUser != null ? (string)p.EvaluadorUser : "Consejero SIVILAB",
+                            AccionSugerida = "ENVIAR_GUIA_CORREO"
+                        });
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[Notificaciones] Error consultando psicometria: {ex.Message}");
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(consejero))
+            {
+                listado = listado.Where(r => 
+                    r.ConsejeroResponsable != null && r.ConsejeroResponsable.Contains(consejero, StringComparison.OrdinalIgnoreCase)
+                ).ToList();
+            }
+
+            var ordenado = listado.OrderBy(r => r.Severidad switch
+            {
+                "CRITICA" => 1,
+                "ALTA" => 2,
+                "MEDIA" => 3,
+                _ => 4
+            }).ThenByDescending(r => r.DiasTranscurridos).ToList();
+
+            return Ok(ordenado);
+        }
+
+        [HttpPost("enviar-guia-psicometria")]
+        public async Task<IActionResult> EnviarGuiaPsicometria([FromBody] EnviarGuiaPsicometriaRequest request)
+        {
+            if (request == null || request.SeekerId <= 0)
+            {
+                return BadRequest(new { error = "Identificador de buscador invalido." });
+            }
+
+            var seeker = await _context.Solicitantes.FirstOrDefaultAsync(s => s.CveSolicitante == request.SeekerId);
+            if (seeker == null)
+            {
+                return NotFound(new { error = "El candidato no fue encontrado en el sistema." });
+            }
+
+            var destinatario = !string.IsNullOrWhiteSpace(request.Email) ? request.Email.Trim() : seeker.Email?.Trim();
+            if (string.IsNullOrWhiteSpace(destinatario) || !destinatario.Contains("@"))
+            {
+                return BadRequest(new { error = "El candidato no cuenta con un correo electronico valido registrado." });
+            }
+
+            var candidateName = $"{seeker.Nombre} {seeker.Paterno} {seeker.Materno}".Trim();
+            var curp = seeker.Curp ?? "No disponible";
+            var tipo = !string.IsNullOrWhiteSpace(request.TipoPrueba) ? request.TipoPrueba.ToUpper() : "BATERIA PSICOMETRICA COMPLETA";
+
+            var portalUrl = "https://empleos.chiapas.gob.mx/sivilab";
+
+            var htmlBody = BuildGuiaPsicometriaHtml(candidateName, curp, destinatario, tipo, portalUrl);
+
+            try
+            {
+                await _emailService.EnviarCorreoAsync(
+                    destinatario,
+                    $"Asignacion de Bateria de Pruebas Psicometricas ({tipo}) - SIVILAB SNE Chiapas",
+                    htmlBody
+                );
+
+                return Ok(new
+                {
+                    message = $"Guia de evaluacion psicometrica enviada exitosamente a {destinatario}.",
+                    destinatario,
+                    candidato = candidateName
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = $"Error al enviar correo: {ex.Message}" });
+            }
+        }
+
+        private static string BuildGuiaPsicometriaHtml(string candidateName, string curp, string email, string tipoPrueba, string portalUrl)
+        {
+            return $@"
+<!DOCTYPE html>
+<html lang=""es"">
+<head>
+  <meta charset=""UTF-8"">
+  <meta name=""viewport"" content=""width=device-width, initial-scale=1.0"">
+  <title>AsignaciÃ³n de BaterÃ­a PsicomÃ©trica - SIVILAB Chiapas</title>
+  <style>
+    body {{ font-family: 'Segoe UI', Arial, sans-serif; background-color: #F8FAFC; margin: 0; padding: 20px; color: #1E293B; }}
+    .card {{ max-width: 650px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08); border: 1px solid #E2E8F0; }}
+    .header {{ background: linear-gradient(135deg, #611232 0%, #4A0E26 100%); padding: 32px 28px; text-align: center; color: #ffffff; }}
+    .header-tag {{ display: inline-block; background: rgba(197, 165, 114, 0.25); border: 1px solid #C5A572; color: #F7E8D0; font-size: 11px; font-weight: 700; letter-spacing: 1px; padding: 4px 12px; border-radius: 9999px; text-transform: uppercase; margin-bottom: 12px; }}
+    .header h1 {{ margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }}
+    .header p {{ margin: 8px 0 0 0; font-size: 13px; color: #F1E5D8; }}
+    .body {{ padding: 32px 28px; }}
+    .greeting {{ font-size: 16px; font-weight: 600; color: #0F172A; margin-bottom: 12px; }}
+    .lead {{ font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 24px; }}
+    .credentials {{ background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 12px; padding: 18px; margin-bottom: 24px; }}
+    .cred-row {{ display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; border-bottom: 1px solid #EEF2F6; }}
+    .cred-row:last-child {{ border-bottom: none; }}
+    .cred-label {{ color: #64748B; font-weight: 600; }}
+    .cred-val {{ color: #0F172A; font-weight: 700; font-family: monospace; font-size: 14px; }}
+    .steps-box {{ background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 12px; padding: 20px; margin-bottom: 26px; }}
+    .steps-title {{ font-size: 14px; font-weight: 700; color: #92400E; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }}
+    .step-item {{ font-size: 13px; color: #78350F; line-height: 1.5; margin-bottom: 8px; padding-left: 8px; }}
+    .guide-box {{ background: #F1F5F9; border-left: 4px solid #611232; border-radius: 0 12px 12px 0; padding: 16px 20px; margin-bottom: 28px; }}
+    .guide-title {{ font-size: 13px; font-weight: 700; color: #611232; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }}
+    .guide-desc {{ font-size: 12px; color: #475569; line-height: 1.5; }}
+    .cta-btn {{ display: block; width: 100%; box-sizing: border-box; text-align: center; background: #611232; color: #ffffff !important; padding: 14px 24px; font-size: 15px; font-weight: 700; text-decoration: none; border-radius: 10px; box-shadow: 0 4px 12px rgba(97, 18, 50, 0.25); }}
+    .cta-btn:hover {{ background: #4A0E26; }}
+    .footer {{ background: #F1F5F9; border-top: 1px solid #E2E8F0; padding: 20px 28px; text-align: center; font-size: 11px; color: #64748B; line-height: 1.5; }}
+  </style>
+</head>
+<body>
+  <div class=""card"">
+    <div class=""header"">
+      <div class=""header-tag"">Servicio Nacional de Empleo Chiapas</div>
+      <h1>AsignaciÃ³n de BaterÃ­a de Pruebas PsicomÃ©tricas</h1>
+      <p>Sistema Integral de VinculaciÃ³n Laboral (SIVILAB)</p>
+    </div>
+    <div class=""body"">
+      <div class=""greeting"">Estimado(a) {candidateName}:</div>
+      <p class=""lead"">
+        Le informamos que a travÃ©s del Servicio Nacional de Empleo Chiapas y su consejero laboral asignado, se le ha programado la realizaciÃ³n de su <strong>BaterÃ­a de Pruebas PsicomÃ©tricas ({tipoPrueba})</strong>.
+      </p>
+
+      <div class=""credentials"">
+        <div class=""cred-row"">
+          <span class=""cred-label"">Candidato:</span>
+          <span class=""cred-val"" style=""font-family: inherit;"">{candidateName}</span>
+        </div>
+        <div class=""cred-row"">
+          <span class=""cred-label"">CURP (Usuario):</span>
+          <span class=""cred-val"">{curp}</span>
+        </div>
+        <div class=""cred-row"">
+          <span class=""cred-label"">Correo Registrado:</span>
+          <span class=""cred-val"" style=""font-family: inherit;"">{email}</span>
+        </div>
+        <div class=""cred-row"">
+          <span class=""cred-label"">EvaluaciÃ³n Asignada:</span>
+          <span class=""cred-val"" style=""color: #611232; font-family: inherit;"">{tipoPrueba}</span>
+        </div>
+      </div>
+
+      <div class=""steps-box"">
+        <div class=""steps-title"">
+          ðŸ“Œ Instrucciones y GuÃ­a para Responder la EvaluaciÃ³n:
+        </div>
+        <div class=""step-item"">1. Ingrese a la plataforma oficial de SIVILAB mediante el botÃ³n al final de este correo o desde su navegador.</div>
+        <div class=""step-item"">2. Inicie sesiÃ³n con su usuario institucional o CURP registrada.</div>
+        <div class=""step-item"">3. DirÃ­jase a la secciÃ³n <strong>""Mi Perfil"" &gt; ""Evaluaciones PsicomÃ©tricas""</strong>.</div>
+        <div class=""step-item"">4. Lea cuidadosamente cada uno de los reactivos y responda con total sinceridad en un entorno tranquilo y libre de interrupciones.</div>
+        <div class=""step-item"">5. Al concluir, el sistema generarÃ¡ automÃ¡ticamente su constancia y perfil de competencias laborales para canalizaciÃ³n.</div>
+      </div>
+
+      <div class=""guide-box"">
+        <div class=""guide-title"">GuÃ­a PrÃ¡ctica Oficial Anexa</div>
+        <div class=""guide-desc"">
+          Esta prueba mide estilos de trabajo, adaptabilidad en el puesto y competencias clave. Recuerde que <strong>no existen respuestas correctas o incorrectas</strong>, sino que refleja sus talentos y fortalezas para vincularle con el empleo mÃ¡s afÃ­n. Se estima un tiempo aproximado de 25 a 35 minutos.
+        </div>
+      </div>
+
+      <a href=""{portalUrl}"" target=""_blank"" class=""cta-btn"">Acceder a SIVILAB y Responder Prueba</a>
+    </div>
+
+    <div class=""footer"">
+      Gobierno del Estado de Chiapas &bull; SecretarÃ­a de EconomÃ­a y del Trabajo &bull; SNE Chiapas<br>
+      Este es un mensaje institucional automÃ¡tico. Por favor, no responda a este correo electrÃ³nico.
+    </div>
+  </div>
+</body>
+</html>";
         }
     }
 }

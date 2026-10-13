@@ -4,7 +4,7 @@ import 'react-quill-new/dist/quill.snow.css';
 import { api } from '../services/api';
 import { toast } from 'sonner';
 import { useAppContext } from '../context/AppContext';
-import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X} from 'lucide-react';
+import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X, Bell, Send, AlertTriangle, Check} from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
 import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
@@ -322,14 +322,82 @@ export default function ConsejeroView() {
   const [showSeguimientoModal, setShowSeguimientoModal] = useState(false);
   const [seguimientoCandidatoInfo, setSeguimientoCandidatoInfo] = useState<any>(null);
 
-  // --- Seguimiento Bandejas Principales (Buscadores y Ofertas) ---
-  const [seguimientoMainTab, setSeguimientoMainTab] = useState<'buscadores' | 'ofertas'>('buscadores');
+  // --- Seguimiento Bandejas Principales (Buscadores, Ofertas y Notificaciones) ---
+  const [seguimientoMainTab, setSeguimientoMainTab] = useState<'buscadores' | 'ofertas' | 'notificaciones'>('buscadores');
   const [seguimientoBuscadoresSubTab, setSeguimientoBuscadoresSubTab] = useState<'citados-sin-postulacion' | 'citados-eventos' | 'postulados-proceso' | 'postulados-rechazados' | 'postulados-colocados'>('citados-sin-postulacion');
   const [seguimientoOfertasSubTab, setSeguimientoOfertasSubTab] = useState<'con-postulaciones' | 'sin-postulaciones' | 'caducadas-sin-postulaciones'>('con-postulaciones');
   
   const [seguimientoBuscadoresList, setSeguimientoBuscadoresList] = useState<any[]>([]);
   const [seguimientoOfertasList, setSeguimientoOfertasList] = useState<any[]>([]);
   const [isLoadingSeguimientoData, setIsLoadingSeguimientoData] = useState<boolean>(false);
+
+  // --- Estados de Notificaciones y Alertas del Sistema ---
+  const [notifResumen, setNotifResumen] = useState<{
+    citasVencidas: number;
+    postulacionesSinSeg: number;
+    ofertasSinPostulantes: number;
+    psicometriaCount: number;
+    totalAlertas: number;
+  }>({ citasVencidas: 0, postulacionesSinSeg: 0, ofertasSinPostulantes: 0, psicometriaCount: 0, totalAlertas: 0 });
+  
+  const [notifAlertas, setNotifAlertas] = useState<any[]>([]);
+  const [isLoadingNotifs, setIsLoadingNotifs] = useState<boolean>(false);
+  const [notifFilterTipo, setNotifFilterTipo] = useState<string>('ALL');
+  const [notifSearchTerm, setNotifSearchTerm] = useState<string>('');
+  const [sendingGuiaId, setSendingGuiaId] = useState<number | null>(null);
+
+  const [guiaEmailModal, setGuiaEmailModal] = useState<{
+    open: boolean;
+    alerta: any | null;
+    email: string;
+    tipoPrueba: string;
+  }>({ open: false, alerta: null, email: '', tipoPrueba: '' });
+
+  const loadNotificacionesResumen = async () => {
+    try {
+      const res = await api.getNotificacionesResumen(token);
+      if (res) setNotifResumen(res);
+    } catch (e) {
+      console.error('Error al cargar resumen de alertas:', e);
+    }
+  };
+
+  const loadNotificacionesList = async (tipo: string = notifFilterTipo) => {
+    setIsLoadingNotifs(true);
+    try {
+      const data = await api.getAlertasSistema(token, tipo === 'ALL' ? undefined : tipo);
+      setNotifAlertas(data || []);
+    } catch (e) {
+      console.error('Error al cargar alertas del sistema:', e);
+      toast.error('No se pudieron obtener las notificaciones.');
+    } finally {
+      setIsLoadingNotifs(false);
+    }
+  };
+
+  const handleEnviarGuiaPsicometria = async (seekerId: number, email?: string, tipoPrueba?: string) => {
+    if (!email || !email.includes('@')) {
+      toast.error('El candidato no cuenta con un correo electrónico válido registrado.');
+      return;
+    }
+    setSendingGuiaId(seekerId);
+    try {
+      const res = await api.enviarGuiaPsicometria(token, {
+        seekerId,
+        email,
+        tipoPrueba: tipoPrueba || 'Batería Psicométrica'
+      });
+      toast.success(res?.message || `Guía oficial enviada exitosamente a ${email}`);
+      setGuiaEmailModal({ open: false, alerta: null, email: '', tipoPrueba: '' });
+      loadNotificacionesResumen();
+      loadNotificacionesList(notifFilterTipo);
+    } catch (err: any) {
+      console.error('Error enviando guía:', err);
+      toast.error(err?.message || 'Error al enviar la guía psicométrica.');
+    } finally {
+      setSendingGuiaId(null);
+    }
+  };
 
   // Estados para Expediente abierto desde Citados para Eventos
   const [expedienteFromCitadosEventos, setExpedienteFromCitadosEventos] = useState<boolean>(false);
@@ -432,7 +500,7 @@ export default function ConsejeroView() {
       if (mainTab === 'buscadores') {
         const data = await api.getSeguimientoBuscadores(token, subTabBusc, office, month);
         setSeguimientoBuscadoresList(data || []);
-      } else {
+      } else if (mainTab === 'ofertas') {
         const data = await api.getSeguimientoOfertas(token, subTabOfert, office, month);
         setSeguimientoOfertasList(data || []);
       }
@@ -461,7 +529,10 @@ export default function ConsejeroView() {
 
   useEffect(() => {
     if (consejeroTab === 'seguimiento') {
-      if (seguimientoFilterMonth && seguimientoFilterMonth.trim()) {
+      loadNotificacionesResumen();
+      if (seguimientoMainTab === 'notificaciones') {
+        loadNotificacionesList(notifFilterTipo);
+      } else if (seguimientoFilterMonth && seguimientoFilterMonth.trim()) {
         loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, seguimientoFilterOffice, seguimientoFilterMonth);
       } else {
         setSeguimientoBuscadoresList([]);
@@ -469,7 +540,7 @@ export default function ConsejeroView() {
         setIsLoadingSeguimientoData(false);
       }
     }
-  }, [consejeroTab, seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab]);
+  }, [consejeroTab, seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, notifFilterTipo]);
 
   // --- Edit Citas and Observaciones State ---
   const [showCitaExpedienteModal, setShowCitaExpedienteModal] = useState(false);
@@ -2008,76 +2079,78 @@ export default function ConsejeroView() {
               </div>
 
               {/* FILTROS DE SEGUIMIENTO */}
-              <div className="bg-white p-4 rounded-xl border border-gob-border flex flex-wrap gap-4 items-end text-xs text-slate-800 shadow-xs">
-                {/* Office Filter (Only for Admin) */}
-                {userInfo?.idRol === 1 && (
-                  <div className="flex flex-col gap-1.5 min-w-[250px] flex-1">
-                    <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Filtrar por Oficina</label>
-                    <select
-                      value={seguimientoFilterOffice}
+              {seguimientoMainTab !== 'notificaciones' && (
+                <div className="bg-white p-4 rounded-xl border border-gob-border flex flex-wrap gap-4 items-end text-xs text-slate-800 shadow-xs">
+                  {/* Office Filter (Only for Admin) */}
+                  {userInfo?.idRol === 1 && (
+                    <div className="flex flex-col gap-1.5 min-w-[250px] flex-1">
+                      <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Filtrar por Oficina</label>
+                      <select
+                        value={seguimientoFilterOffice}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setSeguimientoFilterOffice(val);
+                          if (seguimientoFilterMonth) {
+                            loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, val, seguimientoFilterMonth);
+                          }
+                        }}
+                        className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800 cursor-pointer"
+                      >
+                        <option value="0">Todas las oficinas</option>
+                        {centrosAtencion.map((centro: any) => (
+                          <option key={centro.id} value={centro.id}>
+                            {centro.nombre}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Month filter */}
+                  <div className="flex flex-col gap-1.5 min-w-[180px] flex-1">
+                    <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Filtrar por Mes de Atención <span className="text-[#9d2449]">*</span></label>
+                    <input
+                      type="month"
+                      value={seguimientoFilterMonth}
                       onChange={(e) => {
-                        const val = Number(e.target.value);
-                        setSeguimientoFilterOffice(val);
-                        if (seguimientoFilterMonth) {
-                          loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, val, seguimientoFilterMonth);
+                        const val = e.target.value;
+                        setSeguimientoFilterMonth(val);
+                        if (val) {
+                          loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, seguimientoFilterOffice, val);
+                        } else {
+                          setSeguimientoBuscadoresList([]);
+                          setSeguimientoOfertasList([]);
                         }
                       }}
-                      className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800 cursor-pointer"
-                    >
-                      <option value="0">Todas las oficinas</option>
-                      {centrosAtencion.map((centro: any) => (
-                        <option key={centro.id} value={centro.id}>
-                          {centro.nombre}
-                        </option>
-                      ))}
-                    </select>
+                      className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800 cursor-pointer w-full"
+                    />
                   </div>
-                )}
 
-                {/* Month filter */}
-                <div className="flex flex-col gap-1.5 min-w-[180px] flex-1">
-                  <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Filtrar por Mes de Atención <span className="text-[#9d2449]">*</span></label>
-                  <input
-                    type="month"
-                    value={seguimientoFilterMonth}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setSeguimientoFilterMonth(val);
-                      if (val) {
-                        loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, seguimientoFilterOffice, val);
-                      } else {
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, seguimientoFilterOffice, seguimientoFilterMonth, true)}
+                      className="bg-[#611232] hover:bg-[#8c1c40] text-white font-bold px-4 py-2.5 rounded-lg transition-all cursor-pointer text-xs flex items-center gap-2 shadow-xs"
+                    >
+                      <Search className="w-3.5 h-3.5" /> Buscar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSeguimientoFilterOffice(0);
+                        setSeguimientoFilterMonth('');
                         setSeguimientoBuscadoresList([]);
                         setSeguimientoOfertasList([]);
-                      }
-                    }}
-                    className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800 cursor-pointer w-full"
-                  />
+                      }}
+                      className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-4 py-2.5 rounded-lg transition-all cursor-pointer text-xs"
+                    >
+                      Limpiar Filtros
+                    </button>
+                  </div>
                 </div>
+              )}
 
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, seguimientoFilterOffice, seguimientoFilterMonth, true)}
-                    className="bg-[#611232] hover:bg-[#8c1c40] text-white font-bold px-4 py-2.5 rounded-lg transition-all cursor-pointer text-xs flex items-center gap-2 shadow-xs"
-                  >
-                    <Search className="w-3.5 h-3.5" /> Buscar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSeguimientoFilterOffice(0);
-                      setSeguimientoFilterMonth('');
-                      setSeguimientoBuscadoresList([]);
-                      setSeguimientoOfertasList([]);
-                    }}
-                    className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-4 py-2.5 rounded-lg transition-all cursor-pointer text-xs"
-                  >
-                    Limpiar Filtros
-                  </button>
-                </div>
-              </div>
-
-              {/* ─── PESTAÑAS PRINCIPALES: BUSCADORES / OFERTAS ─── */}
+              {/* ─── PESTAÑAS PRINCIPALES: BUSCADORES / OFERTAS / NOTIFICACIONES ─── */}
               <div className="flex bg-slate-100 p-1.5 rounded-xl border border-slate-200 gap-2">
                 <button
                   type="button"
@@ -2113,6 +2186,32 @@ export default function ConsejeroView() {
                 >
                   <Briefcase className={`w-4 h-4 ${seguimientoMainTab === 'ofertas' ? 'text-white' : 'text-slate-500'}`} />
                   Ofertas
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSeguimientoMainTab('notificaciones');
+                    loadNotificacionesResumen();
+                    loadNotificacionesList(notifFilterTipo);
+                  }}
+                  className={`flex-1 py-3 px-4 rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 cursor-pointer relative ${
+                    seguimientoMainTab === 'notificaciones'
+                      ? 'bg-gradient-to-r from-[#611232] to-[#80183b] text-white shadow-md'
+                      : 'text-slate-600 hover:text-[#611232] hover:bg-white/60'
+                  }`}
+                >
+                  <Bell className={`w-4 h-4 ${seguimientoMainTab === 'notificaciones' ? 'text-[#C5A572]' : 'text-slate-500'}`} />
+                  <span>Notificaciones</span>
+                  {notifResumen.totalAlertas > 0 && (
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-normal transition-all ${
+                      seguimientoMainTab === 'notificaciones'
+                        ? 'bg-[#C5A572] text-[#4A0E26] shadow-xs'
+                        : 'bg-rose-600 text-white animate-pulse'
+                    }`}>
+                      {notifResumen.totalAlertas > 99 ? '99+' : notifResumen.totalAlertas}
+                    </span>
+                  )}
                 </button>
               </div>
 
@@ -2677,7 +2776,7 @@ export default function ConsejeroView() {
                     )}
                   </div>
                 </div>
-              ) : (
+              ) : seguimientoMainTab === 'ofertas' ? (
                 /* SUB-PESTAÑAS OFERTAS */
                 <div className="space-y-4">
                   <div className="flex border-b border-gob-border pb-px gap-2 sm:gap-6 overflow-x-auto">
@@ -2978,6 +3077,475 @@ export default function ConsejeroView() {
                         <p className="text-xs text-slate-400 italic text-center py-10">No hay ofertas caducadas sin postulaciones.</p>
                       )
                     )}
+                  </div>
+                </div>
+              ) : (
+                /* ─── PESTAÑA NOTIFICACIONES Y ALERTAS DEL SISTEMA ─── */
+                <div className="space-y-6 animate-fade-in">
+                  {/* Hero / Header Card institucional */}
+                  <div className="bg-gradient-to-r from-[#611232] via-[#75163D] to-[#4A0E26] text-white p-6 rounded-2xl shadow-md border border-[#80183b] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#C5A572]/30 text-[#F7E8D0] border border-[#C5A572]/50">
+                          SIVILAB • Supervisión Activa
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300">
+                          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                          En Tiempo Real
+                        </span>
+                      </div>
+                      <h3 className="text-xl font-black tracking-tight text-white flex items-center gap-2">
+                        <Bell className="w-5 h-5 text-[#C5A572]" />
+                        Centro de Alertas y Notificaciones Institucionales
+                      </h3>
+                      <p className="text-xs text-rose-100/80 max-w-2xl leading-relaxed">
+                        Control preventivo de citas vencidas sin atención, canalizaciones pendientes de resultado, ofertas activas sin candidatos y envío directo de guías para pruebas psicométricas.
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 self-stretch md:self-auto">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          loadNotificacionesResumen();
+                          loadNotificacionesList(notifFilterTipo);
+                        }}
+                        disabled={isLoadingNotifs}
+                        className="flex-1 md:flex-none px-4 py-2.5 bg-white/10 hover:bg-white/20 active:bg-white/25 text-white border border-white/20 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs backdrop-blur-sm"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${isLoadingNotifs ? 'animate-spin text-[#C5A572]' : ''}`} />
+                        Actualizar Alertas
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 4 Métricas Clave de Supervisión */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {/* Tarjeta 1: Citas Vencidas */}
+                    <div
+                      onClick={() => setNotifFilterTipo('CITAS_VENCIDAS')}
+                      className={`p-4 rounded-xl border transition-all cursor-pointer relative overflow-hidden group ${
+                        notifFilterTipo === 'CITAS_VENCIDAS'
+                          ? 'bg-rose-50/90 border-rose-300 ring-2 ring-rose-400/50 shadow-md'
+                          : 'bg-white border-slate-200 hover:border-rose-200 hover:shadow-md'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="p-2.5 rounded-lg bg-rose-100 text-rose-700">
+                          <Clock className="w-5 h-5" />
+                        </div>
+                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">
+                          Prioridad Alta
+                        </span>
+                      </div>
+                      <div className="mt-3">
+                        <div className="text-2xl font-black text-rose-950 font-mono">
+                          {notifResumen.citasVencidas.toLocaleString()}
+                        </div>
+                        <h4 className="text-xs font-black uppercase tracking-wider text-rose-900 mt-0.5">
+                          Citas Vencidas sin Atender
+                        </h4>
+                        <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                          Citas programadas cuya fecha límite ya transcurrió sin registro de atención.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Tarjeta 2: Postulaciones sin Seguimiento */}
+                    <div
+                      onClick={() => setNotifFilterTipo('POSTULACIONES_SIN_SEG')}
+                      className={`p-4 rounded-xl border transition-all cursor-pointer relative overflow-hidden group ${
+                        notifFilterTipo === 'POSTULACIONES_SIN_SEG'
+                          ? 'bg-amber-50/90 border-amber-300 ring-2 ring-amber-400/50 shadow-md'
+                          : 'bg-white border-slate-200 hover:border-amber-200 hover:shadow-md'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="p-2.5 rounded-lg bg-amber-100 text-amber-800">
+                          <AlertTriangle className="w-5 h-5" />
+                        </div>
+                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                          &gt; 5 Días
+                        </span>
+                      </div>
+                      <div className="mt-3">
+                        <div className="text-2xl font-black text-amber-950 font-mono">
+                          {notifResumen.postulacionesSinSeg.toLocaleString()}
+                        </div>
+                        <h4 className="text-xs font-black uppercase tracking-wider text-amber-900 mt-0.5">
+                          Postulaciones sin Seguimiento
+                        </h4>
+                        <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                          Canalizaciones a empresas pendientes de estatus (Colocado, Rechazado o Baja).
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Tarjeta 3: Ofertas sin Postulantes */}
+                    <div
+                      onClick={() => setNotifFilterTipo('OFERTAS_SIN_POST')}
+                      className={`p-4 rounded-xl border transition-all cursor-pointer relative overflow-hidden group ${
+                        notifFilterTipo === 'OFERTAS_SIN_POST'
+                          ? 'bg-sky-50/90 border-sky-300 ring-2 ring-sky-400/50 shadow-md'
+                          : 'bg-white border-slate-200 hover:border-sky-200 hover:shadow-md'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="p-2.5 rounded-lg bg-sky-100 text-sky-800">
+                          <Briefcase className="w-5 h-5" />
+                        </div>
+                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-sky-100 text-sky-900">
+                          Vacantes Libres
+                        </span>
+                      </div>
+                      <div className="mt-3">
+                        <div className="text-2xl font-black text-sky-950 font-mono">
+                          {notifResumen.ofertasSinPostulantes.toLocaleString()}
+                        </div>
+                        <h4 className="text-xs font-black uppercase tracking-wider text-sky-900 mt-0.5">
+                          Ofertas sin Postulantes
+                        </h4>
+                        <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                          Vacantes capturadas y activas que no cuentan con candidatos canalizados.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Tarjeta 4: Baterías Psicométricas */}
+                    <div
+                      onClick={() => setNotifFilterTipo('PSICOMETRIA')}
+                      className={`p-4 rounded-xl border transition-all cursor-pointer relative overflow-hidden group ${
+                        notifFilterTipo === 'PSICOMETRIA'
+                          ? 'bg-emerald-50/90 border-emerald-300 ring-2 ring-emerald-400/50 shadow-md'
+                          : 'bg-white border-slate-200 hover:border-emerald-200 hover:shadow-md'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="p-2.5 rounded-lg bg-emerald-100 text-emerald-800">
+                          <Mail className="w-5 h-5" />
+                        </div>
+                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900">
+                          Guía Oficial
+                        </span>
+                      </div>
+                      <div className="mt-3">
+                        <div className="text-2xl font-black text-emerald-950 font-mono">
+                          {notifResumen.psicometriaCount.toLocaleString()}
+                        </div>
+                        <h4 className="text-xs font-black uppercase tracking-wider text-emerald-900 mt-0.5">
+                          Psicometría y Evaluaciones
+                        </h4>
+                        <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                          Buscadores asignados con pruebas psicométricas listos para recibir su guía por correo.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Barra de Filtros por Categoría y Buscador */}
+                  <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                    {/* Filtros tipo pill */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+                      {[
+                        { id: 'ALL', label: 'Todas las Alertas' },
+                        { id: 'CITAS_VENCIDAS', label: 'Citas Vencidas' },
+                        { id: 'POSTULACIONES_SIN_SEG', label: 'Postulaciones sin Seguimiento' },
+                        { id: 'OFERTAS_SIN_POST', label: 'Ofertas sin Candidatos' },
+                        { id: 'PSICOMETRIA', label: 'Psicometría' }
+                      ].map(f => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setNotifFilterTipo(f.id)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                            notifFilterTipo === f.id
+                              ? 'bg-[#611232] text-white shadow-xs'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Buscador de texto */}
+                    <div className="relative min-w-[260px]">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Buscar por buscador, empresa, puesto..."
+                        value={notifSearchTerm}
+                        onChange={(e) => setNotifSearchTerm(e.target.value)}
+                        className="w-full bg-[#f8fafc] border border-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#611232] focus:border-[#611232]"
+                      />
+                      {notifSearchTerm && (
+                        <button
+                          type="button"
+                          onClick={() => setNotifSearchTerm('')}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Listado de Tarjetas de Alerta */}
+                  <div className="space-y-3">
+                    {isLoadingNotifs ? (
+                      <div className="bg-white rounded-xl border border-slate-200 p-12 text-center flex flex-col items-center justify-center gap-3 shadow-xs">
+                        <div className="w-8 h-8 border-3 border-[#611232] border-t-transparent rounded-full animate-spin"></div>
+                        <p className="text-xs font-bold text-slate-600">Consultando alertas activas del sistema...</p>
+                      </div>
+                    ) : (() => {
+                      const filtradas = notifAlertas.filter(item => {
+                        if (!notifSearchTerm.trim()) return true;
+                        const term = notifSearchTerm.toLowerCase();
+                        return (
+                          item.titulo?.toLowerCase().includes(term) ||
+                          item.subtitulo?.toLowerCase().includes(term) ||
+                          item.personaNombre?.toLowerCase().includes(term) ||
+                          item.personaCurp?.toLowerCase().includes(term) ||
+                          item.empresaNombre?.toLowerCase().includes(term) ||
+                          item.puesto?.toLowerCase().includes(term) ||
+                          item.consejeroResponsable?.toLowerCase().includes(term)
+                        );
+                      });
+
+                      if (filtradas.length === 0) {
+                        return (
+                          <div className="bg-white rounded-xl border border-slate-200 p-12 text-center flex flex-col items-center justify-center gap-3 shadow-xs">
+                            <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                              <CheckCircle className="w-6 h-6" />
+                            </div>
+                            <h4 className="text-sm font-bold text-slate-800">No se encontraron alertas pendientes</h4>
+                            <p className="text-xs text-slate-500 max-w-md">
+                              {notifSearchTerm
+                                ? 'No hay registros que coincidan con el término de búsqueda.'
+                                : 'Excelente, el sistema no reporta inconsistencias o vencimientos bajo el filtro actual.'}
+                            </p>
+                          </div>
+                        );
+                      }
+
+                      return filtradas.map(item => {
+                        const isCritica = item.severidad === 'CRITICA';
+                        const isAlta = item.severidad === 'ALTA';
+                        const isMedia = item.severidad === 'MEDIA';
+
+                        return (
+                          <div
+                            key={item.id}
+                            className={`bg-white rounded-xl border p-4.5 transition-all shadow-xs hover:shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+                              isCritica
+                                ? 'border-l-4 border-l-rose-600 border-slate-200'
+                                : isAlta
+                                ? 'border-l-4 border-l-amber-500 border-slate-200'
+                                : isMedia
+                                ? 'border-l-4 border-l-sky-500 border-slate-200'
+                                : 'border-l-4 border-l-emerald-500 border-slate-200'
+                            }`}
+                          >
+                            {/* Información de Alerta */}
+                            <div className="space-y-2 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
+                                    isCritica
+                                      ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                                      : isAlta
+                                      ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                      : isMedia
+                                      ? 'bg-sky-100 text-sky-800 border border-sky-200'
+                                      : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                  }`}
+                                >
+                                  {item.severidad}
+                                </span>
+
+                                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider bg-slate-100 px-2 py-0.5 rounded">
+                                  {item.categoria}
+                                </span>
+
+                                {item.diasTranscurridos != null && (
+                                  <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 font-mono">
+                                    <Clock className="w-3 h-3 text-slate-400" />
+                                    {item.tipo === 'OFERTA_SIN_POSTULANTES'
+                                      ? `Vence en ${item.diasTranscurridos} días`
+                                      : `Hace ${item.diasTranscurridos} día(s)`}
+                                  </span>
+                                )}
+
+                                {item.consejeroResponsable && (
+                                  <span className="text-[10px] text-slate-400 font-medium">
+                                    • Resp: <strong className="text-slate-600">{item.consejeroResponsable}</strong>
+                                  </span>
+                                )}
+                              </div>
+
+                              <div>
+                                <h4 className="text-sm font-black text-slate-900 tracking-tight">
+                                  {item.titulo}
+                                </h4>
+                                {item.subtitulo && (
+                                  <p className="text-xs font-bold text-[#611232] mt-0.5">
+                                    {item.subtitulo}
+                                  </p>
+                                )}
+                              </div>
+
+                              <p className="text-xs text-slate-600 leading-relaxed max-w-3xl">
+                                {item.detalle}
+                              </p>
+
+                              {/* Datos complementarios (teléfono, email, curp, etc) */}
+                              <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-600 font-medium">
+                                {item.personaCurp && (
+                                  <span className="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
+                                    CURP: {item.personaCurp}
+                                  </span>
+                                )}
+                                {item.personaTelefono && (
+                                  <span className="flex items-center gap-1 text-slate-700">
+                                    <Phone className="w-3 h-3 text-slate-400" />
+                                    {item.personaTelefono}
+                                  </span>
+                                )}
+                                {item.personaEmail && (
+                                  <span className="flex items-center gap-1 text-slate-700">
+                                    <Mail className="w-3 h-3 text-slate-400" />
+                                    {item.personaEmail}
+                                  </span>
+                                )}
+                                {item.empresaNombre && item.tipo !== 'OFERTA_SIN_POSTULANTES' && (
+                                  <span className="flex items-center gap-1 text-slate-700">
+                                    <Building2 className="w-3 h-3 text-slate-400" />
+                                    {item.empresaNombre}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Botones de Acción Inmediata */}
+                            <div className="flex flex-row md:flex-col items-stretch md:items-end gap-2 shrink-0 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100">
+                              {/* 1. Acción para Cita Vencida */}
+                              {item.tipo === 'CITA_VENCIDA' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenCitaForCitado({
+                                      id: item.idSecundario,
+                                      cveAtencion: item.idReferencia,
+                                      curp: item.personaCurp,
+                                      nombre: item.personaNombre || '',
+                                      ultimaCita: {
+                                        cveAtencion: item.idReferencia,
+                                        fecha: item.fechaEvento ? new Date(item.fechaEvento).toISOString().split('T')[0] : '',
+                                        hora: '',
+                                        cveEstatusCita: 1
+                                      }
+                                    })}
+                                    className="bg-[#611232] hover:bg-[#7e1c3a] text-white font-black text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
+                                  >
+                                    <CalendarCheck className="w-3.5 h-3.5" />
+                                    Atender Cita Ahora
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedExpedienteBuscador({ id: item.idSecundario, nombre: item.personaNombre || 'Buscador' });
+                                      setExpedienteFromCitadosEventos(true);
+                                    }}
+                                    className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                                  >
+                                    <FolderOpen className="w-3.5 h-3.5 text-slate-500" />
+                                    Ver Expediente
+                                  </button>
+                                </>
+                              )}
+
+                              {/* 2. Acción para Postulación sin Seguimiento */}
+                              {item.tipo === 'POSTULACION_SIN_SEGUIMIENTO' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenSeguimiento({
+                                      cveEnvio: item.idReferencia,
+                                      cveSolicitante: item.idSecundario,
+                                      cveVacante: item.idSecundario,
+                                      nombre: item.personaNombre,
+                                      paterno: '',
+                                      materno: '',
+                                      puestoOfrecido: item.puesto,
+                                      empresaNombre: item.empresaNombre
+                                    })}
+                                    className="bg-amber-600 hover:bg-amber-700 text-white font-black text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    Registrar Seguimiento
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedExpedienteBuscador({ id: item.idSecundario, nombre: item.personaNombre || 'Buscador' });
+                                      setExpedienteFromCitadosEventos(true);
+                                    }}
+                                    className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                                  >
+                                    <FolderOpen className="w-3.5 h-3.5 text-slate-500" />
+                                    Ver Candidato
+                                  </button>
+                                </>
+                              )}
+
+                              {/* 3. Acción para Oferta sin Postulantes */}
+                              {item.tipo === 'OFERTA_SIN_POSTULANTES' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setConsejeroTab('gestion');
+                                    toast.info(`Consulte candidatos afines para la vacante: ${item.puesto}`);
+                                  }}
+                                  className="bg-sky-700 hover:bg-sky-800 text-white font-black text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
+                                >
+                                  <Users className="w-3.5 h-3.5" />
+                                  Buscar Candidatos Match
+                                </button>
+                              )}
+
+                              {/* 4. Acción para Batería Psicométrica Asignada */}
+                              {item.tipo === 'PSICOMETRIA_ASIGNADA' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setGuiaEmailModal({
+                                    open: true,
+                                    alerta: item,
+                                    email: item.personaEmail || '',
+                                    tipoPrueba: item.puesto || 'Batería Psicométrica'
+                                  })}
+                                  disabled={sendingGuiaId === item.idReferencia}
+                                  className="bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
+                                >
+                                  {sendingGuiaId === item.idReferencia ? (
+                                    <>
+                                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                      Enviando Guía...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Send className="w-3.5 h-3.5" />
+                                      Notificar Guía por Correo
+                                    </>
+                                  )}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      });
+                    })()}
                   </div>
                 </div>
               )}
@@ -8082,6 +8650,103 @@ export default function ConsejeroView() {
                 className="bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs uppercase px-5 py-2 rounded-lg transition-all cursor-pointer"
               >
                 Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── MODAL DE CONFIRMACIÓN / ENVÍO DE GUÍA PSICOMÉTRICA POR CORREO ─── */}
+      {guiaEmailModal.open && guiaEmailModal.alerta && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-scale-up">
+            {/* Header */}
+            <div className="bg-gradient-to-r from-[#611232] to-[#4A0E26] text-white px-6 py-5 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-white/10 rounded-lg">
+                  <Mail className="w-5 h-5 text-[#C5A572]" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black tracking-tight">Notificar Guía de Evaluación Psicométrica</h3>
+                  <p className="text-[11px] text-rose-100/80">Servicio Nacional de Empleo Chiapas • SIVILAB</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGuiaEmailModal({ open: false, alerta: null, email: '', tipoPrueba: '' })}
+                className="text-white/70 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 space-y-4">
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-semibold">Candidato:</span>
+                  <span className="font-bold text-slate-800">{guiaEmailModal.alerta.personaNombre}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-semibold">CURP:</span>
+                  <span className="font-mono font-bold text-slate-800">{guiaEmailModal.alerta.personaCurp || 'No registrada'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-semibold">Batería Asignada:</span>
+                  <span className="font-bold text-[#611232]">{guiaEmailModal.tipoPrueba}</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1.5">
+                  Correo Electrónico de Destino <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="email"
+                  value={guiaEmailModal.email}
+                  onChange={(e) => setGuiaEmailModal(prev => ({ ...prev, email: e.target.value }))}
+                  placeholder="ejemplo@correo.com"
+                  className="w-full bg-[#f8fafc] border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#611232]/30 focus:border-[#611232]"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Se enviará la plantilla institucional con las instrucciones de acceso, credenciales e introducción oficial a la prueba.
+                </p>
+              </div>
+
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-900">
+                <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <p className="leading-snug">
+                  Al confirmar el envío, el buscador recibirá inmediatamente las instrucciones paso a paso para contestar su evaluación en el portal.
+                </p>
+              </div>
+            </div>
+
+            {/* Footer Buttons */}
+            <div className="bg-slate-50 px-6 py-4 border-t border-slate-200 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setGuiaEmailModal({ open: false, alerta: null, email: '', tipoPrueba: '' })}
+                className="px-4 py-2.5 rounded-xl border border-slate-300 font-bold text-xs text-slate-700 hover:bg-slate-100 transition-all cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => handleEnviarGuiaPsicometria(guiaEmailModal.alerta.idReferencia, guiaEmailModal.email, guiaEmailModal.tipoPrueba)}
+                disabled={sendingGuiaId === guiaEmailModal.alerta.idReferencia || !guiaEmailModal.email.includes('@')}
+                className="px-5 py-2.5 rounded-xl bg-[#611232] hover:bg-[#7e1c3a] disabled:opacity-50 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer flex items-center gap-2"
+              >
+                {sendingGuiaId === guiaEmailModal.alerta.idReferencia ? (
+                  <>
+                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                    Enviando Guía...
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-3.5 h-3.5" />
+                    Enviar Guía Oficial
+                  </>
+                )}
               </button>
             </div>
           </div>

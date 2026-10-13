@@ -86,6 +86,36 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` }
     });
   },
+  async getNotificacionesResumen(token?: string) {
+    return fetchApi<{
+      citasVencidas: number;
+      postulacionesSinSeg: number;
+      ofertasSinPostulantes: number;
+      psicometriaCount: number;
+      totalAlertas: number;
+    }>('/notificaciones/resumen-alertas', {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined
+    });
+  },
+  async getAlertasSistema(token?: string, tipo?: string, consejero?: string) {
+    const params = new URLSearchParams();
+    if (tipo) params.append('tipo', tipo);
+    if (consejero) params.append('consejero', consejero);
+    const queryString = params.toString() ? `?${params.toString()}` : '';
+    return fetchApi<any[]>(`/notificaciones/alertas-sistema${queryString}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined
+    });
+  },
+  async enviarGuiaPsicometria(token: string, payload: { seekerId: number; email?: string; tipoPrueba?: string }) {
+    return fetchApi<{ message: string; destinatario: string; candidato: string }>('/notificaciones/enviar-guia-psicometria', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(payload)
+    });
+  },
 
   // 1.5 Catálogos Generales
   async getCatPaises() {
