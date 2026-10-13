@@ -1169,6 +1169,8 @@ export default function ConsejeroView() {
   const [seguimientoSubTab, setSeguimientoSubTab] = useState<'vinculados' | 'sin-vinculacion'>('vinculados');
   const [empresaProxyTab, setEmpresaProxyTab] = useState<'perfil' | 'ofertas'>('perfil');
   const [empresaVacancyViewMode, setEmpresaVacancyViewMode] = useState<'cards' | 'table'>('cards');
+  const [empresaVacancyFilter, setEmpresaVacancyFilter] = useState<'todas' | 'proximas' | 'vencidas' | 'sin_postulaciones' | 'salario_alto'>('todas');
+  const [empresaVacancySearch, setEmpresaVacancySearch] = useState<string>('');
 
   useEffect(() => {
     if (proxyEmpresa && !hasPermission('ADMIN_OFERTAS')) {
@@ -4412,12 +4414,70 @@ export default function ConsejeroView() {
 
                     {/* TAB 2: Vacantes y Postulantes */}
                     {empresaProxyTab === 'ofertas' && hasPermission('ADMIN_OFERTAS') && (() => {
-                      const vacanciesList = proxyEmpresaVacancies.filter((v: any) => v.createdAt ? new Date(v.createdAt).getFullYear() === new Date().getFullYear() : true);
+                      const getVacancyDiffDays = (vigencia: string | undefined | null): number => {
+                        if (!vigencia) return 999;
+                        const parts = vigencia.split('T')[0].split('-');
+                        if (parts.length !== 3) return 999;
+                        const vigenciaDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+                        const now = new Date();
+                        now.setHours(0, 0, 0, 0);
+                        return Math.ceil((vigenciaDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                      };
+
+                      const baseVacancies = proxyEmpresaVacancies.filter((v: any) => v.createdAt ? new Date(v.createdAt).getFullYear() === new Date().getFullYear() : true);
+
+                      const countTodas = baseVacancies.length;
+                      const countVencidas = baseVacancies.filter((v: any) => getVacancyDiffDays(v.vigencia) < 0 || v.estatus === 2).length;
+                      const countProximas = baseVacancies.filter((v: any) => {
+                        const d = getVacancyDiffDays(v.vigencia);
+                        return d >= 0 && d <= 15 && v.estatus === 1;
+                      }).length;
+                      const countSinPostulaciones = baseVacancies.filter((v: any) => {
+                        const cands = proxyEmpresaApplicants.filter((ap: any) => ap.vacante?.id == v.id);
+                        return (v.postuladosCount ?? 0) === 0 && cands.length === 0;
+                      }).length;
+
+                      const highSalaryThreshold = baseVacancies.some((v: any) => (v.salario || 0) >= 10000)
+                        ? 10000
+                        : (baseVacancies.length > 0 ? (baseVacancies.reduce((acc: number, curr: any) => acc + (curr.salario || 0), 0) / baseVacancies.length) : 0);
+
+                      const countSalarioAlto = baseVacancies.filter((v: any) => (v.salario || 0) >= highSalaryThreshold && (v.salario || 0) > 0).length;
+
+                      let vacanciesList = baseVacancies.filter((v: any) => {
+                        // Búsqueda por texto
+                        if (empresaVacancySearch.trim()) {
+                          const q = empresaVacancySearch.toLowerCase().trim();
+                          const matchTitle = (v.puestoOfrecido || '').toLowerCase().includes(q);
+                          const matchFolio = (v.noVacante || '').toLowerCase().includes(q);
+                          if (!matchTitle && !matchFolio) return false;
+                        }
+
+                        // Filtros por categoría
+                        if (empresaVacancyFilter === 'vencidas') {
+                          return getVacancyDiffDays(v.vigencia) < 0 || v.estatus === 2;
+                        }
+                        if (empresaVacancyFilter === 'proximas') {
+                          const d = getVacancyDiffDays(v.vigencia);
+                          return d >= 0 && d <= 15 && v.estatus === 1;
+                        }
+                        if (empresaVacancyFilter === 'sin_postulaciones') {
+                          const cands = proxyEmpresaApplicants.filter((ap: any) => ap.vacante?.id == v.id);
+                          return (v.postuladosCount ?? 0) === 0 && cands.length === 0;
+                        }
+                        if (empresaVacancyFilter === 'salario_alto') {
+                          return (v.salario || 0) >= highSalaryThreshold && (v.salario || 0) > 0;
+                        }
+                        return true;
+                      });
+
+                      if (empresaVacancyFilter === 'salario_alto') {
+                        vacanciesList = [...vacanciesList].sort((a: any, b: any) => (b.salario || 0) - (a.salario || 0));
+                      }
 
                       return (
                         <div className="space-y-6 animate-fade-in">
                           {/* Vacantes de la Empresa */}
-                          <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-5">
+                          <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-4">
                             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-200 pb-4">
                               <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6f1827]/10 to-[#6f1827]/5 text-[#6f1827] flex items-center justify-center border border-[#6f1827]/10 shadow-inner">
@@ -4425,9 +4485,16 @@ export default function ConsejeroView() {
                                 </div>
                                 <div>
                                   <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">
-                                    Vacantes Publicadas del Año ({vacanciesList.length})
+                                    Vacantes Publicadas del Año ({baseVacancies.length})
                                   </h4>
-                                  <p className="text-[11px] text-slate-500">Gestión de convocatorias, postulaciones y canalizaciones de candidatos</p>
+                                  <p className="text-[11px] text-slate-500">
+                                    Mostrando {vacanciesList.length} {vacanciesList.length === 1 ? 'oferta' : 'ofertas'}
+                                    {empresaVacancyFilter !== 'todas' && ` • Filtro: ${
+                                      empresaVacancyFilter === 'proximas' ? 'Próximas a vencer' :
+                                      empresaVacancyFilter === 'vencidas' ? 'Vencidas' :
+                                      empresaVacancyFilter === 'sin_postulaciones' ? 'Sin postulaciones' : 'Salario alto'
+                                    }`}
+                                  </p>
                                 </div>
                               </div>
                               <div className="flex items-center gap-2.5 self-stretch sm:self-auto justify-between sm:justify-end">
@@ -4469,6 +4536,67 @@ export default function ConsejeroView() {
                                   <Plus className="w-3.5 h-3.5" />
                                   Registrar Vacante
                                 </button>
+                              </div>
+                            </div>
+
+                            {/* Barra de Filtros y Búsqueda */}
+                            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200/90 shadow-2xs">
+                              {/* Chips de Filtros */}
+                              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
+                                {[
+                                  { id: 'todas', label: 'Todas', count: countTodas, icon: Briefcase },
+                                  { id: 'proximas', label: 'Próximas a vencer', count: countProximas, icon: Clock },
+                                  { id: 'vencidas', label: 'Vencidas', count: countVencidas, icon: AlertCircle },
+                                  { id: 'sin_postulaciones', label: 'Sin postulaciones', count: countSinPostulaciones, icon: Users },
+                                  { id: 'salario_alto', label: 'Salario alto', count: countSalarioAlto, icon: DollarSign }
+                                ].map(f => {
+                                  const active = empresaVacancyFilter === f.id;
+                                  return (
+                                    <button
+                                      key={f.id}
+                                      type="button"
+                                      onClick={() => setEmpresaVacancyFilter(f.id as any)}
+                                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 border ${
+                                        active
+                                          ? 'bg-[#6f1827] text-white border-[#6f1827] shadow-xs transform scale-[1.02]'
+                                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
+                                      }`}
+                                    >
+                                      <f.icon size={13} className={active ? 'text-white' : 'text-slate-400'} />
+                                      <span>{f.label}</span>
+                                      <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                                        active 
+                                          ? 'bg-white/20 text-white' 
+                                          : f.count > 0 
+                                            ? 'bg-slate-200 text-slate-700' 
+                                            : 'bg-slate-200/60 text-slate-400'
+                                      }`}>
+                                        {f.count}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {/* Input de Búsqueda Rápida */}
+                              <div className="relative shrink-0 lg:w-64">
+                                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                <input
+                                  type="text"
+                                  placeholder="Buscar por puesto o folio..."
+                                  value={empresaVacancySearch}
+                                  onChange={e => setEmpresaVacancySearch(e.target.value)}
+                                  className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8.5 pr-8 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] transition-all"
+                                />
+                                {empresaVacancySearch && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setEmpresaVacancySearch('')}
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer text-xs font-bold"
+                                  >
+                                    ×
+                                  </button>
+                                )}
                               </div>
                             </div>
 
@@ -4915,8 +5043,34 @@ export default function ConsejeroView() {
                                 <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
                                   <Briefcase size={22} />
                                 </div>
-                                <h5 className="text-sm font-bold text-slate-700">Sin Vacantes Registradas</h5>
-                                <p className="text-xs text-slate-400 max-w-sm mx-auto">Esta empresa aún no cuenta con vacantes publicadas en el ejercicio en curso.</p>
+                                {baseVacancies.length === 0 ? (
+                                  <>
+                                    <h5 className="text-sm font-bold text-slate-700">Sin Vacantes Registradas</h5>
+                                    <p className="text-xs text-slate-400 max-w-sm mx-auto">Esta empresa aún no cuenta con vacantes publicadas en el ejercicio en curso.</p>
+                                  </>
+                                ) : (
+                                  <>
+                                    <h5 className="text-sm font-bold text-slate-700">Sin vacantes para este filtro</h5>
+                                    <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                                      No se encontraron ofertas que coincidan con el criterio seleccionado ({
+                                        empresaVacancyFilter === 'proximas' ? 'próximas a vencer' :
+                                        empresaVacancyFilter === 'vencidas' ? 'vencidas' :
+                                        empresaVacancyFilter === 'sin_postulaciones' ? 'sin postulaciones' :
+                                        empresaVacancyFilter === 'salario_alto' ? 'salario alto' : 'búsqueda activa'
+                                      }).
+                                    </p>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEmpresaVacancyFilter('todas');
+                                        setEmpresaVacancySearch('');
+                                      }}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-[#6f1827] bg-[#6f1827]/10 hover:bg-[#6f1827]/20 transition-colors cursor-pointer"
+                                    >
+                                      Restablecer filtros
+                                    </button>
+                                  </>
+                                )}
                               </div>
                             )}
                           </div>
