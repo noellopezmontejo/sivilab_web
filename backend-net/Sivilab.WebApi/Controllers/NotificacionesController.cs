@@ -97,96 +97,190 @@ namespace Sivilab.WebApi.Controllers
             return Ok(new { message = "NotificaciÃ³n marcada como leÃ­da." });
         }
 
-        private static (DateTime expiresAt, object data)? _resumenCache;
-
-        [HttpGet("resumen-alertas")]
-        public async Task<IActionResult> GetResumenAlertas()
+        private (int? targetCveUser, string? targetUserName, bool isAdmin) ResolveTargetUser(int? requestedConsejeroId)
         {
-            if (_resumenCache != null && DateTime.UtcNow < _resumenCache.Value.expiresAt)
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var asociadoIdClaim = User.FindFirst("AsociadoId")?.Value;
+            var roleClaim = User.FindFirst(ClaimTypes.Role)?.Value ?? User.FindFirst("rol")?.Value ?? User.FindFirst("userType")?.Value;
+            var userNameClaim = User.FindFirst(ClaimTypes.Name)?.Value ?? User.FindFirst("userName")?.Value;
+
+            bool isAdmin = roleClaim?.Equals("ADMINISTRADOR", StringComparison.OrdinalIgnoreCase) == true 
+                        || roleClaim?.Equals("ADMIN", StringComparison.OrdinalIgnoreCase) == true;
+
+            if (isAdmin)
             {
-                return Ok(_resumenCache.Value.data);
+                return (requestedConsejeroId, null, true);
             }
 
+            int? cveUser = null;
+            if (!string.IsNullOrEmpty(asociadoIdClaim) && int.TryParse(asociadoIdClaim, out int asocId))
+            {
+                cveUser = asocId;
+            }
+            else if (!string.IsNullOrEmpty(userIdClaim) && int.TryParse(userIdClaim, out int uid))
+            {
+                cveUser = uid;
+            }
+
+            return (cveUser, userNameClaim, false);
+        }
+
+        private (DateTime fInicio, DateTime fFin) ResolveDateRange(string? periodo, string? mes, DateTime? fechaInicio, DateTime? fechaFin)
+        {
+            var hoy = DateTime.Today;
+            if (periodo?.ToUpper() == "HOY")
+            {
+                return (hoy, hoy);
+            }
+            if (!string.IsNullOrWhiteSpace(mes) && DateTime.TryParse($"{mes}-01", out var parsedM))
+            {
+                var start = new DateTime(parsedM.Year, parsedM.Month, 1);
+                return (start, start.AddMonths(1).AddDays(-1));
+            }
+            if (fechaInicio.HasValue && fechaFin.HasValue)
+            {
+                return (fechaInicio.Value.Date, fechaFin.Value.Date);
+            }
+            if (periodo?.ToUpper() == "HISTORICO")
+            {
+                return (new DateTime(2000, 1, 1), hoy.AddYears(1));
+            }
+
+            // Default: Mes en curso
+            var curStart = new DateTime(hoy.Year, hoy.Month, 1);
+            return (curStart, curStart.AddMonths(1).AddDays(-1));
+        }
+
+        [HttpGet("resumen-alertas")]
+        public async Task<IActionResult> GetResumenAlertas(
+            [FromQuery] string? periodo,
+            [FromQuery] string? mes,
+            [FromQuery] DateTime? fechaInicio,
+            [FromQuery] DateTime? fechaFin,
+            [FromQuery] int? consejeroId)
+        {
+            var (targetCveUser, targetUserName, isAdmin) = ResolveTargetUser(consejeroId);
+            var (fInicio, fFin) = ResolveDateRange(periodo, mes, fechaInicio, fechaFin);
             var hoy = DateTime.Today;
 
-            // 1. Citas vencidas no atendidas
+            // Intento 1: Stored Procedure dbo.sp_ObtenerResumenNotificaciones
+            try
+            {
+                using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                var spResumen = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                    "EXEC dbo.sp_ObtenerResumenNotificaciones @CveUser, @FechaInicio, @FechaFin",
+                    new { CveUser = targetCveUser, FechaInicio = fInicio, FechaFin = fFin }
+                );
+
+                if (spResumen != null)
+                {
+                    return Ok(new
+                    {
+                        citasVencidas = (int)spResumen.CitasVencidas,
+                        postulacionesSinSeg = (int)spResumen.PostulacionesSinSeg,
+                        ofertasSinPostulantes = (int)spResumen.OfertasSinPostulantes,
+                        psicometriaCount = (int)spResumen.PsicometriaCount,
+                        totalAlertas = (int)spResumen.TotalAlertas,
+                        esAdmin = isAdmin,
+                        consejeroId = targetCveUser,
+                        fechaInicio = fInicio.ToString("yyyy-MM-dd"),
+                        fechaFin = fFin.ToString("yyyy-MM-dd")
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Notificaciones] sp_ObtenerResumenNotificaciones fallback a EF: {ex.Message}");
+            }
+
+            // Fallback directo con EF Core
             var citasVencidas = await _context.AtencionesSolicitante
-                .Where(a => a.Fecha.HasValue && a.Fecha.Value.Date < hoy && a.CveEstatusCita == 1)
+                .Where(a => a.Fecha.HasValue && a.Fecha.Value.Date < hoy && 
+                            a.Fecha.Value.Date >= fInicio && a.Fecha.Value.Date <= fFin && 
+                            a.CveEstatusCita == 1 &&
+                            (targetCveUser == null || a.CveUser == targetCveUser || (targetUserName != null && a.Consejera == targetUserName)))
                 .CountAsync();
 
-            // 2. Postulaciones sin seguimiento (> 5 dias)
             var limiteSeg = hoy.AddDays(-5);
             var postulacionesSinSeg = await _context.EnvioSeguimientos
-                .Where(e => e.FechaEnvio <= limiteSeg &&
+                .Where(e => e.FechaEnvio.HasValue && e.FechaEnvio.Value.Date >= fInicio && e.FechaEnvio.Value.Date <= fFin &&
+                            e.FechaEnvio <= limiteSeg &&
                             e.FechaCol == null && e.FechaRechazo == null && e.FechaCancelado == null &&
                             (e.Colocado == null || e.Colocado == "" || e.Colocado == "0") &&
                             (e.Rechazado == null || e.Rechazado == "" || e.Rechazado == "0") &&
-                            (e.Cancelado == null || e.Cancelado == "" || e.Cancelado == "0"))
+                            (e.Cancelado == null || e.Cancelado == "" || e.Cancelado == "0") &&
+                            (targetCveUser == null || e.CveConsejeroEnvio == targetCveUser.ToString() || (targetUserName != null && e.CveConsejeroEnvio == targetUserName)))
                 .CountAsync();
 
-            // 3. Ofertas capturadas sin postulaciones
             var ofertasSinPostulantes = await _context.Vacantes
                 .Where(v => v.Estatus == 1 && v.Vigencia >= hoy &&
+                            v.Vigencia.Value.Date >= fInicio && v.Vigencia.Value.Date <= fFin &&
                             !_context.EnvioSeguimientos.Any(e => e.CveVacante == v.CveVacante))
                 .CountAsync();
 
-            // 4. Baterias psicometricas registradas
             int psicometriaCount = 0;
             try
             {
                 using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
-                psicometriaCount = await conn.ExecuteScalarAsync<int>("SELECT COUNT(DISTINCT CveSolicitante) FROM BuscadorPsicometria");
+                psicometriaCount = await conn.ExecuteScalarAsync<int>(
+                    @"SELECT COUNT(DISTINCT CveSolicitante) FROM BuscadorPsicometria 
+                      WHERE CAST(FechaRegistro AS DATE) >= @fInicio AND CAST(FechaRegistro AS DATE) <= @fFin
+                        AND (@targetUser IS NULL OR EvaluadorUser = @targetUser)",
+                    new { fInicio, fFin, targetUser = targetUserName }
+                );
             }
             catch (Exception ex)
             {
                 Console.WriteLine($"[Notificaciones] Error contando psicometria: {ex.Message}");
             }
 
-            var result = new
+            return Ok(new
             {
                 citasVencidas,
                 postulacionesSinSeg,
                 ofertasSinPostulantes,
                 psicometriaCount,
-                totalAlertas = citasVencidas + postulacionesSinSeg + ofertasSinPostulantes
-            };
-
-            _resumenCache = (DateTime.UtcNow.AddSeconds(30), result);
-            return Ok(result);
+                totalAlertas = citasVencidas + postulacionesSinSeg + ofertasSinPostulantes,
+                esAdmin = isAdmin,
+                consejeroId = targetCveUser,
+                fechaInicio = fInicio.ToString("yyyy-MM-dd"),
+                fechaFin = fFin.ToString("yyyy-MM-dd")
+            });
         }
 
         [HttpGet("alertas-sistema")]
-        public async Task<IActionResult> GetAlertasSistema([FromQuery] string? tipo, [FromQuery] string? consejero, [FromQuery] int top = 50)
+        public async Task<IActionResult> GetAlertasSistema(
+            [FromQuery] string? tipo,
+            [FromQuery] string? periodo,
+            [FromQuery] string? mes,
+            [FromQuery] DateTime? fechaInicio,
+            [FromQuery] DateTime? fechaFin,
+            [FromQuery] int? consejeroId,
+            [FromQuery] string? consejero,
+            [FromQuery] int top = 100)
         {
+            var (targetCveUser, targetUserName, isAdmin) = ResolveTargetUser(consejeroId);
+            var (fInicio, fFin) = ResolveDateRange(periodo, mes, fechaInicio, fechaFin);
             var hoy = DateTime.Today;
             var listado = new List<AlertaSistemaDto>();
-            int limit = top > 0 ? Math.Min(top, 100) : 50;
+            int limit = top > 0 ? Math.Min(top, 200) : 100;
 
-            // Intento 1: Ejecutar Stored Procedure sp_ObtenerNotificacionesSistema si existe en base de datos
+            // Intento 1: Stored Procedure sp_ObtenerNotificacionesSistema con todos los parámetros
             try
             {
-                var pUser = new SqlParameter("@CveUser", DBNull.Value);
-                var pTipo = new SqlParameter("@TipoFiltro", string.IsNullOrWhiteSpace(tipo) ? (object)DBNull.Value : tipo.ToUpper());
-                var pTop = new SqlParameter("@Top", limit);
+                using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                var spResult = (await conn.QueryAsync<AlertaSistemaDto>(
+                    "EXEC dbo.sp_ObtenerNotificacionesSistema @CveUser, @TipoFiltro, @Top, @FechaInicio, @FechaFin",
+                    new { 
+                        CveUser = targetCveUser, 
+                        TipoFiltro = string.IsNullOrWhiteSpace(tipo) ? "ALL" : tipo.ToUpper(), 
+                        Top = limit, 
+                        FechaInicio = fInicio, 
+                        FechaFin = fFin 
+                    }
+                )).ToList();
 
-                List<AlertaSistemaDto> spResult;
-                try
-                {
-                    spResult = await _context.Database.SqlQueryRaw<AlertaSistemaDto>(
-                        "EXEC dbo.sp_ObtenerNotificacionesSistema @CveUser, @TipoFiltro, @Top",
-                        pUser, pTipo, pTop
-                    ).ToListAsync();
-                }
-                catch
-                {
-                    // Compatibilidad con version de 2 parametros del SP
-                    spResult = await _context.Database.SqlQueryRaw<AlertaSistemaDto>(
-                        "EXEC dbo.sp_ObtenerNotificacionesSistema @CveUser, @TipoFiltro",
-                        pUser, pTipo
-                    ).ToListAsync();
-                }
-
-                if (spResult != null && spResult.Count > 0)
+                if (spResult != null)
                 {
                     if (!string.IsNullOrWhiteSpace(consejero))
                     {
@@ -199,18 +293,36 @@ namespace Sivilab.WebApi.Controllers
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[Notificaciones] SP no disponible aun en base de datos, usando motor nativo: {ex.Message}");
+                Console.WriteLine($"[Notificaciones] sp_ObtenerNotificacionesSistema nuevo no disponible: {ex.Message}");
+                // Fallback a versión anterior del SP si existe
+                try
+                {
+                    using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                    var spResultOld = (await conn.QueryAsync<AlertaSistemaDto>(
+                        "EXEC dbo.sp_ObtenerNotificacionesSistema @CveUser, @TipoFiltro, @Top",
+                        new { CveUser = targetCveUser, TipoFiltro = string.IsNullOrWhiteSpace(tipo) ? "ALL" : tipo.ToUpper(), Top = limit }
+                    )).ToList();
+
+                    if (spResultOld != null && spResultOld.Count > 0)
+                    {
+                        return Ok(spResultOld.Take(limit));
+                    }
+                }
+                catch { }
             }
 
-            // Fallback directo optimizado con EF Core para disponibilidad inmediata:
+            // Fallback directo optimizado con EF Core respetando fechas y consejero:
             
             // 1. Citas Vencidas
             if (string.IsNullOrEmpty(tipo) || tipo.Equals("ALL", StringComparison.OrdinalIgnoreCase) || tipo.Equals("CITAS_VENCIDAS", StringComparison.OrdinalIgnoreCase))
             {
                 var citas = await _context.AtencionesSolicitante
-                    .Where(a => a.Fecha.HasValue && a.Fecha.Value.Date < hoy && a.CveEstatusCita == 1)
+                    .Where(a => a.Fecha.HasValue && a.Fecha.Value.Date < hoy &&
+                                a.Fecha.Value.Date >= fInicio && a.Fecha.Value.Date <= fFin &&
+                                a.CveEstatusCita == 1 &&
+                                (targetCveUser == null || a.CveUser == targetCveUser || (targetUserName != null && a.Consejera == targetUserName)))
                     .OrderByDescending(a => a.Fecha)
-                    .Take(100)
+                    .Take(limit)
                     .Select(a => new
                     {
                         a.CveAtencion,
@@ -229,10 +341,7 @@ namespace Sivilab.WebApi.Controllers
                 foreach (var c in citas)
                 {
                     Solicitante? seeker = null;
-                    if (c.CveSolicitante.HasValue)
-                    {
-                        seekers.TryGetValue(c.CveSolicitante.Value, out seeker);
-                    }
+                    if (c.CveSolicitante.HasValue) seekers.TryGetValue(c.CveSolicitante.Value, out seeker);
 
                     var nombre = seeker != null ? $"{seeker.Nombre} {seeker.Paterno} {seeker.Materno}".Trim() : "Buscador de Empleo";
                     var dias = (int)(hoy - c.Fecha.Date).TotalDays;
@@ -245,9 +354,9 @@ namespace Sivilab.WebApi.Controllers
                         Severidad = dias >= 3 ? "CRITICA" : "ALTA",
                         IdReferencia = c.CveAtencion,
                         IdSecundario = c.CveSolicitante,
-                        Titulo = "Cita de atencion vencida sin atender",
+                        Titulo = "Cita de atención vencida sin atender",
                         Subtitulo = nombre,
-                        Detalle = $"La cita programada para el {c.Fecha:dd/MM/yyyy} a las {c.Hora ?? "S/H"} no fue atendida el dia correspondiente.",
+                        Detalle = $"La cita programada para el {c.Fecha:dd/MM/yyyy} a las {c.Hora ?? "S/H"} no fue atendida el día correspondiente.",
                         PersonaNombre = nombre,
                         PersonaCurp = seeker?.Curp,
                         PersonaEmail = seeker?.Email,
@@ -260,18 +369,20 @@ namespace Sivilab.WebApi.Controllers
                 }
             }
 
-            // 2. Postulaciones Sin Seguimiento (> 5 dias)
+            // 2. Postulaciones Sin Seguimiento
             if (string.IsNullOrEmpty(tipo) || tipo.Equals("ALL", StringComparison.OrdinalIgnoreCase) || tipo.Equals("POSTULACIONES_SIN_SEG", StringComparison.OrdinalIgnoreCase))
             {
                 var limite = hoy.AddDays(-5);
                 var envios = await _context.EnvioSeguimientos
-                    .Where(e => e.FechaEnvio <= limite &&
+                    .Where(e => e.FechaEnvio.HasValue && e.FechaEnvio.Value.Date >= fInicio && e.FechaEnvio.Value.Date <= fFin &&
+                                e.FechaEnvio <= limite &&
                                 e.FechaCol == null && e.FechaRechazo == null && e.FechaCancelado == null &&
                                 (e.Colocado == null || e.Colocado == "" || e.Colocado == "0") &&
                                 (e.Rechazado == null || e.Rechazado == "" || e.Rechazado == "0") &&
-                                (e.Cancelado == null || e.Cancelado == "" || e.Cancelado == "0"))
+                                (e.Cancelado == null || e.Cancelado == "" || e.Cancelado == "0") &&
+                                (targetCveUser == null || e.CveConsejeroEnvio == targetCveUser.ToString() || (targetUserName != null && e.CveConsejeroEnvio == targetUserName)))
                     .OrderByDescending(e => e.FechaEnvio)
-                    .Take(100)
+                    .Take(limit)
                     .Select(e => new
                     {
                         e.CveEnvio,
@@ -284,7 +395,7 @@ namespace Sivilab.WebApi.Controllers
 
                 var eSeekerIds = envios.Where(e => e.CveSolicitante.HasValue).Select(e => e.CveSolicitante!.Value).Distinct().ToList();
                 var eSeekers = await _context.Solicitantes.Where(s => eSeekerIds.Contains(s.CveSolicitante)).ToDictionaryAsync(s => s.CveSolicitante);
-                
+
                 var eVacancyIds = envios.Where(e => e.CveVacante.HasValue).Select(e => e.CveVacante!.Value).Distinct().ToList();
                 var eVacancies = await _context.Vacantes.Where(v => eVacancyIds.Contains(v.CveVacante)).ToDictionaryAsync(v => v.CveVacante);
 
@@ -316,9 +427,9 @@ namespace Sivilab.WebApi.Controllers
                         Severidad = dias >= 10 ? "CRITICA" : "ALTA",
                         IdReferencia = e.CveEnvio,
                         IdSecundario = e.CveSolicitante,
-                        Titulo = "Canalizacion sin seguimiento registrado",
-                        Subtitulo = $"{nombre} - {vac?.PuestoOfrecido ?? "Vacante"}",
-                        Detalle = $"Candidato canalizado a {empresaNombre} hace {dias} dias sin registrar resultado (Colocado, Rechazado o No se presento).",
+                        Titulo = "Canalización sin estatus ni seguimiento registrado",
+                        Subtitulo = $"{nombre} — {vac?.PuestoOfrecido ?? "Vacante"}",
+                        Detalle = $"Candidato canalizado a {empresaNombre} hace {dias} días sin registrar resultado.",
                         PersonaNombre = nombre,
                         PersonaCurp = seeker?.Curp,
                         PersonaEmail = seeker?.Email,
@@ -338,9 +449,10 @@ namespace Sivilab.WebApi.Controllers
             {
                 var vacantes = await _context.Vacantes
                     .Where(v => v.Estatus == 1 && v.Vigencia >= hoy &&
+                                v.Vigencia.Value.Date >= fInicio && v.Vigencia.Value.Date <= fFin &&
                                 !_context.EnvioSeguimientos.Any(e => e.CveVacante == v.CveVacante))
                     .OrderByDescending(v => v.CveVacante)
-                    .Take(100)
+                    .Take(limit)
                     .Select(v => new
                     {
                         v.CveVacante,
@@ -374,9 +486,9 @@ namespace Sivilab.WebApi.Controllers
                         Severidad = "MEDIA",
                         IdReferencia = v.CveVacante,
                         IdSecundario = v.CveEmpresa,
-                        Titulo = "Oferta activa sin candidatos postulados",
-                        Subtitulo = $"{v.PuestoOfrecido ?? "Vacante"} - {empresaNombre}",
-                        Detalle = $"Vacante disponible con {v.NoPlazas ?? 1} plazas libres sin postulaciones registradas. Vigencia hasta el {v.Vigencia:dd/MM/yyyy}.",
+                        Titulo = "Vacante activa sin candidatos postulados",
+                        Subtitulo = $"{v.PuestoOfrecido ?? "Vacante"} — {empresaNombre}",
+                        Detalle = $"Oferta disponible con {v.NoPlazas ?? 1} plazas libres sin postulaciones registradas. Vigencia hasta el {v.Vigencia:dd/MM/yyyy}.",
                         EmpresaNombre = empresaNombre,
                         Puesto = v.PuestoOfrecido,
                         FechaEvento = v.Vigencia,
@@ -387,14 +499,19 @@ namespace Sivilab.WebApi.Controllers
                 }
             }
 
-            // 4. Baterias Psicometricas Asignadas
+            // 4. Baterías Psicométricas Asignadas
             if (string.IsNullOrEmpty(tipo) || tipo.Equals("ALL", StringComparison.OrdinalIgnoreCase) || tipo.Equals("PSICOMETRIA", StringComparison.OrdinalIgnoreCase))
             {
                 try
                 {
                     using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
                     var pruebas = (await conn.QueryAsync<dynamic>(
-                        "SELECT TOP 100 Id, CveSolicitante, TipoPrueba, FechaRegistro, EvaluadorUser, RangoResultado FROM BuscadorPsicometria ORDER BY Id DESC"
+                        @"SELECT TOP (@limit) Id, CveSolicitante, TipoPrueba, FechaRegistro, EvaluadorUser, RangoResultado 
+                          FROM BuscadorPsicometria 
+                          WHERE CAST(FechaRegistro AS DATE) >= @fInicio AND CAST(FechaRegistro AS DATE) <= @fFin
+                            AND (@targetUser IS NULL OR EvaluadorUser = @targetUser)
+                          ORDER BY Id DESC",
+                        new { limit, fInicio, fFin, targetUser = targetUserName }
                     )).ToList();
 
                     var pSeekerIds = pruebas.Select(p => (int)p.CveSolicitante).Distinct().ToList();
@@ -407,19 +524,19 @@ namespace Sivilab.WebApi.Controllers
                         var nombre = seeker != null ? $"{seeker.Nombre} {seeker.Paterno} {seeker.Materno}".Trim() : "Buscador de Empleo";
                         DateTime? fechaReg = p.FechaRegistro != null ? (DateTime)p.FechaRegistro : null;
                         var dias = fechaReg.HasValue ? (int)(hoy - fechaReg.Value.Date).TotalDays : 0;
-                        string tipoPruebaStr = p.TipoPrueba != null ? (string)p.TipoPrueba : "Evaluacion";
+                        string tipoPruebaStr = p.TipoPrueba != null ? (string)p.TipoPrueba : "Evaluación";
 
                         listado.Add(new AlertaSistemaDto
                         {
                             Id = $"PSICO-{p.Id}",
                             Tipo = "PSICOMETRIA_ASIGNADA",
-                            Categoria = "Pruebas Psicometricas",
+                            Categoria = "Pruebas Psicométricas",
                             Severidad = "INFO",
                             IdReferencia = cveSol,
                             IdSecundario = (int)p.Id,
-                            Titulo = $"Bateria psicometrica ({tipoPruebaStr}) asignada",
-                            Subtitulo = $"{nombre} - {tipoPruebaStr}",
-                            Detalle = $"El candidato cuenta con evaluacion {tipoPruebaStr} en el sistema. Puede notificarle la guia oficial y credenciales via correo electronico.",
+                            Titulo = $"Evaluación psicométrica ({tipoPruebaStr}) registrada",
+                            Subtitulo = $"{nombre} — {tipoPruebaStr}",
+                            Detalle = $"El candidato cuenta con prueba psicométrica en el sistema. Puede notificarle la guía de aplicación y credenciales de acceso por correo.",
                             PersonaNombre = nombre,
                             PersonaCurp = seeker?.Curp,
                             PersonaEmail = seeker?.Email,
@@ -434,7 +551,7 @@ namespace Sivilab.WebApi.Controllers
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"[Notificaciones] Error consultando psicometria: {ex.Message}");
+                    Console.WriteLine($"[Notificaciones] Error consultando psicometría: {ex.Message}");
                 }
             }
 
@@ -451,7 +568,7 @@ namespace Sivilab.WebApi.Controllers
                 "ALTA" => 2,
                 "MEDIA" => 3,
                 _ => 4
-            }).ThenByDescending(r => r.DiasTranscurridos).ToList();
+            }).ThenByDescending(r => r.FechaEvento).ToList();
 
             return Ok(ordenado.Take(limit));
         }

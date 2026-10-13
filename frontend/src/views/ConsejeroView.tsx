@@ -346,6 +346,14 @@ export default function ConsejeroView() {
   const [notifSearchTerm, setNotifSearchTerm] = useState<string>('');
   const [sendingGuiaId, setSendingGuiaId] = useState<number | null>(null);
 
+  // Estados de Filtros Temporales y de Consejero para Notificaciones
+  const [notifPeriodo, setNotifPeriodo] = useState<'MES' | 'HOY' | 'RANGO' | 'HISTORICO'>('MES');
+  const [notifMonth, setNotifMonth] = useState<string>(() => new Date().toISOString().slice(0, 7)); // Default: Mes en curso YYYY-MM
+  const [notifFechaInicio, setNotifFechaInicio] = useState<string>(() => `${new Date().toISOString().slice(0, 7)}-01`);
+  const [notifFechaFin, setNotifFechaFin] = useState<string>(() => new Date().toISOString().split('T')[0]);
+  const [notifConsejeroId, setNotifConsejeroId] = useState<string | number>('ALL');
+  const [notifInfoBandeja, setNotifInfoBandeja] = useState<{ esAdmin?: boolean; consejeroId?: number | null }>({});
+
   const [guiaEmailModal, setGuiaEmailModal] = useState<{
     open: boolean;
     alerta: any | null;
@@ -356,12 +364,62 @@ export default function ConsejeroView() {
   const isFetchingNotifResumenRef = useRef(false);
   const isFetchingNotifsRef = useRef(false);
 
-  const loadNotificacionesResumen = async () => {
+  const getActiveNotifFilters = (
+    tipoOverride?: string,
+    customPeriodo?: string,
+    customMonth?: string,
+    customInicio?: string,
+    customFin?: string,
+    customConsejero?: string | number
+  ) => {
+    const p = customPeriodo !== undefined ? customPeriodo : notifPeriodo;
+    const m = customMonth !== undefined ? customMonth : notifMonth;
+    const fi = customInicio !== undefined ? customInicio : notifFechaInicio;
+    const ff = customFin !== undefined ? customFin : notifFechaFin;
+    const cid = customConsejero !== undefined ? customConsejero : notifConsejeroId;
+    const t = tipoOverride !== undefined ? tipoOverride : notifFilterTipo;
+
+    const filters: any = {
+      tipo: t === 'ALL' ? undefined : t,
+      periodo: p
+    };
+
+    if (p === 'MES') {
+      filters.mes = m;
+    } else if (p === 'RANGO') {
+      filters.fechaInicio = fi;
+      filters.fechaFin = ff;
+    }
+
+    if (cid !== 'ALL' && cid !== '' && cid !== undefined) {
+      filters.consejeroId = Number(cid);
+    }
+
+    return filters;
+  };
+
+  const loadNotificacionesResumen = async (filtersOverride?: any) => {
     if (isFetchingNotifResumenRef.current) return;
     isFetchingNotifResumenRef.current = true;
     try {
-      const res = await api.getNotificacionesResumen(token);
-      if (res) setNotifResumen(res);
+      const f = filtersOverride || getActiveNotifFilters();
+      const res = await api.getNotificacionesResumen(token, {
+        periodo: f.periodo,
+        mes: f.mes,
+        fechaInicio: f.fechaInicio,
+        fechaFin: f.fechaFin,
+        consejeroId: f.consejeroId
+      });
+      if (res) {
+        setNotifResumen({
+          citasVencidas: res.citasVencidas ?? 0,
+          postulacionesSinSeg: res.postulacionesSinSeg ?? 0,
+          ofertasSinPostulantes: res.ofertasSinPostulantes ?? 0,
+          psicometriaCount: res.psicometriaCount ?? 0,
+          totalAlertas: res.totalAlertas ?? 0
+        });
+        setNotifInfoBandeja({ esAdmin: res.esAdmin, consejeroId: res.consejeroId });
+      }
     } catch (e) {
       console.error('Error al cargar resumen de alertas:', e);
     } finally {
@@ -369,12 +427,16 @@ export default function ConsejeroView() {
     }
   };
 
-  const loadNotificacionesList = async (tipo: string = notifFilterTipo) => {
+  const loadNotificacionesList = async (tipo: string = notifFilterTipo, filtersOverride?: any) => {
     if (isFetchingNotifsRef.current) return;
     isFetchingNotifsRef.current = true;
     setIsLoadingNotifs(true);
     try {
-      const data = await api.getAlertasSistema(token, tipo === 'ALL' ? undefined : tipo);
+      const f = filtersOverride || getActiveNotifFilters(tipo);
+      const data = await api.getAlertasSistema(token, {
+        ...f,
+        tipo: tipo === 'ALL' ? undefined : tipo
+      });
       setNotifAlertas(Array.isArray(data) ? data : []);
     } catch (e) {
       console.error('Error al cargar alertas del sistema:', e);
@@ -382,6 +444,33 @@ export default function ConsejeroView() {
       setIsLoadingNotifs(false);
       isFetchingNotifsRef.current = false;
     }
+  };
+
+  const handleApplyNotifFilters = (override?: {
+    periodo?: 'MES' | 'HOY' | 'RANGO' | 'HISTORICO';
+    mes?: string;
+    fechaInicio?: string;
+    fechaFin?: string;
+    consejeroId?: string | number;
+    tipo?: string;
+  }) => {
+    const newPeriodo = override?.periodo !== undefined ? override.periodo : notifPeriodo;
+    const newMonth = override?.mes !== undefined ? override.mes : notifMonth;
+    const newInicio = override?.fechaInicio !== undefined ? override.fechaInicio : notifFechaInicio;
+    const newFin = override?.fechaFin !== undefined ? override.fechaFin : notifFechaFin;
+    const newConsejero = override?.consejeroId !== undefined ? override.consejeroId : notifConsejeroId;
+    const newTipo = override?.tipo !== undefined ? override.tipo : notifFilterTipo;
+
+    if (override?.periodo !== undefined) setNotifPeriodo(override.periodo);
+    if (override?.mes !== undefined) setNotifMonth(override.mes);
+    if (override?.fechaInicio !== undefined) setNotifFechaInicio(override.fechaInicio);
+    if (override?.fechaFin !== undefined) setNotifFechaFin(override.fechaFin);
+    if (override?.consejeroId !== undefined) setNotifConsejeroId(override.consejeroId);
+    if (override?.tipo !== undefined) setNotifFilterTipo(override.tipo);
+
+    const f = getActiveNotifFilters(newTipo, newPeriodo, newMonth, newInicio, newFin, newConsejero);
+    loadNotificacionesResumen(f);
+    loadNotificacionesList(newTipo, f);
   };
 
   const handleEnviarGuiaPsicometria = async (seekerId: number, email?: string, tipoPrueba?: string) => {
@@ -548,7 +637,9 @@ export default function ConsejeroView() {
   useEffect(() => {
     if (consejeroTab === 'seguimiento') {
       if (seguimientoMainTab === 'notificaciones') {
-        loadNotificacionesList(notifFilterTipo);
+        const f = getActiveNotifFilters();
+        loadNotificacionesResumen(f);
+        loadNotificacionesList(notifFilterTipo, f);
       } else if (seguimientoFilterMonth && seguimientoFilterMonth.trim()) {
         loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, seguimientoFilterOffice, seguimientoFilterMonth);
       } else {
@@ -557,7 +648,7 @@ export default function ConsejeroView() {
         setIsLoadingSeguimientoData(false);
       }
     }
-  }, [consejeroTab, seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, notifFilterTipo]);
+  }, [consejeroTab, seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab]);
 
   // --- Edit Citas and Observaciones State ---
   const [showCitaExpedienteModal, setShowCitaExpedienteModal] = useState(false);
@@ -3148,10 +3239,7 @@ export default function ConsejeroView() {
                     <div className="flex items-center gap-2 self-stretch md:self-auto">
                       <button
                         type="button"
-                        onClick={() => {
-                          loadNotificacionesResumen();
-                          loadNotificacionesList(notifFilterTipo);
-                        }}
+                        onClick={() => handleApplyNotifFilters()}
                         disabled={isLoadingNotifs}
                         className="flex-1 md:flex-none px-4 py-2.5 bg-white/10 hover:bg-white/20 active:bg-white/25 text-white border border-white/20 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs backdrop-blur-sm"
                       >
@@ -3161,11 +3249,181 @@ export default function ConsejeroView() {
                     </div>
                   </div>
 
+                  {/* ─── BARRA DE CONTEXTO Y FILTROS TEMPORALES / CONSEJERO ─── */}
+                  <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5 space-y-4">
+                    {/* Fila 1: Indicador de Contexto (Admin vs Consejero) */}
+                    <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 border-b border-slate-100 pb-3.5">
+                      <div className="flex items-center gap-3">
+                        <div className={`p-2.5 rounded-xl flex items-center justify-center ${
+                          (userInfo?.idRol === 1 || notifInfoBandeja?.esAdmin)
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-[#611232]/10 text-[#611232]'
+                        }`}>
+                          {(userInfo?.idRol === 1 || notifInfoBandeja?.esAdmin) ? (
+                            <Shield className="w-5 h-5 text-amber-700" />
+                          ) : (
+                            <User className="w-5 h-5 text-[#611232]" />
+                          )}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-black uppercase tracking-wider text-slate-800">
+                              {(userInfo?.idRol === 1 || notifInfoBandeja?.esAdmin)
+                                ? 'Supervisión Global de Administrador'
+                                : 'Bandeja Personal de Consejero'}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              (userInfo?.idRol === 1 || notifInfoBandeja?.esAdmin)
+                                ? 'bg-amber-100 text-amber-900 border border-amber-200'
+                                : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                            }`}>
+                              {(userInfo?.idRol === 1 || notifInfoBandeja?.esAdmin) ? 'Acceso Total' : 'Filtro Automático'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            {(userInfo?.idRol === 1 || notifInfoBandeja?.esAdmin)
+                              ? 'Monitoreo de todas las alertas institucionales con opción de filtrar por consejero específico.'
+                              : `Mostrando exclusivamente las alertas y actividades correspondientes a: ${userInfo?.nombre || userInfo?.email || 'Lic. Consejero'}`}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Selector de Consejero (Visible para Administrador) */}
+                      {(userInfo?.idRol === 1 || notifInfoBandeja?.esAdmin) && (
+                        <div className="flex items-center gap-2 w-full lg:w-auto">
+                          <label className="text-xs font-bold text-slate-600 whitespace-nowrap">Filtrar Consejero:</label>
+                          <select
+                            value={notifConsejeroId}
+                            onChange={(e) => handleApplyNotifFilters({ consejeroId: e.target.value })}
+                            className="flex-1 lg:flex-none text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#611232]"
+                          >
+                            <option value="ALL">🌐 Todos los Consejeros (Supervisión General)</option>
+                            {availableCounselors && availableCounselors.map((c: any) => (
+                              <option key={c.id || c.cveUser} value={c.id || c.cveUser}>
+                                👤 {c.nombre || c.userName || `Consejero #${c.id}`}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Fila 2: Filtros Temporales (Mes en curso, Hoy, Rango, Histórico) */}
+                    <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center justify-between gap-3 pt-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-black uppercase text-slate-500 mr-1 flex items-center gap-1">
+                          <Clock className="w-3.5 h-3.5 text-[#C5A572]" /> Periodo:
+                        </span>
+
+                        {/* Botón Mes en Curso (Default) */}
+                        <button
+                          type="button"
+                          onClick={() => handleApplyNotifFilters({ periodo: 'MES' })}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                            notifPeriodo === 'MES'
+                              ? 'bg-[#611232] text-white shadow-xs'
+                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          }`}
+                        >
+                          <Calendar className="w-3.5 h-3.5" />
+                          Mes en Curso
+                        </button>
+
+                        {/* Botón Hoy */}
+                        <button
+                          type="button"
+                          onClick={() => handleApplyNotifFilters({ periodo: 'HOY' })}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                            notifPeriodo === 'HOY'
+                              ? 'bg-[#611232] text-white shadow-xs'
+                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          }`}
+                        >
+                          <CalendarCheck className="w-3.5 h-3.5" />
+                          Hoy
+                        </button>
+
+                        {/* Botón Rango de Fechas */}
+                        <button
+                          type="button"
+                          onClick={() => handleApplyNotifFilters({ periodo: 'RANGO' })}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                            notifPeriodo === 'RANGO'
+                              ? 'bg-[#611232] text-white shadow-xs'
+                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          }`}
+                        >
+                          <Calendar className="w-3.5 h-3.5" />
+                          Rango de Fechas
+                        </button>
+
+                        {/* Botón Histórico Total */}
+                        <button
+                          type="button"
+                          onClick={() => handleApplyNotifFilters({ periodo: 'HISTORICO' })}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                            notifPeriodo === 'HISTORICO'
+                              ? 'bg-[#611232] text-white shadow-xs'
+                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          }`}
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          Histórico Total
+                        </button>
+                      </div>
+
+                      {/* Controles Dinámicos de Fecha */}
+                      <div className="flex items-center gap-2 w-full sm:w-auto">
+                        {notifPeriodo === 'MES' && (
+                          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg shadow-2xs">
+                            <label className="text-[11px] font-bold text-slate-600">Mes:</label>
+                            <input
+                              type="month"
+                              value={notifMonth}
+                              onChange={(e) => handleApplyNotifFilters({ mes: e.target.value })}
+                              className="text-xs font-semibold bg-transparent border-0 focus:outline-none text-slate-800 cursor-pointer"
+                            />
+                          </div>
+                        )}
+
+                        {notifPeriodo === 'RANGO' && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-lg shadow-2xs">
+                              <span className="text-[11px] font-bold text-slate-600">Desde:</span>
+                              <input
+                                type="date"
+                                value={notifFechaInicio}
+                                onChange={(e) => setNotifFechaInicio(e.target.value)}
+                                className="text-xs font-semibold bg-transparent border-0 focus:outline-none text-slate-800"
+                              />
+                            </div>
+                            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-lg shadow-2xs">
+                              <span className="text-[11px] font-bold text-slate-600">Hasta:</span>
+                              <input
+                                type="date"
+                                value={notifFechaFin}
+                                onChange={(e) => setNotifFechaFin(e.target.value)}
+                                className="text-xs font-semibold bg-transparent border-0 focus:outline-none text-slate-800"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleApplyNotifFilters({ periodo: 'RANGO', fechaInicio: notifFechaInicio, fechaFin: notifFechaFin })}
+                              className="px-3.5 py-1.5 bg-[#611232] hover:bg-[#80183b] text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer"
+                            >
+                              Aplicar
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
                   {/* 4 Métricas Clave de Supervisión */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     {/* Tarjeta 1: Citas Vencidas */}
                     <div
-                      onClick={() => setNotifFilterTipo('CITAS_VENCIDAS')}
+                      onClick={() => handleApplyNotifFilters({ tipo: notifFilterTipo === 'CITAS_VENCIDAS' ? 'ALL' : 'CITAS_VENCIDAS' })}
                       className={`p-4 rounded-xl border transition-all cursor-pointer relative overflow-hidden group ${
                         notifFilterTipo === 'CITAS_VENCIDAS'
                           ? 'bg-rose-50/90 border-rose-300 ring-2 ring-rose-400/50 shadow-md'
@@ -3195,7 +3453,7 @@ export default function ConsejeroView() {
 
                     {/* Tarjeta 2: Postulaciones sin Seguimiento */}
                     <div
-                      onClick={() => setNotifFilterTipo('POSTULACIONES_SIN_SEG')}
+                      onClick={() => handleApplyNotifFilters({ tipo: notifFilterTipo === 'POSTULACIONES_SIN_SEG' ? 'ALL' : 'POSTULACIONES_SIN_SEG' })}
                       className={`p-4 rounded-xl border transition-all cursor-pointer relative overflow-hidden group ${
                         notifFilterTipo === 'POSTULACIONES_SIN_SEG'
                           ? 'bg-amber-50/90 border-amber-300 ring-2 ring-amber-400/50 shadow-md'
@@ -3225,7 +3483,7 @@ export default function ConsejeroView() {
 
                     {/* Tarjeta 3: Ofertas sin Postulantes */}
                     <div
-                      onClick={() => setNotifFilterTipo('OFERTAS_SIN_POST')}
+                      onClick={() => handleApplyNotifFilters({ tipo: notifFilterTipo === 'OFERTAS_SIN_POST' ? 'ALL' : 'OFERTAS_SIN_POST' })}
                       className={`p-4 rounded-xl border transition-all cursor-pointer relative overflow-hidden group ${
                         notifFilterTipo === 'OFERTAS_SIN_POST'
                           ? 'bg-sky-50/90 border-sky-300 ring-2 ring-sky-400/50 shadow-md'
@@ -3255,7 +3513,7 @@ export default function ConsejeroView() {
 
                     {/* Tarjeta 4: Baterías Psicométricas */}
                     <div
-                      onClick={() => setNotifFilterTipo('PSICOMETRIA')}
+                      onClick={() => handleApplyNotifFilters({ tipo: notifFilterTipo === 'PSICOMETRIA' ? 'ALL' : 'PSICOMETRIA' })}
                       className={`p-4 rounded-xl border transition-all cursor-pointer relative overflow-hidden group ${
                         notifFilterTipo === 'PSICOMETRIA'
                           ? 'bg-emerald-50/90 border-emerald-300 ring-2 ring-emerald-400/50 shadow-md'
@@ -3298,7 +3556,7 @@ export default function ConsejeroView() {
                         <button
                           key={f.id}
                           type="button"
-                          onClick={() => setNotifFilterTipo(f.id)}
+                          onClick={() => handleApplyNotifFilters({ tipo: f.id })}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                             notifFilterTipo === f.id
                               ? 'bg-[#611232] text-white shadow-xs'

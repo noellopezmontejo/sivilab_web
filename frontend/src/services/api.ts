@@ -86,21 +86,54 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` }
     });
   },
-  async getNotificacionesResumen(token?: string) {
+  async getNotificacionesResumen(token?: string, filters?: {
+    periodo?: string;
+    mes?: string;
+    fechaInicio?: string;
+    fechaFin?: string;
+    consejeroId?: number;
+  }) {
+    const params = new URLSearchParams();
+    if (filters?.periodo) params.append('periodo', filters.periodo);
+    if (filters?.mes) params.append('mes', filters.mes);
+    if (filters?.fechaInicio) params.append('fechaInicio', filters.fechaInicio);
+    if (filters?.fechaFin) params.append('fechaFin', filters.fechaFin);
+    if (filters?.consejeroId) params.append('consejeroId', filters.consejeroId.toString());
+    const query = params.toString() ? `?${params.toString()}` : '';
+
     return fetchApi<{
       citasVencidas: number;
       postulacionesSinSeg: number;
       ofertasSinPostulantes: number;
       psicometriaCount: number;
       totalAlertas: number;
-    }>('/notificaciones/resumen-alertas', {
+      esAdmin?: boolean;
+      consejeroId?: number | null;
+      fechaInicio?: string;
+      fechaFin?: string;
+    }>(`/notificaciones/resumen-alertas${query}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : undefined
     });
   },
-  async getAlertasSistema(token?: string, tipo?: string, consejero?: string) {
+  async getAlertasSistema(token?: string, filters?: {
+    tipo?: string;
+    periodo?: string;
+    mes?: string;
+    fechaInicio?: string;
+    fechaFin?: string;
+    consejeroId?: number;
+    consejero?: string;
+    top?: number;
+  }) {
     const params = new URLSearchParams();
-    if (tipo) params.append('tipo', tipo);
-    if (consejero) params.append('consejero', consejero);
+    if (filters?.tipo && filters.tipo !== 'ALL') params.append('tipo', filters.tipo);
+    if (filters?.periodo) params.append('periodo', filters.periodo);
+    if (filters?.mes) params.append('mes', filters.mes);
+    if (filters?.fechaInicio) params.append('fechaInicio', filters.fechaInicio);
+    if (filters?.fechaFin) params.append('fechaFin', filters.fechaFin);
+    if (filters?.consejeroId) params.append('consejeroId', filters.consejeroId.toString());
+    if (filters?.consejero) params.append('consejero', filters.consejero);
+    if (filters?.top) params.append('top', filters.top.toString());
     const queryString = params.toString() ? `?${params.toString()}` : '';
     return fetchApi<any[]>(`/notificaciones/alertas-sistema${queryString}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : undefined
