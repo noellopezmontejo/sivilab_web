@@ -353,25 +353,34 @@ export default function ConsejeroView() {
     tipoPrueba: string;
   }>({ open: false, alerta: null, email: '', tipoPrueba: '' });
 
+  const isFetchingNotifResumenRef = useRef(false);
+  const isFetchingNotifsRef = useRef(false);
+
   const loadNotificacionesResumen = async () => {
+    if (isFetchingNotifResumenRef.current) return;
+    isFetchingNotifResumenRef.current = true;
     try {
       const res = await api.getNotificacionesResumen(token);
       if (res) setNotifResumen(res);
     } catch (e) {
       console.error('Error al cargar resumen de alertas:', e);
+    } finally {
+      isFetchingNotifResumenRef.current = false;
     }
   };
 
   const loadNotificacionesList = async (tipo: string = notifFilterTipo) => {
+    if (isFetchingNotifsRef.current) return;
+    isFetchingNotifsRef.current = true;
     setIsLoadingNotifs(true);
     try {
       const data = await api.getAlertasSistema(token, tipo === 'ALL' ? undefined : tipo);
-      setNotifAlertas(data || []);
+      setNotifAlertas(Array.isArray(data) ? data : []);
     } catch (e) {
       console.error('Error al cargar alertas del sistema:', e);
-      toast.error('No se pudieron obtener las notificaciones.');
     } finally {
       setIsLoadingNotifs(false);
+      isFetchingNotifsRef.current = false;
     }
   };
 
@@ -527,8 +536,16 @@ export default function ConsejeroView() {
     }
   };
 
+  // Cargar resumen de notificaciones sólo una vez al montar o cambiar token
+  const notifResumenMountedRef = useRef(false);
   useEffect(() => {
-    loadNotificacionesResumen();
+    if (token && !notifResumenMountedRef.current) {
+      notifResumenMountedRef.current = true;
+      loadNotificacionesResumen();
+    }
+  }, [token]);
+
+  useEffect(() => {
     if (consejeroTab === 'seguimiento') {
       if (seguimientoMainTab === 'notificaciones') {
         loadNotificacionesList(notifFilterTipo);
@@ -1569,8 +1586,6 @@ export default function ConsejeroView() {
               onClick={() => {
                 setConsejeroTab('seguimiento');
                 setSeguimientoMainTab('notificaciones');
-                loadNotificacionesResumen();
-                loadNotificacionesList('ALL');
               }}
               className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer ${
                 consejeroTab === 'seguimiento' && seguimientoMainTab === 'notificaciones'
@@ -2221,8 +2236,6 @@ export default function ConsejeroView() {
                   type="button"
                   onClick={() => {
                     setSeguimientoMainTab('notificaciones');
-                    loadNotificacionesResumen();
-                    loadNotificacionesList(notifFilterTipo);
                   }}
                   className={`flex-1 py-3 px-4 rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 cursor-pointer relative ${
                     seguimientoMainTab === 'notificaciones'
@@ -3357,7 +3370,14 @@ export default function ConsejeroView() {
                         );
                       }
 
-                      return filtradas.map(item => {
+                      return (
+                        <>
+                          {filtradas.length > 50 && (
+                            <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-2 rounded-lg text-xs font-semibold flex items-center justify-between mb-2">
+                              <span>Mostrando las 50 alertas más prioritarias y recientes de un total de {filtradas.length}. Utiliza el buscador para encontrar un registro específico.</span>
+                            </div>
+                          )}
+                          {filtradas.slice(0, 50).map(item => {
                         const isCritica = item.severidad === 'CRITICA';
                         const isAlta = item.severidad === 'ALTA';
                         const isMedia = item.severidad === 'MEDIA';
@@ -3573,10 +3593,12 @@ export default function ConsejeroView() {
                             </div>
                           </div>
                         );
-                      });
-                    })()}
-                  </div>
+                      })}
+                    </>
+                  );
+                })()}
                 </div>
+              </div>
               )}
             </div>
           ) : (

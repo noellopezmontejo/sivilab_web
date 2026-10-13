@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sivilab.Infrastructure.Data;
 using Sivilab.Core.Entities;
@@ -97,9 +97,16 @@ namespace Sivilab.WebApi.Controllers
             return Ok(new { message = "NotificaciÃ³n marcada como leÃ­da." });
         }
 
+        private static (DateTime expiresAt, object data)? _resumenCache;
+
         [HttpGet("resumen-alertas")]
         public async Task<IActionResult> GetResumenAlertas()
         {
+            if (_resumenCache != null && DateTime.UtcNow < _resumenCache.Value.expiresAt)
+            {
+                return Ok(_resumenCache.Value.data);
+            }
+
             var hoy = DateTime.Today;
 
             // 1. Citas vencidas no atendidas
@@ -135,32 +142,49 @@ namespace Sivilab.WebApi.Controllers
                 Console.WriteLine($"[Notificaciones] Error contando psicometria: {ex.Message}");
             }
 
-            return Ok(new
+            var result = new
             {
                 citasVencidas,
                 postulacionesSinSeg,
                 ofertasSinPostulantes,
                 psicometriaCount,
                 totalAlertas = citasVencidas + postulacionesSinSeg + ofertasSinPostulantes
-            });
+            };
+
+            _resumenCache = (DateTime.UtcNow.AddSeconds(30), result);
+            return Ok(result);
         }
 
         [HttpGet("alertas-sistema")]
-        public async Task<IActionResult> GetAlertasSistema([FromQuery] string? tipo, [FromQuery] string? consejero)
+        public async Task<IActionResult> GetAlertasSistema([FromQuery] string? tipo, [FromQuery] string? consejero, [FromQuery] int top = 50)
         {
             var hoy = DateTime.Today;
             var listado = new List<AlertaSistemaDto>();
+            int limit = top > 0 ? Math.Min(top, 100) : 50;
 
             // Intento 1: Ejecutar Stored Procedure sp_ObtenerNotificacionesSistema si existe en base de datos
             try
             {
                 var pUser = new SqlParameter("@CveUser", DBNull.Value);
                 var pTipo = new SqlParameter("@TipoFiltro", string.IsNullOrWhiteSpace(tipo) ? (object)DBNull.Value : tipo.ToUpper());
+                var pTop = new SqlParameter("@Top", limit);
 
-                var spResult = await _context.Database.SqlQueryRaw<AlertaSistemaDto>(
-                    "EXEC dbo.sp_ObtenerNotificacionesSistema @CveUser, @TipoFiltro",
-                    pUser, pTipo
-                ).ToListAsync();
+                List<AlertaSistemaDto> spResult;
+                try
+                {
+                    spResult = await _context.Database.SqlQueryRaw<AlertaSistemaDto>(
+                        "EXEC dbo.sp_ObtenerNotificacionesSistema @CveUser, @TipoFiltro, @Top",
+                        pUser, pTipo, pTop
+                    ).ToListAsync();
+                }
+                catch
+                {
+                    // Compatibilidad con version de 2 parametros del SP
+                    spResult = await _context.Database.SqlQueryRaw<AlertaSistemaDto>(
+                        "EXEC dbo.sp_ObtenerNotificacionesSistema @CveUser, @TipoFiltro",
+                        pUser, pTipo
+                    ).ToListAsync();
+                }
 
                 if (spResult != null && spResult.Count > 0)
                 {
@@ -170,7 +194,7 @@ namespace Sivilab.WebApi.Controllers
                             (r.ConsejeroResponsable != null && r.ConsejeroResponsable.Contains(consejero, StringComparison.OrdinalIgnoreCase))
                         ).ToList();
                     }
-                    return Ok(spResult);
+                    return Ok(spResult.Take(limit));
                 }
             }
             catch (Exception ex)
@@ -429,7 +453,7 @@ namespace Sivilab.WebApi.Controllers
                 _ => 4
             }).ThenByDescending(r => r.DiasTranscurridos).ToList();
 
-            return Ok(ordenado);
+            return Ok(ordenado.Take(limit));
         }
 
         [HttpPost("enviar-guia-psicometria")]

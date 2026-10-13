@@ -13,10 +13,14 @@ GO
 
 CREATE PROCEDURE dbo.sp_ObtenerNotificacionesSistema
     @CveUser INT = NULL,
-    @TipoFiltro VARCHAR(50) = NULL
+    @TipoFiltro VARCHAR(50) = NULL,
+    @Top INT = 50
 AS
 BEGIN
     SET NOCOUNT ON;
+
+    IF @Top IS NULL OR @Top <= 0 SET @Top = 50;
+    IF @Top > 200 SET @Top = 200;
 
     DECLARE @Hoy DATE = CAST(GETDATE() AS DATE);
     DECLARE @UserName VARCHAR(100) = NULL;
@@ -55,7 +59,7 @@ BEGIN
     IF @TipoFiltro IS NULL OR @TipoFiltro = 'ALL' OR @TipoFiltro = 'CITAS_VENCIDAS'
     BEGIN
         INSERT INTO #AlertasConsolidadas
-        SELECT 
+        SELECT TOP (@Top)
             'CITA-' + CAST(a.CveAtencion AS VARCHAR(20)) AS Id,
             'CITA_VENCIDA' AS Tipo,
             'Citas y Agenda' AS Categoria,
@@ -82,7 +86,8 @@ BEGIN
         LEFT JOIN Solicitante s ON a.CveSolicitante = s.CveSolicitante
         WHERE CAST(a.Fecha AS DATE) < @Hoy
           AND a.CveEstatusCita = 1
-          AND (@CveUser IS NULL OR a.CveUser = @CveUser OR (@UserName IS NOT NULL AND a.Consejera = @UserName));
+          AND (@CveUser IS NULL OR a.CveUser = @CveUser OR (@UserName IS NOT NULL AND a.Consejera = @UserName))
+        ORDER BY a.Fecha DESC;
     END
 
     -- --------------------------------------------------------------------------------------
@@ -91,7 +96,7 @@ BEGIN
     IF @TipoFiltro IS NULL OR @TipoFiltro = 'ALL' OR @TipoFiltro = 'POSTULACIONES_SIN_SEG'
     BEGIN
         INSERT INTO #AlertasConsolidadas
-        SELECT 
+        SELECT TOP (@Top)
             'ENVIO-' + CAST(e.CveEnvio AS VARCHAR(20)) AS Id,
             'POSTULACION_SIN_SEGUIMIENTO' AS Tipo,
             'Seguimiento a Candidatos' AS Categoria,
@@ -123,7 +128,8 @@ BEGIN
           AND (e.Colocado IS NULL OR e.Colocado = 0)
           AND (e.Rechazado IS NULL OR e.Rechazado = 0)
           AND (e.Cancelado IS NULL OR e.Cancelado = 0)
-          AND (@CveUser IS NULL OR e.CveConsejeroEnvio2 = @CveUser OR (@UserName IS NOT NULL AND e.CveConsejeroEnvio = @UserName));
+          AND (@CveUser IS NULL OR e.CveConsejeroEnvio2 = @CveUser OR (@UserName IS NOT NULL AND e.CveConsejeroEnvio = @UserName))
+        ORDER BY e.FechaEnvio DESC;
     END
 
     -- --------------------------------------------------------------------------------------
@@ -132,7 +138,7 @@ BEGIN
     IF @TipoFiltro IS NULL OR @TipoFiltro = 'ALL' OR @TipoFiltro = 'OFERTAS_SIN_POST'
     BEGIN
         INSERT INTO #AlertasConsolidadas
-        SELECT 
+        SELECT TOP (@Top)
             'VACANTE-' + CAST(v.CveVacante AS VARCHAR(20)) AS Id,
             'OFERTA_SIN_POSTULANTES' AS Tipo,
             'Ofertas de Empleo' AS Categoria,
@@ -157,7 +163,8 @@ BEGIN
         WHERE v.Estatus = 1
           AND v.Vigencia >= @Hoy
           AND NOT EXISTS (SELECT 1 FROM EnvioSeguimiento e WHERE e.CveVacante = v.CveVacante)
-          AND (@UserName IS NULL OR v.user_name = @UserName);
+          AND (@UserName IS NULL OR v.user_name = @UserName)
+        ORDER BY v.CveVacante DESC;
     END
 
     -- --------------------------------------------------------------------------------------
@@ -166,7 +173,7 @@ BEGIN
     IF @TipoFiltro IS NULL OR @TipoFiltro = 'ALL' OR @TipoFiltro = 'PSICOMETRIA'
     BEGIN
         INSERT INTO #AlertasConsolidadas
-        SELECT 
+        SELECT TOP (@Top)
             'PSICO-' + CAST(p.Id AS VARCHAR(20)) AS Id,
             'PSICOMETRIA_ASIGNADA' AS Tipo,
             'Pruebas Psicométricas' AS Categoria,
@@ -188,11 +195,12 @@ BEGIN
             'ENVIAR_GUIA_CORREO' AS AccionSugerida
         FROM BuscadorPsicometria p
         LEFT JOIN Solicitante s ON p.CveSolicitante = s.CveSolicitante
-        WHERE (@UserName IS NULL OR p.EvaluadorUser = @UserName);
+        WHERE (@UserName IS NULL OR p.EvaluadorUser = @UserName)
+        ORDER BY p.Id DESC;
     END
 
-    -- Consulta final ordenada por severidad y fecha
-    SELECT * 
+    -- Consulta final con límite de seguridad @Top ordenada por prioridad y fecha
+    SELECT TOP (@Top) * 
     FROM #AlertasConsolidadas
     ORDER BY 
         CASE Severidad 
@@ -201,7 +209,7 @@ BEGIN
             WHEN 'MEDIA' THEN 3 
             ELSE 4 
         END,
-        DiasTranscurridos DESC;
+        FechaEvento DESC;
 
     DROP TABLE #AlertasConsolidadas;
 END;
