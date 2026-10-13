@@ -557,6 +557,11 @@ namespace Sivilab.WebApi.Controllers
         [HttpPost("canalizar")]
         public async Task<IActionResult> CanalizarManual([FromBody] CanalizarRequest request)
         {
+            if (request == null || request.BuscadorId <= 0 || request.VacanteId <= 0)
+            {
+                return BadRequest(new { error = "Datos de canalización incompletos o inválidos." });
+            }
+
             var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             int currentUserId = 0;
             string userName = "";
@@ -568,6 +573,58 @@ namespace Sivilab.WebApi.Controllers
                 if (user != null)
                 {
                     userName = user.UserName ?? "";
+                }
+            }
+
+            // Asegurar que el buscador tenga atención activa para hoy y pase sp_GenerarPostulacion
+            var hoy = DateTime.Today;
+            var atencionHoy = await _context.AtencionesSolicitante
+                .Where(a => a.CveSolicitante == request.BuscadorId && a.Fecha.HasValue && a.Fecha.Value.Date == hoy)
+                .OrderByDescending(a => a.CveAtencion)
+                .FirstOrDefaultAsync();
+
+            int estatusOriginal = 1;
+            bool creadaHoy = false;
+
+            if (atencionHoy == null)
+            {
+                atencionHoy = new AtencionSolicitante
+                {
+                    CveSolicitante = request.BuscadorId,
+                    CveUser = currentUserId > 0 ? currentUserId : 1,
+                    Consejera = !string.IsNullOrEmpty(userName) ? userName : "Consejero Sivilab",
+                    Fecha = hoy,
+                    FechaRegistro = hoy,
+                    Hora = DateTime.Now.ToString("hh:mm tt"),
+                    CveEstatusCita = 1, // Se requiere en 1 para que sp_GenerarPostulacion lo valide con éxito
+                    CveTipoCita = 1,
+                    CveExpediente = 1
+                };
+                _context.AtencionesSolicitante.Add(atencionHoy);
+                await _context.SaveChangesAsync();
+                creadaHoy = true;
+            }
+            else if (atencionHoy.CveEstatusCita != 1)
+            {
+                estatusOriginal = atencionHoy.CveEstatusCita.GetValueOrDefault(1);
+                atencionHoy.CveEstatusCita = 1;
+                await _context.SaveChangesAsync();
+            }
+
+            // Asegurar que el buscador tenga una solicitud de trabajo activa (Estatus = 1)
+            var activeSol = await _context.Solicitudes
+                .FirstOrDefaultAsync(s => s.CveSolicitante == request.BuscadorId && s.Estatus == 1);
+            if (activeSol == null)
+            {
+                var anySol = await _context.Solicitudes
+                    .Where(s => s.CveSolicitante == request.BuscadorId)
+                    .OrderByDescending(s => s.CveSolicitud)
+                    .FirstOrDefaultAsync();
+
+                if (anySol != null)
+                {
+                    anySol.Estatus = 1;
+                    await _context.SaveChangesAsync();
                 }
             }
 
@@ -601,6 +658,13 @@ namespace Sivilab.WebApi.Controllers
 
             if (!string.IsNullOrEmpty(errorMessage))
             {
+                // Si ocurrió un error y la atención ya existía previamente con otro estatus, restaurar su estatus
+                if (atencionHoy != null && !creadaHoy && estatusOriginal != 1)
+                {
+                    atencionHoy.CveEstatusCita = estatusOriginal;
+                    await _context.SaveChangesAsync();
+                }
+
                 if (errorMessage == "DUPLICADO")
                 {
                     return BadRequest(new { error = "El buscador ya se encuentra postulado a esta vacante.", envioId = newEnvioId });
@@ -611,6 +675,13 @@ namespace Sivilab.WebApi.Controllers
             if (newEnvioId == 0)
             {
                 return StatusCode(500, new { error = "No se pudo generar la postulación por un error desconocido en la base de datos." });
+            }
+
+            // Postulación generada exitosamente: marcar atención como Atendida (2)
+            if (atencionHoy != null)
+            {
+                atencionHoy.CveEstatusCita = 2; // Atendida
+                await _context.SaveChangesAsync();
             }
 
             return Ok(new { message = "Canalización generada con éxito.", envioId = newEnvioId });

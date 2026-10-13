@@ -58,13 +58,20 @@ BEGIN
     FROM AtencionSolicitante
     WHERE CveSolicitante = @CveSolicitante
       AND CAST(Fecha AS DATE) = CAST(GETDATE() AS DATE)
-      AND CveEstatusCita = 1
+      AND CveEstatusCita IN (1, 2)
     ORDER BY CveAtencion DESC;
 
     IF @CveAtencion = 0
     BEGIN
-        SET @MensajeError = 'No se puede generar la postulación. Por favor, genere primero una cita de atención para el buscador el día de hoy.';
-        RETURN;
+        INSERT INTO AtencionSolicitante (
+            CveSolicitante, CveUser, Consejera, Fecha, FechaRegistro, Hora, CveEstatusCita, CveTipoCita, CveExpediente
+        )
+        VALUES (
+            @CveSolicitante, ISNULL(@CveUser, 1), ISNULL(@NombreUsuario, 'Consejero Sivilab'),
+            CAST(GETDATE() AS DATE), CAST(GETDATE() AS DATE), CONVERT(VARCHAR(8), GETDATE(), 108), 2, 1, 1
+        );
+        SET @CveAtencion = SCOPE_IDENTITY();
+        SET @CveTipoCita = 1;
     END
 
     -- 3. Validar Solicitud Activa
