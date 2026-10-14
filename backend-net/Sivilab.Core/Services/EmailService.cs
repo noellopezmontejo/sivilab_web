@@ -38,15 +38,23 @@ namespace Sivilab.Core.Services
 
                 using var mailMessage = new MailMessage
                 {
-                    From = new MailAddress(config.Usuario, "Sistema de Empleos"),
+                    From = new MailAddress(config.Usuario, "SIVILAB - Servicio Nacional de Empleo Chiapas", System.Text.Encoding.UTF8),
                     Subject = asunto,
                     Body = cuerpoHtml,
-                    IsBodyHtml = true
+                    IsBodyHtml = true,
+                    SubjectEncoding = System.Text.Encoding.UTF8,
+                    BodyEncoding = System.Text.Encoding.UTF8,
+                    HeadersEncoding = System.Text.Encoding.UTF8
                 };
+
+                // Asegurar Content-Type UTF-8 mediante AlternateView estándar
+                var htmlView = AlternateView.CreateAlternateViewFromString(cuerpoHtml, System.Text.Encoding.UTF8, "text/html");
+                htmlView.ContentType.CharSet = "utf-8";
+                mailMessage.AlternateViews.Add(htmlView);
 
                 mailMessage.To.Add(destinatario);
 
-                using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(10));
+                using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15));
                 await client.SendMailAsync(mailMessage, cts.Token);
             }
             catch (Exception ex)

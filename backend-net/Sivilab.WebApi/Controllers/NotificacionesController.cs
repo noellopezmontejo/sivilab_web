@@ -88,13 +88,13 @@ namespace Sivilab.WebApi.Controllers
 
             if (notif == null)
             {
-                return NotFound(new { error = "NotificaciÃ³n no encontrada." });
+                return NotFound(new { error = "Notificación no encontrada." });
             }
 
             notif.Leida = true;
             await _context.SaveChangesAsync();
 
-            return Ok(new { message = "NotificaciÃ³n marcada como leÃ­da." });
+            return Ok(new { message = "Notificación marcada como leída." });
         }
 
         private (int? targetCveUser, string? targetUserName, bool isAdmin) ResolveTargetUser(int? requestedConsejeroId)
@@ -605,13 +605,13 @@ namespace Sivilab.WebApi.Controllers
             {
                 await _emailService.EnviarCorreoAsync(
                     destinatario,
-                    $"Asignacion de Bateria de Pruebas Psicometricas ({tipo}) - SIVILAB SNE Chiapas",
+                    $"Asignación de Batería de Pruebas Psicométricas ({tipo}) - SIVILAB SNE Chiapas",
                     htmlBody
                 );
 
                 return Ok(new
                 {
-                    message = $"Guia de evaluacion psicometrica enviada exitosamente a {destinatario}.",
+                    message = $"Guía de evaluación psicométrica enviada exitosamente a {destinatario}.",
                     destinatario,
                     candidato = candidateName
                 });
@@ -629,8 +629,9 @@ namespace Sivilab.WebApi.Controllers
 <html lang=""es"">
 <head>
   <meta charset=""UTF-8"">
+  <meta http-equiv=""Content-Type"" content=""text/html; charset=UTF-8"">
   <meta name=""viewport"" content=""width=device-width, initial-scale=1.0"">
-  <title>AsignaciÃ³n de BaterÃ­a PsicomÃ©trica - SIVILAB Chiapas</title>
+  <title>Asignaci&oacute;n de Bater&iacute;a Psicom&eacute;trica - SIVILAB Chiapas</title>
   <style>
     body {{ font-family: 'Segoe UI', Arial, sans-serif; background-color: #F8FAFC; margin: 0; padding: 20px; color: #1E293B; }}
     .card {{ max-width: 650px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08); border: 1px solid #E2E8F0; }}
@@ -661,13 +662,13 @@ namespace Sivilab.WebApi.Controllers
   <div class=""card"">
     <div class=""header"">
       <div class=""header-tag"">Servicio Nacional de Empleo Chiapas</div>
-      <h1>AsignaciÃ³n de BaterÃ­a de Pruebas PsicomÃ©tricas</h1>
-      <p>Sistema Integral de VinculaciÃ³n Laboral (SIVILAB)</p>
+      <h1>Asignaci&oacute;n de Bater&iacute;a de Pruebas Psicom&eacute;tricas</h1>
+      <p>Sistema Integral de Vinculaci&oacute;n Laboral (SIVILAB)</p>
     </div>
     <div class=""body"">
       <div class=""greeting"">Estimado(a) {candidateName}:</div>
       <p class=""lead"">
-        Le informamos que a travÃ©s del Servicio Nacional de Empleo Chiapas y su consejero laboral asignado, se le ha programado la realizaciÃ³n de su <strong>BaterÃ­a de Pruebas PsicomÃ©tricas ({tipoPrueba})</strong>.
+        Le informamos que a trav&eacute;s del Servicio Nacional de Empleo Chiapas y su consejero laboral asignado, se le ha programado la realizaci&oacute;n de su <strong>Bater&iacute;a de Pruebas Psicom&eacute;tricas ({tipoPrueba})</strong>.
       </p>
 
       <div class=""credentials"">
@@ -684,26 +685,26 @@ namespace Sivilab.WebApi.Controllers
           <span class=""cred-val"" style=""font-family: inherit;"">{email}</span>
         </div>
         <div class=""cred-row"">
-          <span class=""cred-label"">EvaluaciÃ³n Asignada:</span>
+          <span class=""cred-label"">Evaluaci&oacute;n Asignada:</span>
           <span class=""cred-val"" style=""color: #611232; font-family: inherit;"">{tipoPrueba}</span>
         </div>
       </div>
 
       <div class=""steps-box"">
         <div class=""steps-title"">
-          ðŸ“Œ Instrucciones y GuÃ­a para Responder la EvaluaciÃ³n:
+          <span style=""font-size: 16px; margin-right: 4px;"">&#128204;</span> Instrucciones y Gu&iacute;a para Responder la Evaluaci&oacute;n:
         </div>
-        <div class=""step-item"">1. Ingrese a la plataforma oficial de SIVILAB mediante el botÃ³n al final de este correo o desde su navegador.</div>
-        <div class=""step-item"">2. Inicie sesiÃ³n con su usuario institucional o CURP registrada.</div>
-        <div class=""step-item"">3. DirÃ­jase a la secciÃ³n <strong>""Mi Perfil"" &gt; ""Evaluaciones PsicomÃ©tricas""</strong>.</div>
+        <div class=""step-item"">1. Ingrese a la plataforma oficial de SIVILAB mediante el bot&oacute;n al final de este correo o desde su navegador.</div>
+        <div class=""step-item"">2. Inicie sesi&oacute;n con su usuario institucional o CURP registrada.</div>
+        <div class=""step-item"">3. Dir&iacute;jase a la secci&oacute;n <strong>&quot;Mi Perfil&quot; &gt; &quot;Evaluaciones Psicom&eacute;tricas&quot;</strong>.</div>
         <div class=""step-item"">4. Lea cuidadosamente cada uno de los reactivos y responda con total sinceridad en un entorno tranquilo y libre de interrupciones.</div>
-        <div class=""step-item"">5. Al concluir, el sistema generarÃ¡ automÃ¡ticamente su constancia y perfil de competencias laborales para canalizaciÃ³n.</div>
+        <div class=""step-item"">5. Al concluir, el sistema generar&aacute; autom&aacute;ticamente su constancia y perfil de competencias laborales para canalizaci&oacute;n.</div>
       </div>
 
       <div class=""guide-box"">
-        <div class=""guide-title"">GuÃ­a PrÃ¡ctica Oficial Anexa</div>
+        <div class=""guide-title"">Gu&iacute;a Pr&aacute;ctica Oficial Anexa</div>
         <div class=""guide-desc"">
-          Esta prueba mide estilos de trabajo, adaptabilidad en el puesto y competencias clave. Recuerde que <strong>no existen respuestas correctas o incorrectas</strong>, sino que refleja sus talentos y fortalezas para vincularle con el empleo mÃ¡s afÃ­n. Se estima un tiempo aproximado de 25 a 35 minutos.
+          Esta prueba mide estilos de trabajo, adaptabilidad en el puesto y competencias clave. Recuerde que <strong>no existen respuestas correctas o incorrectas</strong>, sino que refleja sus talentos y fortalezas para vincularle con el empleo m&aacute;s af&iacute;n. Se estima un tiempo aproximado de 25 a 35 minutos.
         </div>
       </div>
 
@@ -711,8 +712,8 @@ namespace Sivilab.WebApi.Controllers
     </div>
 
     <div class=""footer"">
-      Gobierno del Estado de Chiapas &bull; SecretarÃ­a de EconomÃ­a y del Trabajo &bull; SNE Chiapas<br>
-      Este es un mensaje institucional automÃ¡tico. Por favor, no responda a este correo electrÃ³nico.
+      Gobierno del Estado de Chiapas &bull; Secretar&iacute;a de Econom&iacute;a y del Trabajo &bull; SNE Chiapas<br>
+      Este es un mensaje institucional autom&aacute;tico. Por favor, no responda a este correo electr&oacute;nico.
     </div>
   </div>
 </body>
