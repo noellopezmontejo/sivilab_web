@@ -3761,8 +3761,13 @@ export default function ConsejeroView() {
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setSelectedExpedienteBuscador({ id: item.idSecundario, nombre: item.personaNombre || 'Buscador' });
-                                      setExpedienteFromCitadosEventos(true);
+                                      if (item.idSecundario) {
+                                        setSelectedExpedienteBuscador({ id: item.idSecundario, nombre: item.personaNombre || 'Buscador' });
+                                        setExpedienteFromCitadosEventos(false);
+                                        setShowExpedienteModal(true);
+                                      } else {
+                                        toast.error('No se encontró el expediente del candidato seleccionado.');
+                                      }
                                     }}
                                     className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5"
                                   >
@@ -3796,13 +3801,18 @@ export default function ConsejeroView() {
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setSelectedExpedienteBuscador({ id: item.idSecundario, nombre: item.personaNombre || 'Buscador' });
-                                      setExpedienteFromCitadosEventos(true);
+                                      if (item.idSecundario) {
+                                        setSelectedExpedienteBuscador({ id: item.idSecundario, nombre: item.personaNombre || 'Buscador' });
+                                        setExpedienteFromCitadosEventos(false);
+                                        setShowExpedienteModal(true);
+                                      } else {
+                                        toast.error('No se encontró el expediente del candidato seleccionado.');
+                                      }
                                     }}
                                     className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5"
                                   >
                                     <FolderOpen className="w-3.5 h-3.5 text-slate-500" />
-                                    Ver Candidato
+                                    Ver Expediente
                                   </button>
                                 </>
                               )}
@@ -3824,29 +3834,48 @@ export default function ConsejeroView() {
 
                               {/* 4. Acción para Batería Psicométrica Asignada */}
                               {item.tipo === 'PSICOMETRIA_ASIGNADA' && (
-                                <button
-                                  type="button"
-                                  onClick={() => setGuiaEmailModal({
-                                    open: true,
-                                    alerta: item,
-                                    email: item.personaEmail || '',
-                                    tipoPrueba: item.puesto || 'Batería Psicométrica'
-                                  })}
-                                  disabled={sendingGuiaId === item.idReferencia}
-                                  className="bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
-                                >
-                                  {sendingGuiaId === item.idReferencia ? (
-                                    <>
-                                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                                      Enviando Guía...
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Send className="w-3.5 h-3.5" />
-                                      Notificar Guía por Correo
-                                    </>
-                                  )}
-                                </button>
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => setGuiaEmailModal({
+                                      open: true,
+                                      alerta: item,
+                                      email: item.personaEmail || '',
+                                      tipoPrueba: item.puesto || 'Batería Psicométrica'
+                                    })}
+                                    disabled={sendingGuiaId === item.idReferencia}
+                                    className="bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
+                                  >
+                                    {sendingGuiaId === item.idReferencia ? (
+                                      <>
+                                        <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                        Enviando Guía...
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Send className="w-3.5 h-3.5" />
+                                        Notificar Guía por Correo
+                                      </>
+                                    )}
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (item.idSecundario) {
+                                        setSelectedExpedienteBuscador({ id: item.idSecundario, nombre: item.personaNombre || 'Buscador' });
+                                        setExpedienteFromCitadosEventos(false);
+                                        setShowExpedienteModal(true);
+                                      } else {
+                                        toast.error('No se encontró el expediente del candidato seleccionado.');
+                                      }
+                                    }}
+                                    className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                                  >
+                                    <FolderOpen className="w-3.5 h-3.5 text-slate-500" />
+                                    Ver Expediente
+                                  </button>
+                                </>
                               )}
                             </div>
                           </div>
