@@ -1676,6 +1676,24 @@ export default function ConsejeroView() {
               type="button"
               onClick={() => {
                 setConsejeroTab('seguimiento');
+                if (seguimientoMainTab === 'notificaciones') {
+                  setSeguimientoMainTab('buscadores');
+                }
+              }}
+              className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer ${
+                consejeroTab === 'seguimiento' && seguimientoMainTab !== 'notificaciones'
+                  ? 'bg-gradient-to-r from-[#8c1c40] to-[#b02350] text-white shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#8c1c40]'
+              }`}
+            >
+              <Activity className={`w-4 h-4 ${consejeroTab === 'seguimiento' && seguimientoMainTab !== 'notificaciones' ? 'text-white' : 'text-slate-400'}`} />
+              Seguimiento
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setConsejeroTab('seguimiento');
                 setSeguimientoMainTab('notificaciones');
               }}
               className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer ${
@@ -1695,24 +1713,6 @@ export default function ConsejeroView() {
                   {notifResumen.totalAlertas > 99 ? '99+' : notifResumen.totalAlertas}
                 </span>
               )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setConsejeroTab('seguimiento');
-                if (seguimientoMainTab === 'notificaciones') {
-                  setSeguimientoMainTab('buscadores');
-                }
-              }}
-              className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer ${
-                consejeroTab === 'seguimiento' && seguimientoMainTab !== 'notificaciones'
-                  ? 'bg-gradient-to-r from-[#8c1c40] to-[#b02350] text-white shadow-md transform scale-[1.02]'
-                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#8c1c40]'
-              }`}
-            >
-              <Activity className={`w-4 h-4 ${consejeroTab === 'seguimiento' && seguimientoMainTab !== 'notificaciones' ? 'text-white' : 'text-slate-400'}`} />
-              Seguimiento
             </button>
           </div>
 
