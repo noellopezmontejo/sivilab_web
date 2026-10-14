@@ -7,6 +7,8 @@ using System.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
+using Dapper;
 using Sivilab.Core.Entities;
 using Sivilab.Infrastructure.Data;
 using Sivilab.WebApi.Services;
@@ -878,22 +880,64 @@ namespace Sivilab.WebApi.Controllers
         [HttpGet("buscadores")]
         public async Task<IActionResult> GetBuscadores([FromQuery] string query)
         {
-            if (string.IsNullOrEmpty(query))
+            if (string.IsNullOrWhiteSpace(query))
             {
                 return Ok(new List<object>());
             }
 
-            var q = query.Trim().ToLower();
-            bool isNumeric = int.TryParse(q, out int searchId);
+            var q = query.Trim();
+            if (q.Length < 2)
+            {
+                return Ok(new List<object>());
+            }
 
-            var list = await _context.Solicitantes
-                .Where(s => (s.Nombre != null && s.Nombre.ToLower().Contains(q)) || 
-                            (s.Paterno != null && s.Paterno.ToLower().Contains(q)) || 
-                            (s.Materno != null && s.Materno.ToLower().Contains(q)) || 
-                            (s.Curp != null && s.Curp.ToLower().Contains(q)) || 
-                            (s.Folio != null && s.Folio.ToLower().Contains(q)) ||
-                            (isNumeric && s.CveSolicitante == searchId))
-                .Take(15)
+            // Intento 1: Stored Procedure oficial dbo.sp_BuscarBuscadores (Regla de Proyecto AGENTS.md)
+            try
+            {
+                using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                var spResult = (await conn.QueryAsync<dynamic>(
+                    "EXEC dbo.sp_BuscarBuscadores @Query = @Query, @Top = @Top",
+                    new { Query = q, Top = 25 }
+                )).ToList();
+
+                if (spResult != null && spResult.Count > 0)
+                {
+                    return Ok(spResult);
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Consejeros] sp_BuscarBuscadores fallback: {ex.Message}");
+            }
+
+            // Fallback inteligente: Búsqueda multi-token / nombre completo desglosado
+            bool isNumeric = int.TryParse(q, out int searchId);
+            var tokens = q.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            var queryable = _context.Solicitantes.AsNoTracking();
+
+            if (isNumeric)
+            {
+                queryable = queryable.Where(s => s.CveSolicitante == searchId || s.Folio == q);
+            }
+            else
+            {
+                // Cada palabra clave de la búsqueda debe coincidir en alguno de los campos del candidato
+                foreach (var token in tokens)
+                {
+                    var t = token.ToLower();
+                    queryable = queryable.Where(s =>
+                        (s.Nombre != null && s.Nombre.ToLower().Contains(t)) ||
+                        (s.Paterno != null && s.Paterno.ToLower().Contains(t)) ||
+                        (s.Materno != null && s.Materno.ToLower().Contains(t)) ||
+                        (s.Curp != null && s.Curp.ToLower().Contains(t)) ||
+                        (s.Folio != null && s.Folio.ToLower().Contains(t)));
+                }
+            }
+
+            var list = await queryable
+                .OrderByDescending(s => s.CveSolicitante)
+                .Take(25)
                 .Select(s => new
                 {
                     id = s.CveSolicitante,
@@ -902,7 +946,10 @@ namespace Sivilab.WebApi.Controllers
                     paterno = s.Paterno ?? "",
                     materno = s.Materno ?? "",
                     curp = s.Curp ?? "",
-                    folio = !string.IsNullOrEmpty(s.Folio) ? s.Folio : s.CveSolicitante.ToString()
+                    folio = !string.IsNullOrEmpty(s.Folio) ? s.Folio : s.CveSolicitante.ToString(),
+                    email = s.Email ?? "",
+                    telefono = s.Telefono ?? "",
+                    estatus = s.Estatus ?? "A"
                 })
                 .ToListAsync();
 
