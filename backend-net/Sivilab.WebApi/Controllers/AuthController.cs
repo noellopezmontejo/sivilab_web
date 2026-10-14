@@ -442,6 +442,18 @@ namespace Sivilab.WebApi.Controllers
             var accessToken = _tokenService.GenerateAccessToken(usuario, roles, null);
             var refreshTokenString = _tokenService.GenerateRefreshToken();
 
+            var tokenEntity = new RefreshToken
+            {
+                UsuarioId = usuario.Id,
+                UserType = usuario.UserType,
+                Token = refreshTokenString,
+                FechaExpiracion = DateTime.UtcNow.AddDays(7),
+                Revocado = false,
+                FechaCreacion = DateTime.UtcNow
+            };
+            _context.RefreshTokens.Add(tokenEntity);
+            await _context.SaveChangesAsync();
+
             _otpStore.TryRemove(key, out _);
 
             return Ok(new

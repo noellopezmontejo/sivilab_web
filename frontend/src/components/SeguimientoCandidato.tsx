@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, X, MessageSquarePlus } from 'lucide-react';
+import { Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, X, MessageSquarePlus, Printer } from 'lucide-react';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import { toast } from 'sonner';
 import { api } from '../services/api';
 // @ts-ignore
 import html2pdf from 'html2pdf.js';
+import { TalonControlModal } from './TalonControlModal';
 
 interface ExpedienteItemData {
   tipo: string;
@@ -48,6 +49,7 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
   const [showLibreModal, setShowLibreModal] = useState(false);
   const [libreText, setLibreText] = useState('');
   const [isSavingLibre, setIsSavingLibre] = useState(false);
+  const [printEnvioId, setPrintEnvioId] = useState<number | null>(null);
 
   const quillModules = {
     toolbar: [
@@ -469,21 +471,36 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
                       <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border ${post.estatus === 'Rechazado' ? 'bg-red-50 text-red-700 border-red-200' : post.estatus === 'Colocado' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : post.estatus === 'Cancelado' ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
                         {post.estatus || 'En Proceso'}
                       </span>
-                      {onOpenSeguimiento && post.cveVacante && (
-                        <button 
-                          onClick={() => onOpenSeguimiento({
-                            buscador: { id: buscadorId, nombre: buscadorNombre },
-                            vacante: { id: post.cveVacante },
-                            cveEnvio: post.cveAtencion,
-                            colocado: post.estatus === 'Colocado' ? 'S' : 'N',
-                            status: post.estatus === 'Colocado' ? 4 : post.estatus === 'Rechazado' ? 3 : post.estatus === 'Cancelado' ? 5 : 2,
-                            fechaRechazo: post.fechaRechazo
-                          })}
-                          className="bg-white border border-[#bc955c] hover:bg-[#bc955c] hover:text-white text-[#bc955c] font-bold text-[9px] uppercase px-3 py-1.5 rounded transition-colors shadow-sm"
-                        >
-                          Seguimiento
-                        </button>
-                      )}
+                      
+                      <div className="flex items-center gap-1.5 mt-1">
+                        {post.cveAtencion && (
+                          <button 
+                            type="button"
+                            onClick={() => setPrintEnvioId(post.cveAtencion!)}
+                            className="bg-white hover:bg-[#611232] text-slate-700 hover:text-white border border-slate-300 hover:border-[#611232] font-bold text-[9px] uppercase px-2.5 py-1.5 rounded transition-all shadow-xs flex items-center gap-1 cursor-pointer group/print"
+                            title="Imprimir Talón de Postulación"
+                          >
+                            <Printer className="w-3.5 h-3.5 text-[#611232] group-hover/print:text-white transition-colors" />
+                            <span>Imprimir Talón</span>
+                          </button>
+                        )}
+
+                        {onOpenSeguimiento && post.cveVacante && (
+                          <button 
+                            onClick={() => onOpenSeguimiento({
+                              buscador: { id: buscadorId, nombre: buscadorNombre },
+                              vacante: { id: post.cveVacante },
+                              cveEnvio: post.cveAtencion,
+                              colocado: post.estatus === 'Colocado' ? 'S' : 'N',
+                              status: post.estatus === 'Colocado' ? 4 : post.estatus === 'Rechazado' ? 3 : post.estatus === 'Cancelado' ? 5 : 2,
+                              fechaRechazo: post.fechaRechazo
+                            })}
+                            className="bg-white border border-[#bc955c] hover:bg-[#bc955c] hover:text-white text-[#bc955c] font-bold text-[9px] uppercase px-3 py-1.5 rounded transition-colors shadow-xs cursor-pointer"
+                          >
+                            Seguimiento
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -672,6 +689,13 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
         </div>
       </div>
     </div>
+
+    {printEnvioId && (
+      <TalonControlModal 
+        envioId={printEnvioId} 
+        onClose={() => setPrintEnvioId(null)} 
+      />
+    )}
     </div>
   );
 }

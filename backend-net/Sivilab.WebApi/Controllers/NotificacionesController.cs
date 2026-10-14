@@ -32,6 +32,7 @@ namespace Sivilab.WebApi.Controllers
         public string? Puesto { get; set; }
         public DateTime? FechaEvento { get; set; }
         public int? DiasTranscurridos { get; set; }
+        public int? CveVacante { get; set; }
         public string? ConsejeroResponsable { get; set; }
         public string AccionSugerida { get; set; } = "";
     }
@@ -427,6 +428,7 @@ namespace Sivilab.WebApi.Controllers
                         Severidad = dias >= 10 ? "CRITICA" : "ALTA",
                         IdReferencia = e.CveEnvio,
                         IdSecundario = e.CveSolicitante,
+                        CveVacante = e.CveVacante,
                         Titulo = "Canalización sin estatus ni seguimiento registrado",
                         Subtitulo = $"{nombre} — {vac?.PuestoOfrecido ?? "Vacante"}",
                         Detalle = $"Candidato canalizado a {empresaNombre} hace {dias} días sin registrar resultado.",

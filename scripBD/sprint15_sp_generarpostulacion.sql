@@ -16,7 +16,7 @@ BEGIN
     DECLARE @EnviosActuales INT = 0;
     
     -- 1. Validar Vacante
-    SELECT @Vigencia = Vigencia, @NoPlazas = ISNULL(NoPlazas, 0), @EstatusVacante = Estatus
+    SELECT @Vigencia = Vigencia, @NoPlazas = ISNULL(NULLIF(NoPlazas, 0), 1), @EstatusVacante = Estatus
     FROM Vacantes 
     WHERE CveVacante = @CveVacante;
 

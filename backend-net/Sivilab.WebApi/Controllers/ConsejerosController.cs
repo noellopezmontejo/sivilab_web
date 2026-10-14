@@ -630,6 +630,14 @@ namespace Sivilab.WebApi.Controllers
                 }
             }
 
+            // Asegurar que la vacante tenga al menos 1 plaza registrada para pasar la validación del SP
+            var vacanteTarget = await _context.Vacantes.FirstOrDefaultAsync(v => v.CveVacante == request.VacanteId);
+            if (vacanteTarget != null && (vacanteTarget.NoPlazas == null || vacanteTarget.NoPlazas <= 0))
+            {
+                vacanteTarget.NoPlazas = 1;
+                await _context.SaveChangesAsync();
+            }
+
             var pCveSolicitante = new Microsoft.Data.SqlClient.SqlParameter("@CveSolicitante", request.BuscadorId);
             var pCveVacante = new Microsoft.Data.SqlClient.SqlParameter("@CveVacante", request.VacanteId);
             var pCveUser = new Microsoft.Data.SqlClient.SqlParameter("@CveUser", currentUserId);

@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAppContext } from '../context/AppContext';
+import { ModalMunicipiosUnidades } from '../components/ModalMunicipiosUnidades';
 import * as XLSX from 'xlsx';
 
 type ReportType =
@@ -39,7 +40,7 @@ type ReportType =
   | 'seguimiento';
 
 export default function ReportesView() {
-  const { token, userInfo } = useAppContext();
+  const { token, userInfo, centrosAtencion } = useAppContext();
 
   // Helper para formatear fecha local en YYYY-MM-DD sin desfase horario UTC
   const formatYMD = (d: Date) => {
@@ -54,6 +55,8 @@ export default function ReportesView() {
   const [fechaInicio, setFechaInicio] = useState<string>(`${currentYear}-01-01`);
   const [fechaFin, setFechaFin] = useState<string>(`${currentYear}-12-31`);
   const [periodoPreset, setPeriodoPreset] = useState<'hoy' | 'semana' | 'mes' | 'año' | 'custom'>('año');
+  const [cveUnOperativa, setCveUnOperativa] = useState<number>(0);
+  const [showModalMunicipios, setShowModalMunicipios] = useState<boolean>(false);
 
   // Estado del módulo
   const [activeTab, setActiveTab] = useState<ReportType>('buscadores');
@@ -132,7 +135,11 @@ export default function ReportesView() {
   const fetchResumen = async () => {
     if (!token) return;
     try {
-      const res = await api.getReportesResumen(token, { fechaInicio, fechaFin });
+      const res = await api.getReportesResumen(token, {
+        fechaInicio,
+        fechaFin,
+        cveUnOperativa: cveUnOperativa > 0 ? cveUnOperativa : undefined
+      });
       if (res) {
         setResumen(normalizeRow(res) as ReporteResumen);
       }
@@ -148,7 +155,8 @@ export default function ReportesView() {
     setCurrentPage(1);
     try {
       let data: any[] = [];
-      const params = { fechaInicio, fechaFin, busqueda };
+      const params: any = { fechaInicio, fechaFin, busqueda };
+      if (cveUnOperativa > 0) params.cveUnOperativa = cveUnOperativa;
 
       switch (activeTab) {
         case 'buscadores':
@@ -191,11 +199,11 @@ export default function ReportesView() {
 
   useEffect(() => {
     fetchResumen();
-  }, [fechaInicio, fechaFin, token]);
+  }, [fechaInicio, fechaFin, cveUnOperativa, token]);
 
   useEffect(() => {
     fetchReportData();
-  }, [activeTab, fechaInicio, fechaFin, token]);
+  }, [activeTab, fechaInicio, fechaFin, cveUnOperativa, token]);
 
   // Filtrado en vivo sobre el conjunto obtenido
   const filteredData = useMemo(() => {
@@ -221,7 +229,10 @@ export default function ReportesView() {
     if (!token) return;
     setDownloading(true);
     try {
-      const blob = await api.descargarReporteExcel(token, activeTab, { fechaInicio, fechaFin, busqueda });
+      const params: any = { fechaInicio, fechaFin, busqueda };
+      if (cveUnOperativa > 0) params.cveUnOperativa = cveUnOperativa;
+
+      const blob = await api.descargarReporteExcel(token, activeTab, params);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -251,7 +262,10 @@ export default function ReportesView() {
     if (!token) return;
     setDownloading(true);
     try {
-      const blob = await api.descargarReporteConsolidado(token, { fechaInicio, fechaFin });
+      const params: any = { fechaInicio, fechaFin };
+      if (cveUnOperativa > 0) params.cveUnOperativa = cveUnOperativa;
+
+      const blob = await api.descargarReporteConsolidado(token, params);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -370,8 +384,37 @@ export default function ReportesView() {
             ))}
           </div>
 
-          {/* Rango de Fechas Personalizado */}
+          {/* Rango de Fechas Personalizado y Filtro de Oficina */}
           <div className="flex flex-wrap items-center gap-2.5">
+            {/* Filtro de Unidad Operativa u Oficina */}
+            <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs">
+              <Building2 size={14} className="text-[#611232] shrink-0" />
+              <span className="text-[10px] font-bold text-slate-400 uppercase">Oficina:</span>
+              <select
+                value={cveUnOperativa}
+                onChange={(e) => setCveUnOperativa(Number(e.target.value))}
+                className="text-xs font-semibold text-slate-700 bg-transparent focus:outline-none cursor-pointer max-w-[180px] sm:max-w-[220px]"
+              >
+                <option value="0">Todas las Oficinas</option>
+                {centrosAtencion?.map((c: any) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Botón para abrir el Modal de Mapeo de Municipios */}
+            <button
+              type="button"
+              onClick={() => setShowModalMunicipios(true)}
+              className="flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-lg text-xs font-bold transition-all shadow-2xs cursor-pointer"
+              title="Configurar y asignar municipios de Chiapas a las Unidades Operativas (Oficinas)"
+            >
+              <MapPin size={13} className="text-amber-700" />
+              <span>Mapeo Municipios</span>
+            </button>
+
             <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
               <span className="text-[10px] font-bold text-slate-400 uppercase">Del:</span>
               <input
@@ -574,6 +617,15 @@ export default function ReportesView() {
           </div>
         </div>
       </div>
+      {/* ── MODAL DE MAPEO DE MUNICIPIOS A UNIDADES OPERATIVAS ── */}
+      <ModalMunicipiosUnidades
+        isOpen={showModalMunicipios}
+        onClose={() => setShowModalMunicipios(false)}
+        onSaved={() => {
+          fetchResumen();
+          fetchReportData();
+        }}
+      />
     </div>
   );
 }
@@ -586,6 +638,7 @@ function renderTableHeaders(tab: ReportType) {
         <>
           <th className="p-3">CURP / Folio</th>
           <th className="p-3">Nombre Completo</th>
+          <th className="p-3">Unidad Operativa</th>
           <th className="p-3">Sexo</th>
           <th className="p-3">Edad</th>
           <th className="p-3">Escolaridad</th>
@@ -602,6 +655,7 @@ function renderTableHeaders(tab: ReportType) {
         <>
           <th className="p-3">RFC</th>
           <th className="p-3">Razón Social / Comercial</th>
+          <th className="p-3">Unidad Operativa</th>
           <th className="p-3">Municipio</th>
           <th className="p-3">Contacto</th>
           <th className="p-3">Teléfono / Correo</th>
@@ -618,6 +672,7 @@ function renderTableHeaders(tab: ReportType) {
           <th className="p-3">No. Vacante</th>
           <th className="p-3">Puesto Ofrecido</th>
           <th className="p-3">Empresa</th>
+          <th className="p-3">Unidad Operativa</th>
           <th className="p-3 text-center">Plazas</th>
           <th className="p-3">Salario</th>
           <th className="p-3">Vigencia</th>
@@ -634,6 +689,7 @@ function renderTableHeaders(tab: ReportType) {
           <th className="p-3">Buscador</th>
           <th className="p-3">Puesto / Vacante</th>
           <th className="p-3">Empresa</th>
+          <th className="p-3">Unidad Operativa</th>
           <th className="p-3">Fecha Envío</th>
           <th className="p-3">Estatus Postulación</th>
           <th className="p-3">Fecha Res.</th>
@@ -648,6 +704,7 @@ function renderTableHeaders(tab: ReportType) {
           <th className="p-3">Candidato Colocado</th>
           <th className="p-3">Puesto</th>
           <th className="p-3">Empresa Contratante</th>
+          <th className="p-3">Unidad Operativa</th>
           <th className="p-3">Salario</th>
           <th className="p-3">Fecha Colocación</th>
           <th className="p-3">Municipio</th>
@@ -661,6 +718,7 @@ function renderTableHeaders(tab: ReportType) {
           <th className="p-3">Candidato</th>
           <th className="p-3">Puesto Solicitado</th>
           <th className="p-3">Empresa Evaluadora</th>
+          <th className="p-3">Unidad Operativa</th>
           <th className="p-3">Fecha Rechazo</th>
           <th className="p-3">Motivo / Causa Rechazo</th>
           <th className="p-3">Consejero</th>
@@ -674,7 +732,7 @@ function renderTableHeaders(tab: ReportType) {
           <th className="p-3">Buscador</th>
           <th className="p-3">Teléfono</th>
           <th className="p-3">Consejero Asignado</th>
-          <th className="p-3">Sede / Centro</th>
+          <th className="p-3">Unidad Operativa / Sede</th>
           <th className="p-3">Estatus Cita</th>
           <th className="p-3">Observaciones</th>
         </>
@@ -685,6 +743,7 @@ function renderTableHeaders(tab: ReportType) {
           <th className="p-3">ID</th>
           <th className="p-3">Evento</th>
           <th className="p-3">Tipo</th>
+          <th className="p-3">Unidad Operativa</th>
           <th className="p-3">Sede</th>
           <th className="p-3">Fecha Evento</th>
           <th className="p-3 text-center">Empresas</th>
@@ -700,6 +759,7 @@ function renderTableHeaders(tab: ReportType) {
           <th className="p-3">ID</th>
           <th className="p-3">Fecha / Hora</th>
           <th className="p-3">Usuario / Consejero</th>
+          <th className="p-3">Unidad Operativa</th>
           <th className="p-3">Rol</th>
           <th className="p-3">Acción</th>
           <th className="p-3">Módulo</th>
@@ -732,6 +792,7 @@ function renderTableRow(tab: ReportType, row: any) {
         <>
           <td className="p-3 font-mono text-[10px] text-slate-600 font-bold">{row.curp || `SOL-${row.cveSolicitante}`}</td>
           <td className="p-3 font-bold text-slate-800">{row.nombreCompleto}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3">{row.sexo}</td>
           <td className="p-3 font-mono">{row.edad ? `${row.edad} años` : 'N/D'}</td>
           <td className="p-3 text-[11px] text-slate-600">{row.escolaridad}</td>
@@ -761,6 +822,7 @@ function renderTableRow(tab: ReportType, row: any) {
         <>
           <td className="p-3 font-mono text-[10px] text-slate-600 font-bold">{row.rfc || `EMP-${row.cveEmpresa}`}</td>
           <td className="p-3 font-bold text-slate-800">{row.nombreComercial}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3">{row.municipio}</td>
           <td className="p-3 text-[11px] text-slate-600">{row.contacto}</td>
           <td className="p-3 text-[11px]">
@@ -780,6 +842,7 @@ function renderTableRow(tab: ReportType, row: any) {
           <td className="p-3 font-mono text-[10px] text-slate-600 font-bold">{row.noVacante || `VAC-${row.cveVacante}`}</td>
           <td className="p-3 font-bold text-slate-800">{row.puestoOfrecido}</td>
           <td className="p-3 text-slate-600">{row.empresaNombre}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3 text-center font-mono font-bold">{row.noPlazas}</td>
           <td className="p-3 font-mono font-bold text-emerald-700">{formatCurrency(row.salario)}</td>
           <td className="p-3 font-mono text-[11px]">{formatDate(row.vigencia)}</td>
@@ -812,6 +875,7 @@ function renderTableRow(tab: ReportType, row: any) {
             <p className="font-mono text-[10px] text-slate-400">{row.noVacante}</p>
           </td>
           <td className="p-3 text-slate-600">{row.empresaNombre}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3 font-mono text-[11px]">{formatDate(row.fechaEnvio)}</td>
           <td className="p-3">
             <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
@@ -843,6 +907,7 @@ function renderTableRow(tab: ReportType, row: any) {
           </td>
           <td className="p-3 text-slate-800 font-semibold">{row.puestoOfrecido}</td>
           <td className="p-3 text-slate-600">{row.empresaNombre}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3 font-mono font-bold text-emerald-700">{formatCurrency(row.salario)}</td>
           <td className="p-3 font-mono font-bold text-emerald-800">{formatDate(row.fechaColocacion)}</td>
           <td className="p-3 text-slate-600">{row.municipioEmpresa}</td>
@@ -859,6 +924,7 @@ function renderTableRow(tab: ReportType, row: any) {
           </td>
           <td className="p-3 text-slate-800 font-semibold">{row.puestoOfrecido}</td>
           <td className="p-3 text-slate-600">{row.empresaNombre}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3 font-mono font-bold text-rose-800">{formatDate(row.fechaRechazo)}</td>
           <td className="p-3 text-rose-700 font-medium text-[11px] max-w-xs truncate" title={row.motivoRechazo}>
             {row.motivoRechazo}
@@ -880,7 +946,7 @@ function renderTableRow(tab: ReportType, row: any) {
           </td>
           <td className="p-3 text-[11px] text-slate-600">{row.telefonoBuscador}</td>
           <td className="p-3 font-semibold text-slate-700">{row.consejeroNombre}</td>
-          <td className="p-3 text-slate-600">{row.centroAtencion}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || row.centroAtencion || 'Oficina SNE'}</td>
           <td className="p-3">
             <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
               row.estatusCita === 'Atendida'
@@ -903,6 +969,7 @@ function renderTableRow(tab: ReportType, row: any) {
           <td className="p-3 font-mono text-[10px] font-bold text-slate-600">EVT-{row.cveEvento}</td>
           <td className="p-3 font-bold text-slate-800">{row.nombreEvento}</td>
           <td className="p-3 text-[11px] text-slate-600">{row.tipoEvento}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3 text-slate-600">{row.sede}</td>
           <td className="p-3 font-mono text-[11px]">{formatDate(row.fechaEvento)}</td>
           <td className="p-3 text-center font-mono font-bold text-slate-700">{row.empresasParticipantes}</td>
@@ -922,6 +989,7 @@ function renderTableRow(tab: ReportType, row: any) {
           <td className="p-3 font-mono text-[10px] font-bold text-slate-600">AUD-{row.idSeguimiento}</td>
           <td className="p-3 font-mono text-[11px]">{formatDate(row.fechaRegistro)}</td>
           <td className="p-3 font-bold text-slate-800">{row.consejeroNombre}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3 text-[11px] text-slate-500">{row.rol}</td>
           <td className="p-3 font-mono text-[11px] text-indigo-700 font-bold">{row.tipoAccion}</td>
           <td className="p-3 text-slate-600">{row.modulo}</td>

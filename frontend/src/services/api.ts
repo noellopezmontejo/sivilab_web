@@ -2,24 +2,109 @@
 
 const API_BASE_URL = import.meta.env.PROD ? '/sivilab/backend/api' : 'http://localhost:5128/api';
 
-// Helper genérico para peticiones HTTP reales (sin fallback)
+let isRefreshing = false;
+let refreshSubscribers: ((newToken: string | null) => void)[] = [];
+
+function onTokenRefreshed(newToken: string | null) {
+  refreshSubscribers.forEach((cb) => cb(newToken));
+  refreshSubscribers = [];
+}
+
+function addRefreshSubscriber(cb: (newToken: string | null) => void) {
+  refreshSubscribers.push(cb);
+}
+
+async function tryRefreshToken(): Promise<string | null> {
+  const currentToken = localStorage.getItem('sivilab_token');
+  const currentRefreshToken = localStorage.getItem('sivilab_refresh_token');
+
+  if (!currentToken || !currentRefreshToken) {
+    return null;
+  }
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        accessToken: currentToken,
+        refreshToken: currentRefreshToken
+      })
+    });
+
+    if (!res.ok) {
+      return null;
+    }
+
+    const data = await res.json();
+    if (data.accessToken && data.refreshToken) {
+      localStorage.setItem('sivilab_token', data.accessToken);
+      localStorage.setItem('sivilab_refresh_token', data.refreshToken);
+      window.dispatchEvent(new CustomEvent('auth_token_refreshed', { detail: { token: data.accessToken } }));
+      return data.accessToken;
+    }
+    return null;
+  } catch (err) {
+    console.warn('[Auth] Error al renovar token:', err);
+    return null;
+  }
+}
+
+// Helper genérico para peticiones HTTP reales con auto-renovación silenciosa
 async function fetchApi<T>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  isRetry = false
 ): Promise<T> {
   const url = `${API_BASE_URL}${endpoint}`;
+  
+  let headers = {
+    'Content-Type': 'application/json',
+    ...options.headers
+  } as Record<string, string>;
+
+  if (isRetry) {
+    const freshToken = localStorage.getItem('sivilab_token');
+    if (freshToken) {
+      headers['Authorization'] = `Bearer ${freshToken}`;
+    }
+  }
+
   const response = await fetch(url, {
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers
-    }
+    headers
   });
 
   if (!response.ok) {
-    if (response.status === 401) {
+    // Si la sesión expiró (401) y no es una ruta de auth o un reintento, intentamos renovar silenciosamente
+    if (response.status === 401 && !isRetry && !endpoint.includes('/auth/login') && !endpoint.includes('/auth/refresh')) {
+      const refreshToken = localStorage.getItem('sivilab_refresh_token');
+      if (refreshToken) {
+        if (!isRefreshing) {
+          isRefreshing = true;
+          const newToken = await tryRefreshToken();
+          isRefreshing = false;
+          onTokenRefreshed(newToken);
+
+          if (newToken) {
+            return fetchApi<T>(endpoint, options, true);
+          }
+        } else {
+          return new Promise<T>((resolve, reject) => {
+            addRefreshSubscriber((newToken) => {
+              if (newToken) {
+                fetchApi<T>(endpoint, options, true).then(resolve).catch(reject);
+              } else {
+                reject(new Error('Sesión expirada. Inicia sesión nuevamente.'));
+              }
+            });
+          });
+        }
+      }
+
       window.dispatchEvent(new Event('auth_unauthorized'));
     }
+
     const errText = await response.text();
     throw new Error(`API Error (${response.status}): ${errText || response.statusText}`);
   }
@@ -33,6 +118,11 @@ async function fetchApi<T>(
 
 export const api = {
   assetsUrl: API_BASE_URL.replace('/api', ''),
+  
+  // Renovación de sesión en segundo plano
+  async refreshToken() {
+    return tryRefreshToken();
+  },
   // 1. Estadísticas y KPIs
   async getKPIs(token?: string) {
     if (token) {
@@ -2123,10 +2213,11 @@ export const api = {
   // ==========================================
   // MÓDULO INTEGRAL DE REPORTES
   // ==========================================
-  async getReportesResumen(token: string, params: { fechaInicio?: string; fechaFin?: string } = {}) {
+  async getReportesResumen(token: string, params: { fechaInicio?: string; fechaFin?: string; cveUnOperativa?: number } = {}) {
     const q = new URLSearchParams();
     if (params.fechaInicio) q.append('fechaInicio', params.fechaInicio);
     if (params.fechaFin) q.append('fechaFin', params.fechaFin);
+    if (params.cveUnOperativa) q.append('cveUnOperativa', params.cveUnOperativa.toString());
     return fetchApi<any>(`/reportes/resumen?${q.toString()}`, {
       headers: { Authorization: `Bearer ${token}` }
     });
@@ -2239,12 +2330,28 @@ export const api = {
     const q = new URLSearchParams();
     if (params.fechaInicio) q.append('fechaInicio', params.fechaInicio);
     if (params.fechaFin) q.append('fechaFin', params.fechaFin);
+    if (params.cveUnOperativa) q.append('cveUnOperativa', params.cveUnOperativa.toString());
     const response = await fetch(`${API_BASE_URL}/reportes/exportar-excel/consolidado?${q.toString()}`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${token}` }
     });
     if (!response.ok) throw new Error('Error al descargar el cuaderno consolidado en Excel');
     return await response.blob();
+  },
+
+  async getMunicipiosUnidades(token: string) {
+    return fetchApi<any>('/reportes/municipios-unidades', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async guardarMunicipiosUnidades(token: string, asignaciones: { cveMunicipio: number; cveUnOperativa: number | null }[]) {
+    return fetchApi<{ success: boolean; message: string }>('/reportes/municipios-unidades', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(asignaciones)
+    });
   }
 };
+
 

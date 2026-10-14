@@ -36,6 +36,9 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       .then((res) => {
         setToken(res.accessToken);
         localStorage.setItem('sivilab_token', res.accessToken);
+        if (res.refreshToken) {
+          localStorage.setItem('sivilab_refresh_token', res.refreshToken);
+        }
 
         const rawRole = res.user.rol.toUpperCase();
         let mappedRole = rawRole as 'VISITOR' | 'BUSCADOR' | 'EMPRESA' | 'CONSEJERO' | 'ESTADISTICA' | 'ADMIN' | 'CALL_CENTER';
@@ -74,9 +77,12 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       });
   };
 
-  const handleAdminOtpSuccess = (data: { accessToken: string; user: any }) => {
+  const handleAdminOtpSuccess = (data: { accessToken: string; refreshToken?: string; user: any }) => {
     setToken(data.accessToken);
     localStorage.setItem('sivilab_token', data.accessToken);
+    if (data.refreshToken) {
+      localStorage.setItem('sivilab_refresh_token', data.refreshToken);
+    }
 
     const loggedUser = {
       id: data.user.id,
@@ -95,9 +101,12 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     setLoginForm({ username: '', password: '', type: '' });
   };
 
-  const handleBuscadorOtpSuccess = (data: { accessToken: string; user: any; seekerProfile: any }) => {
+  const handleBuscadorOtpSuccess = (data: { accessToken: string; refreshToken?: string; user: any; seekerProfile: any }) => {
     setToken(data.accessToken);
     localStorage.setItem('sivilab_token', data.accessToken);
+    if (data.refreshToken) {
+      localStorage.setItem('sivilab_refresh_token', data.refreshToken);
+    }
 
     const loggedUser = {
       id: data.user.id,
@@ -125,6 +134,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       setToken('');
       setUserInfo(null);
       localStorage.removeItem('sivilab_token');
+      localStorage.removeItem('sivilab_refresh_token');
       localStorage.removeItem('sivilab_user');
       localStorage.removeItem('sivilab_role');
       return;
@@ -150,9 +160,34 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       setShowLoginModal(true);
       setLoginError('Tu sesión ha expirado o es inválida. Por favor inicia sesión nuevamente.');
     };
+    const handleRefreshed = (e: any) => {
+      if (e.detail?.token) {
+        setToken(e.detail.token);
+      }
+    };
+
     window.addEventListener('auth_unauthorized', handleUnauthorized);
-    return () => window.removeEventListener('auth_unauthorized', handleUnauthorized);
+    window.addEventListener('auth_token_refreshed', handleRefreshed);
+
+    return () => {
+      window.removeEventListener('auth_unauthorized', handleUnauthorized);
+      window.removeEventListener('auth_token_refreshed', handleRefreshed);
+    };
   }, []);
+
+  // Renovación proactiva silenciosa en segundo plano cada 45 minutos si el usuario está en el sistema
+  useEffect(() => {
+    if (!token) return;
+
+    const interval = setInterval(async () => {
+      const rf = localStorage.getItem('sivilab_refresh_token');
+      if (rf) {
+        await api.refreshToken();
+      }
+    }, 45 * 60 * 1000);
+
+    return () => clearInterval(interval);
+  }, [token]);
   const handleDownloadReport = async (format: 'excel' | 'pdf') => {
     try {
       const response = await fetch(`http://localhost:5128/api/estadistica/export/${format}`, {
@@ -1114,7 +1149,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         citaId
       });
       setSessionAtencionId(res.atencionId);
-      setSessionNotes(res.historial?.[0]?.comentarios || '');
+      setSessionNotes('');
       api.getBuscadorRecommendedForConsejero(token, buscadorId).then(setSessionRecommendations);
       api.getBuscadorPostulacionesForConsejero(token, buscadorId).then(setSessionApplications);
       handleNavigateToManageBuscador(buscadorId);

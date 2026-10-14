@@ -4,7 +4,7 @@ import 'react-quill-new/dist/quill.snow.css';
 import { api } from '../services/api';
 import { toast } from 'sonner';
 import { useAppContext } from '../context/AppContext';
-import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X, Bell, Send, AlertTriangle, Check} from 'lucide-react';
+import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X, Bell, Send, AlertTriangle, Check, MessageSquare } from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
 import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
@@ -234,6 +234,43 @@ export default function ConsejeroView() {
     return userInfo?.tareas?.includes(tarea) ?? false;
   };
 
+  const handleQuickFilter = (type: 'today' | 'week' | 'month' | 'all') => {
+    if (type === 'today') {
+      const today = new Date().toISOString().split('T')[0];
+      setCitasFilterDateStart(today);
+      setCitasFilterDateEnd(today);
+    } else if (type === 'week') {
+      const now = new Date();
+      const day = now.getDay();
+      const diffToMonday = (day === 0 ? -6 : 1) - day;
+      const monday = new Date(now);
+      monday.setDate(now.getDate() + diffToMonday);
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      setCitasFilterDateStart(monday.toISOString().split('T')[0]);
+      setCitasFilterDateEnd(sunday.toISOString().split('T')[0]);
+    } else if (type === 'month') {
+      const now = new Date();
+      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+      const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      const fYear = firstDay.getFullYear();
+      const fMonth = String(firstDay.getMonth() + 1).padStart(2, '0');
+      const fDay = String(firstDay.getDate()).padStart(2, '0');
+      const lYear = lastDay.getFullYear();
+      const lMonth = String(lastDay.getMonth() + 1).padStart(2, '0');
+      const lDay = String(lastDay.getDate()).padStart(2, '0');
+      setCitasFilterDateStart(`${fYear}-${fMonth}-${fDay}`);
+      setCitasFilterDateEnd(`${lYear}-${lMonth}-${lDay}`);
+    } else if (type === 'all') {
+      setCitasFilterDateStart('');
+      setCitasFilterDateEnd('');
+    }
+  };
+
+  const todayDateStr = new Date().toISOString().split('T')[0];
+  const isCitasTodayActive = citasFilterDateStart === todayDateStr && citasFilterDateEnd === todayDateStr;
+  const isCitasAllActive = !citasFilterDateStart && !citasFilterDateEnd;
+
   const [showNewCompanyModal, setShowNewCompanyModal] = useState(false);
   const [showInscribirEventoModal, setShowInscribirEventoModal] = useState(false);
   const [proxyCompanyForm, setProxyCompanyForm] = useState<any>(null);
@@ -321,6 +358,11 @@ export default function ConsejeroView() {
   // --- Seguimiento Modal State ---
   const [showSeguimientoModal, setShowSeguimientoModal] = useState(false);
   const [seguimientoCandidatoInfo, setSeguimientoCandidatoInfo] = useState<any>(null);
+  const [seguimientoExpedienteItems, setSeguimientoExpedienteItems] = useState<any[]>([]);
+  const [isLoadingSeguimientoExpediente, setIsLoadingSeguimientoExpediente] = useState(false);
+  const [seguimientoLeftTab, setSeguimientoLeftTab] = useState<'expediente' | 'observaciones'>('expediente');
+  const [editObservacionId, setEditObservacionId] = useState<number | null>(null);
+  const [editObservacionText, setEditObservacionText] = useState<string>('');
 
   // --- Seguimiento Bandejas Principales (Buscadores, Ofertas y Notificaciones) ---
   const [seguimientoMainTab, setSeguimientoMainTab] = useState<'buscadores' | 'ofertas' | 'notificaciones'>('buscadores');
@@ -684,6 +726,17 @@ export default function ConsejeroView() {
         setSelectedCitaExpediente({ ...selectedCitaExpediente, observacionesList: newObsList });
       }
 
+      if (seguimientoCandidatoInfo && seguimientoCandidatoInfo.seguimientos) {
+        setSeguimientoCandidatoInfo((prev: any) => ({
+          ...prev,
+          seguimientos: prev.seguimientos.map((s: any) => s.id === id ? { ...s, observacion: text } : s)
+        }));
+      }
+
+      setSeguimientoExpedienteItems((prev: any[]) =>
+        prev.map(item => item.cveAtencion === id || item.id === id ? { ...item, descripcion: text } : item)
+      );
+
       if (typeof handleSearchBuscadores === 'function') {
          const resp = await api.getCitas(token);
          setCounselorAppointments(resp);
@@ -1008,8 +1061,10 @@ export default function ConsejeroView() {
     }
   };
 
-  const handleOpenSeguimiento = (candidato: any) => {
+  const handleOpenSeguimiento = async (candidato: any) => {
     setSeguimientoCandidatoInfo(candidato);
+    setSeguimientoExpedienteItems([]);
+    setSeguimientoLeftTab('expediente');
     setSeguimientoForm({
       opcion: 'Seguimiento',
       fecha: new Date().toISOString().split('T')[0],
@@ -1026,6 +1081,72 @@ export default function ConsejeroView() {
     } else {
       // Refresh default option's catalogs (Colocado defaults to 1 but here Opcion is 'Seguimiento' so it doesn't matter initially)
       handleOpcionChange('Seguimiento');
+    }
+
+    const seekerId = candidato.cveSolicitante || 
+                     candidato.CveSolicitante || 
+                     candidato.solicitanteId || 
+                     candidato.buscadorId || 
+                     candidato.buscador?.id || 
+                     candidato.buscador?.cveSolicitante || 
+                     candidato.idSecundario || 
+                     candidato.id;
+
+    if (seekerId && token) {
+      setIsLoadingSeguimientoExpediente(true);
+      try {
+        const [expedienteData, postulacionesData] = await Promise.all([
+          api.getExpedienteBuscador(token, seekerId).catch(() => []),
+          api.getBuscadorPostulacionesForConsejero(token, seekerId).catch(() => [])
+        ]);
+
+        const expList = Array.isArray(expedienteData) ? expedienteData : [];
+        setSeguimientoExpedienteItems(expList);
+
+        let allSeguimientos: any[] = candidato.seguimientos && Array.isArray(candidato.seguimientos) 
+          ? [...candidato.seguimientos] 
+          : [];
+
+        if (Array.isArray(postulacionesData)) {
+          postulacionesData.forEach((post: any) => {
+            if (post.seguimientos && Array.isArray(post.seguimientos)) {
+              post.seguimientos.forEach((s: any) => {
+                if (!allSeguimientos.some((ex: any) => ex.id === s.id)) {
+                  allSeguimientos.push({
+                    ...s,
+                    vacantePuesto: post.vacante?.puestoOfrecido,
+                    empresaNombre: post.vacante?.empresa?.nombre
+                  });
+                }
+              });
+            }
+          });
+        }
+
+        expList.forEach((exp: any) => {
+          if (exp.tipo === 'CITA' && exp.descripcion && exp.descripcion !== 'Cita registrada sin observaciones') {
+            const citaKey = `CITA-${exp.cveAtencion || exp.fecha}`;
+            if (!allSeguimientos.some((s: any) => s.observacion === exp.descripcion)) {
+              allSeguimientos.push({
+                id: exp.cveAtencion ? -exp.cveAtencion : citaKey,
+                fecha: exp.fecha ? exp.fecha.split('T')[0] : '',
+                observacion: exp.descripcion,
+                cveUser: 0,
+                origen: 'Atención Ciudadana / Cita'
+              });
+            }
+          }
+        });
+
+        setSeguimientoCandidatoInfo((prev: any) => ({
+          ...prev,
+          seguimientos: allSeguimientos
+        }));
+      } catch (e) {
+        console.error("Error al cargar expediente de candidato en seguimiento:", e);
+      } finally {
+        setIsLoadingSeguimientoExpediente(false);
+      }
     }
   };
 
@@ -1087,13 +1208,16 @@ export default function ConsejeroView() {
       causasRechazoIds: seguimientoForm.causasRechazo
     };
       await api.registrarSeguimientoCandidato(token, payload);
-      alert('Seguimiento registrado exitosamente.');
+      toast.success('Seguimiento registrado exitosamente.');
       setShowSeguimientoModal(false);
       if (proxyEmpresa) {
         handleSelectProxyEmpresa(proxyEmpresa);
       }
+      loadNotificacionesResumen();
+      loadNotificacionesList();
+      fetchSeguimientoBandejas();
     } catch (err: any) {
-      alert(err.message || 'Error al guardar el seguimiento');
+      toast.error(err.message || 'Error al guardar el seguimiento');
     }
   };
 
@@ -1742,17 +1866,82 @@ export default function ConsejeroView() {
                   </button>
                 </div>
 
-                {/* FILTERS BAR */}
-                {(userInfo?.idRol === 1 || userInfo?.rol === 'ADMIN' || userInfo?.rol === 'OPERADOR OFICINA' || userInfo?.rol === 'CONSEJERO') && (
-                  <div className="bg-white p-4 rounded border border-gob-border flex flex-wrap gap-4 items-end text-xs text-slate-800">
+                {/* FILTERS BAR DE BANDEJA DE CITAS */}
+                <div className="bg-white p-4 rounded-xl border border-gob-border shadow-xs space-y-3 text-xs text-slate-800">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="p-1.5 rounded-md bg-[#6f1827]/10 text-[#6f1827]">
+                        <Calendar className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h4 className="font-bold text-slate-800 text-xs">Filtro de Citas por Fecha</h4>
+                        <p className="text-[10px] text-slate-500">
+                          {citasFilterDateStart || citasFilterDateEnd ? (
+                            <>
+                              Rango: <span className="font-semibold text-slate-700">{citasFilterDateStart || 'Inicio'}</span> al <span className="font-semibold text-slate-700">{citasFilterDateEnd || 'Fin'}</span>
+                            </>
+                          ) : (
+                            <span className="font-semibold text-emerald-700">Mostrando todo el historial de citas</span>
+                          )}
+                          {' '}&bull; <span className="font-bold text-[#6f1827]">{counselorAppointments ? counselorAppointments.length : 0}</span> citas encontradas
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Presets Rápidos */}
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => handleQuickFilter('today')}
+                        className={`px-3 py-1 text-[11px] font-bold rounded-md transition-all cursor-pointer ${
+                          isCitasTodayActive
+                            ? 'bg-[#6f1827] text-white shadow-xs'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80'
+                        }`}
+                        title="Ver citas de hoy"
+                      >
+                        Hoy
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleQuickFilter('week')}
+                        className="px-3 py-1 text-[11px] font-bold rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition-all cursor-pointer"
+                        title="Ver citas de esta semana"
+                      >
+                        Esta Semana
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleQuickFilter('month')}
+                        className="px-3 py-1 text-[11px] font-bold rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition-all cursor-pointer"
+                        title="Ver citas de este mes"
+                      >
+                        Este Mes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleQuickFilter('all')}
+                        className={`px-3 py-1 text-[11px] font-bold rounded-md transition-all cursor-pointer ${
+                          isCitasAllActive
+                            ? 'bg-[#6f1827] text-white shadow-xs'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80'
+                        }`}
+                        title="Ver todas las citas sin filtro de fecha"
+                      >
+                        Ver Todas
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-3 items-end">
                     {/* Office Filter (Only for Admin) */}
-                    {userInfo?.idRol === 1 && (
-                      <div className="flex flex-col gap-1.5 min-w-[200px] flex-1">
-                        <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Filtrar por Oficina</label>
+                    {(userInfo?.idRol === 1 || userInfo?.rol?.toUpperCase() === 'ADMIN' || userInfo?.rol?.toUpperCase() === 'ADMINISTRADOR') && (
+                      <div className="flex flex-col gap-1 min-w-[180px] flex-1">
+                        <label className="font-bold text-slate-600 uppercase tracking-wider text-[10px]">Filtrar por Oficina</label>
                         <select
                           value={citasFilterOffice}
                           onChange={(e) => setCitasFilterOffice(Number(e.target.value))}
-                          className="bg-[#f5f5f7] border border-gob-border rounded px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800"
+                          className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800"
                         >
                           <option value="0">Todas las oficinas</option>
                           {centrosAtencion.map((centro: any) => (
@@ -1765,39 +1954,46 @@ export default function ConsejeroView() {
                     )}
 
                     {/* Date Range filters */}
-                    <div className="flex flex-col gap-1.5 min-w-[130px] flex-1">
-                      <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Desde</label>
+                    <div className="flex flex-col gap-1 min-w-[140px] flex-1">
+                      <label className="font-bold text-slate-600 uppercase tracking-wider text-[10px] flex items-center gap-1">
+                        <Calendar className="w-3 h-3 text-slate-400" /> Desde
+                      </label>
                       <input
                         type="date"
                         value={citasFilterDateStart}
                         onChange={(e) => setCitasFilterDateStart(e.target.value)}
-                        className="bg-[#f5f5f7] border border-gob-border rounded px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] w-full text-slate-800"
+                        className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] w-full text-slate-800"
                       />
                     </div>
 
-                    <div className="flex flex-col gap-1.5 min-w-[130px] flex-1">
-                      <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Hasta</label>
+                    <div className="flex flex-col gap-1 min-w-[140px] flex-1">
+                      <label className="font-bold text-slate-600 uppercase tracking-wider text-[10px] flex items-center gap-1">
+                        <Calendar className="w-3 h-3 text-slate-400" /> Hasta
+                      </label>
                       <input
                         type="date"
                         value={citasFilterDateEnd}
                         onChange={(e) => setCitasFilterDateEnd(e.target.value)}
-                        className="bg-[#f5f5f7] border border-gob-border rounded px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] w-full text-slate-800"
+                        className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] w-full text-slate-800"
                       />
                     </div>
 
                     {/* Clear filters button */}
                     <button
+                      type="button"
                       onClick={() => {
                         setCitasFilterOffice(0);
                         setCitasFilterDateStart('');
                         setCitasFilterDateEnd('');
                       }}
-                      className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-4 py-2 rounded transition-all cursor-pointer text-xs"
+                      className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3.5 py-2 rounded-lg transition-all cursor-pointer text-xs flex items-center gap-1.5 border border-slate-200 shrink-0"
+                      title="Limpiar filtros"
                     >
+                      <RefreshCw className="w-3 h-3" />
                       Limpiar
                     </button>
                   </div>
-                )}
+                </div>
 
                 <div className="space-y-3">
                   {counselorAppointments && counselorAppointments.length > 0 ? (
@@ -3740,18 +3936,13 @@ export default function ConsejeroView() {
                                 <>
                                   <button
                                     type="button"
-                                    onClick={() => handleOpenCitaForCitado({
-                                      id: item.idSecundario,
-                                      cveAtencion: item.idReferencia,
-                                      curp: item.personaCurp,
-                                      nombre: item.personaNombre || '',
-                                      ultimaCita: {
-                                        cveAtencion: item.idReferencia,
-                                        fecha: item.fechaEvento ? new Date(item.fechaEvento).toISOString().split('T')[0] : '',
-                                        hora: '',
-                                        cveEstatusCita: 1
+                                    onClick={() => {
+                                      if (item.idSecundario) {
+                                        handleStartAttention(item.idSecundario, item.idReferencia);
+                                      } else {
+                                        toast.error('No se pudo identificar al candidato para iniciar la atención.');
                                       }
-                                    })}
+                                    }}
                                     className="bg-[#611232] hover:bg-[#7e1c3a] text-white font-black text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
                                   >
                                     <CalendarCheck className="w-3.5 h-3.5" />
@@ -3785,7 +3976,7 @@ export default function ConsejeroView() {
                                     onClick={() => handleOpenSeguimiento({
                                       cveEnvio: item.idReferencia,
                                       cveSolicitante: item.idSecundario,
-                                      cveVacante: item.idSecundario,
+                                      cveVacante: (item as any).cveVacante || (item as any).idVacante || 0,
                                       nombre: item.personaNombre,
                                       paterno: '',
                                       materno: '',
@@ -3908,29 +4099,54 @@ export default function ConsejeroView() {
                     </button>
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">Notas del Expediente de Orientación</label>
+                    <div className="flex justify-between items-center">
+                      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <Edit2 className="w-3.5 h-3.5 text-[#611232]" />
+                        Nueva Observación / Nota de Atención
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedExpedienteBuscador({
+                            id: currentSession.buscador?.id,
+                            nombre: `${currentSession.buscador?.nombre} ${currentSession.buscador?.paterno || ''}`
+                          });
+                          setShowExpedienteModal(true);
+                        }}
+                        className="text-xs font-semibold text-[#611232] hover:text-[#7e1c3a] hover:underline flex items-center gap-1 cursor-pointer transition-colors"
+                        title="Consultar historial y expediente completo del candidato"
+                      >
+                        <FolderOpen className="w-3.5 h-3.5 text-[#bc955c]" />
+                        Ver Expediente del Candidato
+                      </button>
+                    </div>
                     <textarea
                       rows={3}
-                      placeholder="Escriba aquí los comentarios detallados de la entrevista, habilidades encontradas, o recomendaciones brindadas al buscador..."
-                      className="w-full border border-gob-border p-3 rounded text-xs focus:outline-none focus:border-[#4a90e2] font-sans text-slate-800 bg-slate-50"
+                      placeholder="Escriba aquí la nueva observación, acuerdos, habilidades o notas de esta sesión de atención..."
+                      className="w-full border border-gob-border p-3 rounded-lg text-xs focus:outline-none focus:border-[#4a90e2] focus:ring-1 focus:ring-[#4a90e2] font-sans text-slate-800 bg-white shadow-inner"
                       value={sessionNotes}
                       onChange={(e) => setSessionNotes(e.target.value)}
                     />
                     <div className="flex justify-between items-center">
-                      <span className="text-[10px] text-slate-400 italic">Guarde su avance antes de finalizar la atención.</span>
+                      <span className="text-[10px] text-slate-400 italic">
+                        La nueva observación se registrará en el expediente de atención del buscador.
+                      </span>
                       <button
+                        type="button"
                         onClick={() => {
                           if (!sessionNotes.trim()) {
-                            toast.error('Por favor introduzca observaciones de atención.');
+                            toast.error('Por favor introduzca el texto de la nueva observación.');
                             return;
                           }
                           api.saveNotasSession(token, sessionAtencionId!, sessionNotes).then(() => {
-                            toast.success('Notas de atención guardadas con éxito en el expediente del buscador.');
-                          }).catch(err => toast.error(err.message || 'Error al guardar notas'));
+                            toast.success('Nueva observación guardada con éxito en el expediente del buscador.');
+                            setSessionNotes('');
+                          }).catch(err => toast.error(err.message || 'Error al guardar observación'));
                         }}
-                        className="bg-[#4a90e2] hover:bg-[#357abd] text-white font-bold text-[10px] uppercase tracking-wider px-4 py-2 rounded transition-all cursor-pointer shadow-sm"
+                        className="bg-[#611232] hover:bg-[#7e1c3a] text-white font-bold text-xs uppercase tracking-wider px-4 py-2 rounded-lg transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                       >
-                        Guardar Notas
+                        <Check className="w-3.5 h-3.5" />
+                        Guardar Observación
                       </button>
                     </div>
                   </div>
@@ -7474,13 +7690,41 @@ export default function ConsejeroView() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-[70vh]">
-              {/* Left Column: History */}
+              {/* Left Column: History & Expediente */}
               <div className="flex flex-col h-full border border-slate-200 rounded-lg overflow-hidden bg-slate-50">
-                <div className="bg-slate-100 border-b border-slate-200 px-4 py-3 shrink-0">
-                  <h4 className="text-sm font-bold text-slate-700 uppercase flex items-center gap-2">
-                    <Info className="w-4 h-4 text-[#bc955c]" />
-                    Historial de Observaciones
-                  </h4>
+                <div className="bg-slate-100 border-b border-slate-200 px-4 py-2.5 shrink-0 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSeguimientoLeftTab('expediente')}
+                      className={`text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded transition-all cursor-pointer flex items-center gap-1.5 ${
+                        seguimientoLeftTab === 'expediente'
+                          ? 'bg-[#611232] text-white shadow-xs'
+                          : 'bg-white text-slate-600 hover:bg-slate-200 border border-slate-200'
+                      }`}
+                    >
+                      <FolderOpen className="w-3.5 h-3.5" />
+                      Expediente ({seguimientoExpedienteItems.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSeguimientoLeftTab('observaciones')}
+                      className={`text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded transition-all cursor-pointer flex items-center gap-1.5 ${
+                        seguimientoLeftTab === 'observaciones'
+                          ? 'bg-[#611232] text-white shadow-xs'
+                          : 'bg-white text-slate-600 hover:bg-slate-200 border border-slate-200'
+                      }`}
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      Observaciones ({seguimientoCandidatoInfo.seguimientos?.length || 0})
+                    </button>
+                  </div>
+                  {isLoadingSeguimientoExpediente && (
+                    <div className="flex items-center gap-1.5 text-xs text-[#bc955c] font-semibold">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span className="text-[11px]">Cargando...</span>
+                    </div>
+                  )}
                 </div>
                 <div className="flex-1 overflow-y-auto p-4 space-y-4">
                   {(() => {
@@ -7517,20 +7761,148 @@ export default function ConsejeroView() {
                     return null;
                   })()}
 
-                  {!seguimientoCandidatoInfo.seguimientos || seguimientoCandidatoInfo.seguimientos.length === 0 ? (
-                    <div className="text-center text-slate-400 text-sm py-10 italic">
-                      No hay observaciones registradas aún.
+                  {isLoadingSeguimientoExpediente && seguimientoExpedienteItems.length === 0 && (!seguimientoCandidatoInfo.seguimientos || seguimientoCandidatoInfo.seguimientos.length === 0) ? (
+                    <div className="flex flex-col items-center justify-center py-16 text-slate-400 gap-3">
+                      <RefreshCw className="w-7 h-7 text-[#bc955c] animate-spin" />
+                      <p className="text-xs font-semibold text-slate-500">Recuperando expediente e historial del candidato...</p>
                     </div>
+                  ) : seguimientoLeftTab === 'expediente' ? (
+                    seguimientoExpedienteItems.length === 0 ? (
+                      <div className="text-center text-slate-400 text-sm py-12 italic flex flex-col items-center justify-center gap-2">
+                        <FolderOpen className="w-8 h-8 text-slate-300 stroke-1" />
+                        <span>No hay registros en el expediente aún.</span>
+                      </div>
+                    ) : (
+                      <div className="relative border-l-2 border-[#bc955c]/30 ml-3 space-y-4">
+                        {seguimientoExpedienteItems.map((item: any, idx: number) => {
+                          const tipoUpper = (item.tipo || '').toUpperCase();
+                          const isCita = tipoUpper === 'CITA';
+                          const isPostulacion = tipoUpper === 'POSTULACION';
+                          const isColocacion = tipoUpper === 'COLOCACION';
+                          const isEvento = tipoUpper === 'EVENTO';
+                          const isPsico = tipoUpper === 'PERFILAMIENTO_PSIC';
+
+                          let dotBg = 'bg-[#bc955c]';
+                          let badgeBg = 'bg-slate-100 text-slate-700 border-slate-200';
+                          let badgeText = item.tipo;
+                          let icon = <Info className="w-3 h-3" />;
+
+                          if (isCita) {
+                            dotBg = 'bg-blue-600';
+                            badgeBg = 'bg-blue-50 text-blue-800 border-blue-200';
+                            badgeText = 'Cita de Atención';
+                            icon = <Calendar className="w-3 h-3 text-blue-600" />;
+                          } else if (isPostulacion) {
+                            dotBg = 'bg-emerald-600';
+                            badgeBg = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+                            badgeText = 'Canalización / Oferta';
+                            icon = <Briefcase className="w-3 h-3 text-emerald-600" />;
+                          } else if (isColocacion) {
+                            dotBg = 'bg-green-600';
+                            badgeBg = 'bg-green-50 text-green-800 border-green-200';
+                            badgeText = 'Colocación Exitosa';
+                            icon = <CheckCircle className="w-3 h-3 text-green-600" />;
+                          } else if (isEvento) {
+                            dotBg = 'bg-purple-600';
+                            badgeBg = 'bg-purple-50 text-purple-800 border-purple-200';
+                            badgeText = 'Evento de Reclutamiento';
+                            icon = <Users className="w-3 h-3 text-purple-600" />;
+                          } else if (isPsico) {
+                            dotBg = 'bg-indigo-600';
+                            badgeBg = 'bg-indigo-50 text-indigo-800 border-indigo-200';
+                            badgeText = 'Psicometría';
+                            icon = <FileText className="w-3 h-3 text-indigo-600" />;
+                          }
+
+                          const fechaStr = item.fecha ? item.fecha.toString().split('T')[0] : '';
+                          const dateParts = fechaStr ? fechaStr.split('-') : [];
+                          const formattedDate = dateParts.length === 3 ? `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}` : fechaStr;
+
+                          return (
+                            <div key={`exp-${idx}`} className="relative pl-5">
+                              <div className={`absolute w-3 h-3 ${dotBg} rounded-full -left-[7px] top-2 shadow`}></div>
+                              <div className="bg-white p-3.5 rounded-lg border border-slate-200 shadow-xs hover:shadow-md transition-shadow">
+                                <div className="flex justify-between items-start mb-2 gap-2 flex-wrap">
+                                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border flex items-center gap-1 ${badgeBg}`}>
+                                    {icon}
+                                    {badgeText}
+                                  </span>
+                                  <div className="flex items-center gap-1.5 ml-auto">
+                                    {item.estatus && (
+                                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                                        item.estatus === 'Colocado' ? 'bg-green-100 text-green-800' :
+                                        item.estatus === 'Rechazado' ? 'bg-red-100 text-red-800' :
+                                        item.estatus === 'En Proceso' ? 'bg-amber-100 text-amber-800' :
+                                        'bg-slate-100 text-slate-700'
+                                      }`}>
+                                        {item.estatus}
+                                      </span>
+                                    )}
+                                    {formattedDate && (
+                                      <span className="text-[10px] font-mono text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded">
+                                        {formattedDate}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {item.puestoOfrecido && (
+                                  <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5 mb-1">
+                                    <Briefcase className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                    <span>{item.puestoOfrecido}</span>
+                                  </div>
+                                )}
+
+                                {item.empresaNombre && (
+                                  <div className="text-xs text-slate-600 flex items-center gap-1.5 mb-1 font-medium">
+                                    <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                    <span>{item.empresaNombre}</span>
+                                  </div>
+                                )}
+
+                                {item.sueldo != null && Number(item.sueldo) > 0 && (
+                                  <div className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1 mb-1">
+                                    <DollarSign className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                                    <span>{new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(item.sueldo)}</span>
+                                  </div>
+                                )}
+
+                                {item.descripcion && (
+                                  <div className="mt-2 text-xs bg-slate-50 p-2.5 rounded border border-slate-200 text-slate-700 leading-relaxed whitespace-pre-wrap">
+                                    {isCita && <span className="font-bold text-[#611232] block mb-1">Observación registrada:</span>}
+                                    {item.descripcion}
+                                  </div>
+                                )}
+
+                                {(item.consejeroCita || item.consejeroObservacion) && (
+                                  <div className="mt-2 pt-2 border-t border-slate-100 flex items-center gap-1 text-[10px] text-slate-400">
+                                    <User className="w-3 h-3" />
+                                    <span>Atendido por: {item.consejeroCita || item.consejeroObservacion}</span>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )
                   ) : (
-                    <div className="relative border-l-2 border-[#bc955c]/30 ml-3 space-y-6">
-                      {seguimientoCandidatoInfo.seguimientos.map((seg: any) => (
-                        <div key={seg.id} className="relative pl-5">
-                          {/* Timeline dot */}
-                          <div className="absolute w-3 h-3 bg-[#bc955c] rounded-full -left-[7px] top-1.5 shadow"></div>
-                          
-                          <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-                            <div className="flex justify-between items-start mb-2">
-                                <span className="font-bold text-xs text-[#611232] bg-pink-50 px-2 py-0.5 rounded border border-pink-100">Registro</span>
+                    /* Tab Observaciones */
+                    !seguimientoCandidatoInfo.seguimientos || seguimientoCandidatoInfo.seguimientos.length === 0 ? (
+                      <div className="text-center text-slate-400 text-sm py-12 italic flex flex-col items-center justify-center gap-2">
+                        <MessageSquare className="w-8 h-8 text-slate-300 stroke-1" />
+                        <span>No hay observaciones registradas aún.</span>
+                      </div>
+                    ) : (
+                      <div className="relative border-l-2 border-[#bc955c]/30 ml-3 space-y-5">
+                        {seguimientoCandidatoInfo.seguimientos.map((seg: any) => (
+                          <div key={seg.id} className="relative pl-5">
+                            <div className="absolute w-3 h-3 bg-[#bc955c] rounded-full -left-[7px] top-1.5 shadow"></div>
+                            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-xs hover:shadow-md transition-shadow">
+                              <div className="flex justify-between items-start mb-2">
+                                <span className="font-bold text-xs text-[#611232] bg-pink-50 px-2 py-0.5 rounded border border-pink-100">
+                                  {seg.origen || 'Registro de Seguimiento'}
+                                </span>
                                 <div className="flex gap-2 items-center">
                                   {(userInfo?.id === seg.cveUser || userInfo?.idRol === 1) && (
                                     <button 
@@ -7538,28 +7910,51 @@ export default function ConsejeroView() {
                                         setEditObservacionId(seg.id);
                                         setEditObservacionText(seg.observacion || '');
                                       }}
-                                      className="text-slate-400 hover:text-[#bc955c] transition-colors"
+                                      className="text-slate-400 hover:text-[#bc955c] transition-colors cursor-pointer"
                                       title="Editar observación"
                                     >
                                       <Edit2 size={12} />
                                     </button>
                                   )}
-                                  <span className="text-[10px] font-mono text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded">{seg.fecha}</span>
+                                  <span className="text-[10px] font-mono text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded">
+                                    {seg.fecha}
+                                  </span>
                                 </div>
                               </div>
+                              {seg.vacantePuesto && (
+                                <div className="text-[11px] text-slate-600 mb-1.5 font-medium flex items-center gap-1">
+                                  <Briefcase className="w-3 h-3 text-slate-400" />
+                                  <span>{seg.vacantePuesto} {seg.empresaNombre ? `(${seg.empresaNombre})` : ''}</span>
+                                </div>
+                              )}
                               {editObservacionId === seg.id ? (
                                 <div className="mt-2 space-y-2">
                                   <div className="bg-white rounded border border-slate-300 focus-within:border-[#bc955c] [&_.ql-toolbar]:border-none [&_.ql-toolbar]:border-b [&_.ql-toolbar]:border-slate-200 [&_.ql-container]:border-none [&_.ql-container]:min-h-[80px] [&_.ql-editor]:text-xs">
-                                      <ReactQuill 
-                                        theme="snow"
-                                        modules={quillModules}
-                                        value={editObservacionText}
-                                        onChange={setEditObservacionText}
-                                      />
-                                    </div>
+                                    <ReactQuill 
+                                      theme="snow"
+                                      modules={quillModules}
+                                      value={editObservacionText}
+                                      onChange={setEditObservacionText}
+                                    />
+                                  </div>
                                   <div className="flex justify-end gap-2">
-                                    <button onClick={() => setEditObservacionId(null)} className="px-2 py-1 text-[10px] text-slate-500 hover:bg-slate-100 rounded">Cancelar</button>
-                                    <button onClick={() => updateObservacion(seg.id)} className="px-2 py-1 text-[10px] bg-[#bc955c] text-white rounded hover:bg-[#a07c4c]">Guardar</button>
+                                    <button 
+                                      type="button" 
+                                      onClick={() => setEditObservacionId(null)} 
+                                      className="px-2 py-1 text-[10px] text-slate-500 hover:bg-slate-100 rounded cursor-pointer"
+                                    >
+                                      Cancelar
+                                    </button>
+                                    <button 
+                                      type="button" 
+                                      onClick={async () => {
+                                        await updateObservacion(seg.id, editObservacionText);
+                                        setEditObservacionId(null);
+                                      }} 
+                                      className="px-2.5 py-1 text-[10px] bg-[#bc955c] text-white rounded hover:bg-[#a07c4c] cursor-pointer font-bold"
+                                    >
+                                      Guardar
+                                    </button>
                                   </div>
                                 </div>
                               ) : (
@@ -7567,10 +7962,11 @@ export default function ConsejeroView() {
                                   {seg.observacion ? renderObservacionHtml(seg.observacion) : <span className="italic text-slate-400">Sin detalles</span>}
                                 </div>
                               )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    )
                   )}
                 </div>
               </div>

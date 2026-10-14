@@ -2,6 +2,13 @@
 -- sprint48_modulo_reportes.sql
 -- Módulo Integral de Reportes SIVILAB: Buscadores, Empresas, Ofertas,
 -- Postulaciones, Colocaciones, Rechazados, Citas, Eventos y Seguimiento
+-- Reglas de Unión por Unidad Operativa:
+--  - Buscadores: Solicitante.CveUnOperativa directo con CatUnOperativa
+--  - Empresas: CatEmpresa.CveUser con Users.CveUser -> Users.CveUnOperativa
+--  - Vacantes: Vacantes.CveUnOpertiva directo con CatUnOperativa
+--  - Postulaciones, Colocaciones y Rechazos: EnvioSeguimiento.CveUserEnvio con Users.CveUser -> Users.CveUnOperativa
+--  - Citas: AtencionSolicitante.CveUnOperativa directo con CatUnOperativa
+--  - Eventos: Eventos.CveUnOperativa directo con CatUnOperativa
 -- ==============================================================================
 USE [dbempleos];
 GO
@@ -13,7 +20,8 @@ GO
 
 CREATE PROCEDURE dbo.sp_Reporte_ResumenEjecutivo
     @FechaInicio DATE = NULL,
-    @FechaFin DATE = NULL
+    @FechaFin DATE = NULL,
+    @CveUnOperativa INT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -31,61 +39,85 @@ BEGIN
     DECLARE @TotalCitas INT = 0;
     DECLARE @TotalEventos INT = 0;
 
-    -- Buscadores en el periodo
+    -- Buscadores en el periodo (a través de MunicipiosUnidades y CveUnOperativa)
     SELECT @TotalBuscadores = COUNT(*) 
     FROM dbo.Solicitante s
-    WHERE (s.FechaRegistro BETWEEN @FechaInicio AND @FechaFin );
+    LEFT JOIN dbo.MunicipiosUnidades mu ON mu.CveMunicipio = 
+        CASE 
+            WHEN TRY_CAST(s.CveMunicipio AS INT) BETWEEN 7001 AND 7999 THEN TRY_CAST(s.CveMunicipio AS INT)
+            WHEN TRY_CAST(s.CveMunicipio AS INT) BETWEEN 1 AND 999 THEN (7000 + TRY_CAST(s.CveMunicipio AS INT))
+            WHEN TRY_CAST(s.CveMunicipio2 AS INT) > 0 THEN (7000 + TRY_CAST(s.CveMunicipio2 AS INT))
+            ELSE NULL
+        END
+    WHERE (s.FechaRegistro BETWEEN @FechaInicio AND @FechaFin OR (s.FechaRegistro IS NULL AND CAST(s.Fecha_Alta_dt AS DATE) BETWEEN @FechaInicio AND @FechaFin))
+      AND (@CveUnOperativa IS NULL OR COALESCE(mu.CveUnOperativa, NULLIF(TRY_CAST(s.CveUnOperativa AS INT), 0)) = @CveUnOperativa);
 
-    -- Empresas en el periodo
+    -- Empresas en el periodo (a través de CatEmpresa.CveUser = Users.CveUser)
     SELECT @TotalEmpresas = COUNT(*)
     FROM dbo.CatEmpresa e
-    WHERE (e.FechaRegistro BETWEEN @FechaInicio AND @FechaFin );
+    LEFT JOIN dbo.Users u ON TRY_CAST(e.CveUser AS INT) = u.CveUser
+    WHERE (e.FechaRegistro BETWEEN @FechaInicio AND @FechaFin OR (e.FechaRegistro IS NULL AND e.FechaRegistro_dt BETWEEN @FechaInicio AND @FechaFin))
+      AND (@CveUnOperativa IS NULL OR u.CveUnOperativa = @CveUnOperativa);
 
-    -- Vacantes en el periodo
+    -- Vacantes en el periodo (directo Vacantes.CveUnOpertiva)
     SELECT 
         @TotalVacantes = COUNT(*),
         @VacantesActivas = SUM(CASE WHEN v.Estatus = 1 AND (v.Vigencia >= CAST(GETDATE() AS DATE) OR v.Vigencia IS NULL) THEN 1 ELSE 0 END)
     FROM dbo.Vacantes v
-    WHERE (v.Fecha BETWEEN @FechaInicio AND @FechaFin);
+    WHERE (v.Fecha BETWEEN @FechaInicio AND @FechaFin)
+      AND (@CveUnOperativa IS NULL OR TRY_CAST(v.CveUnOpertiva AS INT) = @CveUnOperativa);
 
-    -- Postulaciones en el periodo
-    SELECT 
-        @TotalPostulaciones = COUNT(*)
-       
+    -- Postulaciones en el periodo (a través de EnvioSeguimiento.CveUserEnvio = Users.CveUser)
+    SELECT @TotalPostulaciones = COUNT(*)
     FROM dbo.EnvioSeguimiento es
-    WHERE (CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin);
+    LEFT JOIN dbo.Users u ON TRY_CAST(es.CveUserEnvio AS INT) = u.CveUser
+    WHERE (CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+      AND (@CveUnOperativa IS NULL OR u.CveUnOperativa = @CveUnOperativa);
 
-	-- Colocaciones en el periodo
-    SELECT 
-       
-        @TotalColocaciones = SUM(CASE WHEN es.Status = 4 OR es.Colocado = 'S' THEN 1 ELSE 0 END)
-      
+    -- Colocaciones en el periodo (a través de EnvioSeguimiento.CveUserEnvio = Users.CveUser)
+    SELECT @TotalColocaciones = COUNT(*)
     FROM dbo.EnvioSeguimiento es
-    WHERE (CAST(es.FechaCol AS DATE) BETWEEN @FechaInicio AND @FechaFin);
+    LEFT JOIN dbo.Users u ON TRY_CAST(es.CveUserEnvio AS INT) = u.CveUser
+    WHERE (es.Status = 4 OR es.Colocado = 'S')
+      AND ((es.FechaCol IS NOT NULL AND CAST(es.FechaCol AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+           OR (es.FechaCol IS NULL AND CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin))
+      AND (@CveUnOperativa IS NULL OR u.CveUnOperativa = @CveUnOperativa);
 
-
-	 -- Rechazos en el periodo
-    SELECT 
-        
-        @TotalRechazados = SUM(CASE WHEN es.Status = 3 OR es.Rechazado = 'S' THEN 1 ELSE 0 END)
+    -- Rechazos en el periodo (a través de EnvioSeguimiento.CveUserEnvio = Users.CveUser)
+    SELECT @TotalRechazados = COUNT(*)
     FROM dbo.EnvioSeguimiento es
-    WHERE (CAST(es.FechaRechazo AS DATE) BETWEEN @FechaInicio AND @FechaFin);
+    LEFT JOIN dbo.Users u ON TRY_CAST(es.CveUserEnvio AS INT) = u.CveUser
+    WHERE (es.Status = 3 OR es.Rechazado = 'S')
+      AND ((es.FechaRechazo IS NOT NULL AND CAST(es.FechaRechazo AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+           OR (es.FechaRechazo IS NULL AND CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin))
+      AND (@CveUnOperativa IS NULL OR u.CveUnOperativa = @CveUnOperativa);
 
-    -- Citas
+    -- Citas (directo AtencionSolicitante.CveUnOperativa)
     SELECT @TotalCitas = COUNT(*)
-    FROM AtencionSolicitante
-    WHERE (CAST(Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin);
+    FROM dbo.AtencionSolicitante a
+    WHERE (CAST(a.Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+      AND (@CveUnOperativa IS NULL OR a.CveUnOperativa = @CveUnOperativa);
 
-    -- Eventos
+    -- Eventos (directo Eventos.CveUnOperativa)
     SELECT @TotalEventos = COUNT(*)
     FROM dbo.Eventos ev
-    WHERE (CAST(ev.FechaEvento AS DATE) BETWEEN @FechaInicio AND @FechaFin);
+    WHERE (CAST(ev.FechaEvento AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+      AND (@CveUnOperativa IS NULL OR ev.CveUnOperativa = @CveUnOperativa);
 
     DECLARE @TasaColocacion DECIMAL(5,2) = 0.0;
     IF @TotalPostulaciones > 0
         SET @TasaColocacion = ROUND((CAST(@TotalColocaciones AS DECIMAL(10,2)) / CAST(@TotalPostulaciones AS DECIMAL(10,2))) * 100.0, 2);
 
+    DECLARE @NombreOficina VARCHAR(150) = 'Todas las Oficinas';
+    IF @CveUnOperativa IS NOT NULL
+        SELECT @NombreOficina = ISNULL(Nombre, 'Todas las Oficinas') 
+        FROM dbo.CatUnOperativa 
+        WHERE CveUnOperativa = @CveUnOperativa;
+
     SELECT 
+        @NombreOficina AS NombreOficina,
+        @NombreOficina AS UnidadOperativa,
+        @CveUnOperativa AS CveUnOperativa,
         ISNULL(@TotalBuscadores, 0) AS TotalBuscadores,
         ISNULL(@TotalEmpresas, 0) AS TotalEmpresas,
         ISNULL(@TotalVacantes, 0) AS TotalVacantes,
@@ -110,6 +142,7 @@ CREATE PROCEDURE dbo.sp_Reporte_Buscadores
     @FechaFin DATE = NULL,
     @CveEscolaridad INT = NULL,
     @CveMunicipio INT = NULL,
+    @CveUnOperativa INT = NULL,
     @Sexo VARCHAR(5) = NULL,
     @Busqueda VARCHAR(150) = NULL
 AS
@@ -126,6 +159,8 @@ BEGIN
         RTRIM(LTRIM(ISNULL(s.Paterno, ''))) AS Paterno,
         RTRIM(LTRIM(ISNULL(s.Materno, ''))) AS Materno,
         RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS NombreCompleto,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS UnidadOperativa,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS NombreOficina,
         CASE 
             WHEN s.CveSexo = 1 THEN 'Masculino'
             WHEN s.CveSexo = 2 THEN 'Femenino'
@@ -150,13 +185,25 @@ BEGIN
         ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es WHERE es.CveSolicitante = s.CveSolicitante AND (es.Status = 4 OR es.Colocado = 'S')), 0) AS TotalColocaciones
     FROM dbo.Solicitante s
     LEFT JOIN dbo.CatEscolaridad e ON TRY_CAST(s.CveEscolaridad AS INT) = TRY_CAST(e.CveEscolaridad AS INT)
-    LEFT JOIN dbo.CatMunicipios m ON TRY_CAST(s.CveMunicipio AS INT) = TRY_CAST(m.CveMunicipios AS INT)
+    LEFT JOIN dbo.CatMunicipios m ON (
+        TRY_CAST(s.CveMunicipio AS INT) = TRY_CAST(m.CveMunicipios AS INT)
+        OR (TRY_CAST(s.CveMunicipio AS INT) BETWEEN 1 AND 999 AND (7000 + TRY_CAST(s.CveMunicipio AS INT)) = TRY_CAST(m.CveMunicipios AS INT))
+    )
+    LEFT JOIN dbo.MunicipiosUnidades mu ON mu.CveMunicipio = 
+        CASE 
+            WHEN TRY_CAST(s.CveMunicipio AS INT) BETWEEN 7001 AND 7999 THEN TRY_CAST(s.CveMunicipio AS INT)
+            WHEN TRY_CAST(s.CveMunicipio AS INT) BETWEEN 1 AND 999 THEN (7000 + TRY_CAST(s.CveMunicipio AS INT))
+            WHEN TRY_CAST(s.CveMunicipio2 AS INT) > 0 THEN (7000 + TRY_CAST(s.CveMunicipio2 AS INT))
+            ELSE NULL
+        END
+    LEFT JOIN dbo.CatUnOperativa uo ON COALESCE(mu.CveUnOperativa, NULLIF(TRY_CAST(s.CveUnOperativa AS INT), 0)) = uo.CveUnOperativa
     WHERE (
         (s.FechaRegistro BETWEEN @FechaInicio AND @FechaFin)
         OR (s.FechaRegistro IS NULL AND CAST(s.Fecha_Alta_dt AS DATE) BETWEEN @FechaInicio AND @FechaFin)
     )
     AND (@CveEscolaridad IS NULL OR TRY_CAST(s.CveEscolaridad AS INT) = @CveEscolaridad)
-    AND (@CveMunicipio IS NULL OR TRY_CAST(s.CveMunicipio AS INT) = @CveMunicipio)
+    AND (@CveMunicipio IS NULL OR TRY_CAST(s.CveMunicipio AS INT) = @CveMunicipio OR (TRY_CAST(s.CveMunicipio AS INT) BETWEEN 1 AND 999 AND (7000 + TRY_CAST(s.CveMunicipio AS INT)) = @CveMunicipio))
+    AND (@CveUnOperativa IS NULL OR COALESCE(mu.CveUnOperativa, NULLIF(TRY_CAST(s.CveUnOperativa AS INT), 0)) = @CveUnOperativa)
     AND (
         @Sexo IS NULL 
         OR (@Sexo IN ('1', 'M', 'H') AND s.CveSexo = 1)
@@ -185,6 +232,7 @@ CREATE PROCEDURE dbo.sp_Reporte_Empresas
     @FechaInicio DATE = NULL,
     @FechaFin DATE = NULL,
     @CveMunicipio INT = NULL,
+    @CveUnOperativa INT = NULL,
     @Busqueda VARCHAR(150) = NULL
 AS
 BEGIN
@@ -197,6 +245,8 @@ BEGIN
         e.CveEmpresa,
         ISNULL(e.RFC, 'SIN RFC') AS RFC,
         ISNULL(e.Nombre, 'Sin Nombre') AS NombreComercial,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS UnidadOperativa,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS NombreOficina,
         ISNULL(m.Nombre, 'Sin especificar') AS Municipio,
         ISNULL(e.Telefono, 'N/A') AS Telefono,
         ISNULL(e.Email, 'N/A') AS Correo,
@@ -208,11 +258,14 @@ BEGIN
         ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es JOIN dbo.Vacantes v ON es.CveVacante = v.CveVacante WHERE v.CveEmpresa = e.CveEmpresa AND (es.Status = 4 OR es.Colocado = 'S')), 0) AS TotalColocados
     FROM dbo.CatEmpresa e
     LEFT JOIN dbo.CatMunicipios m ON e.CveMunicipios = m.CveMunicipios
+    LEFT JOIN dbo.Users u ON TRY_CAST(e.CveUser AS INT) = u.CveUser
+    LEFT JOIN dbo.CatUnOperativa uo ON u.CveUnOperativa = uo.CveUnOperativa
     WHERE (
         (e.FechaRegistro BETWEEN @FechaInicio AND @FechaFin)
         OR (e.FechaRegistro IS NULL AND e.FechaRegistro_dt BETWEEN @FechaInicio AND @FechaFin)
     )
     AND (@CveMunicipio IS NULL OR e.CveMunicipios = @CveMunicipio)
+    AND (@CveUnOperativa IS NULL OR u.CveUnOperativa = @CveUnOperativa)
     AND (
         @Busqueda IS NULL 
         OR e.RFC LIKE '%' + @Busqueda + '%'
@@ -235,9 +288,10 @@ CREATE PROCEDURE dbo.sp_Reporte_Vacantes
     @FechaInicio DATE = NULL,
     @FechaFin DATE = NULL,
     @CveEmpresa INT = NULL,
+    @CveUnOperativa INT = NULL,
     @Estatus INT = NULL,
-    @SalarioMin DECIMAL(10,2) = NULL,
-    @SalarioMax DECIMAL(10,2) = NULL,
+    @SalarioMin DECIMAL(18,2) = NULL,
+    @SalarioMax DECIMAL(18,2) = NULL,
     @Busqueda VARCHAR(150) = NULL
 AS
 BEGIN
@@ -251,6 +305,8 @@ BEGIN
         ISNULL(v.NoVacante, CONCAT('VAC-', v.CveVacante)) AS NoVacante,
         ISNULL(v.PuestoOfrecido, 'Puesto no especificado') AS PuestoOfrecido,
         ISNULL(e.Nombre, 'Empresa Desconocida') AS EmpresaNombre,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS UnidadOperativa,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS NombreOficina,
         ISNULL(v.NoPlazas, 1) AS NoPlazas,
         ISNULL(v.Salario, 0) AS Salario,
         v.Vigencia,
@@ -270,8 +326,10 @@ BEGIN
         ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es WHERE es.CveVacante = v.CveVacante AND (es.Status = 4 OR es.Colocado = 'S')), 0) AS ColocadosCount
     FROM dbo.Vacantes v
     LEFT JOIN dbo.CatEmpresa e ON v.CveEmpresa = e.CveEmpresa
+    LEFT JOIN dbo.CatUnOperativa uo ON TRY_CAST(v.CveUnOpertiva AS INT) = uo.CveUnOperativa
     WHERE (v.Fecha BETWEEN @FechaInicio AND @FechaFin)
     AND (@CveEmpresa IS NULL OR v.CveEmpresa = @CveEmpresa)
+    AND (@CveUnOperativa IS NULL OR TRY_CAST(v.CveUnOpertiva AS INT) = @CveUnOperativa)
     AND (
         @Estatus IS NULL 
         OR v.Estatus = @Estatus
@@ -299,6 +357,7 @@ CREATE PROCEDURE dbo.sp_Reporte_Postulaciones
     @FechaInicio DATE = NULL,
     @FechaFin DATE = NULL,
     @CveEmpresa INT = NULL,
+    @CveUnOperativa INT = NULL,
     @Status INT = NULL,
     @Busqueda VARCHAR(150) = NULL
 AS
@@ -313,6 +372,8 @@ BEGIN
         ISNULL(v.NoVacante, CONCAT('VAC-', es.CveVacante)) AS NoVacante,
         ISNULL(v.PuestoOfrecido, 'Oferta General') AS PuestoOfrecido,
         ISNULL(emp.Nombre, 'Empresa General') AS EmpresaNombre,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS UnidadOperativa,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS NombreOficina,
         s.CveSolicitante,
         ISNULL(s.Curp, 'SIN CURP') AS Curp,
         RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS BuscadorNombre,
@@ -333,8 +394,11 @@ BEGIN
     LEFT JOIN dbo.Solicitante s ON es.CveSolicitante = s.CveSolicitante
     LEFT JOIN dbo.Vacantes v ON es.CveVacante = v.CveVacante
     LEFT JOIN dbo.CatEmpresa emp ON v.CveEmpresa = emp.CveEmpresa
+    LEFT JOIN dbo.Users u ON TRY_CAST(es.CveUserEnvio AS INT) = u.CveUser
+    LEFT JOIN dbo.CatUnOperativa uo ON u.CveUnOperativa = uo.CveUnOperativa
     WHERE (CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin)
     AND (@CveEmpresa IS NULL OR v.CveEmpresa = @CveEmpresa)
+    AND (@CveUnOperativa IS NULL OR u.CveUnOperativa = @CveUnOperativa)
     AND (
         @Status IS NULL
         OR (@Status = 4 AND (es.Status = 4 OR es.Colocado = 'S'))
@@ -365,6 +429,7 @@ CREATE PROCEDURE dbo.sp_Reporte_Colocaciones
     @FechaInicio DATE = NULL,
     @FechaFin DATE = NULL,
     @CveEmpresa INT = NULL,
+    @CveUnOperativa INT = NULL,
     @Busqueda VARCHAR(150) = NULL
 AS
 BEGIN
@@ -380,6 +445,8 @@ BEGIN
         ISNULL(v.NoVacante, CONCAT('VAC-', es.CveVacante)) AS NoVacante,
         ISNULL(v.PuestoOfrecido, 'Puesto Asignado') AS PuestoOfrecido,
         ISNULL(emp.Nombre, 'Empresa Contratante') AS EmpresaNombre,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS UnidadOperativa,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS NombreOficina,
         ISNULL(v.Salario, 0) AS Salario,
         ISNULL(es.FechaCol, CAST(es.FechaEnvio AS DATE)) AS FechaColocacion,
         ISNULL(es.CveConsejeroEnvio, 'Consejero SIVILAB') AS ConsejeroResponsable,
@@ -390,12 +457,15 @@ BEGIN
     LEFT JOIN dbo.Vacantes v ON es.CveVacante = v.CveVacante
     LEFT JOIN dbo.CatEmpresa emp ON v.CveEmpresa = emp.CveEmpresa
     LEFT JOIN dbo.CatMunicipios m ON emp.CveMunicipios = m.CveMunicipios
+    LEFT JOIN dbo.Users u ON TRY_CAST(es.CveUserEnvio AS INT) = u.CveUser
+    LEFT JOIN dbo.CatUnOperativa uo ON u.CveUnOperativa = uo.CveUnOperativa
     WHERE (es.Status = 4 OR es.Colocado = 'S')
     AND (
         (es.FechaCol IS NOT NULL AND CAST(es.FechaCol AS DATE) BETWEEN @FechaInicio AND @FechaFin)
         OR (es.FechaCol IS NULL AND CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin)
     )
     AND (@CveEmpresa IS NULL OR v.CveEmpresa = @CveEmpresa)
+    AND (@CveUnOperativa IS NULL OR u.CveUnOperativa = @CveUnOperativa)
     AND (
         @Busqueda IS NULL 
         OR s.Curp LIKE '%' + @Busqueda + '%'
@@ -419,6 +489,7 @@ CREATE PROCEDURE dbo.sp_Reporte_Rechazados
     @FechaInicio DATE = NULL,
     @FechaFin DATE = NULL,
     @CveEmpresa INT = NULL,
+    @CveUnOperativa INT = NULL,
     @Busqueda VARCHAR(150) = NULL
 AS
 BEGIN
@@ -434,6 +505,8 @@ BEGIN
         ISNULL(v.NoVacante, CONCAT('VAC-', es.CveVacante)) AS NoVacante,
         ISNULL(v.PuestoOfrecido, 'Vacante Solicitada') AS PuestoOfrecido,
         ISNULL(emp.Nombre, 'Empresa Evaluadora') AS EmpresaNombre,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS UnidadOperativa,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS NombreOficina,
         ISNULL(es.FechaRechazo, CAST(es.FechaEnvio AS DATE)) AS FechaRechazo,
         ISNULL(es.Observacion, 'No cubrió el perfil solicitado') AS MotivoRechazo,
         ISNULL(es.CveConsejeroEnvio, 'Consejero SIVILAB') AS ConsejeroResponsable
@@ -441,12 +514,15 @@ BEGIN
     JOIN dbo.Solicitante s ON es.CveSolicitante = s.CveSolicitante
     LEFT JOIN dbo.Vacantes v ON es.CveVacante = v.CveVacante
     LEFT JOIN dbo.CatEmpresa emp ON v.CveEmpresa = emp.CveEmpresa
+    LEFT JOIN dbo.Users u ON TRY_CAST(es.CveUserEnvio AS INT) = u.CveUser
+    LEFT JOIN dbo.CatUnOperativa uo ON u.CveUnOperativa = uo.CveUnOperativa
     WHERE (es.Status = 3 OR es.Rechazado = 'S')
     AND (
         (es.FechaRechazo IS NOT NULL AND CAST(es.FechaRechazo AS DATE) BETWEEN @FechaInicio AND @FechaFin)
         OR (es.FechaRechazo IS NULL AND CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin)
     )
     AND (@CveEmpresa IS NULL OR v.CveEmpresa = @CveEmpresa)
+    AND (@CveUnOperativa IS NULL OR u.CveUnOperativa = @CveUnOperativa)
     AND (
         @Busqueda IS NULL 
         OR s.Curp LIKE '%' + @Busqueda + '%'
@@ -470,6 +546,7 @@ CREATE PROCEDURE dbo.sp_Reporte_Citas
     @FechaInicio DATE = NULL,
     @FechaFin DATE = NULL,
     @CveConsejero INT = NULL,
+    @CveUnOperativa INT = NULL,
     @CveEstatus INT = NULL,
     @Busqueda VARCHAR(150) = NULL
 AS
@@ -487,7 +564,9 @@ BEGIN
         RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS BuscadorNombre,
         ISNULL(s.Telefono, 'N/A') AS TelefonoBuscador,
         ISNULL(u.Nombre, ISNULL(a.Consejera, 'Consejero Asignado')) AS ConsejeroNombre,
-        ISNULL(uo.Nombre, 'Oficina Central') AS CentroAtencion,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS CentroAtencion,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS UnidadOperativa,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS NombreOficina,
         ISNULL(ec.Descripcion, 'Atendida') AS EstatusCita,
         'Atención y Consejería SNE' AS Observaciones
     FROM dbo.AtencionSolicitante a
@@ -497,6 +576,7 @@ BEGIN
     LEFT JOIN dbo.CatEstatusCita ec ON a.CveEstatusCita = ec.CveEstatusCita
     WHERE (CAST(a.Fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin)
     AND (@CveConsejero IS NULL OR a.CveUser = @CveConsejero)
+    AND (@CveUnOperativa IS NULL OR a.CveUnOperativa = @CveUnOperativa)
     AND (@CveEstatus IS NULL OR a.CveEstatusCita = @CveEstatus)
     AND (
         @Busqueda IS NULL 
@@ -520,6 +600,7 @@ CREATE PROCEDURE dbo.sp_Reporte_Eventos
     @FechaInicio DATE = NULL,
     @FechaFin DATE = NULL,
     @CveTipoEvento INT = NULL,
+    @CveUnOperativa INT = NULL,
     @Busqueda VARCHAR(150) = NULL
 AS
 BEGIN
@@ -538,7 +619,9 @@ BEGIN
             WHEN ev.CveTipoEvento = 4 THEN 'Feria Virtual de Empleo'
             ELSE 'Evento Institucional'
         END AS TipoEvento,
-        ISNULL(uo.Nombre, 'Sede Regional Chiapas') AS Sede,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS UnidadOperativa,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS NombreOficina,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS Sede,
         CAST(ev.FechaEvento AS DATE) AS FechaEvento,
         ISNULL(ev.NoEmpresa, (SELECT COUNT(DISTINCT d.CveVacante) FROM dbo.EventoDetalleOferta d WHERE d.CveEvento = ev.CveEvento)) AS EmpresasParticipantes,
         ISNULL(ev.NoOfertas, (SELECT COUNT(*) FROM dbo.EventoDetalleOferta d WHERE d.CveEvento = ev.CveEvento)) AS VacantesOfertadas,
@@ -554,6 +637,7 @@ BEGIN
     LEFT JOIN dbo.CatUnOperativa uo ON ev.CveUnOperativa = uo.CveUnOperativa
     WHERE (CAST(ev.FechaEvento AS DATE) BETWEEN @FechaInicio AND @FechaFin)
     AND (@CveTipoEvento IS NULL OR ev.CveTipoEvento = @CveTipoEvento)
+    AND (@CveUnOperativa IS NULL OR ev.CveUnOperativa = @CveUnOperativa)
     AND (
         @Busqueda IS NULL 
         OR ev.Descripcion LIKE '%' + @Busqueda + '%'
@@ -573,6 +657,7 @@ CREATE PROCEDURE dbo.sp_Reporte_Seguimiento
     @FechaInicio DATE = NULL,
     @FechaFin DATE = NULL,
     @UsuarioId INT = NULL,
+    @CveUnOperativa INT = NULL,
     @Busqueda VARCHAR(150) = NULL
 AS
 BEGIN
@@ -594,6 +679,8 @@ BEGIN
             a.UserType, 
             'Sistema'
         ) AS ConsejeroNombre,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS UnidadOperativa,
+        ISNULL(uo.Nombre, 'Sin Asignar') AS NombreOficina,
         COALESCE(u.Rol, a.UserType) AS Rol,
         a.Accion AS TipoAccion,
         ISNULL(a.Tabla, 'General') AS Modulo,
@@ -608,8 +695,10 @@ BEGIN
                 ELSE NULL 
             END
         ))
+    LEFT JOIN dbo.CatUnOperativa uo ON u.CveUnOperativa = uo.CveUnOperativa
     WHERE (CAST(a.FechaRegistro AS DATE) BETWEEN @FechaInicio AND @FechaFin)
     AND (@UsuarioId IS NULL OR a.UsuarioId = @UsuarioId OR u.CveUser = @UsuarioId)
+    AND (@CveUnOperativa IS NULL OR u.CveUnOperativa = @CveUnOperativa)
     AND (
         @Busqueda IS NULL 
         OR a.Accion LIKE '%' + @Busqueda + '%'
