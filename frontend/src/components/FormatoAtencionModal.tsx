@@ -341,13 +341,13 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
         </div>
 
         {/* Scrollable Document Preview Container */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-950/60 flex justify-center">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-5 bg-slate-950/60 flex justify-center items-start">
           
           {/* Printable White Sheet (Compacto para encajar en 1 sola hoja Carta) */}
           <div 
             id="formato-atencion-print-sheet" 
             ref={contentRef}
-            className="w-full max-w-[800px] shadow-2xl p-6 sm:p-8 rounded-lg border flex flex-col justify-between font-sans"
+            className="w-full max-w-[800px] shadow-2xl p-5 sm:p-6 rounded-xl border flex flex-col justify-between font-sans"
             style={{
               backgroundColor: '#ffffff',
               color: '#0f172a',
@@ -513,10 +513,10 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                 </div>
 
                 <div 
-                  className="p-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs"
+                  className="p-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs"
                   style={{ backgroundColor: '#ffffff' }}
                 >
-                  <div>
+                  <div className="sm:col-span-2">
                     <span 
                       className="text-[9px] font-bold uppercase block"
                       style={{ color: '#94a3b8' }}
@@ -579,7 +579,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                   )}
 
                   {data.unidadOperativa && (
-                    <div>
+                    <div className={data.email ? "sm:col-span-2" : "sm:col-span-4"}>
                       <span 
                         className="text-[9px] font-bold uppercase block"
                         style={{ color: '#94a3b8' }}
@@ -741,85 +741,17 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
               </div>
             </div>
 
-            {/* 6. Sección de Firmas y Validación Institucional (Garantizado dentro de la página) */}
+            {/* Pie de página institucional */}
             <div 
-              className="mt-4 pt-3"
-              style={{ borderTop: '1px solid #e2e8f0' }}
+              className="mt-4 pt-2.5 flex flex-col sm:flex-row items-center justify-between text-[8px]"
+              style={{ borderTop: '1px solid #e2e8f0', color: '#94a3b8' }}
             >
-              <div className="grid grid-cols-2 gap-8 text-center text-xs">
-                
-                {/* Firma Consejero */}
-                <div className="flex flex-col items-center">
-                  <div className="h-10 flex items-end justify-center">
-                    <span 
-                      className="text-[8px] font-mono tracking-widest uppercase mb-1"
-                      style={{ color: '#cbd5e1' }}
-                    >
-                      [ Sello / Firma Consejero ]
-                    </span>
-                  </div>
-                  <div 
-                    className="w-52 sm:w-60 pt-1.5"
-                    style={{ borderTop: '2px solid #1e293b' }}
-                  >
-                    <p 
-                      className="font-bold uppercase text-[11px]"
-                      style={{ color: '#0f172a' }}
-                    >
-                      {data.consejero || 'Consejero(a) de Empleo'}
-                    </p>
-                    <p 
-                      className="text-[9px] font-medium"
-                      style={{ color: '#64748b' }}
-                    >
-                      Consejería y Vinculación Laboral SNE
-                    </p>
-                  </div>
-                </div>
-
-                {/* Firma Buscador */}
-                <div className="flex flex-col items-center">
-                  <div className="h-10 flex items-end justify-center">
-                    <span 
-                      className="text-[8px] font-mono tracking-widest uppercase mb-1"
-                      style={{ color: '#cbd5e1' }}
-                    >
-                      [ Firma de Conformidad ]
-                    </span>
-                  </div>
-                  <div 
-                    className="w-52 sm:w-60 pt-1.5"
-                    style={{ borderTop: '2px solid #1e293b' }}
-                  >
-                    <p 
-                      className="font-bold uppercase text-[11px]"
-                      style={{ color: '#0f172a' }}
-                    >
-                      {data.buscadorNombre || 'Persona Buscadora de Empleo'}
-                    </p>
-                    <p 
-                      className="text-[9px] font-medium"
-                      style={{ color: '#64748b' }}
-                    >
-                      Firma del Solicitante / Buscador
-                    </p>
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Pie de página institucional */}
-              <div 
-                className="mt-4 pt-2 flex flex-col sm:flex-row items-center justify-between text-[8px]"
-                style={{ borderTop: '1px solid #f1f5f9', color: '#94a3b8' }}
-              >
-                <p>
-                  SIVILAB - Sistema de Bolsa Digital de Empleo | Secretaría de Economía y del Trabajo Chiapas
-                </p>
-                <p className="font-mono mt-0.5 sm:mt-0">
-                  Emitido el {new Date().toLocaleDateString('es-MX')} a las {new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })} hrs
-                </p>
-              </div>
+              <p>
+                SIVILAB - Sistema de Bolsa Digital de Empleo | Secretaría de Economía y del Trabajo Chiapas
+              </p>
+              <p className="font-mono mt-0.5 sm:mt-0">
+                Emitido el {new Date().toLocaleDateString('es-MX')} a las {new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })} hrs
+              </p>
             </div>
 
           </div>
