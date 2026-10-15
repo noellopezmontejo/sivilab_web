@@ -17,6 +17,9 @@ export interface FormatoAtencionData {
   telefono?: string;
   email?: string;
   unidadOperativa?: string;
+  tipoCita?: string;
+  programa?: string;
+  estatusCita?: string;
 }
 
 interface FormatoAtencionModalProps {
@@ -128,8 +131,8 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
               <FileText className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white uppercase tracking-wider">Formato de Atención</h2>
-              <p className="text-[11px] text-slate-400">Vista previa oficial e impresión membretada del registro de atención.</p>
+              <h2 className="text-sm font-bold text-white uppercase tracking-wider">Formato de Atención de Cita</h2>
+              <p className="text-[11px] text-slate-400">Comprobante y constancia oficial de la cita de atención ciudadana.</p>
             </div>
           </div>
 
@@ -209,16 +212,25 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
 
               {/* 2. Document Title */}
               <div className="text-center my-6">
-                <div className="inline-block bg-[#611232]/10 border border-[#611232]/20 px-4 py-1 rounded-full mb-2">
-                  <span className="text-[10px] font-mono font-bold text-[#611232] uppercase tracking-widest">
-                    FOLIO ATENCIÓN: ATN-{data.cveAtencion || data.folio || '001'}
-                  </span>
+                <div className="inline-flex flex-wrap items-center justify-center gap-2 mb-2">
+                  <div className="bg-[#611232]/10 border border-[#611232]/20 px-3.5 py-1 rounded-full">
+                    <span className="text-[10px] font-mono font-bold text-[#611232] uppercase tracking-widest">
+                      NO. DE CITA / ATENCIÓN: {data.cveAtencion || data.folio || '001'}
+                    </span>
+                  </div>
+                  {(data.tipoCita || data.programa) && (
+                    <div className="bg-slate-100 border border-slate-300 px-3 py-1 rounded-full">
+                      <span className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">
+                        {data.tipoCita || data.programa}
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <h2 className="text-xl sm:text-2xl font-black uppercase tracking-wider text-[#611232] font-serif">
                   FORMATO DE ATENCIÓN
                 </h2>
                 <p className="text-xs text-slate-500 mt-1 font-medium">
-                  Fecha de Expedición: <span className="font-bold text-slate-700">{formatDateDisplay(data.fecha)}</span>
+                  Constancia oficial de atención al buscador de empleo • Fecha: <span className="font-bold text-slate-700">{formatDateDisplay(data.fecha)}</span>
                 </p>
               </div>
 
@@ -344,7 +356,14 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                     </span>
                     <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 text-slate-800 text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap min-h-[90px]">
                       {data.observacion && data.observacion.trim().length > 0 ? (
-                        data.observacion
+                        data.observacion.includes('<') ? (
+                          <div 
+                            className="quill-content [&_p]:mb-1 [&_p:last-child]:mb-0 [&_ul]:pl-4 [&_ul]:list-disc [&_ol]:pl-4 [&_ol]:list-decimal font-normal"
+                            dangerouslySetInnerHTML={{ __html: data.observacion.replace(/&nbsp;/g, ' ') }} 
+                          />
+                        ) : (
+                          data.observacion
+                        )
                       ) : (
                         <span className="text-slate-400 italic">
                           Se brindó atención personalizada y orientación laboral al buscador de empleo conforme a los protocolos institucionales del Servicio Nacional de Empleo.

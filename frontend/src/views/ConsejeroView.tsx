@@ -2089,6 +2089,36 @@ export default function ConsejeroView() {
                         {/* Footer Action Bar */}
                         <div className="bg-slate-50/80 px-4 py-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2.5">
                           <button
+                            type="button"
+                            onClick={() => {
+                              const consejeroName = app.consejero?.nombre || userInfo?.nombre || userInfo?.userName || 'Consejero(a) Laboral';
+                              const seeker = app.buscador;
+                              setFormatoAtencionSessionData({
+                                cveAtencion: app.id || app.cveAtencion || 'CITA-' + app.id,
+                                fecha: app.fecha || new Date().toISOString(),
+                                hora: app.hora || '',
+                                observacion: cleanTextSnippet(app.observaciones) || 'Atención personalizada y orientación laboral brindada a la persona buscadora de empleo conforme a los protocolos institucionales del Servicio Nacional de Empleo.',
+                                consejero: consejeroName,
+                                consejeroCargo: 'Consejero(a) de Empleo y Vinculación Laboral',
+                                buscadorId: seeker?.id,
+                                buscadorNombre: seeker ? `${seeker.nombre || ''} ${seeker.paterno || ''} ${seeker.materno || ''}`.trim() : 'Persona Buscadora de Empleo',
+                                curp: seeker?.curp,
+                                folio: seeker?.folio || `CITA-${app.id || '001'}`,
+                                telefono: seeker?.telefono,
+                                email: seeker?.email,
+                                unidadOperativa: centrosAtencion?.find((c: any) => c.id === app.cveUnOperativa || c.id === userInfo?.cveUnOperativa)?.nombre || 'Servicio Nacional de Empleo Chiapas',
+                                tipoCita: app.tipoCita || app.programa || 'Atención Ciudadana y Vinculación'
+                              });
+                              setShowFormatoAtencionSessionModal(true);
+                            }}
+                            className="bg-white text-[#611232] hover:bg-[#611232] hover:text-white border border-[#611232]/50 hover:border-[#611232] transition-all px-3 py-1.5 rounded-md flex items-center gap-1.5 shadow-xs cursor-pointer"
+                            title="Ver / Imprimir Formato de Atención"
+                          >
+                            <Printer size={14} />
+                            <span className="text-[10px] uppercase font-bold tracking-wider">Formato Atención</span>
+                          </button>
+
+                          <button
                             onClick={() => {
                               setSelectedCitaExpediente(app);
                               setShowCitaExpedienteModal(true);

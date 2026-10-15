@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
-import { Calendar, User, Search, RefreshCw, FileText } from 'lucide-react';
+import { Calendar, User, Search, RefreshCw, FileText, Printer } from 'lucide-react';
+import { FormatoAtencionModal, type FormatoAtencionData } from './FormatoAtencionModal';
 
 export default function CallCenterCitasList() {
   const [citas, setCitas] = useState<any[]>([]);
   const [consejeros, setConsejeros] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showFormatoModal, setShowFormatoModal] = useState(false);
+  const [formatoModalData, setFormatoModalData] = useState<FormatoAtencionData | null>(null);
   
   // Filters
   const [capturaId, setCapturaId] = useState<number>(0);
@@ -241,6 +244,31 @@ export default function CallCenterCitasList() {
               {/* Footer Action Bar */}
               <div className="bg-slate-50/80 px-4 py-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2.5">
                 <button
+                  type="button"
+                  onClick={() => {
+                    setFormatoModalData({
+                      cveAtencion: cita.citaId || cita.CitaId || 'CC-001',
+                      fecha: cita.fechaCita,
+                      hora: cita.horario,
+                      observacion: cita.observaciones || 'Atención y orientación ocupacional registrada por Call Center para seguimiento y vinculación laboral.',
+                      consejero: cita.consejeroCanalizadoNombre || cita.consejeroCapturaNombre || 'Consejería SNE Call Center',
+                      consejeroCargo: 'Consejería y Vinculación Laboral',
+                      buscadorNombre: cita.solicitanteNombre || cita.SolicitanteNombre || 'Persona Buscadora de Empleo',
+                      curp: cita.curp,
+                      folio: `CITA-${cita.citaId || cita.CitaId || '001'}`,
+                      tipoCita: 'Cita Call Center / Orientación Telefónica',
+                      unidadOperativa: 'Servicio Nacional de Empleo Chiapas'
+                    });
+                    setShowFormatoModal(true);
+                  }}
+                  className="bg-white text-[#611232] hover:bg-[#611232] hover:text-white border border-[#611232]/50 hover:border-[#611232] transition-all px-3 py-1.5 rounded-md flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  title="Ver Formato Oficial de Atención"
+                >
+                  <Printer size={14} />
+                  <span className="text-[10px] uppercase font-bold tracking-wider">Formato Atención</span>
+                </button>
+
+                <button
                   onClick={() => {}}
                   className="bg-white text-[#bc955c] hover:bg-[#bc955c] hover:text-white border border-[#bc955c]/50 hover:border-[#bc955c] transition-all px-4 py-1.5 rounded-md flex items-center gap-1.5 shadow-xs"
                 >
@@ -252,6 +280,15 @@ export default function CallCenterCitasList() {
           ))
         )}
       </div>
+
+      {showFormatoModal && (
+        <FormatoAtencionModal
+          token={localStorage.getItem('sivilab_token') || ''}
+          isOpen={showFormatoModal}
+          onClose={() => setShowFormatoModal(false)}
+          data={formatoModalData}
+        />
+      )}
     </div>
   );
 }

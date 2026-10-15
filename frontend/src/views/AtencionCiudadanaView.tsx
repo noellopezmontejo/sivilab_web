@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
-import { FileText, Users, Plus, Check, Download, Briefcase, Building2, Calendar, ClipboardList, Link as LinkIcon, Eye, Info, User, Clock, FileCheck } from 'lucide-react';
+import { FileText, Users, Plus, Check, Download, Briefcase, Building2, Calendar, ClipboardList, Link as LinkIcon, Eye, Info, User, Clock, FileCheck, Printer } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { toast } from 'sonner';
 import { BuscadorSearchSelector } from '../components/BuscadorSearchSelector';
 import { ProspectoSearchSelector } from '../components/ProspectoSearchSelector';
 import ExpedienteBuscadorModal from '../components/ExpedienteBuscadorModal';
 import { HistorialInteraccionesModal } from '../components/CallCenterProspectosTab';
+import { FormatoAtencionModal, type FormatoAtencionData } from '../components/FormatoAtencionModal';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 
@@ -24,6 +25,8 @@ export const AtencionCiudadanaView: React.FC = () => {
   const [detalleData, setDetalleData] = useState<any>(null);
   const [selectedMemo, setSelectedMemo] = useState<number | null>(null);
   const [expandedElement, setExpandedElement] = useState<{ idElemento: number, idPersona: number, nombre: string, tipo: string } | null>(null);
+  const [showFormatoModal, setShowFormatoModal] = useState(false);
+  const [formatoModalData, setFormatoModalData] = useState<FormatoAtencionData | null>(null);
 
   const [vincularForm, setVincularForm] = useState({
     IdPersona: 0,
@@ -699,28 +702,54 @@ export const AtencionCiudadanaView: React.FC = () => {
                                 <Clock className="w-3 h-3" />
                                 {new Date(el.fechaVinculacion).toLocaleDateString()}
                               </div>
-                              <button
-                                onClick={() => {
-                                  if (expandedElement?.idElemento === el.idMemorandumElemento) {
-                                    setExpandedElement(null);
-                                  } else {
-                                    setExpandedElement({ 
-                                      idElemento: el.idMemorandumElemento, 
-                                      idPersona: el.idPersona, 
-                                      nombre: el.nombrePersona || '',
-                                      tipo: el.tipoElemento 
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFormatoModalData({
+                                      cveAtencion: el.idMemorandumElemento || 'MEMO-' + (detalleData.numeroMemorandumApertura || '001'),
+                                      fecha: el.fechaVinculacion || detalleData.fechaApertura,
+                                      hora: new Date(el.fechaVinculacion || Date.now()).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
+                                      observacion: el.historialSeguimiento || detalleData.descripcionBreve || 'Atención y vinculación ciudadana registrada en el memorándum institucional.',
+                                      consejero: detalleData.emisorAperturaNombre || userInfo?.nombre || 'Personal del SNE Chiapas',
+                                      consejeroCargo: detalleData.emisorAperturaPuesto || 'Atención Ciudadana y Vinculación',
+                                      buscadorNombre: el.nombrePersona || `Persona ID: ${el.idPersona}`,
+                                      folio: `MEMO-${detalleData.numeroMemorandumApertura}`,
+                                      tipoCita: 'Atención Ciudadana / Memorándum Institucional',
+                                      unidadOperativa: 'Servicio Nacional de Empleo Chiapas'
                                     });
-                                  }
-                                }}
-                                className={`text-[10px] font-bold uppercase tracking-wider border px-3 py-1.5 rounded transition-colors flex items-center gap-1 shadow-sm ${
-                                  expandedElement?.idElemento === el.idMemorandumElemento 
-                                    ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700' 
-                                    : 'bg-white border-gray-200 text-gray-600 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50'
-                                }`}
-                              >
-                                <Eye size={12} />
-                                {expandedElement?.idElemento === el.idMemorandumElemento ? 'Ocultar Expediente' : 'Ver Expediente'}
-                              </button>
+                                    setShowFormatoModal(true);
+                                  }}
+                                  className="text-[10px] font-bold uppercase tracking-wider border border-[#611232]/30 text-[#611232] hover:bg-[#611232] hover:text-white px-3 py-1.5 rounded transition-colors flex items-center gap-1 shadow-sm cursor-pointer"
+                                  title="Ver / Imprimir Formato de Atención"
+                                >
+                                  <Printer size={12} />
+                                  <span>Formato Atención</span>
+                                </button>
+
+                                <button
+                                  onClick={() => {
+                                    if (expandedElement?.idElemento === el.idMemorandumElemento) {
+                                      setExpandedElement(null);
+                                    } else {
+                                      setExpandedElement({ 
+                                        idElemento: el.idMemorandumElemento, 
+                                        idPersona: el.idPersona, 
+                                        nombre: el.nombrePersona || '',
+                                        tipo: el.tipoElemento 
+                                      });
+                                    }
+                                  }}
+                                  className={`text-[10px] font-bold uppercase tracking-wider border px-3 py-1.5 rounded transition-colors flex items-center gap-1 shadow-sm ${
+                                    expandedElement?.idElemento === el.idMemorandumElemento 
+                                      ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700' 
+                                      : 'bg-white border-gray-200 text-gray-600 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50'
+                                  }`}
+                                >
+                                  <Eye size={12} />
+                                  {expandedElement?.idElemento === el.idMemorandumElemento ? 'Ocultar Expediente' : 'Ver Expediente'}
+                                </button>
+                              </div>
                             </div>
                           </div>
                           <p className="text-sm text-gray-600 bg-white p-3 rounded-lg border border-gray-100 mt-2 whitespace-pre-wrap leading-relaxed">
@@ -809,6 +838,15 @@ export const AtencionCiudadanaView: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {showFormatoModal && (
+        <FormatoAtencionModal
+          token={token || ''}
+          isOpen={showFormatoModal}
+          onClose={() => setShowFormatoModal(false)}
+          data={formatoModalData}
+        />
       )}
 
     </div>

@@ -1,6 +1,6 @@
-import { X, Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, AlertTriangle, FileX, UserX, ShieldAlert, Printer } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, AlertTriangle, FileX, UserX, ShieldAlert } from 'lucide-react';
 import { api } from '../services/api';
-import { FormatoAtencionModal, type FormatoAtencionData } from './FormatoAtencionModal';
 // @ts-ignore
 import html2pdf from 'html2pdf.js';
 
@@ -44,8 +44,6 @@ export default function ExpedienteBuscadorModal({
   const [error, setError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [pdfHeaders, setPdfHeaders] = useState({ secretaria: '', dependencia: '', direccion: '' });
-  const [showFormatoModal, setShowFormatoModal] = useState(false);
-  const [formatoModalData, setFormatoModalData] = useState<FormatoAtencionData | null>(null);
 
   // Acciones operativas para citados de eventos
   const [isProcessingAction, setIsProcessingAction] = useState(false);
@@ -177,51 +175,23 @@ export default function ExpedienteBuscadorModal({
     }
   };
 
-  const handleOpenFormatoAtencion = (item?: ExpedienteItemData) => {
-    setFormatoModalData({
-      cveAtencion: (item as any)?.cveAtencion || 'ATN-' + buscadorId,
-      fecha: item?.fecha || new Date().toISOString(),
-      hora: (item as any)?.hora || new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
-      observacion: item?.descripcion || 'Atención personalizada y orientación laboral brindada a la persona buscadora de empleo conforme a los protocolos institucionales del Servicio Nacional de Empleo.',
-      consejero: item?.consejeroCita || item?.consejeroObservacion || 'Consejero(a) de Empleo SNE',
-      consejeroCargo: 'Consejería y Vinculación Laboral',
-      buscadorId: buscadorId,
-      buscadorNombre: buscadorNombre,
-      folio: `EXP-${buscadorId}`,
-      unidadOperativa: 'Servicio Nacional de Empleo Chiapas'
-    });
-    setShowFormatoModal(true);
-  };
-
   // Normal UI Render
   const renderOfferDetails = (item: ExpedienteItemData) => {
     if (item.tipo.toUpperCase() === 'CITA') {
       return (
-        <div className="mt-4 pt-4 border-t border-slate-100 space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {item.consejeroCita && (
-              <div className="flex flex-col">
-                <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Atendió (Cita)</span>
-                <span className="text-sm font-medium text-slate-800 mt-1">{item.consejeroCita}</span>
-              </div>
-            )}
-            {item.consejeroObservacion && (
-              <div className="flex flex-col">
-                <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Observación por</span>
-                <span className="text-sm font-medium text-slate-800 mt-1">{item.consejeroObservacion}</span>
-              </div>
-            )}
-          </div>
-          <div className="flex justify-end pt-1">
-            <button
-              type="button"
-              onClick={() => handleOpenFormatoAtencion(item)}
-              className="bg-white border border-[#611232]/30 hover:border-[#611232] hover:bg-[#611232]/5 text-[#611232] px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Ver Formato de Atención</span>
-            </button>
-          </div>
+        <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-4">
+          {item.consejeroCita && (
+            <div className="flex flex-col">
+              <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Atendió (Cita)</span>
+              <span className="text-sm font-medium text-slate-800 mt-1">{item.consejeroCita}</span>
+            </div>
+          )}
+          {item.consejeroObservacion && (
+            <div className="flex flex-col">
+              <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Observación por</span>
+              <span className="text-sm font-medium text-slate-800 mt-1">{item.consejeroObservacion}</span>
+            </div>
+          )}
         </div>
       );
     }
@@ -607,34 +577,21 @@ export default function ExpedienteBuscadorModal({
             )}
           </div>
           
-          <div className="p-4 border-t border-slate-100 bg-white flex flex-wrap justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                const latestCita = items.find(i => i.tipo.toUpperCase() === 'CITA');
-                handleOpenFormatoAtencion(latestCita);
-              }}
-              className="px-4 py-2 bg-[#611232] hover:bg-[#7e1741] text-white rounded-lg font-bold uppercase tracking-wider shadow-sm transition-colors text-xs flex items-center gap-2 cursor-pointer"
-            >
-              <Printer size={16} />
-              <span>Formato de Atención</span>
-            </button>
-
+          <div className="p-4 border-t border-slate-100 bg-white flex justify-end gap-3">
             <button 
               onClick={handleDownloadPDF} 
               disabled={isExporting || items.length === 0}
-              className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg font-bold uppercase tracking-wider shadow-sm transition-colors text-xs flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="px-5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg font-medium shadow-sm transition-colors text-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isExporting ? (
                 <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-slate-700"></div>
               ) : (
-                <Download size={16} />
+                <Download size={18} />
               )}
-              {isExporting ? 'Generando PDF...' : 'Exportar Expediente'}
+              {isExporting ? 'Generando PDF...' : 'Exportar a PDF'}
             </button>
-
-            <button onClick={onClose} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-bold uppercase tracking-wider shadow-sm transition-colors text-xs cursor-pointer">
-              Cerrar
+            <button onClick={onClose} className="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-medium shadow-sm transition-colors text-sm">
+              Cerrar Expediente
             </button>
           </div>
     </div>
@@ -646,16 +603,6 @@ export default function ExpedienteBuscadorModal({
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
           {content}
         </div>
-      )}
-
-      {/* Modal del Formato de Atención */}
-      {showFormatoModal && (
-        <FormatoAtencionModal
-          token={token}
-          isOpen={showFormatoModal}
-          onClose={() => setShowFormatoModal(false)}
-          data={formatoModalData}
-        />
       )}
 
       {/* Hidden layout for PDF Export (Uses purely inline styles to prevent html2canvas oklch crash wiping out styling) */}
