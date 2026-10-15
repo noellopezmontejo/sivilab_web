@@ -29,6 +29,24 @@ interface FormatoAtencionModalProps {
   data: FormatoAtencionData | null;
 }
 
+export const formatOficinaRegional = (oficina?: string): string => {
+  if (!oficina) return '';
+  const trimmed = oficina.trim();
+  if (/^oficina\s+regional/i.test(trimmed)) {
+    return trimmed.toUpperCase();
+  }
+  if (/^unidad\s+regional/i.test(trimmed)) {
+    return trimmed.replace(/^unidad\s+regional/i, 'OFICINA REGIONAL').toUpperCase();
+  }
+  if (/^unidad\s+central/i.test(trimmed)) {
+    return 'OFICINA CENTRAL ' + trimmed.replace(/^unidad\s+central/i, '').trim().toUpperCase();
+  }
+  if (/^oficina/i.test(trimmed)) {
+    return ('OFICINA REGIONAL ' + trimmed.replace(/^oficina/i, '')).replace(/\s+/g, ' ').trim().toUpperCase();
+  }
+  return `OFICINA REGIONAL ${trimmed}`.toUpperCase();
+};
+
 export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
   token,
   isOpen,
@@ -88,14 +106,31 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[250] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
-      {/* Styles for direct clean printing on Letter paper */}
+      {/* Estilos para impresión idéntica al formato en pantalla */}
       <style>{`
         @media print {
+          @page {
+            size: letter portrait;
+            margin: 0.8cm;
+          }
+          *, *::before, *::after {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+          }
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+          }
           body * {
-            visibility: hidden;
+            visibility: hidden !important;
           }
           #formato-atencion-print-sheet, #formato-atencion-print-sheet * {
-            visibility: visible;
+            visibility: visible !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
           }
           #formato-atencion-print-sheet {
             position: absolute !important;
@@ -103,20 +138,15 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
             top: 0 !important;
             width: 100% !important;
             max-width: 100% !important;
-            margin: 0 !important;
-            padding: 1.2cm !important;
+            min-height: auto !important;
+            margin: 0 auto !important;
+            padding: 0 !important;
             box-shadow: none !important;
             border: none !important;
-            background: white !important;
-            color: black !important;
-            font-size: 11pt !important;
+            background: #ffffff !important;
           }
           .no-print {
             display: none !important;
-          }
-          @page {
-            size: letter portrait;
-            margin: 1cm;
           }
         }
       `}</style>
@@ -124,15 +154,15 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
       {/* Modal Wrapper */}
       <div className="bg-slate-900/90 border border-slate-700/80 rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden my-auto text-left animate-fade-in no-print-wrapper">
         
-        {/* Top Modal Controls (Hidden in Print) */}
+        {/* Top Modal Controls (Oculto en Impresión) */}
         <div className="bg-slate-800/90 px-6 py-4 border-b border-slate-700 flex items-center justify-between no-print">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-[#611232]/30 border border-[#611232]/50 flex items-center justify-center text-[#d48b9f]">
               <FileText className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white uppercase tracking-wider">Formato de Atención de Cita</h2>
-              <p className="text-[11px] text-slate-400">Comprobante y constancia oficial de la cita de atención ciudadana.</p>
+              <h2 className="text-sm font-bold text-white uppercase tracking-wider">Formato Oficial de Atención de Cita</h2>
+              <p className="text-[11px] text-slate-400">Constancia oficial de la cita individual en cuestión.</p>
             </div>
           </div>
 
@@ -163,10 +193,17 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
           <div 
             id="formato-atencion-print-sheet" 
             className="bg-white text-slate-900 w-full max-w-[800px] shadow-2xl p-8 sm:p-12 rounded-lg border border-slate-200 flex flex-col justify-between min-h-[1050px] font-sans"
+            style={{
+              WebkitPrintColorAdjust: 'exact',
+              printColorAdjust: 'exact'
+            }}
           >
             <div>
-              {/* 1. Institutional Header (Logos & Dependency Texts) */}
-              <div className="flex items-center justify-between pb-4 border-b-[4px] border-[#611232] gap-4">
+              {/* 1. Encabezado Institucional (Logos y Dependencias) */}
+              <div 
+                className="flex items-center justify-between pb-4 gap-4"
+                style={{ borderBottom: '4px solid #611232' }}
+              >
                 {/* Logo Izquierdo */}
                 <div className="w-32 sm:w-40 shrink-0 flex items-center justify-start">
                   <img
@@ -181,19 +218,25 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
 
                 {/* Textos Centrales de Dependencia */}
                 <div className="flex-1 text-center px-2">
-                  <h1 className="text-xs sm:text-sm font-extrabold uppercase text-[#611232] tracking-tight leading-tight">
+                  <h1 
+                    className="text-xs sm:text-sm font-extrabold uppercase tracking-tight leading-tight"
+                    style={{ color: '#611232' }}
+                  >
                     {config.secretaria || 'SECRETARÍA DE ECONOMÍA Y DEL TRABAJO'}
                   </h1>
                   <h2 className="text-[10px] sm:text-[11px] font-bold uppercase text-slate-700 mt-1 leading-tight">
                     {config.dependencia || 'SUBSECRETARÍA DEL SERVICIO NACIONAL DE EMPLEO CHIAPAS'}
                   </h2>
-                  <h3 className="text-[9px] sm:text-[10px] font-semibold uppercase text-slate-500 mt-0.5 leading-tight">
+                  <h3 className="text-[9px] sm:text-[10px] font-semibold uppercase text-slate-600 mt-0.5 leading-tight">
                     {config.direccion || 'DIRECCIÓN DE VINCULACIÓN LABORAL'}
                   </h3>
                   {data.unidadOperativa && (
-                    <p className="text-[9px] font-medium uppercase text-slate-500 mt-0.5">
-                      {data.unidadOperativa}
-                    </p>
+                    <h4 
+                      className="text-[9px] sm:text-[10px] font-black uppercase mt-0.5 leading-tight"
+                      style={{ color: '#611232' }}
+                    >
+                      {formatOficinaRegional(data.unidadOperativa)}
+                    </h4>
                   )}
                 </div>
 
@@ -210,47 +253,83 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                 </div>
               </div>
 
-              {/* 2. Document Title */}
+              {/* 2. Título Oficial del Documento */}
               <div className="text-center my-6">
                 <div className="inline-flex flex-wrap items-center justify-center gap-2 mb-2">
-                  <div className="bg-[#611232]/10 border border-[#611232]/20 px-3.5 py-1 rounded-full">
-                    <span className="text-[10px] font-mono font-bold text-[#611232] uppercase tracking-widest">
-                      NO. DE CITA / ATENCIÓN: {data.cveAtencion || data.folio || '001'}
+                  <div 
+                    className="border px-3.5 py-1 rounded-full"
+                    style={{
+                      backgroundColor: 'rgba(97, 18, 50, 0.08)',
+                      borderColor: 'rgba(97, 18, 50, 0.3)'
+                    }}
+                  >
+                    <span 
+                      className="text-[10px] font-mono font-bold uppercase tracking-widest"
+                      style={{ color: '#611232' }}
+                    >
+                      NO. DE CITA: CITA-{data.cveAtencion || data.folio || '001'}
                     </span>
                   </div>
                   {(data.tipoCita || data.programa) && (
-                    <div className="bg-slate-100 border border-slate-300 px-3 py-1 rounded-full">
+                    <div 
+                      className="border px-3 py-1 rounded-full"
+                      style={{
+                        backgroundColor: '#f1f5f9',
+                        borderColor: '#cbd5e1'
+                      }}
+                    >
                       <span className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">
                         {data.tipoCita || data.programa}
                       </span>
                     </div>
                   )}
                 </div>
-                <h2 className="text-xl sm:text-2xl font-black uppercase tracking-wider text-[#611232] font-serif">
+                <h2 
+                  className="text-xl sm:text-2xl font-black uppercase tracking-wider font-serif"
+                  style={{ color: '#611232' }}
+                >
                   FORMATO DE ATENCIÓN
                 </h2>
                 <p className="text-xs text-slate-500 mt-1 font-medium">
-                  Constancia oficial de atención al buscador de empleo • Fecha: <span className="font-bold text-slate-700">{formatDateDisplay(data.fecha)}</span>
+                  Constancia individual de la cita de atención ciudadana • Fecha: <span className="font-bold text-slate-700">{formatDateDisplay(data.fecha)}</span>
                 </p>
               </div>
 
               {/* 3. Primer Párrafo Configurable desde el Módulo Administrador */}
-              <div className="bg-slate-50/80 border-l-4 border-[#611232] p-4 rounded-r-lg mb-6">
-                <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed text-justify">
+              <div 
+                className="p-4 rounded-r-lg mb-6 text-justify"
+                style={{
+                  backgroundColor: '#f8fafc',
+                  borderLeft: '4px solid #611232'
+                }}
+              >
+                <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed">
                   {config.parrafo}
                 </p>
               </div>
 
               {/* 4. Datos del Candidato / Buscador de Empleo */}
-              <div className="mb-6 border border-slate-200 rounded-lg overflow-hidden">
-                <div className="bg-[#611232] text-white px-4 py-2 flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 text-white/80" />
+              <div 
+                className="mb-6 rounded-lg overflow-hidden border"
+                style={{ borderColor: '#e2e8f0' }}
+              >
+                <div 
+                  className="px-4 py-2 flex items-center justify-between"
+                  style={{
+                    backgroundColor: '#611232',
+                    color: '#ffffff'
+                  }}
+                >
+                  <span className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 text-white">
+                    <User className="w-3.5 h-3.5 text-white" />
                     Datos de la Persona Atendida
                   </span>
                   {data.folio && (
-                    <span className="text-[10px] font-mono text-white/90 bg-white/10 px-2 py-0.5 rounded">
-                      Exp: {data.folio}
+                    <span 
+                      className="text-[10px] font-mono font-bold px-2 py-0.5 rounded text-white"
+                      style={{ backgroundColor: 'rgba(255, 255, 255, 0.2)' }}
+                    >
+                      {data.folio}
                     </span>
                   )}
                 </div>
@@ -289,20 +368,32 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                   {data.unidadOperativa && (
                     <div>
                       <span className="text-[10px] text-slate-400 font-bold uppercase block">Unidad de Atención</span>
-                      <span className="font-semibold text-[#611232] block mt-0.5">
-                        {data.unidadOperativa}
+                      <span 
+                        className="font-semibold block mt-0.5"
+                        style={{ color: '#611232' }}
+                      >
+                        {formatOficinaRegional(data.unidadOperativa)}
                       </span>
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* 5. Sección de la Observación de la Atención */}
-              <div className="mb-6 border border-slate-200 rounded-lg overflow-hidden">
-                <div className="bg-slate-800 text-white px-4 py-2 flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5">
+              {/* 5. Sección de la Observación de la Cita de Atención en Cuestión */}
+              <div 
+                className="mb-6 rounded-lg overflow-hidden border"
+                style={{ borderColor: '#e2e8f0' }}
+              >
+                <div 
+                  className="px-4 py-2 flex items-center justify-between"
+                  style={{
+                    backgroundColor: '#1e293b',
+                    color: '#ffffff'
+                  }}
+                >
+                  <span className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 text-white">
                     <FileText className="w-3.5 h-3.5 text-slate-300" />
-                    Detalle de la Observación de la Atención
+                    Observación de la Cita de Atención en Cuestión
                   </span>
                   <div className="flex items-center gap-3 text-[10px] font-mono text-slate-300">
                     <span className="flex items-center gap-1">
@@ -319,14 +410,20 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                 </div>
 
                 <div className="p-5 bg-white space-y-4">
-                  {/* Metadata Row: Fecha/Hora y Consejero */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-3 border-b border-slate-100">
+                  {/* Fila de Metadatos de la Cita */}
+                  <div 
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-3"
+                    style={{ borderBottom: '1px solid #f1f5f9' }}
+                  >
                     <div className="flex items-center gap-2">
-                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-500">
+                      <div 
+                        className="p-2 rounded-lg border text-slate-500"
+                        style={{ backgroundColor: '#f8fafc', borderColor: '#e2e8f0' }}
+                      >
                         <Clock className="w-4 h-4" />
                       </div>
                       <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Fecha y Hora de Atención</span>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Fecha y Hora de la Cita</span>
                         <span className="font-semibold text-slate-800 text-xs">
                           {formatDateDisplay(data.fecha)} {data.hora ? ` a las ${data.hora}` : ''}
                         </span>
@@ -334,12 +431,22 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <div className="p-2 rounded-lg bg-[#611232]/10 border border-[#611232]/20 text-[#611232]">
+                      <div 
+                        className="p-2 rounded-lg border"
+                        style={{
+                          backgroundColor: 'rgba(97, 18, 50, 0.08)',
+                          borderColor: 'rgba(97, 18, 50, 0.2)',
+                          color: '#611232'
+                        }}
+                      >
                         <User className="w-4 h-4" />
                       </div>
                       <div>
                         <span className="text-[10px] text-slate-400 font-bold uppercase block">Consejero(a) que Atendió</span>
-                        <span className="font-bold text-[#611232] text-xs">
+                        <span 
+                          className="font-bold text-xs"
+                          style={{ color: '#611232' }}
+                        >
                           {data.consejero || 'Personal de Consejería Laboral SNE'}
                         </span>
                         {data.consejeroCargo && (
@@ -349,12 +456,18 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Observación / Notas Text */}
+                  {/* Observación / Notas Textuales de la Cita */}
                   <div>
                     <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block mb-2">
-                      Observación / Acuerdos y Seguimiento Registrado:
+                      Observación / Acuerdos y Seguimiento Registrado en Esta Cita:
                     </span>
-                    <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 text-slate-800 text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap min-h-[90px]">
+                    <div 
+                      className="p-4 rounded-lg border text-slate-800 text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap min-h-[90px]"
+                      style={{
+                        backgroundColor: '#f8fafc',
+                        borderColor: '#e2e8f0'
+                      }}
+                    >
                       {data.observacion && data.observacion.trim().length > 0 ? (
                         data.observacion.includes('<') ? (
                           <div 
@@ -376,17 +489,23 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
             </div>
 
             {/* 6. Sección de Firmas y Validación Institucional */}
-            <div className="mt-8 pt-6 border-t border-slate-200">
+            <div 
+              className="mt-8 pt-6"
+              style={{ borderTop: '1px solid #e2e8f0' }}
+            >
               <div className="grid grid-cols-2 gap-8 text-center text-xs">
                 
                 {/* Firma Consejero */}
                 <div className="flex flex-col items-center">
                   <div className="h-14 flex items-end justify-center">
                     <span className="text-[9px] text-slate-300 font-mono tracking-widest uppercase mb-1">
-                      [ Sello / Firma Digital Consejero ]
+                      [ Sello / Firma Consejero ]
                     </span>
                   </div>
-                  <div className="w-56 sm:w-64 border-t-2 border-slate-800 pt-2">
+                  <div 
+                    className="w-56 sm:w-64 pt-2"
+                    style={{ borderTop: '2px solid #1e293b' }}
+                  >
                     <p className="font-bold text-slate-900 uppercase text-xs">
                       {data.consejero || 'Consejero(a) de Empleo'}
                     </p>
@@ -403,7 +522,10 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                       [ Firma de Conformidad ]
                     </span>
                   </div>
-                  <div className="w-56 sm:w-64 border-t-2 border-slate-800 pt-2">
+                  <div 
+                    className="w-56 sm:w-64 pt-2"
+                    style={{ borderTop: '2px solid #1e293b' }}
+                  >
                     <p className="font-bold text-slate-900 uppercase text-xs">
                       {data.buscadorNombre || 'Persona Buscadora de Empleo'}
                     </p>
@@ -416,7 +538,10 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
               </div>
 
               {/* Pie de página institucional */}
-              <div className="mt-8 pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between text-[9px] text-slate-400">
+              <div 
+                className="mt-8 pt-3 flex flex-col sm:flex-row items-center justify-between text-[9px] text-slate-400"
+                style={{ borderTop: '1px solid #f1f5f9' }}
+              >
                 <p>
                   SIVILAB - Sistema de Bolsa Digital de Empleo | Secretaría de Economía y del Trabajo Chiapas
                 </p>
@@ -442,7 +567,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
               className="bg-[#611232] hover:bg-[#7e1741] text-white px-4 py-2 rounded text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
-              Imprimir
+              Imprimir Formato
             </button>
             <button
               type="button"
