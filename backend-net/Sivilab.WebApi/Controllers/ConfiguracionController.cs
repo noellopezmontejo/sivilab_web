@@ -126,7 +126,8 @@ namespace Sivilab.WebApi.Controllers
                 {
                     { "secretaria", "" },
                     { "dependencia", "" },
-                    { "direccion", "" }
+                    { "direccion", "" },
+                    { "formatoAtencionParrafo", "" }
                 };
 
                 using (var conn = _context.Database.GetDbConnection())
@@ -136,7 +137,8 @@ namespace Sivilab.WebApi.Controllers
                     var keys = new[] { 
                         new { DbKey = "PDF_SECRETARIA", DictKey = "secretaria" },
                         new { DbKey = "PDF_DEPENDENCIA", DictKey = "dependencia" },
-                        new { DbKey = "PDF_DIRECCION", DictKey = "direccion" }
+                        new { DbKey = "PDF_DIRECCION", DictKey = "direccion" },
+                        new { DbKey = "FORMATO_ATENCION_PARRAFO", DictKey = "formatoAtencionParrafo" }
                     };
 
                     foreach (var k in keys)
@@ -179,7 +181,8 @@ namespace Sivilab.WebApi.Controllers
                     var keys = new[] { 
                         new { DbKey = "PDF_SECRETARIA", DictKey = "secretaria" },
                         new { DbKey = "PDF_DEPENDENCIA", DictKey = "dependencia" },
-                        new { DbKey = "PDF_DIRECCION", DictKey = "direccion" }
+                        new { DbKey = "PDF_DIRECCION", DictKey = "direccion" },
+                        new { DbKey = "FORMATO_ATENCION_PARRAFO", DictKey = "formatoAtencionParrafo" }
                     };
 
                     foreach (var k in keys)
@@ -198,7 +201,7 @@ namespace Sivilab.WebApi.Controllers
 
                                 var pValor = cmd.CreateParameter();
                                 pValor.ParameterName = "@Valor";
-                                pValor.Value = request[k.DictKey];
+                                pValor.Value = request[k.DictKey] ?? "";
                                 cmd.Parameters.Add(pValor);
 
                                 await cmd.ExecuteNonQueryAsync();
@@ -207,6 +210,106 @@ namespace Sivilab.WebApi.Controllers
                     }
                 }
                 return Ok(new { success = true });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+        }
+
+        [HttpGet("formato-atencion")]
+        public async Task<IActionResult> GetFormatoAtencionConfig()
+        {
+            try
+            {
+                var result = new System.Collections.Generic.Dictionary<string, string>
+                {
+                    { "secretaria", "" },
+                    { "dependencia", "" },
+                    { "direccion", "" },
+                    { "parrafo", "" }
+                };
+
+                using (var conn = _context.Database.GetDbConnection())
+                {
+                    await conn.OpenAsync();
+                    var keys = new[] {
+                        new { DbKey = "PDF_SECRETARIA", DictKey = "secretaria" },
+                        new { DbKey = "PDF_DEPENDENCIA", DictKey = "dependencia" },
+                        new { DbKey = "PDF_DIRECCION", DictKey = "direccion" },
+                        new { DbKey = "FORMATO_ATENCION_PARRAFO", DictKey = "parrafo" }
+                    };
+
+                    foreach (var k in keys)
+                    {
+                        using (var cmd = conn.CreateCommand())
+                        {
+                            cmd.CommandText = "sp_Seguimiento_ConfiguracionSistema_Obtener";
+                            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+                            var pClave = cmd.CreateParameter();
+                            pClave.ParameterName = "@Clave";
+                            pClave.Value = k.DbKey;
+                            cmd.Parameters.Add(pClave);
+
+                            var val = await cmd.ExecuteScalarAsync();
+                            if (val != null && val != DBNull.Value)
+                            {
+                                result[k.DictKey] = val.ToString() ?? "";
+                            }
+                        }
+                    }
+                }
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+        }
+
+        [Authorize]
+        [HttpPost("formato-atencion")]
+        public async Task<IActionResult> SetFormatoAtencionConfig([FromBody] System.Collections.Generic.Dictionary<string, string> request)
+        {
+            try
+            {
+                using (var conn = _context.Database.GetDbConnection())
+                {
+                    await conn.OpenAsync();
+                    var keys = new[] {
+                        new { DbKey = "PDF_SECRETARIA", DictKey = "secretaria" },
+                        new { DbKey = "PDF_DEPENDENCIA", DictKey = "dependencia" },
+                        new { DbKey = "PDF_DIRECCION", DictKey = "direccion" },
+                        new { DbKey = "FORMATO_ATENCION_PARRAFO", DictKey = "parrafo" }
+                    };
+
+                    foreach (var k in keys)
+                    {
+                        if (request.ContainsKey(k.DictKey))
+                        {
+                            using (var cmd = conn.CreateCommand())
+                            {
+                                cmd.CommandText = "sp_Seguimiento_ConfiguracionSistema_Actualizar";
+                                cmd.CommandType = System.Data.CommandType.StoredProcedure;
+
+                                var pClave = cmd.CreateParameter();
+                                pClave.ParameterName = "@Clave";
+                                pClave.Value = k.DbKey;
+                                cmd.Parameters.Add(pClave);
+
+                                var pValor = cmd.CreateParameter();
+                                pValor.ParameterName = "@Valor";
+                                pValor.Value = request[k.DictKey] ?? "";
+                                cmd.Parameters.Add(pValor);
+
+                                await cmd.ExecuteNonQueryAsync();
+                            }
+                        }
+                    }
+                }
+
+                return Ok(new { success = true, message = "Configuración del formato de atención guardada exitosamente." });
             }
             catch (Exception ex)
             {

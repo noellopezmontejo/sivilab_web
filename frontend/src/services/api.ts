@@ -1069,8 +1069,22 @@ export const api = {
     });
   },
 
-  async setPdfHeadersConfig(token: string, payload: { secretaria: string, dependencia: string, direccion: string }) {
+  async setPdfHeadersConfig(token: string, payload: { secretaria: string, dependencia: string, direccion: string, formatoAtencionParrafo?: string }) {
     return fetchApi<any>('/Configuracion/pdf-encabezado', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload)
+    });
+  },
+
+  async getFormatoAtencionConfig(token?: string) {
+    return fetchApi<{ secretaria: string, dependencia: string, direccion: string, parrafo: string }>('/Configuracion/formato-atencion', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    });
+  },
+
+  async setFormatoAtencionConfig(token: string, payload: { parrafo: string, secretaria?: string, dependencia?: string, direccion?: string }) {
+    return fetchApi<any>('/Configuracion/formato-atencion', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload)

@@ -21,11 +21,13 @@ import {
   CheckCircle2,
   AlertCircle,
   ShieldCheck,
-  FileText
+  FileText,
+  Printer
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAppContext } from '../context/AppContext';
 import { ModalMunicipiosUnidades } from '../components/ModalMunicipiosUnidades';
+import { FormatoAtencionModal, type FormatoAtencionData } from '../components/FormatoAtencionModal';
 import * as XLSX from 'xlsx';
 
 type ReportType =
@@ -57,6 +59,8 @@ export default function ReportesView() {
   const [periodoPreset, setPeriodoPreset] = useState<'hoy' | 'semana' | 'mes' | 'año' | 'custom'>('año');
   const [cveUnOperativa, setCveUnOperativa] = useState<number>(0);
   const [showModalMunicipios, setShowModalMunicipios] = useState<boolean>(false);
+  const [showFormatoModal, setShowFormatoModal] = useState<boolean>(false);
+  const [formatoModalData, setFormatoModalData] = useState<FormatoAtencionData | null>(null);
 
   const hasPermission = (tarea: string) => {
     if (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN') return true;
@@ -636,7 +640,22 @@ export default function ReportesView() {
               <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
                 {paginatedData.map((row, idx) => (
                   <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
-                    {renderTableRow(activeTab, row)}
+                    {renderTableRow(activeTab, row, (selectedRow) => {
+                      setFormatoModalData({
+                        cveAtencion: selectedRow.cveCita || '001',
+                        fecha: selectedRow.fechaCita,
+                        hora: selectedRow.horaCita,
+                        observacion: selectedRow.observaciones || 'Atención personalizada y orientación laboral brindada a la persona buscadora de empleo conforme a los protocolos del Servicio Nacional de Empleo.',
+                        consejero: selectedRow.consejeroNombre || 'Consejero(a) Laboral SNE',
+                        consejeroCargo: 'Consejería y Vinculación Laboral',
+                        buscadorNombre: selectedRow.buscadorNombre || 'Persona Buscadora de Empleo',
+                        curp: selectedRow.curp,
+                        folio: `CITA-${selectedRow.cveCita}`,
+                        telefono: selectedRow.telefonoBuscador,
+                        unidadOperativa: selectedRow.unidadOperativa || selectedRow.centroAtencion || 'Servicio Nacional de Empleo Chiapas'
+                      });
+                      setShowFormatoModal(true);
+                    })}
                   </tr>
                 ))}
               </tbody>
@@ -697,6 +716,15 @@ export default function ReportesView() {
           fetchReportData();
         }}
       />
+
+      {showFormatoModal && (
+        <FormatoAtencionModal
+          token={token || ''}
+          isOpen={showFormatoModal}
+          onClose={() => setShowFormatoModal(false)}
+          data={formatoModalData}
+        />
+      )}
     </div>
   );
 }
@@ -806,6 +834,7 @@ function renderTableHeaders(tab: ReportType) {
           <th className="p-3">Unidad Operativa / Sede</th>
           <th className="p-3">Estatus Cita</th>
           <th className="p-3">Observaciones</th>
+          <th className="p-3 text-center">Acciones</th>
         </>
       );
     case 'eventos':
@@ -841,7 +870,7 @@ function renderTableHeaders(tab: ReportType) {
 }
 
 // ── RENDERIZADO DE FILAS POR PESTAÑA ──
-function renderTableRow(tab: ReportType, row: any) {
+function renderTableRow(tab: ReportType, row: any, onVerFormato?: (row: any) => void) {
   const formatDate = (dateStr: any) => {
     if (!dateStr) return 'N/A';
     try {
@@ -1031,6 +1060,17 @@ function renderTableRow(tab: ReportType, row: any) {
           </td>
           <td className="p-3 text-[11px] text-slate-500 max-w-xs truncate" title={row.observaciones}>
             {row.observaciones}
+          </td>
+          <td className="p-3 text-center">
+            <button
+              type="button"
+              onClick={() => onVerFormato && onVerFormato(row)}
+              className="p-1.5 rounded-lg bg-[#611232]/10 hover:bg-[#611232]/20 text-[#611232] text-xs font-bold transition-all inline-flex items-center gap-1 shadow-2xs cursor-pointer"
+              title="Imprimir Formato de Atención"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Formato</span>
+            </button>
           </td>
         </>
       );

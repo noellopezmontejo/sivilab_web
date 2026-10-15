@@ -20,6 +20,7 @@ import { EmpresaSearchSelector } from '../components/EmpresaSearchSelector';
 import { ConsejeroDashboard } from '../components/ConsejeroDashboard';
 import CitaExpedienteModal from '../components/CitaExpedienteModal';
 import { CallCenterProspectosTab } from '../components/CallCenterProspectosTab';
+import { FormatoAtencionModal, type FormatoAtencionData } from '../components/FormatoAtencionModal';
 
 
 import { parseVacancyToForm } from '../utils/vacancyUtils';
@@ -363,6 +364,8 @@ export default function ConsejeroView() {
   const [seguimientoLeftTab, setSeguimientoLeftTab] = useState<'expediente' | 'observaciones'>('expediente');
   const [editObservacionId, setEditObservacionId] = useState<number | null>(null);
   const [editObservacionText, setEditObservacionText] = useState<string>('');
+  const [showFormatoAtencionSessionModal, setShowFormatoAtencionSessionModal] = useState(false);
+  const [formatoAtencionSessionData, setFormatoAtencionSessionData] = useState<FormatoAtencionData | null>(null);
 
   // --- Seguimiento Bandejas Principales (Buscadores, Ofertas y Notificaciones) ---
   const [seguimientoMainTab, setSeguimientoMainTab] = useState<'buscadores' | 'ofertas' | 'notificaciones'>('buscadores');
@@ -4162,27 +4165,57 @@ export default function ConsejeroView() {
                       value={sessionNotes}
                       onChange={(e) => setSessionNotes(e.target.value)}
                     />
-                    <div className="flex justify-between items-center">
+                    <div className="flex flex-wrap justify-between items-center gap-3">
                       <span className="text-[10px] text-slate-400 italic">
                         La nueva observación se registrará en el expediente de atención del buscador.
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!sessionNotes.trim()) {
-                            toast.error('Por favor introduzca el texto de la nueva observación.');
-                            return;
-                          }
-                          api.saveNotasSession(token, sessionAtencionId!, sessionNotes).then(() => {
-                            toast.success('Nueva observación guardada con éxito en el expediente del buscador.');
-                            setSessionNotes('');
-                          }).catch(err => toast.error(err.message || 'Error al guardar observación'));
-                        }}
-                        className="bg-[#611232] hover:bg-[#7e1c3a] text-white font-bold text-xs uppercase tracking-wider px-4 py-2 rounded-lg transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        Guardar Observación
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const seeker = currentSession?.buscador;
+                            const consejeroName = userInfo?.nombre || userInfo?.userName || 'Consejero(a) Laboral';
+                            setFormatoAtencionSessionData({
+                              cveAtencion: sessionAtencionId || currentSession?.atencionId || 'ATN-' + (seeker?.id || '001'),
+                              fecha: new Date().toISOString(),
+                              hora: new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
+                              observacion: sessionNotes?.trim() || 'Atención personalizada y orientación laboral brindada a la persona buscadora de empleo conforme a los protocolos institucionales del Servicio Nacional de Empleo.',
+                              consejero: consejeroName,
+                              consejeroCargo: 'Consejero(a) de Empleo y Vinculación Laboral',
+                              buscadorId: seeker?.id,
+                              buscadorNombre: seeker ? `${seeker.nombre || ''} ${seeker.paterno || ''} ${seeker.materno || ''}`.trim() : 'Persona Buscadora de Empleo',
+                              curp: seeker?.curp,
+                              folio: seeker?.folio || `EXP-${seeker?.id || '001'}`,
+                              telefono: seeker?.telefono,
+                              email: seeker?.email,
+                              unidadOperativa: centrosAtencion?.find((c: any) => c.id === userInfo?.cveUnOperativa)?.nombre || 'Servicio Nacional de Empleo Chiapas'
+                            });
+                            setShowFormatoAtencionSessionModal(true);
+                          }}
+                          className="bg-white border border-[#611232] hover:bg-[#611232]/5 text-[#611232] font-bold text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          <span>Formato de Atención</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!sessionNotes.trim()) {
+                              toast.error('Por favor introduzca el texto de la nueva observación.');
+                              return;
+                            }
+                            api.saveNotasSession(token, sessionAtencionId!, sessionNotes).then(() => {
+                              toast.success('Nueva observación guardada con éxito en el expediente del buscador.');
+                              setSessionNotes('');
+                            }).catch(err => toast.error(err.message || 'Error al guardar observación'));
+                          }}
+                          className="bg-[#611232] hover:bg-[#7e1c3a] text-white font-bold text-xs uppercase tracking-wider px-4 py-2 rounded-lg transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          Guardar Observación
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -9529,6 +9562,15 @@ export default function ConsejeroView() {
             </div>
           </div>
         </div>
+      )}
+
+      {showFormatoAtencionSessionModal && (
+        <FormatoAtencionModal
+          token={token || ''}
+          isOpen={showFormatoAtencionSessionModal}
+          onClose={() => setShowFormatoAtencionSessionModal(false)}
+          data={formatoAtencionSessionData}
+        />
       )}
     </div>
   );

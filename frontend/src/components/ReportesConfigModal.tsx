@@ -22,6 +22,7 @@ export const ReportesConfigModal: React.FC<ReportesConfigModalProps> = ({ token,
   const [secretaria, setSecretaria] = useState('');
   const [dependencia, setDependencia] = useState('');
   const [direccion, setDireccion] = useState('');
+  const [formatoAtencionParrafo, setFormatoAtencionParrafo] = useState('');
 
   useEffect(() => {
     loadData();
@@ -38,6 +39,7 @@ export const ReportesConfigModal: React.FC<ReportesConfigModalProps> = ({ token,
         setSecretaria(pdfHeaders.secretaria || '');
         setDependencia(pdfHeaders.dependencia || '');
         setDireccion(pdfHeaders.direccion || '');
+        setFormatoAtencionParrafo(pdfHeaders.formatoAtencionParrafo || '');
       }
     } catch (err) {
       console.error(err);
@@ -91,7 +93,12 @@ export const ReportesConfigModal: React.FC<ReportesConfigModalProps> = ({ token,
   const handleSaveLogos = async () => {
     setSaving(true);
     try {
-      await api.setPdfHeadersConfig(token, { secretaria, dependencia, direccion });
+      await api.setPdfHeadersConfig(token, { 
+        secretaria, 
+        dependencia, 
+        direccion,
+        formatoAtencionParrafo 
+      });
 
       if (logoIzq || logoDer || pleca || favicon) {
         await api.uploadReporteLogos(token, logoIzq, logoDer, pleca, favicon);
@@ -345,6 +352,57 @@ export const ReportesConfigModal: React.FC<ReportesConfigModalProps> = ({ token,
                 ))}
               </div>
             )}
+          </div>
+
+          {/* 3. Configuración del Formato de Atención */}
+          <div className="bg-white p-6 rounded-lg border border-gob-border shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-gob-border pb-2">
+              <div>
+                <h3 className="font-bold text-[#611232]">3. Formato de Atención Institucional</h3>
+                <p className="text-xs text-slate-500">Configura el texto introductorio oficial que aparecerá en el primer párrafo del Formato de Atención impreso o exportado a PDF.</p>
+              </div>
+              <span className="text-[10px] font-mono bg-[#611232]/10 text-[#611232] px-2.5 py-1 rounded font-bold uppercase">
+                Módulo Oficial
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Primer Párrafo del Formato de Atención:
+              </label>
+              <textarea
+                rows={4}
+                value={formatoAtencionParrafo}
+                onChange={(e) => setFormatoAtencionParrafo(e.target.value)}
+                placeholder="Escriba aquí el texto oficial que encabeza el Formato de Atención..."
+                className="w-full border border-slate-300 rounded-lg p-3 text-xs leading-relaxed focus:border-[#611232] focus:ring-1 focus:ring-[#611232] outline-none transition-all text-slate-800"
+              />
+              <div className="flex items-center justify-between text-[11px] text-slate-400 mt-1">
+                <span>Este texto se incluye en los formatos generados para las personas atendidas.</span>
+                <span>{formatoAtencionParrafo.length} caracteres</span>
+              </div>
+            </div>
+
+            {/* Vista previa en miniatura */}
+            <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                Vista previa del párrafo en el documento:
+              </span>
+              <p className="text-xs text-slate-700 italic leading-relaxed border-l-2 border-[#611232] pl-3 py-1">
+                "{formatoAtencionParrafo || 'Sin texto configurado actualmente.'}"
+              </p>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={handleSaveLogos}
+                disabled={saving}
+                className="bg-[#611232] hover:bg-[#4a0d25] disabled:opacity-50 text-white px-6 py-2 rounded text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-colors cursor-pointer shadow-md"
+              >
+                <Save className="w-4 h-4" /> {saving ? 'Guardando...' : 'Guardar Todo'}
+              </button>
+            </div>
           </div>
 
         </div>

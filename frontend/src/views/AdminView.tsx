@@ -11,6 +11,7 @@ import { AdminGamificacionModal } from '../components/AdminGamificacionModal';
 import { AdminPoliticasModal } from '../components/AdminPoliticasModal';
 import { FuncionariosAdmin } from '../components/FuncionariosAdmin';
 import { AuditoriaSistemaModal } from '../components/AuditoriaSistemaModal';
+import { FormatoAtencionConfigModal } from '../components/FormatoAtencionConfigModal';
 import { api } from '../services/api';
 import Swal from 'sweetalert2';
 
@@ -43,6 +44,7 @@ export default function AdminView() {
   const [showGestorTareasModal, setShowGestorTareasModal] = useState(false);
   const [showAdminGamificacionModal, setShowAdminGamificacionModal] = useState(false);
   const [showAdminPoliticasModal, setShowAdminPoliticasModal] = useState(false);
+  const [showFormatoAtencionAdminModal, setShowFormatoAtencionAdminModal] = useState(false);
   const [showFuncionariosAdmin, setShowFuncionariosAdmin] = useState(false);
   const [showAuditoriaModal, setShowAuditoriaModal] = useState(false);
   const [recentAuditLogs, setRecentAuditLogs] = useState<any[]>([]);
@@ -151,6 +153,15 @@ export default function AdminView() {
                 className="bg-white p-4 rounded border border-gob-border hover:border-[#4a90e2] hover:bg-slate-50 transition-all text-xs font-bold uppercase tracking-wider text-left text-slate-600 cursor-pointer col-span-2 sm:col-span-1"
               >
                 📄 Config. de Reportes (Logos)
+              </button>
+            )}
+            {hasPermission('CONFIG_REPORTES') && (
+              <button 
+                onClick={() => setShowFormatoAtencionAdminModal(true)}
+                className="bg-white p-4 rounded border border-gob-border hover:border-[#611232] hover:bg-[#611232]/5 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#611232] cursor-pointer col-span-2 sm:col-span-1 shadow-xs flex items-center justify-between"
+              >
+                <span>📋 Formato de Atención</span>
+                <span className="text-[10px] bg-[#611232] text-white px-2 py-0.5 rounded font-mono">OFICIAL</span>
               </button>
             )}
             <button 
@@ -543,6 +554,14 @@ export default function AdminView() {
         onClose={() => setShowAuditoriaModal(false)}
         token={token}
       />
+
+      {showFormatoAtencionAdminModal && (
+        <FormatoAtencionConfigModal
+          token={token || ''}
+          isOpen={showFormatoAtencionAdminModal}
+          onClose={() => setShowFormatoAtencionAdminModal(false)}
+        />
+      )}
 
 </div>
   );

@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
-import { XCircle, Edit2, CheckCircle2, FileText, Calendar, Clock, User, Building, Send } from 'lucide-react';
+import { XCircle, Edit2, CheckCircle2, FileText, Calendar, Clock, User, Building, Send, Printer } from 'lucide-react';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import { useAppContext } from '../context/AppContext';
 import { api } from '../services/api';
+import { FormatoAtencionModal } from './FormatoAtencionModal';
 
 const quillModules = {
   toolbar: [
@@ -20,6 +20,7 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
   
   const [editObservacionId, setEditObservacionId] = useState<number | null>(null);
   const [editObservacionText, setEditObservacionText] = useState("");
+  const [showFormatoAtencion, setShowFormatoAtencion] = useState(false);
 
   const [isAddingObservacion, setIsAddingObservacion] = useState(false);
   const [newObservacionText, setNewObservacionText] = useState("");
@@ -133,6 +134,14 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
                 {cita.buscador?.nombre} {cita.buscador?.paterno} {cita.buscador?.materno}
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => setShowFormatoAtencion(true)}
+              className="bg-white/20 hover:bg-white/30 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ml-auto mr-8"
+            >
+              <Printer size={16} />
+              <span>Formato de Atención</span>
+            </button>
           </div>
         </div>
 
@@ -427,6 +436,30 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
           </div>
         </div>
       </div>
+
+      {showFormatoAtencion && (
+        <FormatoAtencionModal
+          token={token}
+          isOpen={showFormatoAtencion}
+          onClose={() => setShowFormatoAtencion(false)}
+          data={{
+            cveAtencion: cita.id,
+            fecha: cita.fecha,
+            hora: cita.hora,
+            observacion: (cita.observaciones || (cita.observacionesList && cita.observacionesList[0]?.texto) || '')
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/&nbsp;/g, ' ')
+              .trim() || 'Atención y orientación brindada al candidato.',
+            consejero: cita.consejero?.nombre || userInfo?.nombre || 'Consejero(a) SNE',
+            consejeroCargo: 'Consejero(a) de Empleo',
+            buscadorId: cita.buscador?.id,
+            buscadorNombre: `${cita.buscador?.nombre || ''} ${cita.buscador?.paterno || ''} ${cita.buscador?.materno || ''}`.trim() || 'Candidato',
+            curp: cita.buscador?.curp,
+            folio: `CITA-${cita.id}`,
+            unidadOperativa: centrosAtencion?.find((c: any) => c.id === (cita.cveUnOperativa || editCitaForm.cveUnOperativa))?.nombre || 'Servicio Nacional de Empleo Chiapas'
+          }}
+        />
+      )}
     </div>
   );
 }
