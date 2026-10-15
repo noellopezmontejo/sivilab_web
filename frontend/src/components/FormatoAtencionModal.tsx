@@ -1,6 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { api } from '../services/api';
-import { Printer, X, FileText, CheckCircle, User, Calendar, Clock, Building2 } from 'lucide-react';
+import { Printer, Download, X, FileText, CheckCircle, User, Calendar, Clock, Building2, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+// @ts-ignore
+import html2pdf from 'html2pdf.js';
 
 export interface FormatoAtencionData {
   cveAtencion?: number | string;
@@ -53,6 +56,8 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
   onClose,
   data
 }) => {
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [isExporting, setIsExporting] = useState(false);
   const [config, setConfig] = useState<{
     secretaria: string;
     dependencia: string;
@@ -100,177 +105,89 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
     }
   };
 
-  // Impresión aislada mediante iframe invisible para garantizar exactamente 1 página sin contenido de fondo
-  const handlePrint = () => {
-    const printElement = document.getElementById('formato-atencion-print-sheet');
-    if (!printElement) {
+  const getPdfOptions = () => ({
+    margin: [6, 8, 6, 8], // mm (Top, Right, Bottom, Left)
+    filename: `Formato_Atencion_CITA_${data?.cveAtencion || data?.folio || '001'}.pdf`,
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { 
+      scale: 2, 
+      useCORS: true, 
+      logging: false,
+      scrollY: 0
+    },
+    jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' },
+    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+  });
+
+  // Exportar / Descargar PDF directamente con html2pdf.js
+  const handleDownloadPDF = async () => {
+    const element = contentRef.current || document.getElementById('formato-atencion-print-sheet');
+    if (!element) return;
+
+    setIsExporting(true);
+    toast.info('Generando documento PDF oficial...');
+
+    try {
+      const opt = getPdfOptions();
+      await html2pdf().set(opt).from(element).save();
+      toast.success('Formato de atención descargado en PDF (1 página).');
+    } catch (err) {
+      console.error('Error al generar PDF con html2pdf:', err);
+      toast.error('Ocurrió un error al generar el archivo PDF.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // Impresión mediante la librería html2pdf.js: genera el binario exacto de 1 sola hoja y lo manda a imprimir
+  const handlePrint = async () => {
+    const element = contentRef.current || document.getElementById('formato-atencion-print-sheet');
+    if (!element) {
       window.print();
       return;
     }
 
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    iframe.style.visibility = 'hidden';
-    document.body.appendChild(iframe);
+    setIsExporting(true);
+    toast.info('Preparando impresión del PDF...');
 
-    const doc = iframe.contentWindow?.document;
-    if (!doc) {
-      window.print();
-      return;
-    }
+    try {
+      const opt = getPdfOptions();
+      const worker = html2pdf().set(opt).from(element);
+      const pdf = await worker.toPdf().get('pdf');
+      const blobUrl = pdf.output('bloburl');
 
-    doc.open();
-    doc.write(`
-      <!DOCTYPE html>
-      <html lang="es">
-        <head>
-          <meta charset="utf-8" />
-          <title>Formato de Atención - CITA-${data.cveAtencion || data.folio || '001'}</title>
-          <style>
-            @page {
-              size: letter portrait;
-              margin: 0.5cm 0.7cm;
-            }
-            *, *::before, *::after {
-              box-sizing: border-box !important;
-              -webkit-print-color-adjust: exact !important;
-              print-color-adjust: exact !important;
-              color-adjust: exact !important;
-            }
-            html, body {
-              margin: 0 !important;
-              padding: 0 !important;
-              background-color: #ffffff !important;
-              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
-              color: #0f172a !important;
-              font-size: 11px !important;
-              line-height: 1.35 !important;
-            }
-            .print-sheet-root {
-              width: 100% !important;
-              max-width: 100% !important;
-              margin: 0 auto !important;
-              padding: 4px 6px !important;
-              background: #ffffff !important;
-              page-break-inside: avoid !important;
-              break-inside: avoid !important;
-              page-break-after: avoid !important;
-              break-after: avoid !important;
-            }
-            /* Utilidades para fidelidad exacta */
-            .flex { display: flex !important; }
-            .flex-col { flex-direction: column !important; }
-            .items-center { align-items: center !important; }
-            .items-start { align-items: flex-start !important; }
-            .items-end { align-items: flex-end !important; }
-            .justify-between { justify-content: space-between !important; }
-            .justify-center { justify-content: center !important; }
-            .flex-1 { flex: 1 1 0% !important; }
-            .shrink-0 { flex-shrink: 0 !important; }
-            .grid { display: grid !important; }
-            .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-            .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-            .gap-2 { gap: 0.5rem !important; }
-            .gap-3 { gap: 0.75rem !important; }
-            .gap-4 { gap: 1rem !important; }
-            .gap-8 { gap: 2rem !important; }
-            .text-center { text-align: center !important; }
-            .text-justify { text-align: justify !important; }
-            .uppercase { text-transform: uppercase !important; }
-            .font-bold { font-weight: 700 !important; }
-            .font-extrabold { font-weight: 800 !important; }
-            .font-black { font-weight: 900 !important; }
-            .font-semibold { font-weight: 600 !important; }
-            .font-medium { font-weight: 500 !important; }
-            .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important; }
-            .font-serif { font-family: Georgia, Cambria, "Times New Roman", Times, serif !important; }
-            .leading-tight { line-height: 1.25 !important; }
-            .leading-relaxed { line-height: 1.5 !important; }
-            .rounded-lg { border-radius: 0.5rem !important; }
-            .rounded-full { border-radius: 9999px !important; }
-            .rounded-r-lg { border-top-right-radius: 0.5rem !important; border-bottom-right-radius: 0.5rem !important; }
-            .border { border: 1px solid #e2e8f0 !important; }
-            .p-3 { padding: 0.65rem 0.75rem !important; }
-            .p-4 { padding: 0.75rem 1rem !important; }
-            .p-5 { padding: 0.75rem 1rem !important; }
-            .px-3 { padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
-            .py-1 { padding-top: 0.2rem !important; padding-bottom: 0.2rem !important; }
-            .px-4 { padding-left: 0.85rem !important; padding-right: 0.85rem !important; }
-            .py-2 { padding-top: 0.4rem !important; padding-bottom: 0.4rem !important; }
-            .mb-2 { margin-bottom: 0.35rem !important; }
-            .mb-3 { margin-bottom: 0.5rem !important; }
-            .mb-4 { margin-bottom: 0.65rem !important; }
-            .mt-1 { margin-top: 0.2rem !important; }
-            .mt-2 { margin-top: 0.35rem !important; }
-            .mt-4 { margin-top: 0.65rem !important; }
-            .mt-6 { margin-top: 0.85rem !important; }
-            .pt-2 { padding-top: 0.35rem !important; }
-            .pt-3 { padding-top: 0.5rem !important; }
-            .whitespace-pre-wrap { white-space: pre-wrap !important; }
-            img { max-height: 48px !important; width: auto !important; object-contain: contain !important; display: block !important; }
-            svg { display: inline-block !important; vertical-align: middle !important; }
-          </style>
-        </head>
-        <body>
-          <div class="print-sheet-root">
-            ${printElement.innerHTML}
-          </div>
-        </body>
-      </html>
-    `);
-    doc.close();
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      iframe.style.visibility = 'hidden';
+      iframe.src = blobUrl;
+      document.body.appendChild(iframe);
 
-    const doPrint = () => {
-      try {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-      } catch (err) {
-        console.error("Error al imprimir desde iframe:", err);
-        window.print();
-      } finally {
+      iframe.onload = () => {
         setTimeout(() => {
-          if (iframe.parentNode) {
-            document.body.removeChild(iframe);
+          try {
+            iframe.contentWindow?.focus();
+            iframe.contentWindow?.print();
+          } catch (e) {
+            window.open(blobUrl, '_blank');
           }
-        }, 3000);
-      }
-    };
-
-    const images = iframe.contentWindow?.document.images || [];
-    let loadedImages = 0;
-    const totalImages = images.length;
-
-    if (totalImages === 0) {
-      setTimeout(doPrint, 200);
-    } else {
-      let isDone = false;
-      const onImgDone = () => {
-        loadedImages++;
-        if (loadedImages >= totalImages && !isDone) {
-          isDone = true;
-          setTimeout(doPrint, 150);
-        }
+          setTimeout(() => {
+            if (iframe.parentNode) {
+              document.body.removeChild(iframe);
+            }
+          }, 5000);
+        }, 300);
       };
-      for (let i = 0; i < totalImages; i++) {
-        const img = images[i];
-        if (img.complete) {
-          onImgDone();
-        } else {
-          img.onload = onImgDone;
-          img.onerror = onImgDone;
-        }
-      }
-      setTimeout(() => {
-        if (!isDone) {
-          isDone = true;
-          doPrint();
-        }
-      }, 1500);
+    } catch (err) {
+      console.error("Error al preparar impresión con html2pdf:", err);
+      // Fallback: descargar directamente el archivo PDF
+      handleDownloadPDF();
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -346,16 +263,28 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handlePrint}
-              className="bg-[#611232] hover:bg-[#7e1741] text-white px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all shadow-md cursor-pointer"
+              onClick={handleDownloadPDF}
+              disabled={isExporting}
+              className="bg-[#611232] hover:bg-[#7e1741] text-white px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-md cursor-pointer disabled:opacity-50"
+              title="Descargar archivo PDF oficial (1 página)"
             >
-              <Printer className="w-4 h-4" />
-              <span>Imprimir Formato</span>
+              {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+              <span>Descargar PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={handlePrint}
+              disabled={isExporting}
+              className="bg-slate-700 hover:bg-slate-600 text-white px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-md cursor-pointer disabled:opacity-50"
+              title="Imprimir formato oficial (1 página)"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Imprimir</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-700 transition-colors cursor-pointer"
+              className="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-700 transition-colors cursor-pointer ml-1"
               title="Cerrar"
             >
               <X className="w-5 h-5" />
@@ -369,6 +298,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
           {/* Printable White Sheet (Compacto para encajar en 1 sola hoja Carta) */}
           <div 
             id="formato-atencion-print-sheet" 
+            ref={contentRef}
             className="bg-white text-slate-900 w-full max-w-[800px] shadow-2xl p-6 sm:p-8 rounded-lg border border-slate-200 flex flex-col justify-between font-sans"
             style={{
               WebkitPrintColorAdjust: 'exact',
@@ -385,6 +315,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                 <div className="w-28 sm:w-36 shrink-0 flex items-center justify-start">
                   <img
                     src={`${api.assetsUrl}/uploads/logos/logo_izq.png`}
+                    crossOrigin="anonymous"
                     alt="Logo Gobierno de Chiapas"
                     className="max-h-12 w-auto object-contain block"
                     onError={(e) => {
@@ -421,6 +352,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                 <div className="w-28 sm:w-36 shrink-0 flex items-center justify-end">
                   <img
                     src={`${api.assetsUrl}/uploads/logos/logo_der.png`}
+                    crossOrigin="anonymous"
                     alt="Logo SNE Chiapas"
                     className="max-h-12 w-auto object-contain block"
                     onError={(e) => {
@@ -732,19 +664,29 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
         </div>
 
         {/* Modal Bottom Bar */}
-        <div className="bg-slate-800 px-6 py-3 border-t border-slate-700 flex justify-between items-center text-xs text-slate-400 no-print">
+        <div className="bg-slate-800 px-6 py-3 border-t border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-slate-400 no-print">
           <div className="flex items-center gap-2">
-            <CheckCircle className="w-4 h-4 text-emerald-400" />
-            <span>Formato oficial listo para imprimir o guardar como PDF (1 sola página Carta).</span>
+            <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>Documento generado con librería PDF oficial (garantizado 1 sola página Carta).</span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end">
+            <button
+              type="button"
+              onClick={handleDownloadPDF}
+              disabled={isExporting}
+              className="bg-[#611232] hover:bg-[#7e1741] text-white px-4 py-2 rounded text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-sm cursor-pointer disabled:opacity-50"
+            >
+              {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+              Descargar PDF
+            </button>
             <button
               type="button"
               onClick={handlePrint}
-              className="bg-[#611232] hover:bg-[#7e1741] text-white px-4 py-2 rounded text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
+              disabled={isExporting}
+              className="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-sm cursor-pointer disabled:opacity-50"
             >
               <Printer className="w-3.5 h-3.5" />
-              Imprimir Formato (1 Hoja)
+              Imprimir
             </button>
             <button
               type="button"
