@@ -239,6 +239,16 @@ export const api = {
       body: JSON.stringify(payload)
     });
   },
+  async marcarGuiaEnviada(token: string, payload: { seekerId: number; email?: string }) {
+    return fetchApi<{ message: string; seekerId: number }>('/notificaciones/marcar-guia-enviada', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(payload)
+    });
+  },
 
   // 1.5 Catálogos Generales
   async getCatPaises() {

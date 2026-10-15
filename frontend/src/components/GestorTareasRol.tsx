@@ -9,7 +9,8 @@ const ROLES = [
   { id: 3, name: 'CONSEJERO DE EMPLEO Y PERFILAMIENTO LABORAL' },
   { id: 4, name: 'CONSEJERO DE EMPLEO Y COORDINADOR DE OFICINA' },
   { id: 5, name: 'CONSEJERO DE EMPLEO CALL CENTER' },
-  { id: 6, name: 'APOYO DE CONSEJERO DE EMPLEO (Servicio Social)' }
+  { id: 6, name: 'APOYO DE CONSEJERO DE EMPLEO (Servicio Social)' },
+  { id: 8, name: 'CONSULTOR' }
 ];
 
 export const GestorTareasRol = ({ onClose }: { onClose: () => void }) => {

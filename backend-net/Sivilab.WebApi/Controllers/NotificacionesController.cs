@@ -50,11 +50,15 @@ namespace Sivilab.WebApi.Controllers
     {
         private readonly SivilabDbContext _context;
         private readonly IEmailService _emailService;
+        private readonly string _connectionString;
 
-        public NotificacionesController(SivilabDbContext context, IEmailService emailService)
+        public NotificacionesController(SivilabDbContext context, IEmailService emailService, IConfiguration configuration)
         {
             _context = context;
             _emailService = emailService;
+            _connectionString = configuration.GetConnectionString("DefaultConnection") 
+                ?? _context.Database.GetConnectionString() 
+                ?? "";
         }
 
         [HttpGet("consejeros")]
@@ -167,7 +171,7 @@ namespace Sivilab.WebApi.Controllers
             // Intento 1: Stored Procedure dbo.sp_ObtenerResumenNotificaciones
             try
             {
-                using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                using var conn = new SqlConnection(_connectionString);
                 var spResumen = await conn.QueryFirstOrDefaultAsync<dynamic>(
                     "EXEC dbo.sp_ObtenerResumenNotificaciones @CveUser, @FechaInicio, @FechaFin",
                     new { CveUser = targetCveUser, FechaInicio = fInicio, FechaFin = fFin }
@@ -175,13 +179,36 @@ namespace Sivilab.WebApi.Controllers
 
                 if (spResumen != null)
                 {
+                    int realPsico = 0;
+                    try
+                    {
+                        realPsico = await conn.ExecuteScalarAsync<int>(
+                            @"SELECT COUNT(DISTINCT p.CveSolicitante) 
+                              FROM BuscadorPsicometria p
+                              WHERE CAST(p.FechaRegistro AS DATE) >= @fInicio AND CAST(p.FechaRegistro AS DATE) <= @fFin
+                                AND (@targetUser IS NULL OR p.EvaluadorUser = @targetUser)
+                                AND (p.PuntajesJson IS NULL OR p.PuntajesJson NOT LIKE '%correoGuiaEnviado%true%')
+                                AND NOT EXISTS (
+                                    SELECT 1 FROM NotificacionConsejero nc 
+                                    WHERE nc.Enlace LIKE 'GUIA_PSICO_ENVIADA_%' AND nc.CveUser = p.CveSolicitante
+                                )",
+                            new { fInicio, fFin, targetUser = targetUserName }
+                        );
+                    }
+                    catch
+                    {
+                        realPsico = (int)spResumen.PsicometriaCount;
+                    }
+
+                    int total = (int)spResumen.CitasVencidas + (int)spResumen.PostulacionesSinSeg + (int)spResumen.OfertasSinPostulantes + realPsico;
+
                     return Ok(new
                     {
                         citasVencidas = (int)spResumen.CitasVencidas,
                         postulacionesSinSeg = (int)spResumen.PostulacionesSinSeg,
                         ofertasSinPostulantes = (int)spResumen.OfertasSinPostulantes,
-                        psicometriaCount = (int)spResumen.PsicometriaCount,
-                        totalAlertas = (int)spResumen.TotalAlertas,
+                        psicometriaCount = realPsico,
+                        totalAlertas = total,
                         esAdmin = isAdmin,
                         consejeroId = targetCveUser,
                         fechaInicio = fInicio.ToString("yyyy-MM-dd"),
@@ -222,11 +249,17 @@ namespace Sivilab.WebApi.Controllers
             int psicometriaCount = 0;
             try
             {
-                using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                using var conn = new SqlConnection(_connectionString);
                 psicometriaCount = await conn.ExecuteScalarAsync<int>(
-                    @"SELECT COUNT(DISTINCT CveSolicitante) FROM BuscadorPsicometria 
-                      WHERE CAST(FechaRegistro AS DATE) >= @fInicio AND CAST(FechaRegistro AS DATE) <= @fFin
-                        AND (@targetUser IS NULL OR EvaluadorUser = @targetUser)",
+                    @"SELECT COUNT(DISTINCT p.CveSolicitante) 
+                      FROM BuscadorPsicometria p
+                      WHERE CAST(p.FechaRegistro AS DATE) >= @fInicio AND CAST(p.FechaRegistro AS DATE) <= @fFin
+                        AND (@targetUser IS NULL OR p.EvaluadorUser = @targetUser)
+                        AND (p.PuntajesJson IS NULL OR p.PuntajesJson NOT LIKE '%correoGuiaEnviado%true%')
+                        AND NOT EXISTS (
+                            SELECT 1 FROM NotificacionConsejero nc 
+                            WHERE nc.Enlace LIKE 'GUIA_PSICO_ENVIADA_%' AND nc.CveUser = p.CveSolicitante
+                        )",
                     new { fInicio, fFin, targetUser = targetUserName }
                 );
             }
@@ -241,7 +274,7 @@ namespace Sivilab.WebApi.Controllers
                 postulacionesSinSeg,
                 ofertasSinPostulantes,
                 psicometriaCount,
-                totalAlertas = citasVencidas + postulacionesSinSeg + ofertasSinPostulantes,
+                totalAlertas = citasVencidas + postulacionesSinSeg + ofertasSinPostulantes + psicometriaCount,
                 esAdmin = isAdmin,
                 consejeroId = targetCveUser,
                 fechaInicio = fInicio.ToString("yyyy-MM-dd"),
@@ -269,7 +302,7 @@ namespace Sivilab.WebApi.Controllers
             // Intento 1: Stored Procedure sp_ObtenerNotificacionesSistema con todos los parámetros
             try
             {
-                using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                using var conn = new SqlConnection(_connectionString);
                 var spResult = (await conn.QueryAsync<AlertaSistemaDto>(
                     "EXEC dbo.sp_ObtenerNotificacionesSistema @CveUser, @TipoFiltro, @Top, @FechaInicio, @FechaFin",
                     new { 
@@ -283,6 +316,14 @@ namespace Sivilab.WebApi.Controllers
 
                 if (spResult != null)
                 {
+                    var sentSeekers = await ObtenerSeekerIdsGuiaEnviadaAsync(conn);
+                    if (sentSeekers.Count > 0)
+                    {
+                        spResult = spResult.Where(r => 
+                            (r.Tipo != "PSICOMETRIA_ASIGNADA" && !r.Id.StartsWith("PSICO-")) || !sentSeekers.Contains(r.IdReferencia)
+                        ).ToList();
+                    }
+
                     if (!string.IsNullOrWhiteSpace(consejero))
                     {
                         spResult = spResult.Where(r => 
@@ -298,7 +339,7 @@ namespace Sivilab.WebApi.Controllers
                 // Fallback a versión anterior del SP si existe
                 try
                 {
-                    using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                    using var conn = new SqlConnection(_connectionString);
                     var spResultOld = (await conn.QueryAsync<AlertaSistemaDto>(
                         "EXEC dbo.sp_ObtenerNotificacionesSistema @CveUser, @TipoFiltro, @Top",
                         new { CveUser = targetCveUser, TipoFiltro = string.IsNullOrWhiteSpace(tipo) ? "ALL" : tipo.ToUpper(), Top = limit }
@@ -306,6 +347,13 @@ namespace Sivilab.WebApi.Controllers
 
                     if (spResultOld != null && spResultOld.Count > 0)
                     {
+                        var sentSeekers = await ObtenerSeekerIdsGuiaEnviadaAsync(conn);
+                        if (sentSeekers.Count > 0)
+                        {
+                            spResultOld = spResultOld.Where(r => 
+                                (r.Tipo != "PSICOMETRIA_ASIGNADA" && !r.Id.StartsWith("PSICO-")) || !sentSeekers.Contains(r.IdReferencia)
+                            ).ToList();
+                        }
                         return Ok(spResultOld.Take(limit));
                     }
                 }
@@ -506,12 +554,17 @@ namespace Sivilab.WebApi.Controllers
             {
                 try
                 {
-                    using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                    using var conn = new SqlConnection(_connectionString);
                     var pruebas = (await conn.QueryAsync<dynamic>(
                         @"SELECT TOP (@limit) Id, CveSolicitante, TipoPrueba, FechaRegistro, EvaluadorUser, RangoResultado 
                           FROM BuscadorPsicometria 
                           WHERE CAST(FechaRegistro AS DATE) >= @fInicio AND CAST(FechaRegistro AS DATE) <= @fFin
                             AND (@targetUser IS NULL OR EvaluadorUser = @targetUser)
+                            AND (PuntajesJson IS NULL OR PuntajesJson NOT LIKE '%correoGuiaEnviado%true%')
+                            AND NOT EXISTS (
+                                SELECT 1 FROM NotificacionConsejero nc 
+                                WHERE nc.Enlace LIKE 'GUIA_PSICO_ENVIADA_%' AND nc.CveUser = BuscadorPsicometria.CveSolicitante
+                            )
                           ORDER BY Id DESC",
                         new { limit, fInicio, fFin, targetUser = targetUserName }
                     )).ToList();
@@ -611,6 +664,8 @@ namespace Sivilab.WebApi.Controllers
                     htmlBody
                 );
 
+                await RegistrarGuiaEnviadaAsync(request.SeekerId, destinatario, candidateName);
+
                 return Ok(new
                 {
                     message = $"Guía de evaluación psicométrica enviada exitosamente a {destinatario}.",
@@ -621,6 +676,117 @@ namespace Sivilab.WebApi.Controllers
             catch (Exception ex)
             {
                 return StatusCode(500, new { error = $"Error al enviar correo: {ex.Message}" });
+            }
+        }
+
+        [HttpPost("marcar-guia-enviada")]
+        public async Task<IActionResult> MarcarGuiaEnviada([FromBody] EnviarGuiaPsicometriaRequest request)
+        {
+            if (request == null || request.SeekerId <= 0)
+            {
+                return BadRequest(new { error = "Identificador de buscador inválido." });
+            }
+
+            var seeker = await _context.Solicitantes.FirstOrDefaultAsync(s => s.CveSolicitante == request.SeekerId);
+            var candidateName = seeker != null ? $"{seeker.Nombre} {seeker.Paterno} {seeker.Materno}".Trim() : null;
+            var email = !string.IsNullOrWhiteSpace(request.Email) ? request.Email.Trim() : seeker?.Email;
+
+            await RegistrarGuiaEnviadaAsync(request.SeekerId, email, candidateName);
+
+            return Ok(new
+            {
+                message = "Notificación psicométrica retirada exitosamente tras registrarse como enviada.",
+                seekerId = request.SeekerId
+            });
+        }
+
+        private async Task RegistrarGuiaEnviadaAsync(int seekerId, string? email, string? candidateName = null)
+        {
+            try
+            {
+                using var conn = new SqlConnection(_connectionString);
+                await conn.OpenAsync();
+
+                var psicoRecords = (await conn.QueryAsync<(int Id, string? PuntajesJson)>(
+                    "SELECT Id, PuntajesJson FROM BuscadorPsicometria WHERE CveSolicitante = @SeekerId",
+                    new { SeekerId = seekerId }
+                )).ToList();
+
+                foreach (var rec in psicoRecords)
+                {
+                    var dict = new Dictionary<string, object>();
+                    if (!string.IsNullOrWhiteSpace(rec.PuntajesJson))
+                    {
+                        try
+                        {
+                            dict = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(rec.PuntajesJson) 
+                                   ?? new Dictionary<string, object>();
+                        }
+                        catch { }
+                    }
+                    dict["correoGuiaEnviado"] = true;
+                    dict["fechaEnvioGuia"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+                    if (!string.IsNullOrWhiteSpace(email))
+                    {
+                        dict["correoDestino"] = email.Trim();
+                    }
+
+                    string updatedJson = System.Text.Json.JsonSerializer.Serialize(dict);
+                    await conn.ExecuteAsync(
+                        "UPDATE BuscadorPsicometria SET PuntajesJson = @UpdatedJson WHERE Id = @Id",
+                        new { UpdatedJson = updatedJson, Id = rec.Id }
+                    );
+                }
+
+                // Respaldo en NotificacionConsejero vía SQL directo y EF Core
+                var enlace = $"GUIA_PSICO_ENVIADA_{seekerId}";
+                var notifExiste = await conn.ExecuteScalarAsync<int>(
+                    "SELECT COUNT(1) FROM NotificacionConsejero WHERE Enlace = @Enlace",
+                    new { Enlace = enlace }
+                );
+
+                if (notifExiste == 0)
+                {
+                    await conn.ExecuteAsync(
+                        @"INSERT INTO NotificacionConsejero (CveUser, Mensaje, Fecha, Leida, Enlace) 
+                          VALUES (@CveUser, @Mensaje, @Fecha, @Leida, @Enlace)",
+                        new
+                        {
+                            CveUser = seekerId,
+                            Mensaje = $"Guía psicométrica notificada a {email ?? "candidato"} ({candidateName ?? "Buscador"})",
+                            Fecha = DateTime.Now,
+                            Leida = true,
+                            Enlace = enlace
+                        }
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Notificaciones] Error en RegistrarGuiaEnviadaAsync: {ex.Message}");
+                throw;
+            }
+        }
+
+        private async Task<HashSet<int>> ObtenerSeekerIdsGuiaEnviadaAsync(SqlConnection conn)
+        {
+            try
+            {
+                var ids = await conn.QueryAsync<int>(
+                    @"SELECT DISTINCT p.CveSolicitante 
+                      FROM BuscadorPsicometria p
+                      WHERE p.PuntajesJson LIKE '%correoGuiaEnviado%true%'
+                      UNION
+                      SELECT DISTINCT nc.CveUser 
+                      FROM NotificacionConsejero nc
+                      WHERE nc.Enlace LIKE 'GUIA_PSICO_ENVIADA_%'"
+                );
+                return ids.ToHashSet();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Notificaciones] Error obteniendo guías enviadas: {ex.Message}");
+                return new HashSet<int>();
             }
         }
 

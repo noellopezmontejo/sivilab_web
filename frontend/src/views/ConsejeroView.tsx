@@ -529,6 +529,12 @@ export default function ConsejeroView() {
       });
       toast.success(res?.message || `Guía oficial enviada exitosamente a ${email}`);
       setGuiaEmailModal({ open: false, alerta: null, email: '', tipoPrueba: '' });
+      setNotifAlertas(prev => prev.filter(a => !(a.tipo === 'PSICOMETRIA_ASIGNADA' && a.idReferencia === seekerId)));
+      setNotifResumen(prev => ({
+        ...prev,
+        psicometriaCount: Math.max(0, prev.psicometriaCount - 1),
+        totalAlertas: Math.max(0, prev.totalAlertas - 1)
+      }));
       loadNotificacionesResumen();
       loadNotificacionesList(notifFilterTipo);
     } catch (err: any) {
@@ -536,6 +542,25 @@ export default function ConsejeroView() {
       toast.error(err?.message || 'Error al enviar la guía psicométrica.');
     } finally {
       setSendingGuiaId(null);
+    }
+  };
+
+  const handleMarcarGuiaEnviada = async (seekerId: number, email?: string) => {
+    try {
+      await api.marcarGuiaEnviada(token, { seekerId, email });
+      toast.success('Notificación psicométrica retirada tras marcarse como enviada.');
+      setGuiaEmailModal({ open: false, alerta: null, email: '', tipoPrueba: '' });
+      setNotifAlertas(prev => prev.filter(a => !(a.tipo === 'PSICOMETRIA_ASIGNADA' && a.idReferencia === seekerId)));
+      setNotifResumen(prev => ({
+        ...prev,
+        psicometriaCount: Math.max(0, prev.psicometriaCount - 1),
+        totalAlertas: Math.max(0, prev.totalAlertas - 1)
+      }));
+      loadNotificacionesResumen();
+      loadNotificacionesList(notifFilterTipo);
+    } catch (err: any) {
+      console.error('Error al marcar guía enviada:', err);
+      toast.error(err?.message || 'Error al actualizar el estado de la notificación.');
     }
   };
 
@@ -4048,6 +4073,16 @@ export default function ConsejeroView() {
                                         Notificar Guía por Correo
                                       </>
                                     )}
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => handleMarcarGuiaEnviada(item.idReferencia, item.personaEmail)}
+                                    title="Quitar de notificaciones si ya se envió el correo previamente"
+                                    className="bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200 hover:border-emerald-300 font-bold text-xs uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                    Ya Enviada / Quitar
                                   </button>
 
                                   <button
@@ -9456,13 +9491,22 @@ export default function ConsejeroView() {
             </div>
 
             {/* Footer Buttons */}
-            <div className="bg-slate-50 px-6 py-4 border-t border-slate-200 flex justify-end gap-2.5">
+            <div className="bg-slate-50 px-6 py-4 border-t border-slate-200 flex flex-wrap justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setGuiaEmailModal({ open: false, alerta: null, email: '', tipoPrueba: '' })}
                 className="px-4 py-2.5 rounded-xl border border-slate-300 font-bold text-xs text-slate-700 hover:bg-slate-100 transition-all cursor-pointer"
               >
                 Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => handleMarcarGuiaEnviada(guiaEmailModal.alerta.idReferencia, guiaEmailModal.email)}
+                className="px-4 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 font-bold text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5"
+                title="Quitar de notificaciones sin enviar correo si ya se envió previamente"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                Ya enviada (Quitar alerta)
               </button>
               <button
                 type="button"

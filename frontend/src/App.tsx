@@ -82,6 +82,11 @@ function AppContent() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  const hasPermission = (tarea: string) => {
+    if (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN') return true;
+    return userInfo?.tareas?.includes(tarea) ?? false;
+  };
+
   // Sync activeRole changes with browser routes, but only on actual changes, not on mount
   const lastRole = useRef(activeRole);
   useEffect(() => {
@@ -180,8 +185,8 @@ function AppContent() {
                 Empresa
               </button>
             )}
-            {/* Botón de Panel Consejero */}
-            {(userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || (userInfo?.rol?.includes('CONSEJERO') && !userInfo?.rol?.includes('CALL CENTER'))) && (
+            {/* Botón de Panel de Atención (Bandeja Consejero) */}
+            {(userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || hasPermission('PANEL_ATENCION') || (userInfo?.rol?.includes('CONSEJERO') && !userInfo?.rol?.includes('CALL CENTER'))) && (
               <button
                 onClick={() => {
                   if (activeRole !== 'CONSEJERO') {
@@ -197,7 +202,7 @@ function AppContent() {
                 {location.pathname === '/consejero' && (
                   <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
                 )}
-                Panel Consejero
+                Panel de Atención
               </button>
             )}
 
@@ -223,7 +228,7 @@ function AppContent() {
             )}
 
             {/* Botón de Panel Estadística */}
-            {!userInfo?.rol?.includes('CALL CENTER') && (userInfo?.idRol === 1 || (userInfo?.idRol ?? 0) >= 2 || userInfo?.rol?.includes('CONSEJERO') || userInfo?.rol === 'OPERADOR OFICINA' || userInfo?.rol === 'ADMIN' || userInfo?.rol === 'ESTADISTICA') && (
+            {!userInfo?.rol?.includes('CALL CENTER') && (userInfo?.idRol === 1 || (userInfo?.idRol ?? 0) >= 2 || userInfo?.rol?.includes('CONSEJERO') || userInfo?.rol === 'OPERADOR OFICINA' || userInfo?.rol === 'ADMIN' || userInfo?.rol === 'ESTADISTICA' || userInfo?.rol === 'CONSULTOR') && (
               <button
                 onClick={() => {
                   if (activeRole !== 'ESTADISTICA') {
@@ -261,7 +266,7 @@ function AppContent() {
             )}
 
             {/* Botón de Reportes (Gama completa con exportación a Excel) */}
-            {token && !userInfo?.rol?.includes('CALL CENTER') && (userInfo?.idRol === 1 || (userInfo?.idRol ?? 0) >= 2 || userInfo?.rol?.includes('CONSEJERO') || userInfo?.rol === 'OPERADOR OFICINA' || userInfo?.rol === 'ADMIN' || userInfo?.rol === 'ESTADISTICA') && (
+            {token && !userInfo?.rol?.includes('CALL CENTER') && (hasPermission('VER_REPORTES') || hasPermission('REPORTE_ATENCION')) && (
               <button
                 onClick={() => {
                   navigate('/reportes');
@@ -313,7 +318,7 @@ function AppContent() {
                 </button>
               )}
               {/* Botón de Atención Ciudadana */}
-              {token && (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || userInfo?.rol?.includes('CONSEJERO')) && (
+              {token && (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || hasPermission('ATENCION_CIUDADANA')) && (
                 <button
                   onClick={() => {
                     navigate('/atencion-ciudadana');
@@ -326,7 +331,7 @@ function AppContent() {
                   {location.pathname.includes('/atencion-ciudadana') && (
                     <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
                   )}
-                  Atención
+                  Atención Ciudadana
                 </button>
               )}
           </nav>
@@ -431,7 +436,7 @@ function AppContent() {
             token ? <LandingView /> : <LoginView />
           } />
           <Route path="/atencion-ciudadana" element={
-            token ? <AtencionCiudadanaView /> : <Navigate to="/" replace />
+            token && (hasPermission('ATENCION_CIUDADANA') || userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN') ? <AtencionCiudadanaView /> : <Navigate to="/" replace />
           } />
           <Route path="/buscador" element={token && activeRole === 'BUSCADOR' ? <BuscadorView /> : <Navigate to="/" replace />} />
           <Route path="/empresa" element={
@@ -466,11 +471,11 @@ function AppContent() {
               <Navigate to="/" replace />
             )
           } />
-          <Route path="/consejero" element={token && activeRole === 'CONSEJERO' ? <ConsejeroView /> : <Navigate to="/" replace />} />
+          <Route path="/consejero" element={token && (activeRole === 'CONSEJERO' || hasPermission('PANEL_ATENCION')) ? <ConsejeroView /> : <Navigate to="/" replace />} />
           <Route path="/callcenter" element={token && activeRole === 'CALL_CENTER' ? <ConsejeroView /> : <Navigate to="/" replace />} />
           <Route path="/estadistica" element={token && activeRole === 'ESTADISTICA' ? <EstadisticaView /> : <Navigate to="/" replace />} />
           <Route path="/eventos" element={token ? <EventosView /> : <Navigate to="/" replace />} />
-          <Route path="/reportes" element={token ? <ReportesView /> : <Navigate to="/" replace />} />
+          <Route path="/reportes" element={token && (hasPermission('VER_REPORTES') || hasPermission('REPORTE_ATENCION')) ? <ReportesView /> : <Navigate to="/" replace />} />
           <Route path="/admin" element={token && activeRole === 'ADMIN' ? <AdminView /> : <Navigate to="/" replace />} />
           <Route path="/buzonbue" element={token && activeRole === 'ADMIN' ? <BuzonBueView /> : <Navigate to="/" replace />} />
           <Route path="/imprimir-talon/:id" element={<TalonControlPrintView />} />

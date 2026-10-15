@@ -222,6 +222,7 @@ namespace Sivilab.WebApi.Controllers
                 else if (accesoWebRole.Equals("Consejero_CallCenter", StringComparison.OrdinalIgnoreCase)) roleId = 5;
                 else if (accesoWebRole.Equals("Apoyo_Consejero", StringComparison.OrdinalIgnoreCase)) roleId = 6;
                 else if (accesoWebRole.Equals("Estadistica", StringComparison.OrdinalIgnoreCase)) roleId = 7;
+                else if (accesoWebRole.Equals("Consultor", StringComparison.OrdinalIgnoreCase) || accesoWebRole.Equals("CONSULTOR", StringComparison.OrdinalIgnoreCase)) roleId = 8;
             }
 
             if (userId == 0)
@@ -229,7 +230,7 @@ namespace Sivilab.WebApi.Controllers
                 return NotFound(new { error = "Usuario no encontrado o inactivo." });
             }
 
-            // Remapear los 7 roles propuestos o el existente
+            // Remapear los 8 roles propuestos o el existente
             string roleName = "INTERNAL";
             if (roleId == 1) roleName = "ADMINISTRADOR";
             else if (roleId == 2) roleName = "CONSEJERO DE EMPLEO Y CONCERTADO EMPRESARIAL";
@@ -237,6 +238,7 @@ namespace Sivilab.WebApi.Controllers
             else if (roleId == 4) roleName = "CONSEJERO DE EMPLEO Y COORDINADOR DE OFICINA";
             else if (roleId == 5) roleName = "CONSEJERO DE EMPLEO CALL CENTER";
             else if (roleId == 6) roleName = "APOYO DE CONSEJERO DE EMPLEO (Servicio Social)";
+            else if (roleId == 8) roleName = "CONSULTOR";
 
             if (roleId == 6)
             {

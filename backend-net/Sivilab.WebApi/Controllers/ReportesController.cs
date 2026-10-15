@@ -34,7 +34,7 @@ namespace Sivilab.WebApi.Controllers
             ExcelPackage.LicenseContext = LicenseContext.NonCommercial;
         }
 
-        private async Task<bool> HasPermissionAsync()
+        private async Task<bool> HasTaskPermissionAsync(string taskClave)
         {
             var roleClaim = User.FindFirst(ClaimTypes.Role)?.Value 
                 ?? User.FindFirst("rol")?.Value 
@@ -42,36 +42,49 @@ namespace Sivilab.WebApi.Controllers
 
             if (string.Equals(roleClaim, "ADMINISTRADOR", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(roleClaim, "ADMIN", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(roleClaim, "CONSEJERO", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(roleClaim, "ESTADISTICA", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(roleClaim, "INTERNAL", StringComparison.OrdinalIgnoreCase) ||
-                User.IsInRole("ADMINISTRADOR") || User.IsInRole("ADMIN") || User.IsInRole("CONSEJERO"))
+                User.IsInRole("ADMINISTRADOR") || User.IsInRole("ADMIN"))
             {
                 return true;
             }
 
-            var userTypeClaim = User.FindFirst("UserType")?.Value;
-            if (string.Equals(userTypeClaim, "INTERNAL", StringComparison.OrdinalIgnoreCase))
+            int? roleId = null;
+            var roleIdClaim = User.FindFirst("idRol")?.Value ?? User.FindFirst("RoleId")?.Value;
+            if (int.TryParse(roleIdClaim, out int rId))
             {
-                return true;
+                roleId = rId;
             }
-
-            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (int.TryParse(userIdClaim, out int userId) && userId > 0)
+            else
             {
-                var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.CveUser == userId);
-                if (user != null && (user.IdRol == 1 || (user.IdRol ?? 0) >= 2 || user.Rol?.Contains("CONSEJERO") == true || user.Rol?.Contains("ADMIN") == true))
+                var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (int.TryParse(userIdClaim, out int userId) && userId > 0)
                 {
-                    return true;
+                    var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.CveUser == userId);
+                    if (user != null)
+                    {
+                        roleId = user.IdRol;
+                    }
                 }
             }
 
-            if (User.Identity?.IsAuthenticated == true)
+            if (roleId == 1) return true;
+
+            if (roleId.HasValue && roleId.Value > 0)
             {
-                return true;
+                using var connection = new SqlConnection(_connectionString);
+                var tareas = await connection.QueryAsync(
+                    "sp_ObtenerTareasPorRol",
+                    new { IdRol = roleId.Value },
+                    commandType: CommandType.StoredProcedure
+                );
+                return tareas.Any(t => string.Equals((string)t.ClaveUnica, taskClave, StringComparison.OrdinalIgnoreCase));
             }
 
             return false;
+        }
+
+        private async Task<bool> HasPermissionAsync()
+        {
+            return await HasTaskPermissionAsync("VER_REPORTES") || await HasTaskPermissionAsync("REPORTE_ATENCION");
         }
 
         // 1. Resumen Ejecutivo KPIs
@@ -239,7 +252,7 @@ namespace Sivilab.WebApi.Controllers
             [FromQuery] string? sexo = null,
             [FromQuery] string? busqueda = null)
         {
-            if (!await HasPermissionAsync()) return Forbid();
+            if (!await HasTaskPermissionAsync("VER_REPORTES")) return Forbid();
 
             var fInicio = fechaInicio?.Date ?? new DateTime(DateTime.Now.Year, 1, 1);
             var fFin = fechaFin?.Date ?? DateTime.Today;
@@ -346,7 +359,7 @@ namespace Sivilab.WebApi.Controllers
             [FromQuery] int? cveUnOperativa = null,
             [FromQuery] string? busqueda = null)
         {
-            if (!await HasPermissionAsync()) return Forbid();
+            if (!await HasTaskPermissionAsync("VER_REPORTES")) return Forbid();
 
             var fInicio = fechaInicio?.Date ?? new DateTime(DateTime.Now.Year, 1, 1);
             var fFin = fechaFin?.Date ?? DateTime.Today;
@@ -421,7 +434,7 @@ namespace Sivilab.WebApi.Controllers
             [FromQuery] decimal? salarioMax = null,
             [FromQuery] string? busqueda = null)
         {
-            if (!await HasPermissionAsync()) return Forbid();
+            if (!await HasTaskPermissionAsync("VER_REPORTES")) return Forbid();
 
             var fInicio = fechaInicio?.Date ?? new DateTime(DateTime.Now.Year, 1, 1);
             var fFin = fechaFin?.Date ?? DateTime.Today;
@@ -507,7 +520,7 @@ namespace Sivilab.WebApi.Controllers
             [FromQuery] int? status = null,
             [FromQuery] string? busqueda = null)
         {
-            if (!await HasPermissionAsync()) return Forbid();
+            if (!await HasTaskPermissionAsync("VER_REPORTES")) return Forbid();
 
             var fInicio = fechaInicio?.Date ?? new DateTime(DateTime.Now.Year, 1, 1);
             var fFin = fechaFin?.Date ?? DateTime.Today;
@@ -595,7 +608,7 @@ namespace Sivilab.WebApi.Controllers
             [FromQuery] int? cveUnOperativa = null,
             [FromQuery] string? busqueda = null)
         {
-            if (!await HasPermissionAsync()) return Forbid();
+            if (!await HasTaskPermissionAsync("VER_REPORTES")) return Forbid();
 
             var fInicio = fechaInicio?.Date ?? new DateTime(DateTime.Now.Year, 1, 1);
             var fFin = fechaFin?.Date ?? DateTime.Today;
@@ -671,7 +684,7 @@ namespace Sivilab.WebApi.Controllers
             [FromQuery] int? cveUnOperativa = null,
             [FromQuery] string? busqueda = null)
         {
-            if (!await HasPermissionAsync()) return Forbid();
+            if (!await HasTaskPermissionAsync("VER_REPORTES")) return Forbid();
 
             var fInicio = fechaInicio?.Date ?? new DateTime(DateTime.Now.Year, 1, 1);
             var fFin = fechaFin?.Date ?? DateTime.Today;
@@ -745,7 +758,7 @@ namespace Sivilab.WebApi.Controllers
             [FromQuery] int? cveEstatus = null,
             [FromQuery] string? busqueda = null)
         {
-            if (!await HasPermissionAsync()) return Forbid();
+            if (!await HasTaskPermissionAsync("REPORTE_ATENCION")) return Forbid();
 
             var fInicio = fechaInicio?.Date ?? new DateTime(DateTime.Now.Year, 1, 1);
             var fFin = fechaFin?.Date ?? DateTime.Today;
@@ -816,7 +829,7 @@ namespace Sivilab.WebApi.Controllers
             [FromQuery] int? cveUnOperativa = null,
             [FromQuery] string? busqueda = null)
         {
-            if (!await HasPermissionAsync()) return Forbid();
+            if (!await HasTaskPermissionAsync("VER_REPORTES")) return Forbid();
 
             var fInicio = fechaInicio?.Date ?? new DateTime(DateTime.Now.Year, 1, 1);
             var fFin = fechaFin?.Date ?? DateTime.Today;
@@ -890,7 +903,7 @@ namespace Sivilab.WebApi.Controllers
             [FromQuery] int? cveUnOperativa = null,
             [FromQuery] string? busqueda = null)
         {
-            if (!await HasPermissionAsync()) return Forbid();
+            if (!await HasTaskPermissionAsync("VER_REPORTES")) return Forbid();
 
             var fInicio = fechaInicio?.Date ?? new DateTime(DateTime.Now.Year, 1, 1);
             var fFin = fechaFin?.Date ?? DateTime.Today;
@@ -972,7 +985,14 @@ namespace Sivilab.WebApi.Controllers
             [FromQuery] string? busqueda = null,
             [FromQuery] int? cveUnOperativa = null)
         {
-            if (!await HasPermissionAsync()) return Forbid();
+            if (string.Equals(tipo, "citas", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!await HasTaskPermissionAsync("REPORTE_ATENCION")) return Forbid();
+            }
+            else
+            {
+                if (!await HasTaskPermissionAsync("VER_REPORTES")) return Forbid();
+            }
 
             var fInicio = fechaInicio?.Date ?? new DateTime(DateTime.Now.Year, 1, 1);
             var fFin = fechaFin?.Date ?? DateTime.Today;
@@ -1078,7 +1098,7 @@ namespace Sivilab.WebApi.Controllers
             [FromQuery] DateTime? fechaFin = null,
             [FromQuery] int? cveUnOperativa = null)
         {
-            if (!await HasPermissionAsync()) return Forbid();
+            if (!await HasTaskPermissionAsync("VER_REPORTES")) return Forbid();
 
             var fInicio = fechaInicio?.Date ?? new DateTime(DateTime.Now.Year, 1, 1);
             var fFin = fechaFin?.Date ?? DateTime.Today;

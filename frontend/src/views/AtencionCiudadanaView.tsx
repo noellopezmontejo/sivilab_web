@@ -11,7 +11,8 @@ import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 
 export const AtencionCiudadanaView: React.FC = () => {
-  const { token } = useAppContext();
+  const { token, hasPermission, userInfo } = useAppContext();
+  const canAccess = userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || (hasPermission && hasPermission('ATENCION_CIUDADANA'));
   const [memorandums, setMemorandums] = useState<any[]>([]);
   const [funcionarios, setFuncionarios] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -196,6 +197,20 @@ export const AtencionCiudadanaView: React.FC = () => {
       toast.error('Aún faltan implementar campos para el PDF, pero los datos se guardaron correctamente.', { id: 'pdf-toast' });
     }
   };
+
+  if (!canAccess) {
+    return (
+      <div className="p-8 max-w-xl mx-auto my-12 bg-white rounded-2xl border border-gob-border shadow-lg text-center space-y-4">
+        <div className="w-12 h-12 mx-auto rounded-full bg-red-100 text-red-700 flex items-center justify-center font-bold text-xl">
+          ⚠️
+        </div>
+        <h2 className="text-xl font-bold text-[#611232]">Acceso Restringido</h2>
+        <p className="text-xs text-slate-600">
+          Su rol no tiene asignada la tarea <strong>Módulo de Atención Ciudadana (ATENCION_CIUDADANA)</strong>. Contacte al administrador si requiere acceso a este módulo.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="p-8 max-w-7xl mx-auto min-h-screen space-y-8 animate-fade-in">

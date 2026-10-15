@@ -46,6 +46,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
           mappedRole = 'ADMIN';
         } else if (rawRole === 'CALL CENTER' || rawRole === 'CALL_CENTER') {
           mappedRole = 'CALL_CENTER';
+        } else if (res.user.idRol === 8 || rawRole === 'CONSULTOR') {
+          mappedRole = 'ESTADISTICA';
         } else if ((res.user.idRol && res.user.idRol >= 2 && res.user.idRol <= 6) || rawRole.includes('CONSEJERO') || rawRole === 'OPERADOR OFICINA') {
           mappedRole = 'CONSEJERO';
         }
@@ -84,6 +86,18 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       localStorage.setItem('sivilab_refresh_token', data.refreshToken);
     }
 
+    const rawRole = (data.user.rol || 'INTERNAL').toUpperCase();
+    let mappedRole: 'VISITOR' | 'BUSCADOR' | 'EMPRESA' | 'CONSEJERO' | 'ESTADISTICA' | 'ADMIN' | 'CALL_CENTER' = 'CONSEJERO';
+    if (data.user.idRol === 1 || rawRole === 'ADMINISTRADOR') {
+      mappedRole = 'ADMIN';
+    } else if (rawRole === 'CALL CENTER' || rawRole === 'CALL_CENTER' || data.user.idRol === 5) {
+      mappedRole = 'CALL_CENTER';
+    } else if (data.user.idRol === 8 || rawRole === 'CONSULTOR') {
+      mappedRole = 'ESTADISTICA';
+    } else if ((data.user.idRol && data.user.idRol >= 2 && data.user.idRol <= 6) || rawRole.includes('CONSEJERO') || rawRole === 'OPERADOR OFICINA') {
+      mappedRole = 'CONSEJERO';
+    }
+
     const loggedUser = {
       id: data.user.id,
       rol: data.user.rol || 'INTERNAL',
@@ -96,6 +110,9 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
 
     setUserInfo(loggedUser);
     localStorage.setItem('sivilab_user', JSON.stringify(loggedUser));
+
+    setActiveRole(mappedRole);
+    localStorage.setItem('sivilab_role', mappedRole);
 
     setShowLoginModal(false);
     setLoginForm({ username: '', password: '', type: '' });
@@ -1517,7 +1534,11 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       refreshSeguimientoData,
       seguimientoFilterOffice, setSeguimientoFilterOffice,
       seguimientoFilterMonth, setSeguimientoFilterMonth,
-      catalogs, loadCatalogs
+      catalogs, loadCatalogs,
+      hasPermission: (tarea: string) => {
+        if (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN') return true;
+        return userInfo?.tareas?.includes(tarea) ?? false;
+      }
     }}>
       {children}
     </AppContext.Provider>

@@ -58,8 +58,24 @@ export default function ReportesView() {
   const [cveUnOperativa, setCveUnOperativa] = useState<number>(0);
   const [showModalMunicipios, setShowModalMunicipios] = useState<boolean>(false);
 
+  const hasPermission = (tarea: string) => {
+    if (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN') return true;
+    return userInfo?.tareas?.includes(tarea) ?? false;
+  };
+
+  const canSeeGeneral = hasPermission('VER_REPORTES');
+  const canSeeAtencion = hasPermission('REPORTE_ATENCION');
+
   // Estado del módulo
-  const [activeTab, setActiveTab] = useState<ReportType>('buscadores');
+  const [activeTab, setActiveTab] = useState<ReportType>(() => {
+    if (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || userInfo?.tareas?.includes('VER_REPORTES')) {
+      return 'buscadores';
+    }
+    if (userInfo?.tareas?.includes('REPORTE_ATENCION')) {
+      return 'citas';
+    }
+    return 'buscadores';
+  });
   const [busqueda, setBusqueda] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [downloading, setDownloading] = useState<boolean>(false);
@@ -83,6 +99,64 @@ export default function ReportesView() {
   // Paginación
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(15);
+
+  // Pestañas disponibles según los permisos del usuario
+  const availableTabs = useMemo(() => {
+    const tabs: { id: ReportType; label: string; icon: any; count?: number }[] = [];
+    if (canSeeGeneral) {
+      tabs.push(
+        { id: 'buscadores', label: 'Buscadores de Empleo', icon: Users, count: resumen.totalBuscadores },
+        { id: 'empresas', label: 'Empresas', icon: Building2, count: resumen.totalEmpresas },
+        { id: 'vacantes', label: 'Ofertas / Vacantes', icon: Briefcase, count: resumen.totalVacantes },
+        { id: 'postulaciones', label: 'Postulaciones', icon: Send, count: resumen.totalPostulaciones },
+        { id: 'colocaciones', label: 'Colocaciones', icon: Award, count: resumen.totalColocaciones },
+        { id: 'rechazados', label: 'Rechazados', icon: XCircle, count: resumen.totalRechazados }
+      );
+    }
+    if (canSeeAtencion) {
+      tabs.push({ id: 'citas', label: 'Citas y Atención', icon: Calendar, count: resumen.totalCitas });
+    }
+    if (canSeeGeneral) {
+      tabs.push(
+        { id: 'eventos', label: 'Eventos y Ferias', icon: Sparkles, count: resumen.totalEventos },
+        { id: 'seguimiento', label: 'Seguimiento / Auditoría', icon: ShieldCheck }
+      );
+    }
+    return tabs;
+  }, [canSeeGeneral, canSeeAtencion, resumen]);
+
+  // Si la pestaña activa no está permitida para el rol, cambiar a la primera disponible
+  useEffect(() => {
+    if (availableTabs.length > 0 && !availableTabs.some(t => t.id === activeTab)) {
+      setActiveTab(availableTabs[0].id);
+    }
+  }, [availableTabs, activeTab]);
+
+  // KPIs disponibles según permisos
+  const availableKpis = useMemo(() => {
+    const kpis: { label: string; value: any; icon: any; color: string; bg: string; border: string; badge?: string }[] = [];
+    if (canSeeGeneral) {
+      kpis.push(
+        { label: 'Buscadores', value: resumen.totalBuscadores, icon: Users, color: 'text-sky-600', bg: 'bg-sky-50', border: 'border-sky-200' },
+        { label: 'Empresas', value: resumen.totalEmpresas, icon: Building2, color: 'text-indigo-600', bg: 'bg-indigo-50', border: 'border-indigo-200' },
+        { label: 'Ofertas Totales', value: resumen.totalVacantes, icon: Briefcase, color: 'text-[#611232]', bg: 'bg-rose-50', border: 'border-rose-200' },
+        { label: 'Postulaciones', value: resumen.totalPostulaciones, icon: Send, color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
+        { label: 'Colocaciones', value: resumen.totalColocaciones, icon: Award, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200', badge: `${resumen.tasaColocacion || 0}% tasa` },
+        { label: 'Rechazados', value: resumen.totalRechazados, icon: XCircle, color: 'text-rose-600', bg: 'bg-rose-50', border: 'border-rose-200' }
+      );
+    }
+    if (canSeeAtencion) {
+      kpis.push(
+        { label: 'Citas', value: resumen.totalCitas, icon: Calendar, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' }
+      );
+    }
+    if (canSeeGeneral) {
+      kpis.push(
+        { label: 'Eventos SNE', value: resumen.totalEventos, icon: Sparkles, color: 'text-purple-600', bg: 'bg-purple-50', border: 'border-purple-200' }
+      );
+    }
+    return kpis;
+  }, [canSeeGeneral, canSeeAtencion, resumen]);
 
   // Manejador de presets de periodo
   const handlePeriodoPreset = (preset: 'hoy' | 'semana' | 'mes' | 'año') => {
@@ -282,6 +356,20 @@ export default function ReportesView() {
     }
   };
 
+  if (!canSeeGeneral && !canSeeAtencion) {
+    return (
+      <div className="p-12 text-center bg-white rounded-xl border border-gob-border max-w-xl mx-auto my-12">
+        <div className="w-16 h-16 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-4">
+          <AlertCircle size={32} />
+        </div>
+        <h3 className="text-lg font-bold text-slate-800 mb-2">Acceso no autorizado</h3>
+        <p className="text-sm text-slate-500 mb-6">
+          No cuentas con los permisos necesarios para visualizar el módulo de reportes. Consulta con el Administrador del sistema para asignar las tareas correspondientes.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8 animate-fade-in gob-card p-6 sm:p-8 bg-white text-left">
       {/* ── 1. CABECERA INSTITUCIONAL Y ACCIONES GLOBALES ── */}
@@ -307,32 +395,25 @@ export default function ReportesView() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 self-stretch sm:self-auto justify-end">
-          <button
-            type="button"
-            onClick={handleExportConsolidado}
-            disabled={downloading}
-            className="bg-[#611232] hover:bg-[#4d0e27] text-white text-xs font-extrabold uppercase tracking-wider px-5 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 shadow-sm disabled:opacity-50"
-            title="Descargar libro Excel con todas las hojas consolidadas"
-          >
-            <FileSpreadsheet size={16} />
-            <span>{downloading ? 'Generando...' : 'Cuaderno Consolidado (.xlsx)'}</span>
-          </button>
-        </div>
+        {canSeeGeneral && (
+          <div className="flex flex-wrap items-center gap-3 self-stretch sm:self-auto justify-end">
+            <button
+              type="button"
+              onClick={handleExportConsolidado}
+              disabled={downloading}
+              className="bg-[#611232] hover:bg-[#4d0e27] text-white text-xs font-extrabold uppercase tracking-wider px-5 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 shadow-sm disabled:opacity-50"
+              title="Descargar libro Excel con todas las hojas consolidadas"
+            >
+              <FileSpreadsheet size={16} />
+              <span>{downloading ? 'Generando...' : 'Cuaderno Consolidado (.xlsx)'}</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* ── 2. TARJETAS DE KPIS EJECUTIVOS DEL PERIODO ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
-        {[
-          { label: 'Buscadores', value: resumen.totalBuscadores, icon: Users, color: 'text-sky-600', bg: 'bg-sky-50', border: 'border-sky-200' },
-          { label: 'Empresas', value: resumen.totalEmpresas, icon: Building2, color: 'text-indigo-600', bg: 'bg-indigo-50', border: 'border-indigo-200' },
-          { label: 'Ofertas Totales', value: resumen.totalVacantes, icon: Briefcase, color: 'text-[#611232]', bg: 'bg-rose-50', border: 'border-rose-200' },
-          { label: 'Postulaciones', value: resumen.totalPostulaciones, icon: Send, color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
-          { label: 'Colocaciones', value: resumen.totalColocaciones, icon: Award, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200', badge: `${resumen.tasaColocacion || 0}% tasa` },
-          { label: 'Rechazados', value: resumen.totalRechazados, icon: XCircle, color: 'text-rose-600', bg: 'bg-rose-50', border: 'border-rose-200' },
-          { label: 'Citas', value: resumen.totalCitas, icon: Calendar, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
-          { label: 'Eventos SNE', value: resumen.totalEventos, icon: Sparkles, color: 'text-purple-600', bg: 'bg-purple-50', border: 'border-purple-200' },
-        ].map((kpi, idx) => (
+      <div className={`grid gap-3 ${availableKpis.length <= 4 ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-4' : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-8'}`}>
+        {availableKpis.map((kpi, idx) => (
           <div
             key={idx}
             className={`p-3.5 rounded-xl border ${kpi.border} ${kpi.bg} flex flex-col justify-between shadow-2xs transition-all hover:shadow-xs`}
@@ -456,17 +537,7 @@ export default function ReportesView() {
 
       {/* ── 4. SELECTOR DE PESTAÑAS (TABS DE REPORTES) ── */}
       <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-200">
-        {[
-          { id: 'buscadores', label: 'Buscadores de Empleo', icon: Users, count: resumen.totalBuscadores },
-          { id: 'empresas', label: 'Empresas', icon: Building2, count: resumen.totalEmpresas },
-          { id: 'vacantes', label: 'Ofertas / Vacantes', icon: Briefcase, count: resumen.totalVacantes },
-          { id: 'postulaciones', label: 'Postulaciones', icon: Send, count: resumen.totalPostulaciones },
-          { id: 'colocaciones', label: 'Colocaciones', icon: Award, count: resumen.totalColocaciones },
-          { id: 'rechazados', label: 'Rechazados', icon: XCircle, count: resumen.totalRechazados },
-          { id: 'citas', label: 'Citas y Atención', icon: Calendar, count: resumen.totalCitas },
-          { id: 'eventos', label: 'Eventos y Ferias', icon: Sparkles, count: resumen.totalEventos },
-          { id: 'seguimiento', label: 'Seguimiento / Auditoría', icon: ShieldCheck }
-        ].map((tab) => {
+        {availableTabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
             <button

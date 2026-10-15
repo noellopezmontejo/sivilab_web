@@ -70,6 +70,14 @@ namespace Sivilab.WebApi.Controllers
                 if (webAccess != null && !string.IsNullOrEmpty(webAccess.Role))
                 {
                     roles.Add(webAccess.Role);
+                    if (webAccess.Role.Equals("Administrador", StringComparison.OrdinalIgnoreCase)) idRol = 1;
+                    else if (webAccess.Role.Equals("Consejero_Concertador", StringComparison.OrdinalIgnoreCase)) idRol = 2;
+                    else if (webAccess.Role.Equals("Consejero_Perfilamiento", StringComparison.OrdinalIgnoreCase) || webAccess.Role.Equals("CONSEJERO_PERFILAMIENTO", StringComparison.OrdinalIgnoreCase)) idRol = 3;
+                    else if (webAccess.Role.Equals("Consejero_Coordinador", StringComparison.OrdinalIgnoreCase)) idRol = 4;
+                    else if (webAccess.Role.Equals("Consejero_CallCenter", StringComparison.OrdinalIgnoreCase)) idRol = 5;
+                    else if (webAccess.Role.Equals("Apoyo_Consejero", StringComparison.OrdinalIgnoreCase)) idRol = 6;
+                    else if (webAccess.Role.Equals("Estadistica", StringComparison.OrdinalIgnoreCase)) idRol = 7;
+                    else if (webAccess.Role.Equals("Consultor", StringComparison.OrdinalIgnoreCase) || webAccess.Role.Equals("CONSULTOR", StringComparison.OrdinalIgnoreCase)) idRol = 8;
                 }
                 else
                 {
@@ -84,22 +92,26 @@ namespace Sivilab.WebApi.Controllers
                     if (mainRole != null)
                     {
                         idRol = mainRole.RoleId;
-                        using (var taskCommand = _context.Database.GetDbConnection().CreateCommand())
-                        {
-                            taskCommand.CommandText = "sp_ObtenerTareasPorRol";
-                            taskCommand.CommandType = System.Data.CommandType.StoredProcedure;
-                            taskCommand.Parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@IdRol", mainRole.RoleId));
+                    }
+                }
 
-                            if (taskCommand.Connection.State != System.Data.ConnectionState.Open) await taskCommand.Connection.OpenAsync();
-                            using (var reader = await taskCommand.ExecuteReaderAsync())
+                if (idRol.HasValue && idRol.Value > 0)
+                {
+                    using (var taskCommand = _context.Database.GetDbConnection().CreateCommand())
+                    {
+                        taskCommand.CommandText = "sp_ObtenerTareasPorRol";
+                        taskCommand.CommandType = System.Data.CommandType.StoredProcedure;
+                        taskCommand.Parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@IdRol", idRol.Value));
+
+                        if (taskCommand.Connection.State != System.Data.ConnectionState.Open) await taskCommand.Connection.OpenAsync();
+                        using (var reader = await taskCommand.ExecuteReaderAsync())
+                        {
+                            while (await reader.ReadAsync())
                             {
-                                while (await reader.ReadAsync())
+                                var claveUnica = reader["ClaveUnica"]?.ToString();
+                                if (!string.IsNullOrEmpty(claveUnica))
                                 {
-                                    var claveUnica = reader["ClaveUnica"]?.ToString();
-                                    if (!string.IsNullOrEmpty(claveUnica))
-                                    {
-                                        userTasks.Add(claveUnica);
-                                    }
+                                    userTasks.Add(claveUnica);
                                 }
                             }
                         }

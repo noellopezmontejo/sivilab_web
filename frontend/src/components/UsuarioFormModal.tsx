@@ -197,6 +197,7 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({ token, mode,
                       <option value="Consejero_Coordinador">Consejero de Empleo y Coordinador de Oficina</option>
                       <option value="Consejero_CallCenter">Consejero de Empleo Call Center</option>
                       <option value="Apoyo_Consejero">Apoyo de Consejero de Empleo (Servicio Social)</option>
+                      <option value="Consultor">Consultor</option>
                     </>
                   ) : userType === 'BUSCADOR' ? (
                     <option value="Buscador">Buscador</option>

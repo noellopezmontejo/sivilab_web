@@ -52,6 +52,34 @@ BEGIN
 END
 GO
 
+IF NOT EXISTS (SELECT 1 FROM CatTareas WHERE ClaveUnica = 'VER_REPORTES')
+BEGIN
+    INSERT INTO CatTareas (Nombre, ClaveUnica, Descripcion) VALUES 
+    ('Ver Panel de Reportes', 'VER_REPORTES', 'Permite el acceso y visualización del panel general de reportes')
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM CatTareas WHERE ClaveUnica = 'REPORTE_ATENCION')
+BEGIN
+    INSERT INTO CatTareas (Nombre, ClaveUnica, Descripcion) VALUES 
+    ('Reporte de Citas y Atención', 'REPORTE_ATENCION', 'Permite visualizar y exportar el reporte de citas y atención en el panel de reportes')
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM CatTareas WHERE ClaveUnica = 'PANEL_ATENCION')
+BEGIN
+    INSERT INTO CatTareas (Nombre, ClaveUnica, Descripcion) VALUES 
+    ('Panel de Atención', 'PANEL_ATENCION', 'Permite el acceso y operación del panel de atención ciudadana y bandeja de citas')
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM CatTareas WHERE ClaveUnica = 'ATENCION_CIUDADANA')
+BEGIN
+    INSERT INTO CatTareas (Nombre, ClaveUnica, Descripcion) VALUES 
+    ('Módulo de Atención Ciudadana', 'ATENCION_CIUDADANA', 'Permite el acceso y operación del módulo de atención ciudadana y seguimiento a memorándums')
+END
+GO
+
 -- sp_ObtenerTareas
 IF EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[sp_ObtenerTareas]') AND type in (N'P', N'PC'))
     DROP PROCEDURE [dbo].[sp_ObtenerTareas]
