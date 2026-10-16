@@ -1,19 +1,20 @@
 @import "tailwindcss";
 
 @theme {
-  --color-gob-dark-wine: #10312b;     /* Verde oscuro institucional */
-  --color-gob-wine: #235b4e;          /* Verde principal institucional */
-  --color-gob-green: #235b4e;         /* Verde principal oficial GobMx */
-  --color-gob-dark-green: #10312b;    /* Verde selva contraste */
-  --color-gob-primary: #235b4e;       /* Verde principal */
-  --color-gob-secondary: #9f2241;     /* Guinda institucional secundario */
-  --color-gob-gold: #bc955c;          /* Dorado */
-  --color-gob-sand: #ddc9a3;          /* Arena */
+  --color-gob-dark-wine: #005e54;     /* Verde jade oscuro contraste */
+  --color-gob-wine: #009887;          /* Verde primario oficial Chiapas */
+  --color-gob-green: #009887;         /* Verde primario oficial */
+  --color-gob-dark-green: #004d45;    /* Verde jade contraste */
+  --color-gob-primary: #009887;       /* Verde primario #009887 */
+  --color-gob-secondary: #c90166;     /* Secundario Magenta #c90166 */
+  --color-gob-red: #ae1922;           /* Rojo Cinabrio adicional #ae1922 */
+  --color-gob-gold: #d3c2b4;          /* Beige / Arena #d3c2b4 */
+  --color-gob-sand: #d3c2b4;          /* Beige / Arena #d3c2b4 */
   --color-gob-text: #545454;          /* Negro/Gris oficial para cuerpo de texto */
   --color-gob-border: #d8d8d8;        /* Gris claro para bordes */
   
-  --color-gob-btn-blue: #235b4e;      /* Verde para botones primarios */
-  --color-gob-btn-red: #9f2241;       /* Guinda para acciones secundarias */
+  --color-gob-btn-blue: #009887;      /* Verde primario para botones */
+  --color-gob-btn-red: #c90166;       /* Magenta secundario para acciones */
   
   --font-sans: "Inter", "Montserrat", system-ui, sans-serif;
 }

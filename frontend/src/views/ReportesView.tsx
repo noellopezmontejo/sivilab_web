@@ -141,12 +141,12 @@ export default function ReportesView() {
     const kpis: { label: string; value: any; icon: any; color: string; bg: string; border: string; badge?: string }[] = [];
     if (canSeeGeneral) {
       kpis.push(
-        { label: 'Buscadores', value: resumen.totalBuscadores, icon: Users, color: 'text-[#545454]', bg: 'bg-[#98989a]/10', border: 'border-[#98989a]/30' },
-        { label: 'Empresas', value: resumen.totalEmpresas, icon: Building2, color: 'text-[#8a7249]', bg: 'bg-[#ddc9a3]/15', border: 'border-[#ddc9a3]/40' },
-        { label: 'Ofertas Totales', value: resumen.totalVacantes, icon: Briefcase, color: 'text-[#9f2241]', bg: 'bg-[#9f2241]/10', border: 'border-[#9f2241]/30' },
-        { label: 'Postulaciones', value: resumen.totalPostulaciones, icon: Send, color: 'text-[#8a7249]', bg: 'bg-[#ddc9a3]/15', border: 'border-[#ddc9a3]/40' },
-        { label: 'Colocaciones', value: resumen.totalColocaciones, icon: Award, color: 'text-[#9f2241]', bg: 'bg-[#9f2241]/15', border: 'border-[#9f2241]/40', badge: `${resumen.tasaColocacion || 0}% tasa` },
-        { label: 'Rechazados', value: resumen.totalRechazados, icon: XCircle, color: 'text-[#98989a]', bg: 'bg-[#98989a]/15', border: 'border-[#98989a]/30' }
+        { label: 'Buscadores', value: resumen.totalBuscadores, icon: Users, color: 'text-[#009887]', bg: 'bg-[#009887]/10', border: 'border-[#009887]/30' },
+        { label: 'Empresas', value: resumen.totalEmpresas, icon: Building2, color: 'text-[#c90166]', bg: 'bg-[#c90166]/10', border: 'border-[#c90166]/30' },
+        { label: 'Ofertas Totales', value: resumen.totalVacantes, icon: Briefcase, color: 'text-[#545454]', bg: 'bg-[#d3c2b4]/30', border: 'border-[#d3c2b4]' },
+        { label: 'Postulaciones', value: resumen.totalPostulaciones, icon: Send, color: 'text-[#009887]', bg: 'bg-[#009887]/10', border: 'border-[#009887]/30' },
+        { label: 'Colocaciones', value: resumen.totalColocaciones, icon: Award, color: 'text-[#c90166]', bg: 'bg-[#c90166]/15', border: 'border-[#c90166]/40', badge: `${resumen.tasaColocacion || 0}% tasa` },
+        { label: 'Rechazados', value: resumen.totalRechazados, icon: XCircle, color: 'text-[#ae1922]', bg: 'bg-[#ae1922]/10', border: 'border-[#ae1922]/30' }
       );
     }
     if (canSeeAtencion) {
@@ -380,7 +380,7 @@ export default function ReportesView() {
       <div className="pb-6 border-b border-gob-border flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#ddc9a3] to-[#bc955c] text-[#2d2415] flex items-center justify-center shadow-md border border-[#bc955c]/30">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#009887] to-[#005e54] text-white flex items-center justify-center shadow-md border border-[#009887]/30">
               <FileSpreadsheet size={24} />
             </div>
             <div>
@@ -388,7 +388,7 @@ export default function ReportesView() {
                 <h2 className="text-2xl font-extrabold text-[#545454] tracking-tight">
                   Módulo Integral de Reportes SIVILAB
                 </h2>
-                <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-[#bc955c]/15 text-[#8d662c] border border-[#bc955c]/30 uppercase font-mono">
+                <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-[#d3c2b4]/40 text-[#545454] border border-[#d3c2b4] uppercase font-mono">
                   Excel Pro
                 </span>
               </div>
@@ -405,7 +405,7 @@ export default function ReportesView() {
               type="button"
               onClick={handleExportConsolidado}
               disabled={downloading}
-              className="bg-[#9f2241] hover:bg-[#7e1741] text-white text-xs font-extrabold uppercase tracking-wider px-5 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 shadow-sm disabled:opacity-50"
+              className="bg-[#c90166] hover:bg-[#a60154] text-white text-xs font-extrabold uppercase tracking-wider px-5 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 shadow-sm disabled:opacity-50"
               title="Descargar libro Excel con todas las hojas consolidadas"
             >
               <FileSpreadsheet size={16} />
@@ -460,7 +460,7 @@ export default function ReportesView() {
                 onClick={() => handlePeriodoPreset(p.id as any)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer border ${
                   periodoPreset === p.id
-                    ? 'bg-[#98989a] text-white border-[#98989a] shadow-2xs'
+                    ? 'bg-[#009887] text-white border-[#009887] shadow-2xs'
                     : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                 }`}
               >
@@ -553,7 +553,7 @@ export default function ReportesView() {
               }}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 border ${
                 isActive
-                  ? 'bg-[#98989a] text-white border-[#98989a] shadow-sm ring-2 ring-[#98989a]/20'
+                  ? 'bg-[#009887] text-white border-[#009887] shadow-sm ring-2 ring-[#009887]/20'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
@@ -581,7 +581,7 @@ export default function ReportesView() {
             placeholder="Buscar en este reporte (CURP, nombre, folio, etc.)..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            className="w-full bg-white border border-slate-200 rounded-lg pl-9.5 pr-8 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#98989a] focus:ring-1 focus:ring-[#98989a]"
+            className="w-full bg-white border border-slate-200 rounded-lg pl-9.5 pr-8 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#009887] focus:ring-1 focus:ring-[#009887]"
           />
           {busqueda && (
             <button

@@ -63,7 +63,7 @@ export default function EmpresaView() {
             Administre la información oficial de su empresa registrada ante el Servicio Nacional de Empleo.
           </p>
         </div>
-        <span className="px-3 py-1 text-xs font-bold rounded bg-[#bc955c]/10 text-[#a57f2c] border border-[#bc955c]/25 uppercase tracking-wider font-mono">
+        <span className="px-3 py-1 text-xs font-bold rounded bg-[#d3c2b4]/30 text-[#6e533d] border border-[#d3c2b4] uppercase tracking-wider font-mono">
           Empresa Validada SNE
         </span>
       </div>
@@ -80,8 +80,8 @@ export default function EmpresaView() {
       <form onSubmit={handleSubmit} className="space-y-8 text-xs font-semibold font-sans">
         {/* Sección 1: Datos Generales de la Razón Social */}
         <div className="space-y-4">
-          <h3 className="text-sm font-bold text-[#545454] uppercase tracking-wider border-b border-[#ddc9a3] pb-1.5 flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#ddc9a3]" />
+          <h3 className="text-sm font-bold text-[#545454] uppercase tracking-wider border-b border-[#009887] pb-1.5 flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#009887]" />
             Identificación de la Empresa (Razón Social)
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 font-medium">
@@ -145,8 +145,8 @@ export default function EmpresaView() {
 
         {/* Sección 2: Persona de Contacto & Entrevistas */}
         <div className="space-y-4">
-          <h3 className="text-sm font-bold text-[#545454] uppercase tracking-wider border-b border-[#98989a] pb-1.5 flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#98989a]" />
+          <h3 className="text-sm font-bold text-[#545454] uppercase tracking-wider border-b border-[#c90166] pb-1.5 flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#c90166]" />
             Contactos de Reclutamiento y Entrevistas
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 font-medium">
@@ -209,8 +209,8 @@ export default function EmpresaView() {
 
         {/* Sección 3: Domicilio de la Empresa */}
         <div className="space-y-4">
-          <h3 className="text-sm font-bold text-[#545454] uppercase tracking-wider border-b border-[#ddc9a3] pb-1.5 flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#ddc9a3]" />
+          <h3 className="text-sm font-bold text-[#545454] uppercase tracking-wider border-b border-[#009887] pb-1.5 flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#009887]" />
             Domicilio Comercial y Ubicación
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 font-medium">
@@ -294,8 +294,8 @@ export default function EmpresaView() {
 
         {/* Sección 4: Contacto para las Vacantes */}
         <div className="space-y-4">
-          <h3 className="text-sm font-bold text-[#545454] uppercase tracking-wider border-b border-[#98989a] pb-1.5 flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#98989a]" />
+          <h3 className="text-sm font-bold text-[#545454] uppercase tracking-wider border-b border-[#c90166] pb-1.5 flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#c90166]" />
             Contacto de Publicación de Ofertas (Vacantes)
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 font-medium">
@@ -342,7 +342,7 @@ export default function EmpresaView() {
         <div className="flex justify-end pt-4 border-t border-gob-border">
           <button
             type="submit"
-            className="bg-[#9f2241] hover:bg-[#7e1741] text-white font-bold text-xs uppercase tracking-wider px-6 py-3 rounded transition-all cursor-pointer shadow-md hover:shadow-lg flex items-center gap-2"
+            className="bg-[#009887] hover:bg-[#007063] text-white font-bold text-xs uppercase tracking-wider px-6 py-3 rounded transition-all cursor-pointer shadow-md hover:shadow-lg flex items-center gap-2"
           >
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4.5 w-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />

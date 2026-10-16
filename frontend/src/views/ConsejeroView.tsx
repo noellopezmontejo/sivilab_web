@@ -1785,8 +1785,8 @@ export default function ConsejeroView() {
               }}
               className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 ${
                 consejeroTab === 'agenda'
-                  ? 'bg-[#98989a] text-white shadow-md transform scale-[1.02]'
-                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#545454]'
+                  ? 'bg-[#009887] text-white shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#009887]'
               }`}
             >
               <Calendar className={`w-4 h-4 ${consejeroTab === 'agenda' ? 'text-white' : 'text-slate-400'}`} />
@@ -1816,8 +1816,8 @@ export default function ConsejeroView() {
                 onClick={() => setConsejeroTab('prospectos')}
                 className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 ${
                   consejeroTab === 'prospectos'
-                    ? 'bg-[#9f2241] text-white shadow-md transform scale-[1.02]'
-                    : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#9f2241]'
+                    ? 'bg-[#c90166] text-white shadow-md transform scale-[1.02]'
+                    : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#c90166]'
                 }`}
               >
                 <Phone className={`w-4 h-4 ${consejeroTab === 'prospectos' ? 'text-white' : 'text-slate-400'}`} />
@@ -1834,8 +1834,8 @@ export default function ConsejeroView() {
               }}
               className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer ${
                 consejeroTab === 'seguimiento' && seguimientoMainTab !== 'notificaciones'
-                  ? 'bg-[#9f2241] text-white shadow-md transform scale-[1.02]'
-                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#9f2241]'
+                  ? 'bg-[#c90166] text-white shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#c90166]'
               }`}
             >
               <Activity className={`w-4 h-4 ${consejeroTab === 'seguimiento' && seguimientoMainTab !== 'notificaciones' ? 'text-white' : 'text-slate-400'}`} />
@@ -1850,16 +1850,16 @@ export default function ConsejeroView() {
               }}
               className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer ${
                 consejeroTab === 'seguimiento' && seguimientoMainTab === 'notificaciones'
-                  ? 'bg-[#8a7249] text-white shadow-md transform scale-[1.02]'
-                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#8a7249]'
+                  ? 'bg-[#d3c2b4] text-[#545454] shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#545454]'
               }`}
             >
-              <Bell className={`w-4 h-4 ${consejeroTab === 'seguimiento' && seguimientoMainTab === 'notificaciones' ? 'text-[#C5A572]' : 'text-slate-400'}`} />
+              <Bell className={`w-4 h-4 ${consejeroTab === 'seguimiento' && seguimientoMainTab === 'notificaciones' ? 'text-[#545454]' : 'text-slate-400'}`} />
               Notificaciones
               {notifResumen.totalAlertas > 0 && (
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-normal transition-all ${
                   consejeroTab === 'seguimiento' && seguimientoMainTab === 'notificaciones'
-                    ? 'bg-[#C5A572] text-[#10312b] shadow-xs'
+                    ? 'bg-[#009887] text-white shadow-xs'
                     : 'bg-rose-600 text-white animate-pulse'
                 }`}>
                   {notifResumen.totalAlertas > 99 ? '99+' : notifResumen.totalAlertas}
@@ -1880,13 +1880,13 @@ export default function ConsejeroView() {
               <div className="lg:col-span-2 bg-[#f5f5f7] p-6 rounded border border-gob-border space-y-4">
                 <div className="border-b border-gob-border pb-3 flex justify-between items-center flex-wrap gap-2">
                   <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-[#9f2241]" />
+                    <Calendar className="w-4 h-4 text-[#009887]" />
                     Citas Programadas de Orientación Laboral
                   </h3>
                   <button
                     type="button"
                     onClick={() => setShowNewBuscadorModal(true)}
-                    className="bg-gradient-to-r from-[#235b4e] to-[#10312b] hover:from-[#10312b] hover:to-[#10312b] text-white font-bold text-[10px] uppercase tracking-wider px-3.5 py-1.5 rounded-lg cursor-pointer flex items-center gap-1.5 shadow-sm hover:shadow-md transition-all shrink-0 transform hover:scale-[1.02]"
+                    className="bg-gradient-to-r from-[#009887] to-[#005e54] hover:from-[#007063] hover:to-[#004d45] text-white font-bold text-[10px] uppercase tracking-wider px-3.5 py-1.5 rounded-lg cursor-pointer flex items-center gap-1.5 shadow-sm hover:shadow-md transition-all shrink-0 transform hover:scale-[1.02]"
                     title="Registrar nuevo candidato en el sistema"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -1898,7 +1898,7 @@ export default function ConsejeroView() {
                 <div className="bg-white p-4 rounded-xl border border-gob-border shadow-xs space-y-3 text-xs text-slate-800">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-2.5">
                     <div className="flex items-center gap-2">
-                      <div className="p-1.5 rounded-md bg-[#235b4e]/10 text-[#235b4e]">
+                      <div className="p-1.5 rounded-md bg-[#009887]/10 text-[#009887]">
                         <Calendar className="w-4 h-4" />
                       </div>
                       <div>
@@ -1911,7 +1911,7 @@ export default function ConsejeroView() {
                           ) : (
                             <span className="font-semibold text-emerald-700">Mostrando todo el historial de citas</span>
                           )}
-                          {' '}&bull; <span className="font-bold text-[#235b4e]">{counselorAppointments ? counselorAppointments.length : 0}</span> citas encontradas
+                          {' '}&bull; <span className="font-bold text-[#009887]">{counselorAppointments ? counselorAppointments.length : 0}</span> citas encontradas
                         </p>
                       </div>
                     </div>
@@ -1923,7 +1923,7 @@ export default function ConsejeroView() {
                         onClick={() => handleQuickFilter('today')}
                         className={`px-3 py-1 text-[11px] font-bold rounded-md transition-all cursor-pointer ${
                           isCitasTodayActive
-                            ? 'bg-[#98989a] text-white shadow-xs'
+                            ? 'bg-[#009887] text-white shadow-xs'
                             : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80'
                         }`}
                         title="Ver citas de hoy"
@@ -1951,7 +1951,7 @@ export default function ConsejeroView() {
                         onClick={() => handleQuickFilter('all')}
                         className={`px-3 py-1 text-[11px] font-bold rounded-md transition-all cursor-pointer ${
                           isCitasAllActive
-                            ? 'bg-[#98989a] text-white shadow-xs'
+                            ? 'bg-[#009887] text-white shadow-xs'
                             : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80'
                         }`}
                         title="Ver todas las citas sin filtro de fecha"
@@ -3470,10 +3470,10 @@ export default function ConsejeroView() {
                 /* ─── PESTAÑA NOTIFICACIONES Y ALERTAS DEL SISTEMA ─── */
                 <div className="space-y-6 animate-fade-in">
                   {/* Hero / Header Card institucional */}
-                  <div className="bg-gradient-to-r from-[#9f2241] via-[#851b34] to-[#6b152a] text-white p-6 rounded-2xl shadow-md border border-[#6b152a] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                  <div className="bg-gradient-to-r from-[#c90166] via-[#ae1922] to-[#80003b] text-white p-6 rounded-2xl shadow-md border border-[#80003b] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#ddc9a3]/25 text-[#fdfaf5] border border-[#ddc9a3]/40">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#d3c2b4]/30 text-[#fdfaf5] border border-[#d3c2b4]/50">
                           SIVILAB • Supervisión Activa
                         </span>
                         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-200">
@@ -3482,7 +3482,7 @@ export default function ConsejeroView() {
                         </span>
                       </div>
                       <h3 className="text-xl font-black tracking-tight text-white flex items-center gap-2">
-                        <Bell className="w-5 h-5 text-[#ddc9a3]" />
+                        <Bell className="w-5 h-5 text-[#d3c2b4]" />
                         Centro de Alertas y Notificaciones Institucionales
                       </h3>
                       <p className="text-xs text-rose-100/90 max-w-2xl leading-relaxed">
@@ -3497,7 +3497,7 @@ export default function ConsejeroView() {
                         disabled={isLoadingNotifs}
                         className="flex-1 md:flex-none px-4 py-2.5 bg-white/10 hover:bg-white/20 active:bg-white/25 text-white border border-white/20 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs backdrop-blur-sm"
                       >
-                        <RefreshCw className={`w-3.5 h-3.5 ${isLoadingNotifs ? 'animate-spin text-[#C5A572]' : ''}`} />
+                        <RefreshCw className={`w-3.5 h-3.5 ${isLoadingNotifs ? 'animate-spin text-[#d3c2b4]' : ''}`} />
                         Actualizar Alertas
                       </button>
                     </div>
@@ -3511,12 +3511,12 @@ export default function ConsejeroView() {
                         <div className={`p-2.5 rounded-xl flex items-center justify-center ${
                           (userInfo?.idRol === 1 || notifInfoBandeja?.esAdmin)
                             ? 'bg-amber-100 text-amber-800'
-                            : 'bg-[#235b4e]/10 text-[#235b4e]'
+                            : 'bg-[#009887]/10 text-[#009887]'
                         }`}>
                           {(userInfo?.idRol === 1 || notifInfoBandeja?.esAdmin) ? (
                             <Shield className="w-5 h-5 text-amber-700" />
                           ) : (
-                            <User className="w-5 h-5 text-[#235b4e]" />
+                            <User className="w-5 h-5 text-[#009887]" />
                           )}
                         </div>
                         <div>
@@ -3549,7 +3549,7 @@ export default function ConsejeroView() {
                           <select
                             value={notifConsejeroId}
                             onChange={(e) => handleApplyNotifFilters({ consejeroId: e.target.value })}
-                            className="flex-1 lg:flex-none text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#235b4e]"
+                            className="flex-1 lg:flex-none text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#009887]"
                           >
                             <option value="ALL">🌐 Todos los Consejeros (Supervisión General)</option>
                             {availableCounselors && availableCounselors.map((c: any) => (
@@ -3566,7 +3566,7 @@ export default function ConsejeroView() {
                     <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center justify-between gap-3 pt-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[11px] font-black uppercase text-slate-500 mr-1 flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-[#C5A572]" /> Periodo:
+                          <Clock className="w-3.5 h-3.5 text-[#009887]" /> Periodo:
                         </span>
 
                         {/* Botón Mes en Curso (Default) */}
@@ -3575,7 +3575,7 @@ export default function ConsejeroView() {
                           onClick={() => handleApplyNotifFilters({ periodo: 'MES' })}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                             notifPeriodo === 'MES'
-                              ? 'bg-[#235b4e] text-white shadow-xs'
+                              ? 'bg-[#009887] text-white shadow-xs'
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >
@@ -3589,7 +3589,7 @@ export default function ConsejeroView() {
                           onClick={() => handleApplyNotifFilters({ periodo: 'HOY' })}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                             notifPeriodo === 'HOY'
-                              ? 'bg-[#235b4e] text-white shadow-xs'
+                              ? 'bg-[#009887] text-white shadow-xs'
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >
@@ -3603,7 +3603,7 @@ export default function ConsejeroView() {
                           onClick={() => handleApplyNotifFilters({ periodo: 'RANGO' })}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                             notifPeriodo === 'RANGO'
-                              ? 'bg-[#235b4e] text-white shadow-xs'
+                              ? 'bg-[#009887] text-white shadow-xs'
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >
@@ -3617,7 +3617,7 @@ export default function ConsejeroView() {
                           onClick={() => handleApplyNotifFilters({ periodo: 'HISTORICO' })}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                             notifPeriodo === 'HISTORICO'
-                              ? 'bg-[#235b4e] text-white shadow-xs'
+                              ? 'bg-[#009887] text-white shadow-xs'
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >

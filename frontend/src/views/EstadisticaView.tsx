@@ -32,7 +32,7 @@ export default function EstadisticaView() {
           </button>
           <button
             onClick={() => handleDownloadReport('pdf')}
-            className="bg-[#9f2241] hover:bg-[#1a473d] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer flex items-center gap-1.5"
+            className="bg-[#c90166] hover:bg-[#a60154] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer flex items-center gap-1.5"
           >
             Descargar PDF
           </button>
@@ -64,13 +64,13 @@ export default function EstadisticaView() {
 
                   <div className="bg-white p-6 rounded border border-gob-border text-center space-y-2">
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Colocados Certificados Reales</span>
-                    <h4 className="text-2xl font-extrabold text-[#9f2241] font-mono">{totalReal.toLocaleString()}</h4>
+                    <h4 className="text-2xl font-extrabold text-[#009887] font-mono">{totalReal.toLocaleString()}</h4>
                     <span className="text-[10px] text-emerald-600 font-bold font-mono">+{reportsData.metasVsReales?.[reportsData.metasVsReales.length - 1]?.real || 0} este mes</span>
                   </div>
 
                   <div className="bg-white p-6 rounded border border-gob-border text-center space-y-2">
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Porcentaje de Avance General</span>
-                    <h4 className="text-2xl font-extrabold text-[#8a7249] font-mono">{avancePorcentaje}%</h4>
+                    <h4 className="text-2xl font-extrabold text-[#c90166] font-mono">{avancePorcentaje}%</h4>
                     <span className="text-xs text-emerald-600 font-bold font-mono">Meta de efectividad: 60%</span>
                   </div>
                 </div>
@@ -91,11 +91,11 @@ export default function EstadisticaView() {
                     <div key={idx} className="space-y-1.5 text-xs font-sans">
                       <div className="flex justify-between items-center text-[11px] font-semibold text-slate-600">
                         <span className="font-bold text-slate-800">{m.mes}</span>
-                        <span className="font-mono">Real: <strong className="text-[#9f2241]">{m.real}</strong> / Meta: {m.meta} ({pct}%)</span>
+                        <span className="font-mono">Real: <strong className="text-[#009887]">{m.real}</strong> / Meta: {m.meta} ({pct}%)</span>
                       </div>
                       <div className="w-full bg-slate-100 h-3 rounded overflow-hidden flex border border-slate-200">
                         <div 
-                          className="bg-[#9f2241] h-full rounded-l transition-all duration-500" 
+                          className="bg-[#009887] h-full rounded-l transition-all duration-500" 
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -115,7 +115,7 @@ export default function EstadisticaView() {
                     <div key={idx} className="space-y-1">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{g.name}</span>
                       <span className="text-2xl font-black text-[#545454] font-mono">{g.value}%</span>
-                      <div className={`w-16 h-1.5 mx-auto rounded-full ${g.name === 'Femenino' ? 'bg-[#ddc9a3]' : 'bg-[#98989a]'}`} />
+                      <div className={`w-16 h-1.5 mx-auto rounded-full ${g.name === 'Femenino' ? 'bg-[#c90166]' : 'bg-[#009887]'}`} />
                     </div>
                   ))}
                 </div>
@@ -136,7 +136,7 @@ export default function EstadisticaView() {
                         </div>
                         <div className="w-full bg-slate-100 h-2 rounded overflow-hidden">
                           <div 
-                            className="bg-gradient-to-r from-[#ddc9a3] to-[#98989a] h-full"
+                            className="bg-gradient-to-r from-[#009887] to-[#c90166] h-full"
                             style={{ width: `${relativeWidth}%` }}
                           />
                         </div>

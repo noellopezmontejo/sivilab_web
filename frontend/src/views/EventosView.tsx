@@ -121,7 +121,7 @@ export default function EventosView() {
           {canManageEventos && (
             <button
               onClick={handleDescargarReporteGlobal}
-              className="flex items-center gap-2 px-4 py-2.5 bg-[#98989a]/20 hover:bg-[#98989a]/30 text-[#545454] rounded-lg font-semibold shadow-sm transition-all"
+              className="flex items-center gap-2 px-4 py-2.5 bg-[#d3c2b4]/30 hover:bg-[#d3c2b4]/50 text-[#545454] rounded-lg font-semibold shadow-sm transition-all"
             >
               <span>Reporte Excel</span>
             </button>
@@ -129,7 +129,7 @@ export default function EventosView() {
           {canManageEventos && (
             <button
               onClick={() => handleOpenModal()}
-              className="flex items-center gap-2 px-6 py-2.5 bg-[#9f2241] hover:bg-[#7e1741] text-white rounded-lg font-semibold shadow-md hover:shadow-lg transition-all"
+              className="flex items-center gap-2 px-6 py-2.5 bg-[#009887] hover:bg-[#007063] text-white rounded-lg font-semibold shadow-md hover:shadow-lg transition-all"
             >
               <PlusCircle size={20} />
               <span>Crear Evento</span>
@@ -144,7 +144,7 @@ export default function EventosView() {
           <select
             value={filterVigencia}
             onChange={(e) => setFilterVigencia(e.target.value as any)}
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-[#bc955c] focus:border-[#bc955c] text-sm"
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-[#009887] focus:border-[#009887] text-sm"
           >
             <option value="vigentes">Vigentes (Próximos o Hoy)</option>
             <option value="pasados">Pasados (Vencidos)</option>
@@ -157,7 +157,7 @@ export default function EventosView() {
             type="date"
             value={filterDesde}
             onChange={(e) => setFilterDesde(e.target.value)}
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-[#bc955c] focus:border-[#bc955c] text-sm"
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-[#009887] focus:border-[#009887] text-sm"
           />
         </div>
         <div className="flex-1 min-w-[150px]">
@@ -166,14 +166,14 @@ export default function EventosView() {
             type="date"
             value={filterHasta}
             onChange={(e) => setFilterHasta(e.target.value)}
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-[#bc955c] focus:border-[#bc955c] text-sm"
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-[#009887] focus:border-[#009887] text-sm"
           />
         </div>
       </div>
 
       {loading ? (
         <div className="flex-1 flex justify-center items-center text-slate-400">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#bc955c]"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#009887]"></div>
         </div>
       ) : eventos.length === 0 ? (
         <div className="flex-1 bg-white rounded-xl shadow-sm border border-slate-200 p-8 flex flex-col items-center justify-center text-slate-500">
@@ -198,7 +198,7 @@ export default function EventosView() {
                     <span className="text-sm mt-2 font-medium">Sin Imagen</span>
                   </div>
                 )}
-                <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-[#545454] border border-[#ddc9a3] shadow-sm">
+                <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-[#545454] border border-[#d3c2b4] shadow-sm">
                   {new Date(evento.fechaEvento).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })}
                 </div>
               </div>
@@ -208,7 +208,7 @@ export default function EventosView() {
                 <div className="space-y-2 mt-4 flex-1">
                   {evento.cveUnOperativa && (
                     <div className="flex items-center gap-2 text-slate-600 text-sm">
-                      <MapPin size={16} className="text-[#bc955c]" />
+                      <MapPin size={16} className="text-[#009887]" />
                       <span>Unidad Operativa ID: {evento.cveUnOperativa}</span>
                     </div>
                   )}

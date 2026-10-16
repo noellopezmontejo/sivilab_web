@@ -59,13 +59,13 @@ export function FloatingNavbar() {
   const getButtonClass = (isActive: boolean) =>
     `px-2.5 lg:px-3 py-1.5 rounded-lg text-[10px] sm:text-[10.5px] lg:text-[11px] font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer relative flex items-center gap-1.5 whitespace-nowrap shrink-0 select-none ${
       isActive
-        ? 'bg-white text-[#235b4e] shadow-[0_2px_10px_rgba(0,0,0,0.25)] font-black scale-[1.02]'
+        ? 'bg-white text-[#009887] shadow-[0_2px_10px_rgba(0,0,0,0.25)] font-black scale-[1.02]'
         : 'text-white/85 hover:text-white hover:bg-white/15 active:scale-95'
     }`;
 
   const renderActiveIndicator = (isActive: boolean) =>
     isActive ? (
-      <span className="absolute bottom-0 left-2 right-2 h-[2.5px] bg-gradient-to-r from-[#bc955c] via-[#ddc9a3] to-[#bc955c] rounded-t-sm shadow-sm" />
+      <span className="absolute bottom-0 left-2 right-2 h-[2.5px] bg-gradient-to-r from-[#c90166] via-[#d3c2b4] to-[#c90166] rounded-t-sm shadow-sm" />
     ) : null;
 
   const isHomeActive = location.pathname === '/' && activeRole !== 'VISITOR';
@@ -81,22 +81,22 @@ export function FloatingNavbar() {
   const isAtencionCiudadanaActive = location.pathname.includes('/atencion-ciudadana');
 
   return (
-    <header className="sticky top-0 z-30 w-full backdrop-blur-md bg-gradient-to-r from-[#10312b] via-[#235b4e] to-[#10312b] transition-all duration-300 shadow-[0_8px_30px_rgb(0,0,0,0.25)] border-b border-white/10">
+    <header className="sticky top-0 z-30 w-full backdrop-blur-md bg-gradient-to-r from-[#005e54] via-[#009887] to-[#005e54] transition-all duration-300 shadow-[0_8px_30px_rgb(0,0,0,0.25)] border-b border-white/10">
       {/* 1. Nivel Superior: Identidad Institucional + Controles de Usuario y Sesión */}
       <div className="w-full px-4 sm:px-6 py-2 flex items-center justify-between gap-4 text-white">
         {/* Identidad SIVILAB */}
         <div className="flex items-center gap-2.5">
-          <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-[#bc955c] to-[#e2c48e] text-[#10312b] flex items-center justify-center font-black shadow-md border border-[#bc955c]/30">
-            <Briefcase className="w-4 h-4 text-[#10312b]" />
+          <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-[#c90166] to-[#e6368d] text-white flex items-center justify-center font-black shadow-md border border-white/20">
+            <Briefcase className="w-4 h-4 text-white" />
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-lg font-black tracking-tight text-white drop-shadow-sm">
               SIVILAB
             </span>
-            <span className="text-[9px] font-bold px-1.5 py-[1px] rounded bg-[#bc955c]/25 text-[#f5deb3] border border-[#bc955c]/40 font-mono uppercase tracking-wider">
+            <span className="text-[9px] font-bold px-1.5 py-[1px] rounded bg-white/20 text-[#d3c2b4] border border-white/30 font-mono uppercase tracking-wider">
               v3.0
             </span>
-            <span className="hidden md:inline text-[10px] text-white/60 font-semibold uppercase tracking-wider">
+            <span className="hidden md:inline text-[10px] text-white/80 font-semibold uppercase tracking-wider">
               • Bolsa Digital de Empleo
             </span>
           </div>
@@ -134,8 +134,8 @@ export function FloatingNavbar() {
               <NotificacionesWidget />
 
               <div className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl bg-black/20 border border-white/10 shadow-sm backdrop-blur-sm">
-                <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-[#bc955c] to-[#e2c48e] text-[#10312b] flex items-center justify-center font-black text-xs shadow-inner ring-1 ring-white/30 shrink-0">
-                  <User className="h-4 w-4 text-[#10312b]" />
+                <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-[#c90166] to-[#e6368d] text-white flex items-center justify-center font-black text-xs shadow-inner ring-1 ring-white/30 shrink-0">
+                  <User className="h-4 w-4 text-white" />
                 </div>
 
                 <div className="flex flex-col text-left leading-tight">
@@ -147,7 +147,7 @@ export function FloatingNavbar() {
                   </span>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     {userInfo?.rol && (
-                      <span className="text-[8.5px] text-[#e2c48e] font-extrabold uppercase tracking-wider px-1.5 py-[0.5px] rounded bg-[#bc955c]/20 border border-[#bc955c]/40 leading-none">
+                      <span className="text-[8.5px] text-[#d3c2b4] font-extrabold uppercase tracking-wider px-1.5 py-[0.5px] rounded bg-white/10 border border-[#d3c2b4]/40 leading-none">
                         {userInfo.rol}
                       </span>
                     )}

@@ -128,7 +128,7 @@ export default function AdminView() {
           <button
             type="button"
             onClick={() => setShowAuditoriaModal(true)}
-            className="w-full bg-[#9f2241] hover:bg-[#7e1741] text-white font-bold text-xs uppercase tracking-wider py-3 px-4 rounded-lg transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer mt-2"
+            className="w-full bg-[#c90166] hover:bg-[#a60154] text-white font-bold text-xs uppercase tracking-wider py-3 px-4 rounded-lg transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer mt-2"
           >
             <span>🛡️ Abrir Centro de Auditoría Completo (360°)</span>
           </button>
@@ -140,7 +140,7 @@ export default function AdminView() {
             {hasPermission('ADMIN_CATALOGOS') && (
               <button
                 onClick={() => setShowEscuelasModal(true)}
-                className="bg-[#98989a] text-white p-4 rounded border border-[#98989a] hover:bg-[#838385] transition-all text-xs font-bold uppercase tracking-wider text-left cursor-pointer col-span-2 flex items-center justify-between shadow-sm"
+                className="bg-[#009887] text-white p-4 rounded border border-[#009887] hover:bg-[#007063] transition-all text-xs font-bold uppercase tracking-wider text-left cursor-pointer col-span-2 flex items-center justify-between shadow-sm"
               >
                 <span>🏛️ Escuelas y Carreras (CRUD)</span>
                 <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded font-mono">ADMIN</span>
@@ -158,10 +158,10 @@ export default function AdminView() {
             {hasPermission('CONFIG_REPORTES') && (
               <button 
                 onClick={() => setShowFormatoAtencionAdminModal(true)}
-                className="bg-white p-4 rounded border border-gob-border hover:border-[#ddc9a3] hover:bg-[#ddc9a3]/10 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#545454] cursor-pointer col-span-2 sm:col-span-1 shadow-xs flex items-center justify-between"
+                className="bg-white p-4 rounded border border-gob-border hover:border-[#c90166] hover:bg-[#c90166]/10 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#545454] cursor-pointer col-span-2 sm:col-span-1 shadow-xs flex items-center justify-between"
               >
                 <span>📋 Formato de Atención</span>
-                <span className="text-[10px] bg-[#ddc9a3] text-[#3d321d] px-2 py-0.5 rounded font-mono font-bold">OFICIAL</span>
+                <span className="text-[10px] bg-[#c90166] text-white px-2 py-0.5 rounded font-mono font-bold">OFICIAL</span>
               </button>
             )}
             <button 
@@ -194,17 +194,17 @@ export default function AdminView() {
             {hasPermission('ADMIN_CATALOGOS') && (
               <button 
                 onClick={() => setShowAdminGamificacionModal(true)}
-                className="bg-white p-4 rounded border border-gob-border hover:border-[#98989a] hover:bg-[#98989a]/10 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#545454] cursor-pointer col-span-2 shadow-sm flex items-center justify-between"
+                className="bg-white p-4 rounded border border-gob-border hover:border-[#009887] hover:bg-[#009887]/10 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#545454] cursor-pointer col-span-2 shadow-sm flex items-center justify-between"
               >
                 <span>🏆 Progreso de Gamificación (Consejeros)</span>
-                <span className="text-[10px] bg-[#98989a] text-white px-2 py-0.5 rounded font-mono font-bold">NUEVO</span>
+                <span className="text-[10px] bg-[#009887] text-white px-2 py-0.5 rounded font-mono font-bold">NUEVO</span>
               </button>
             )}
             {hasPermission('ADMIN_CATALOGOS') && (
               <>
                 <button 
                   onClick={() => setShowFuncionariosAdmin(true)}
-                  className="bg-white p-4 rounded border border-gob-border hover:border-[#ddc9a3] hover:bg-[#ddc9a3]/10 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#545454] cursor-pointer"
+                  className="bg-white p-4 rounded border border-gob-border hover:border-[#c90166] hover:bg-[#c90166]/10 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#545454] cursor-pointer"
                 >
                   👥 Funcionarios y Emisores
                 </button>
@@ -332,7 +332,7 @@ export default function AdminView() {
           </div>
           <button 
             onClick={() => setUserFormState({ isOpen: true, mode: 'create' })}
-            className="bg-[#9f2241] hover:bg-[#7e1741] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm"
+            className="bg-[#009887] hover:bg-[#007063] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm"
           >
             + Registrar Nuevo Usuario
           </button>

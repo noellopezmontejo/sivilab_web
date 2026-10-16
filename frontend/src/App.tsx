@@ -152,15 +152,15 @@ function AppContent() {
       <header className="bg-white border-b border-gob-border px-6 py-5 shadow-sm">
         <div className="w-full flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="bg-[#235b4e] p-2.5 rounded border border-[#bc955c]/20">
+            <div className="bg-[#009887] p-2.5 rounded border border-[#d3c2b4]/30">
               <Briefcase className="w-5.5 h-5.5 text-white" />
             </div>
             <div>
               <div className="flex items-center gap-1.5 text-left">
-                <span className="text-2xl font-extrabold tracking-tight text-[#235b4e]">
+                <span className="text-2xl font-extrabold tracking-tight text-[#009887]">
                   SIVILAB
                 </span>
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#bc955c]/15 text-[#a57f2c] border border-[#bc955c]/30 uppercase tracking-wider font-mono">
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#d3c2b4]/30 text-[#735740] border border-[#d3c2b4] uppercase tracking-wider font-mono">
                   v3.0
                 </span>
               </div>
@@ -189,7 +189,7 @@ function AppContent() {
                   <button
                     onClick={() => setEmpresaTab('ofertas')}
                     className={`px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition-all rounded-md cursor-pointer relative ${empresaTab === 'ofertas'
-                      ? 'bg-[#98989a] text-white shadow-sm'
+                      ? 'bg-[#009887] text-white shadow-sm'
                       : 'text-slate-655 hover:bg-slate-200/60 hover:text-slate-800'
                       }`}
                   >
@@ -198,7 +198,7 @@ function AppContent() {
                   <button
                     onClick={() => setEmpresaTab('perfil')}
                     className={`px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition-all rounded-md cursor-pointer relative ${empresaTab === 'perfil'
-                      ? 'bg-[#8a7249] text-white shadow-sm'
+                      ? 'bg-[#c90166] text-white shadow-sm'
                       : 'text-slate-655 hover:bg-slate-200/60 hover:text-slate-800'
                       }`}
                   >
