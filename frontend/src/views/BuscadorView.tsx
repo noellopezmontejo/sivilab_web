@@ -1,15 +1,18 @@
 import React, { useState, useEffect, Fragment } from 'react';
 import { api } from '../services/api';
 import { useAppContext } from '../context/AppContext';
-import { LogOut, CheckCircle2, CheckCircle, ChevronRight, Briefcase, FileText, Settings, User, Award, Shield, BarChart2, Play, Printer, Zap, Info, PanelLeftClose, PanelLeftOpen, Clock, Building2, Calendar, Sparkles, MapPin, Mail, Phone } from 'lucide-react';
+import { LogOut, CheckCircle2, CheckCircle, ChevronRight, Briefcase, FileText, Settings, User, Award, Shield, BarChart2, Play, Printer, Zap, Info, PanelLeftClose, PanelLeftOpen, Clock, Building2, Calendar, Sparkles, MapPin, Mail, Phone, FileCheck, CalendarPlus } from 'lucide-react';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
 import { BuscadorQuestionnaireModal } from '../components/BuscadorQuestionnaireModal';
 import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
 import { VacanteFormModal } from '../components/VacanteFormModal';
 import { ModalPostulacionExitosa } from '../components/ModalPostulacionExitosa';
+import ExpedienteBuscadorModal from '../components/ExpedienteBuscadorModal';
+import InscribirEventoModal from '../components/InscribirEventoModal';
 
 export default function BuscadorView() {
   const [showGenerarCvModal, setShowGenerarCvModal] = useState(false);
+  const [showExpedienteModal, setShowExpedienteModal] = useState(false);
   const [cvStyleTemplate, setCvStyleTemplate] = useState<'classic' | 'modern'>('classic');
   const [cvActiveSolicitud, setCvActiveSolicitud] = useState<any>(null);
   const [cvCatEscuelas, setCvCatEscuelas] = useState<any[]>([]);
@@ -34,10 +37,13 @@ export default function BuscadorView() {
     appToastMessage,
     showNewVacancyModal,
     setShowNewVacancyModal,
-    setNewVacancyForm
+    setNewVacancyForm,
+    palette
   } = useAppContext();
 
-  const [activeTab, setActiveTab] = useState<'perfil' | 'recomendaciones' | 'evaluaciones' | 'postulaciones'>('perfil');
+  const isJade = palette === 'jade';
+
+  const [activeTab, setActiveTab] = useState<'perfil' | 'recomendaciones' | 'eventos' | 'evaluaciones' | 'postulaciones'>('perfil');
   const [activeQuestionnaire, setActiveQuestionnaire] = useState<'TERMAN' | 'ZAVIC' | 'LIFO' | null>(null);
   const [completedTests, setCompletedTests] = useState<Record<string, boolean>>({});
   const [premiumMessage, setPremiumMessage] = useState<string | null>(null);
@@ -150,13 +156,13 @@ export default function BuscadorView() {
   const seekerAppointments = (counselorAppointments || []).filter((c: any) => c.cveSolicitante === seekerId || c.buscadorId === seekerId);
 
   return (
-    <div className="space-y-0 animate-fade-in text-left">
+    <div className="space-y-4 animate-fade-in text-left">
       {/* Cabecera del Buscador (Mismo estilo que el panel de consejero) */}
-      <div className="bg-white rounded-t-lg border border-b-0 border-slate-300 px-4 py-3">
+      <div className="bg-white rounded-xl border border-slate-200 px-5 py-3.5 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#009887] animate-pulse"></span>
-            <span className="text-xs font-black uppercase tracking-wider text-[#009887]">
+          <div className="flex items-center gap-2.5">
+            <span className={`w-2.5 h-2.5 rounded-full ${isJade ? 'bg-[#009887]' : 'bg-[#bc955c]'} animate-pulse`}></span>
+            <span className={`text-xs font-black uppercase tracking-wider ${isJade ? 'text-[#009887]' : 'text-[#bc955c]'}`}>
               Portal del Buscador de Empleo
             </span>
             <span className="text-slate-300 font-bold">|</span>
@@ -172,150 +178,123 @@ export default function BuscadorView() {
         </div>
       </div>
 
-      {/* TAB HEADERS DEL BUSCADOR (Mismo estilo y comportamiento que el panel de consejero) */}
-      <div className="flex border-b border-slate-300 gap-1 overflow-x-auto bg-slate-50/50 px-2 pt-1 border-x border-slate-300">
-        {/* Pestaña: Perfil */}
-        <button
-          type="button"
-          onClick={() => setActiveTab('perfil')}
-          className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg border border-b-0 cursor-pointer transition-all inline-flex items-center gap-2 relative -mb-px shrink-0 ${
-            activeTab === 'perfil'
-              ? 'bg-white text-[#009887] border-slate-300 border-b-white z-10'
-              : 'bg-slate-100 text-slate-500 border-transparent hover:bg-slate-200 hover:text-slate-700'
-          }`}
-        >
-          <User className={`w-4 h-4 ${activeTab === 'perfil' ? 'text-[#009887]' : 'text-slate-400'}`} />
-          <span>Perfil</span>
-        </button>
-
-        {/* Pestaña: Recomendaciones de Empleo */}
-        <button
-          type="button"
-          onClick={() => setActiveTab('recomendaciones')}
-          className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg border border-b-0 cursor-pointer transition-all inline-flex items-center gap-2 relative -mb-px shrink-0 ${
-            activeTab === 'recomendaciones'
-              ? 'bg-white text-[#c90166] border-slate-300 border-b-white z-10'
-              : 'bg-slate-100 text-slate-500 border-transparent hover:bg-slate-200 hover:text-slate-700'
-          }`}
-        >
-          <Zap className={`w-4 h-4 ${activeTab === 'recomendaciones' ? 'text-[#c90166]' : 'text-slate-400'}`} />
-          <span>Recomendaciones de Empleo</span>
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-            activeTab === 'recomendaciones' ? 'bg-[#c90166]/10 text-[#c90166]' : 'bg-slate-200 text-slate-600'
-          }`}>
-            {seekerJobs?.length || 0}
-          </span>
-        </button>
-
-        {/* Pestaña: Evaluaciones */}
-        <button
-          type="button"
-          onClick={() => setActiveTab('evaluaciones')}
-          className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg border border-b-0 cursor-pointer transition-all inline-flex items-center gap-2 relative -mb-px shrink-0 ${
-            activeTab === 'evaluaciones'
-              ? 'bg-white text-[#545454] border-slate-300 border-b-white z-10'
-              : 'bg-slate-100 text-slate-500 border-transparent hover:bg-slate-200 hover:text-slate-700'
-          }`}
-        >
-          <Award className={`w-4 h-4 ${activeTab === 'evaluaciones' ? 'text-[#009887]' : 'text-slate-400'}`} />
-          <span>Evaluaciones</span>
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-            activeTab === 'evaluaciones' ? 'bg-[#d3c2b4]/40 text-[#545454]' : 'bg-slate-200 text-slate-600'
-          }`}>
-            {Object.values(completedTests).filter(Boolean).length}/3
-          </span>
-        </button>
-
-        {/* Pestaña: Postulaciones */}
-        <button
-          type="button"
-          onClick={() => setActiveTab('postulaciones')}
-          className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg border border-b-0 cursor-pointer transition-all inline-flex items-center gap-2 relative -mb-px shrink-0 ${
-            activeTab === 'postulaciones'
-              ? 'bg-white text-[#009887] border-slate-300 border-b-white z-10'
-              : 'bg-slate-100 text-slate-500 border-transparent hover:bg-slate-200 hover:text-slate-700'
-          }`}
-        >
-          <FileText className={`w-4 h-4 ${activeTab === 'postulaciones' ? 'text-[#009887]' : 'text-slate-400'}`} />
-          <span>Postulaciones</span>
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-            activeTab === 'postulaciones' ? 'bg-[#009887]/10 text-[#009887]' : 'bg-slate-200 text-slate-600'
-          }`}>
-            {seekerApplications?.length || 0}
-          </span>
-        </button>
+      {/* NAVEGACIÓN TABSTRIP DEL BUSCADOR (Idéntico estilo que el perfil del candidato en panel de consejero) */}
+      <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 overflow-x-auto shadow-sm">
+        {[
+          { id: 'perfil', label: 'Perfil', icon: User },
+          { id: 'recomendaciones', label: 'Ofertas (Match)', icon: Zap, badge: seekerJobs?.length || 0 },
+          { id: 'eventos', label: 'Eventos', icon: Calendar },
+          { id: 'evaluaciones', label: 'Psicometría', icon: Shield, badge: `${Object.values(completedTests).filter(Boolean).length}/3` },
+          { id: 'postulaciones', label: 'Seguimiento', icon: BarChart2, badge: seekerApplications?.length || 0 }
+        ].map(tab => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id as any)}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer ${
+              activeTab === tab.id
+                ? `${isJade ? 'bg-[#009887]' : 'bg-[#bc955c]'} text-white shadow-md transform scale-[1.02]`
+                : `text-slate-600 hover:bg-slate-50 ${isJade ? 'hover:text-[#009887]' : 'hover:text-[#bc955c]'}`
+            }`}
+          >
+            <tab.icon size={14} className={activeTab === tab.id ? 'text-white' : 'text-slate-400'} />
+            <span>{tab.label}</span>
+            {tab.badge !== undefined && (
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                activeTab === tab.id ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+              }`}>
+                {tab.badge}
+              </span>
+            )}
+          </button>
+        ))}
       </div>
 
       {/* CONTENIDO DEL PANEL DEL BUSCADOR */}
-      <div className="bg-white border border-t-0 border-slate-300 rounded-b-lg p-6 shadow-xs min-h-[520px]">
+      <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm min-h-[520px]">
         {/* 1. CONTENIDO: PERFIL */}
         {activeTab === 'perfil' && (
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-3">
-              <div>
-                <h4 className="text-sm font-bold text-[#545454] uppercase tracking-wider flex items-center gap-2">
-                  <User className="w-4 h-4 text-[#009887]" />
-                  Expediente y Perfil Laboral del Candidato
-                </h4>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Información general registrada en el sistema de Bolsa de Trabajo SNE
-                </p>
+            {/* Seccion 1: Botonera de Acciones (Idéntica a la botonera del perfil del candidato en panel de consejero) */}
+            <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200">
+              <div className="flex items-center gap-3 border-b border-slate-200 pb-4 mb-5">
+                <div className={`w-10 h-10 rounded-xl ${isJade ? 'bg-gradient-to-br from-[#009887]/15 to-[#009887]/5 text-[#009887] border-[#009887]/20' : 'bg-gradient-to-br from-[#bc955c]/15 to-[#bc955c]/5 text-[#bc955c] border-[#bc955c]/20'} flex items-center justify-center border shadow-inner`}>
+                  <Sparkles size={18} strokeWidth={1.5} />
+                </div>
+                <div>
+                  <h4 className={`text-xs font-extrabold ${isJade ? 'text-[#009887]' : 'text-[#a6824c]'} uppercase tracking-wider`}>
+                    Acciones de Gestión
+                  </h4>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    Herramientas oficiales de administración de expediente y trámites de empleo
+                  </p>
+                </div>
               </div>
-
-              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                {/* Botón Solicitud (Activa / Inactiva) */}
-                <button
-                  type="button"
-                  onClick={() => setShowSolicitudModal(true)}
-                  className={`font-bold text-xs uppercase tracking-wider px-3 py-1.5 rounded-lg cursor-pointer transition-all shadow-xs flex items-center gap-1.5 border shrink-0 ${
-                    hasActiveSolicitud
-                      ? 'bg-[#009887] hover:bg-[#007063] text-white border-[#007063]'
-                      : 'bg-amber-800 hover:bg-amber-900 text-white border-amber-900'
-                  }`}
-                  title="Ver y gestionar solicitudes de empleo"
-                >
-                  <FileText className="w-3.5 h-3.5 text-white" />
-                  {hasActiveSolicitud ? (
-                    <>
-                      <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
-                      Solicitud
-                    </>
-                  ) : (
-                    <>
-                      <span className="w-2 h-2 rounded-full bg-amber-300"></span>
-                      Sin Solicitud
-                    </>
-                  )}
-                </button>
-
-                {/* Botón Generar CV */}
-                <button
-                  type="button"
-                  onClick={handleOpenGenerarCvModal}
-                  className="bg-[#545454] hover:bg-[#3d3d3d] text-white font-bold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg cursor-pointer transition-colors shadow-xs flex items-center gap-1.5 border border-[#545454] shrink-0"
-                  title="Generar e imprimir Curriculum Vitae de Bolsa de Trabajo"
-                >
-                  <Printer className="w-3.5 h-3.5 text-white" />
-                  Generar CV
-                </button>
-
-                {/* Botón Perfil */}
+              
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+                {/* 1. Editar Perfil */}
                 <button
                   type="button"
                   onClick={() => setShowEditProfileModal(true)}
-                  className="bg-[#c90166] hover:bg-[#a60154] text-white font-bold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg cursor-pointer transition-colors shadow-xs flex items-center gap-1.5 shrink-0"
+                  className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-200 hover:shadow-md transition-all group cursor-pointer"
                   title="Editar o consultar tu perfil de candidato"
                 >
-                  <User className="w-3.5 h-3.5 text-pink-200" />
-                  Perfil
+                  <div className="w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white flex items-center justify-center transition-colors">
+                    <User size={20} />
+                  </div>
+                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Editar Perfil</span>
                 </button>
 
-                {/* Botón Agendar Cita */}
+                {/* 2. Expediente */}
+                <button
+                  type="button"
+                  onClick={() => setShowExpedienteModal(true)}
+                  className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-purple-50 hover:border-purple-200 hover:shadow-md transition-all group cursor-pointer"
+                  title="Consultar historial completo del expediente laboral"
+                >
+                  <div className="w-12 h-12 rounded-full bg-purple-100 text-purple-600 group-hover:bg-purple-600 group-hover:text-white flex items-center justify-center transition-colors">
+                    <FileText size={20} />
+                  </div>
+                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Expediente</span>
+                </button>
+
+                {/* 3. Solicitud Activa */}
+                <button
+                  type="button"
+                  onClick={() => setShowSolicitudModal(true)}
+                  className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-200 hover:shadow-md transition-all group cursor-pointer"
+                  title="Ver y gestionar la solicitud activa de empleo"
+                >
+                  <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-700 group-hover:bg-amber-600 group-hover:text-white flex items-center justify-center transition-colors relative">
+                    <FileCheck size={20} />
+                    {hasActiveSolicitud && (
+                      <span className="absolute top-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-white animate-pulse" />
+                    )}
+                  </div>
+                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">
+                    {hasActiveSolicitud ? 'Solicitud Activa' : 'Sin Solicitud'}
+                  </span>
+                </button>
+
+                {/* 4. Generar CV BT */}
+                <button
+                  type="button"
+                  onClick={handleOpenGenerarCvModal}
+                  className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-200 hover:shadow-md transition-all group cursor-pointer"
+                  title="Generar e imprimir Curriculum Vitae de Bolsa de Trabajo"
+                >
+                  <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center transition-colors">
+                    <Printer size={20} />
+                  </div>
+                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Generar CV BT</span>
+                </button>
+                
+                {/* 5. Agendar Cita */}
                 <button
                   type="button"
                   onClick={() => {
                     setCitaForm({
-                      buscadorId: seekerProfile?.id || 0,
+                      buscadorId: seekerProfile?.id || seekerId || 0,
                       cveHorario: 1,
                       fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
                       cveOrigen: 1,
@@ -329,12 +308,27 @@ export default function BuscadorView() {
                     });
                     setShowNewCitaModal(true);
                   }}
-                  className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg cursor-pointer transition-colors shadow-xs flex items-center gap-1.5 shrink-0"
+                  className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:shadow-md transition-all group cursor-pointer"
                   title="Agendar una nueva cita con un consejero de empleo"
                 >
-                  <Calendar className="w-3.5 h-3.5 text-purple-200" />
-                  Agendar Cita
+                  <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 group-hover:bg-rose-600 group-hover:text-white flex items-center justify-center transition-colors">
+                    <CalendarPlus size={20} />
+                  </div>
+                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Agendar Cita</span>
                 </button>
+              </div>
+            </div>
+
+            {/* Encabezado de Datos del Candidato */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-3">
+              <div>
+                <h4 className="text-sm font-bold text-[#545454] uppercase tracking-wider flex items-center gap-2">
+                  <User className={`w-4 h-4 ${isJade ? 'text-[#009887]' : 'text-[#bc955c]'}`} />
+                  Expediente y Perfil Laboral del Candidato
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Información general registrada en el sistema de Bolsa de Trabajo SNE
+                </p>
               </div>
             </div>
 
@@ -699,6 +693,17 @@ export default function BuscadorView() {
             )}
           </div>
         )}
+
+        {/* 5. CONTENIDO: EVENTOS */}
+        {activeTab === 'eventos' && (
+          <div className="animate-fade-in w-full">
+            <InscribirEventoModal
+              token={token || ''}
+              buscadorId={seekerId}
+              hasActiveSession={false}
+            />
+          </div>
+        )}
       </div>
 
       {/* MODAL SEGUIMIENTO SOLO LECTURA */}
@@ -854,6 +859,16 @@ export default function BuscadorView() {
           seekerName={`${seekerProfile?.nombre || ''} ${seekerProfile?.paterno || ''} ${seekerProfile?.materno || ''}`}
           onSolicitudUpdated={refreshSeekerSolicitudes}
           isBuscadorView={true}
+        />
+      )}
+
+      {/* Modal de Expediente del Buscador */}
+      {showExpedienteModal && (
+        <ExpedienteBuscadorModal
+          token={token || ''}
+          buscadorId={seekerId}
+          buscadorNombre={`${seekerProfile?.nombre || ''} ${seekerProfile?.paterno || ''} ${seekerProfile?.materno || ''}`.trim() || 'Candidato'}
+          onClose={() => setShowExpedienteModal(false)}
         />
       )}
 
