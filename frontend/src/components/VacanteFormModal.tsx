@@ -230,11 +230,11 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
     <>
       {/* Redesigned 4-Tab Registration Modal */}
       {showNewVacancyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
+        <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
           <div className="bg-white rounded-lg border border-gob-border max-w-4xl w-full flex flex-col shadow-2xl overflow-hidden h-[90vh]">
             
             {/* Modal Header */}
-            <div className="bg-[#235b4e] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
+            <div className="bg-[#98989a] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
               <div>
                 <h3 className="text-base font-bold uppercase tracking-wider flex items-center gap-2">
                   <Briefcase className="w-5 h-5 text-[#bc955c]" />

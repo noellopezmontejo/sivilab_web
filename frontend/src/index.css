@@ -119,3 +119,8 @@
   scrollbar-width: none;
 }
 
+/* Regla global: asegura que todos los modales queden por encima del menú flotante institucional */
+.fixed.inset-0 {
+  z-index: 999 !important;
+}
+

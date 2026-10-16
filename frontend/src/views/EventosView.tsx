@@ -114,14 +114,14 @@ export default function EventosView() {
     <div className="p-4 sm:p-8 h-full bg-slate-50 flex flex-col overflow-y-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-[#235b4e]">Ferias y Días por el Empleo</h2>
+          <h2 className="text-2xl font-bold text-[#545454]">Ferias y Días por el Empleo</h2>
           <p className="text-slate-500 mt-1">Explora e inscríbete a los próximos eventos de vinculación laboral.</p>
         </div>
         <div className="flex gap-2">
           {canManageEventos && (
             <button
               onClick={handleDescargarReporteGlobal}
-              className="flex items-center gap-2 px-4 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg font-semibold shadow-sm transition-all"
+              className="flex items-center gap-2 px-4 py-2.5 bg-[#98989a]/20 hover:bg-[#98989a]/30 text-[#545454] rounded-lg font-semibold shadow-sm transition-all"
             >
               <span>Reporte Excel</span>
             </button>
@@ -129,7 +129,7 @@ export default function EventosView() {
           {canManageEventos && (
             <button
               onClick={() => handleOpenModal()}
-              className="flex items-center gap-2 px-6 py-2.5 bg-[#bc955c] hover:bg-[#a6824e] text-white rounded-lg font-semibold shadow-md hover:shadow-lg transition-all"
+              className="flex items-center gap-2 px-6 py-2.5 bg-[#9f2241] hover:bg-[#7e1741] text-white rounded-lg font-semibold shadow-md hover:shadow-lg transition-all"
             >
               <PlusCircle size={20} />
               <span>Crear Evento</span>
@@ -198,7 +198,7 @@ export default function EventosView() {
                     <span className="text-sm mt-2 font-medium">Sin Imagen</span>
                   </div>
                 )}
-                <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-[#235b4e] shadow-sm">
+                <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-[#545454] border border-[#ddc9a3] shadow-sm">
                   {new Date(evento.fechaEvento).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })}
                 </div>
               </div>

@@ -131,7 +131,7 @@ export default function OfertasView() {
       {/* Vacancy management header */}
       <div className="bg-white border border-gob-border p-6 rounded-b shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-xl font-bold text-[#235b4e] flex items-center gap-2">
+          <h2 className="text-xl font-bold text-[#545454] flex items-center gap-2">
             <Briefcase className="w-5 h-5 text-[#bc955c]" />
             Mis Ofertas y Puestos de Trabajo
           </h2>
@@ -381,9 +381,9 @@ export default function OfertasView() {
       {showNewVacancyModal && <VacanteFormModal />}
       {/* Modal para Cancelar Vacante / Oferta de Empleo */}
       {cancelingVacante && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
+        <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
           <div className="bg-white rounded-lg border border-gob-border max-w-lg w-full flex flex-col shadow-2xl overflow-hidden">
-            <div className="bg-[#235b4e] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
+            <div className="bg-[#98989a] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
               <div>
                 <h3 className="text-base font-bold uppercase tracking-wider flex items-center gap-2">
                   <Briefcase className="w-5 h-5 text-[#bc955c]" />
@@ -481,7 +481,7 @@ export default function OfertasView() {
 
       {/* Modal para Ver Detalle de Cancelación */}
       {viewingCancelDetails && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
+        <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
           <div className="bg-white rounded-lg border border-gob-border max-w-md w-full flex flex-col shadow-2xl overflow-hidden">
             <div className="bg-rose-900 text-white p-4 flex justify-between items-center border-b border-rose-700">
               <div>
@@ -544,21 +544,21 @@ export default function OfertasView() {
       )}
       {/* Modal para Ver Desglose del Match Score (100%) */}
       {viewingMatchDetails && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
+        <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
           <div className="bg-white rounded-lg border border-gob-border max-w-lg w-full flex flex-col shadow-2xl overflow-hidden">
-            <div className="bg-[#235b4e] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
+            <div className="bg-[#ddc9a3] text-[#3d321d] p-4 flex justify-between items-center border-b border-[#bc955c]/30">
               <div>
                 <h3 className="text-base font-bold uppercase tracking-wider flex items-center gap-2">
-                  <CheckCircle className="w-5 h-5 text-[#bc955c]" />
+                  <CheckCircle className="w-5 h-5 text-[#3d321d]" />
                   Validación y Desglose de Match (100%)
                 </h3>
-                <p className="text-[10px] text-white/70 font-semibold uppercase mt-0.5">
+                <p className="text-[10px] text-[#3d321d]/80 font-semibold uppercase mt-0.5">
                   Coincidencia ponderada entre la oferta y el candidato
                 </p>
               </div>
               <button 
                 onClick={() => setViewingMatchDetails(null)}
-                className="text-white/80 hover:text-white text-2xl font-bold cursor-pointer transition-colors"
+                className="text-[#3d321d]/80 hover:text-[#3d321d] text-2xl font-bold cursor-pointer transition-colors"
               >
                 &times;
               </button>
@@ -583,7 +583,7 @@ export default function OfertasView() {
 
               {/* Progress bars for 6 weighted criteria */}
               <div className="space-y-3">
-                <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b border-gob-border pb-1">
+                <h4 className="text-xs font-extrabold text-[#545454] uppercase tracking-wider border-b border-gob-border pb-1">
                   Criterios de Ponderación Oficial SNE
                 </h4>
 
@@ -686,9 +686,9 @@ export default function OfertasView() {
       )}
       {/* Modal para Buscar y Vincular Candidatos por Match Score desde la Oferta */}
       {matchingVacancyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
+        <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
           <div className="bg-white rounded-lg border border-gob-border max-w-3xl w-full flex flex-col max-h-[85vh] shadow-2xl overflow-hidden">
-            <div className="bg-[#235b4e] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
+            <div className="bg-[#9f2241] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
               <div>
                 <h3 className="text-base font-bold uppercase tracking-wider flex items-center gap-2">
                   <Zap className="w-5 h-5 text-[#bc955c] fill-[#bc955c]" />

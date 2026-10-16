@@ -1709,7 +1709,7 @@ export default function ConsejeroView() {
     <div className="space-y-8 animate-fade-in gob-card p-8 bg-white text-left">
       <div className="pb-6 border-b border-gob-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-[#235b4e]">Bandeja de Atención</h2>
+          <h2 className="text-2xl font-bold text-[#545454]">Bandeja de Atención</h2>
           <p className="text-xs text-slate-500 mt-1">
             {centrosAtencion.find((c: any) => c.id === (userInfo as any)?.cveUnOperativa)?.nombre || 'Oficina SNE'} | {
               (userInfo as any)?.idRol === 1
@@ -1785,8 +1785,8 @@ export default function ConsejeroView() {
               }}
               className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 ${
                 consejeroTab === 'agenda'
-                  ? 'bg-gradient-to-r from-[#235b4e] to-[#10312b] text-white shadow-md transform scale-[1.02]'
-                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#235b4e]'
+                  ? 'bg-[#98989a] text-white shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#545454]'
               }`}
             >
               <Calendar className={`w-4 h-4 ${consejeroTab === 'agenda' ? 'text-white' : 'text-slate-400'}`} />
@@ -1816,8 +1816,8 @@ export default function ConsejeroView() {
                 onClick={() => setConsejeroTab('prospectos')}
                 className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 ${
                   consejeroTab === 'prospectos'
-                    ? 'bg-gradient-to-r from-[#10312b] to-[#b02350] text-white shadow-md transform scale-[1.02]'
-                    : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#10312b]'
+                    ? 'bg-[#9f2241] text-white shadow-md transform scale-[1.02]'
+                    : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#9f2241]'
                 }`}
               >
                 <Phone className={`w-4 h-4 ${consejeroTab === 'prospectos' ? 'text-white' : 'text-slate-400'}`} />
@@ -1834,8 +1834,8 @@ export default function ConsejeroView() {
               }}
               className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer ${
                 consejeroTab === 'seguimiento' && seguimientoMainTab !== 'notificaciones'
-                  ? 'bg-gradient-to-r from-[#10312b] to-[#b02350] text-white shadow-md transform scale-[1.02]'
-                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#10312b]'
+                  ? 'bg-[#9f2241] text-white shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#9f2241]'
               }`}
             >
               <Activity className={`w-4 h-4 ${consejeroTab === 'seguimiento' && seguimientoMainTab !== 'notificaciones' ? 'text-white' : 'text-slate-400'}`} />
@@ -1850,8 +1850,8 @@ export default function ConsejeroView() {
               }}
               className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer ${
                 consejeroTab === 'seguimiento' && seguimientoMainTab === 'notificaciones'
-                  ? 'bg-gradient-to-r from-[#235b4e] to-[#10312b] text-white shadow-md transform scale-[1.02]'
-                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#235b4e]'
+                  ? 'bg-[#8a7249] text-white shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#8a7249]'
               }`}
             >
               <Bell className={`w-4 h-4 ${consejeroTab === 'seguimiento' && seguimientoMainTab === 'notificaciones' ? 'text-[#C5A572]' : 'text-slate-400'}`} />
@@ -1923,7 +1923,7 @@ export default function ConsejeroView() {
                         onClick={() => handleQuickFilter('today')}
                         className={`px-3 py-1 text-[11px] font-bold rounded-md transition-all cursor-pointer ${
                           isCitasTodayActive
-                            ? 'bg-[#235b4e] text-white shadow-xs'
+                            ? 'bg-[#98989a] text-white shadow-xs'
                             : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80'
                         }`}
                         title="Ver citas de hoy"
@@ -1951,7 +1951,7 @@ export default function ConsejeroView() {
                         onClick={() => handleQuickFilter('all')}
                         className={`px-3 py-1 text-[11px] font-bold rounded-md transition-all cursor-pointer ${
                           isCitasAllActive
-                            ? 'bg-[#235b4e] text-white shadow-xs'
+                            ? 'bg-[#98989a] text-white shadow-xs'
                             : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80'
                         }`}
                         title="Ver todas las citas sin filtro de fecha"
@@ -2449,7 +2449,7 @@ export default function ConsejeroView() {
               {/* HEADER DEL MÓDULO */}
               <div className="bg-[#f5f5f7] p-4 rounded-xl border border-gob-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shadow-xs">
                 <div>
-                  <h3 className="text-sm font-black text-[#235b4e] uppercase tracking-wider flex items-center gap-2">
+                  <h3 className="text-sm font-black text-[#545454] uppercase tracking-wider flex items-center gap-2">
                     <Activity className="w-4 h-4 text-[#9f2241]" /> MÓDULO DE SEGUIMIENTO INTEGRAL
                   </h3>
                   <p className="text-[11px] text-slate-500 mt-0.5 font-medium">
@@ -2551,8 +2551,8 @@ export default function ConsejeroView() {
                   }}
                   className={`flex-1 py-3 px-4 rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 cursor-pointer ${
                     seguimientoMainTab === 'buscadores'
-                      ? 'bg-[#235b4e] text-white shadow-md'
-                      : 'text-slate-600 hover:text-[#235b4e] hover:bg-white/60'
+                      ? 'bg-[#98989a] text-white shadow-md'
+                      : 'text-slate-600 hover:text-slate-800 hover:bg-white/60'
                   }`}
                 >
                   <Users className={`w-4 h-4 ${seguimientoMainTab === 'buscadores' ? 'text-white' : 'text-slate-500'}`} />
@@ -2569,8 +2569,8 @@ export default function ConsejeroView() {
                   }}
                   className={`flex-1 py-3 px-4 rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 cursor-pointer ${
                     seguimientoMainTab === 'ofertas'
-                      ? 'bg-[#235b4e] text-white shadow-md'
-                      : 'text-slate-600 hover:text-[#235b4e] hover:bg-white/60'
+                      ? 'bg-[#8a7249] text-white shadow-md'
+                      : 'text-slate-600 hover:text-slate-800 hover:bg-white/60'
                   }`}
                 >
                   <Briefcase className={`w-4 h-4 ${seguimientoMainTab === 'ofertas' ? 'text-white' : 'text-slate-500'}`} />
@@ -2584,16 +2584,16 @@ export default function ConsejeroView() {
                   }}
                   className={`flex-1 py-3 px-4 rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 cursor-pointer relative ${
                     seguimientoMainTab === 'notificaciones'
-                      ? 'bg-gradient-to-r from-[#235b4e] to-[#10312b] text-white shadow-md'
-                      : 'text-slate-600 hover:text-[#235b4e] hover:bg-white/60'
+                      ? 'bg-gradient-to-r from-[#9f2241] to-[#7f1731] text-white shadow-md'
+                      : 'text-slate-600 hover:text-[#9f2241] hover:bg-white/60'
                   }`}
                 >
-                  <Bell className={`w-4 h-4 ${seguimientoMainTab === 'notificaciones' ? 'text-[#C5A572]' : 'text-slate-500'}`} />
+                  <Bell className={`w-4 h-4 ${seguimientoMainTab === 'notificaciones' ? 'text-[#ddc9a3]' : 'text-slate-500'}`} />
                   <span>Notificaciones</span>
                   {notifResumen.totalAlertas > 0 && (
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-normal transition-all ${
                       seguimientoMainTab === 'notificaciones'
-                        ? 'bg-[#C5A572] text-[#10312b] shadow-xs'
+                        ? 'bg-[#ddc9a3] text-[#3d321d] shadow-xs'
                         : 'bg-rose-600 text-white animate-pulse'
                     }`}>
                       {notifResumen.totalAlertas > 99 ? '99+' : notifResumen.totalAlertas}
@@ -3470,22 +3470,22 @@ export default function ConsejeroView() {
                 /* ─── PESTAÑA NOTIFICACIONES Y ALERTAS DEL SISTEMA ─── */
                 <div className="space-y-6 animate-fade-in">
                   {/* Hero / Header Card institucional */}
-                  <div className="bg-gradient-to-r from-[#235b4e] via-[#1a473d] to-[#10312b] text-white p-6 rounded-2xl shadow-md border border-[#10312b] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                  <div className="bg-gradient-to-r from-[#9f2241] via-[#851b34] to-[#6b152a] text-white p-6 rounded-2xl shadow-md border border-[#6b152a] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#C5A572]/30 text-[#F7E8D0] border border-[#C5A572]/50">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#ddc9a3]/25 text-[#fdfaf5] border border-[#ddc9a3]/40">
                           SIVILAB • Supervisión Activa
                         </span>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300">
-                          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-200">
+                          <span className="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>
                           En Tiempo Real
                         </span>
                       </div>
                       <h3 className="text-xl font-black tracking-tight text-white flex items-center gap-2">
-                        <Bell className="w-5 h-5 text-[#C5A572]" />
+                        <Bell className="w-5 h-5 text-[#ddc9a3]" />
                         Centro de Alertas y Notificaciones Institucionales
                       </h3>
-                      <p className="text-xs text-rose-100/80 max-w-2xl leading-relaxed">
+                      <p className="text-xs text-rose-100/90 max-w-2xl leading-relaxed">
                         Control preventivo de citas vencidas sin atención, canalizaciones pendientes de resultado, ofertas activas sin candidatos y envío directo de guías para pruebas psicométricas.
                       </p>
                     </div>

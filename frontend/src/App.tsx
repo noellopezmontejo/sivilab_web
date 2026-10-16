@@ -172,7 +172,7 @@ function AppContent() {
         </div>
       </header>
 
-      <main className="flex-1 w-full px-6 py-8 relative z-10">
+      <main className="flex-1 w-full px-6 py-8">
         <Routes>
           <Route path="/" element={
             token ? <LandingView /> : <LoginView />
@@ -189,7 +189,7 @@ function AppContent() {
                   <button
                     onClick={() => setEmpresaTab('ofertas')}
                     className={`px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition-all rounded-md cursor-pointer relative ${empresaTab === 'ofertas'
-                      ? 'bg-[#235b4e] text-white shadow-sm'
+                      ? 'bg-[#98989a] text-white shadow-sm'
                       : 'text-slate-655 hover:bg-slate-200/60 hover:text-slate-800'
                       }`}
                   >
@@ -198,7 +198,7 @@ function AppContent() {
                   <button
                     onClick={() => setEmpresaTab('perfil')}
                     className={`px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition-all rounded-md cursor-pointer relative ${empresaTab === 'perfil'
-                      ? 'bg-[#235b4e] text-white shadow-sm'
+                      ? 'bg-[#8a7249] text-white shadow-sm'
                       : 'text-slate-655 hover:bg-slate-200/60 hover:text-slate-800'
                       }`}
                   >

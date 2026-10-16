@@ -155,8 +155,8 @@ export default function BuscadorView() {
       <div className="bg-white rounded-t-lg border border-b-0 border-slate-300 px-4 py-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#235b4e] animate-pulse"></span>
-            <span className="text-xs font-black uppercase tracking-wider text-[#235b4e]">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#9f2241] animate-pulse"></span>
+            <span className="text-xs font-black uppercase tracking-wider text-[#9f2241]">
               Portal del Buscador de Empleo
             </span>
             <span className="text-slate-300 font-bold">|</span>
@@ -180,11 +180,11 @@ export default function BuscadorView() {
           onClick={() => setActiveTab('perfil')}
           className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg border border-b-0 cursor-pointer transition-all inline-flex items-center gap-2 relative -mb-px shrink-0 ${
             activeTab === 'perfil'
-              ? 'bg-white text-[#235b4e] border-slate-300 border-b-white z-10'
+              ? 'bg-white text-[#9f2241] border-slate-300 border-b-white z-10'
               : 'bg-slate-100 text-slate-500 border-transparent hover:bg-slate-200 hover:text-slate-700'
           }`}
         >
-          <User className={`w-4 h-4 ${activeTab === 'perfil' ? 'text-[#235b4e]' : 'text-slate-400'}`} />
+          <User className={`w-4 h-4 ${activeTab === 'perfil' ? 'text-[#9f2241]' : 'text-slate-400'}`} />
           <span>Perfil</span>
         </button>
 
@@ -194,14 +194,14 @@ export default function BuscadorView() {
           onClick={() => setActiveTab('recomendaciones')}
           className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg border border-b-0 cursor-pointer transition-all inline-flex items-center gap-2 relative -mb-px shrink-0 ${
             activeTab === 'recomendaciones'
-              ? 'bg-white text-[#235b4e] border-slate-300 border-b-white z-10'
+              ? 'bg-white text-[#8a7249] border-slate-300 border-b-white z-10'
               : 'bg-slate-100 text-slate-500 border-transparent hover:bg-slate-200 hover:text-slate-700'
           }`}
         >
-          <Zap className={`w-4 h-4 ${activeTab === 'recomendaciones' ? 'text-[#235b4e]' : 'text-slate-400'}`} />
+          <Zap className={`w-4 h-4 ${activeTab === 'recomendaciones' ? 'text-[#8a7249]' : 'text-slate-400'}`} />
           <span>Recomendaciones de Empleo</span>
           <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-            activeTab === 'recomendaciones' ? 'bg-[#235b4e]/10 text-[#235b4e]' : 'bg-slate-200 text-slate-600'
+            activeTab === 'recomendaciones' ? 'bg-[#ddc9a3]/30 text-[#6d542a]' : 'bg-slate-200 text-slate-600'
           }`}>
             {seekerJobs?.length || 0}
           </span>
@@ -213,14 +213,14 @@ export default function BuscadorView() {
           onClick={() => setActiveTab('evaluaciones')}
           className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg border border-b-0 cursor-pointer transition-all inline-flex items-center gap-2 relative -mb-px shrink-0 ${
             activeTab === 'evaluaciones'
-              ? 'bg-white text-[#235b4e] border-slate-300 border-b-white z-10'
+              ? 'bg-white text-[#98989a] border-slate-300 border-b-white z-10'
               : 'bg-slate-100 text-slate-500 border-transparent hover:bg-slate-200 hover:text-slate-700'
           }`}
         >
-          <Award className={`w-4 h-4 ${activeTab === 'evaluaciones' ? 'text-[#235b4e]' : 'text-slate-400'}`} />
+          <Award className={`w-4 h-4 ${activeTab === 'evaluaciones' ? 'text-[#98989a]' : 'text-slate-400'}`} />
           <span>Evaluaciones</span>
           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-            activeTab === 'evaluaciones' ? 'bg-[#235b4e]/10 text-[#235b4e]' : 'bg-slate-200 text-slate-600'
+            activeTab === 'evaluaciones' ? 'bg-[#98989a]/20 text-[#545454]' : 'bg-slate-200 text-slate-600'
           }`}>
             {Object.values(completedTests).filter(Boolean).length}/3
           </span>
@@ -232,14 +232,14 @@ export default function BuscadorView() {
           onClick={() => setActiveTab('postulaciones')}
           className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg border border-b-0 cursor-pointer transition-all inline-flex items-center gap-2 relative -mb-px shrink-0 ${
             activeTab === 'postulaciones'
-              ? 'bg-white text-[#235b4e] border-slate-300 border-b-white z-10'
+              ? 'bg-white text-[#9f2241] border-slate-300 border-b-white z-10'
               : 'bg-slate-100 text-slate-500 border-transparent hover:bg-slate-200 hover:text-slate-700'
           }`}
         >
-          <FileText className={`w-4 h-4 ${activeTab === 'postulaciones' ? 'text-[#235b4e]' : 'text-slate-400'}`} />
+          <FileText className={`w-4 h-4 ${activeTab === 'postulaciones' ? 'text-[#9f2241]' : 'text-slate-400'}`} />
           <span>Postulaciones</span>
           <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-            activeTab === 'postulaciones' ? 'bg-[#235b4e]/10 text-[#235b4e]' : 'bg-slate-200 text-slate-600'
+            activeTab === 'postulaciones' ? 'bg-[#9f2241]/10 text-[#9f2241]' : 'bg-slate-200 text-slate-600'
           }`}>
             {seekerApplications?.length || 0}
           </span>
@@ -253,8 +253,8 @@ export default function BuscadorView() {
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-3">
               <div>
-                <h4 className="text-sm font-bold text-[#235b4e] uppercase tracking-wider flex items-center gap-2">
-                  <User className="w-4 h-4 text-[#235b4e]" />
+                <h4 className="text-sm font-bold text-[#545454] uppercase tracking-wider flex items-center gap-2">
+                  <User className="w-4 h-4 text-[#98989a]" />
                   Expediente y Perfil Laboral del Candidato
                 </h4>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -269,7 +269,7 @@ export default function BuscadorView() {
                   onClick={() => setShowSolicitudModal(true)}
                   className={`font-bold text-xs uppercase tracking-wider px-3 py-1.5 rounded-lg cursor-pointer transition-all shadow-xs flex items-center gap-1.5 border shrink-0 ${
                     hasActiveSolicitud
-                      ? 'bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-800'
+                      ? 'bg-[#98989a] hover:bg-[#7f7f81] text-white border-[#7f7f81]'
                       : 'bg-amber-800 hover:bg-amber-900 text-white border-amber-900'
                   }`}
                   title="Ver y gestionar solicitudes de empleo"
@@ -292,7 +292,7 @@ export default function BuscadorView() {
                 <button
                   type="button"
                   onClick={handleOpenGenerarCvModal}
-                  className="bg-[#175247] hover:bg-[#0f3830] text-white font-bold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg cursor-pointer transition-colors shadow-xs flex items-center gap-1.5 border border-emerald-600/30 shrink-0"
+                  className="bg-[#98989a] hover:bg-[#7f7f81] text-white font-bold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg cursor-pointer transition-colors shadow-xs flex items-center gap-1.5 border border-slate-400 shrink-0"
                   title="Generar e imprimir Curriculum Vitae de Bolsa de Trabajo"
                 >
                   <Printer className="w-3.5 h-3.5 text-white" />
@@ -303,7 +303,7 @@ export default function BuscadorView() {
                 <button
                   type="button"
                   onClick={() => setShowEditProfileModal(true)}
-                  className="bg-[#235b4e] hover:bg-[#1a473d] text-white font-bold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg cursor-pointer transition-colors shadow-xs flex items-center gap-1.5 shrink-0"
+                  className="bg-[#9f2241] hover:bg-[#801b34] text-white font-bold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg cursor-pointer transition-colors shadow-xs flex items-center gap-1.5 shrink-0"
                   title="Editar o consultar tu perfil de candidato"
                 >
                   <User className="w-3.5 h-3.5 text-amber-200" />
@@ -429,7 +429,7 @@ export default function BuscadorView() {
                     <span className="text-slate-400 block text-[9px] font-bold uppercase mb-1">Citas con Consejero</span>
                     {seekerAppointments.length > 0 ? (
                       <div className="bg-white p-2.5 rounded border border-slate-200 space-y-1">
-                        <span className="font-bold text-[#235b4e] block">
+                        <span className="font-bold text-[#8a7249] block">
                           {seekerAppointments.length} cita(s) registrada(s)
                         </span>
                         <span className="text-[11px] text-slate-600">
@@ -453,8 +453,8 @@ export default function BuscadorView() {
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-3">
               <div>
-                <h4 className="text-sm font-bold text-[#235b4e] uppercase tracking-wider flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-[#235b4e]" />
+                <h4 className="text-sm font-bold text-[#545454] uppercase tracking-wider flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-[#8a7249]" />
                   Recomendaciones de Empleo del Motor de Matching SNE
                 </h4>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -545,8 +545,8 @@ export default function BuscadorView() {
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-3">
               <div>
-                <h4 className="text-sm font-bold text-[#235b4e] uppercase tracking-wider flex items-center gap-2">
-                  <Award className="w-4 h-4 text-[#235b4e]" />
+                <h4 className="text-sm font-bold text-[#545454] uppercase tracking-wider flex items-center gap-2">
+                  <Award className="w-4 h-4 text-[#98989a]" />
                   Mis Evaluaciones Psicométricas Asignadas
                 </h4>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -561,7 +561,7 @@ export default function BuscadorView() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {[
                 { type: 'TERMAN' as const, title: 'Escala TERMAN-MERRILL', desc: '10 Series de Capacidad Cognitiva y Razonamiento Lógico', icon: Award, color: 'border-blue-200 bg-blue-50/40' },
-                { type: 'ZAVIC' as const, title: 'Evaluación ZAVIC', desc: 'Perfil de Valores Éticos e Intereses Organizacionales', icon: Shield, color: 'border-emerald-200 bg-emerald-50/40' },
+                { type: 'ZAVIC' as const, title: 'Evaluación ZAVIC', desc: 'Perfil de Valores Éticos e Intereses Organizacionales', icon: Shield, color: 'border-slate-300 bg-slate-50/60' },
                 { type: 'LIFO' as const, title: 'Prueba LIFO', desc: 'Estilos de Trabajo, Liderazgo y Reacción bajo Estrés', icon: BarChart2, color: 'border-purple-200 bg-purple-50/40' }
               ].map(test => {
                 const IconComponent = test.icon;
@@ -570,14 +570,14 @@ export default function BuscadorView() {
                   <div key={test.type} className={`p-5 rounded-xl border ${test.color} flex flex-col justify-between gap-4 shadow-xs`}>
                     <div className="flex items-start justify-between">
                       <div className="p-2.5 bg-white rounded-lg border border-slate-200 shadow-2xs">
-                        <IconComponent className="w-6 h-6 text-[#235b4e]" />
+                        <IconComponent className="w-6 h-6 text-[#98989a]" />
                       </div>
                       {isDone ? (
-                        <span className="px-2.5 py-1 text-[10px] font-extrabold bg-emerald-100 text-emerald-800 rounded-full border border-emerald-300 uppercase inline-flex items-center gap-1">
-                          <CheckCircle className="w-3 h-3" /> Completada
+                        <span className="px-2.5 py-1 text-[10px] font-extrabold bg-slate-200 text-slate-800 rounded-full border border-slate-300 uppercase inline-flex items-center gap-1">
+                          <CheckCircle className="w-3 h-3 text-[#9f2241]" /> Completada
                         </span>
                       ) : (
-                        <span className="px-2.5 py-1 text-[10px] font-extrabold bg-amber-100 text-amber-800 rounded-full border border-amber-300 uppercase">
+                        <span className="px-2.5 py-1 text-[10px] font-extrabold bg-[#ddc9a3]/30 text-[#6d542a] rounded-full border border-[#ddc9a3] uppercase">
                           Pendiente
                         </span>
                       )}
@@ -592,7 +592,7 @@ export default function BuscadorView() {
                       className={`w-full py-2.5 px-4 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs ${
                         isDone
                           ? 'bg-slate-200 hover:bg-slate-300 text-slate-700'
-                          : 'bg-[#235b4e] hover:bg-[#4d0e28] text-white shadow-sm'
+                          : 'bg-[#9f2241] hover:bg-[#801b34] text-white shadow-sm'
                       }`}
                     >
                       <Play className="w-3.5 h-3.5" />
@@ -604,17 +604,17 @@ export default function BuscadorView() {
             </div>
 
             {/* Tarjeta de Recomendaciones */}
-            <div className="bg-amber-50/80 border border-amber-200/80 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-amber-900">
+            <div className="bg-[#ddc9a3]/15 border border-[#ddc9a3]/50 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-800">
               <div className="flex items-center gap-3">
-                <Sparkles className="w-5 h-5 text-[#bc955c] shrink-0" />
+                <Sparkles className="w-5 h-5 text-[#8a7249] shrink-0" />
                 <div>
                   <strong className="block font-bold">Recomendación para la aplicación de tus pruebas:</strong>
-                  <p className="text-[11px] text-amber-800 mt-0.5">
+                  <p className="text-[11px] text-slate-600 mt-0.5">
                     Responde cada evaluación en un espacio tranquilo, sin interrupciones y con conexión a internet estable. Al finalizar, los resultados se guardarán automáticamente en tu expediente de Bolsa de Trabajo.
                   </p>
                 </div>
               </div>
-              <span className="font-mono text-[#235b4e] font-black text-xs shrink-0 bg-white/80 px-2.5 py-1 rounded border border-amber-200">
+              <span className="font-mono text-[#8a7249] font-black text-xs shrink-0 bg-white/80 px-2.5 py-1 rounded border border-[#ddc9a3]">
                 SIVILAB SNE
               </span>
             </div>
@@ -626,8 +626,8 @@ export default function BuscadorView() {
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-3">
               <div>
-                <h4 className="text-sm font-bold text-[#235b4e] uppercase tracking-wider flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-[#235b4e]" />
+                <h4 className="text-sm font-bold text-[#545454] uppercase tracking-wider flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-[#8a7249]" />
                   Historial de Postulaciones y Seguimiento
                 </h4>
                 <p className="text-xs text-slate-500 mt-0.5">

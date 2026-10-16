@@ -81,7 +81,7 @@ export function FloatingNavbar() {
   const isAtencionCiudadanaActive = location.pathname.includes('/atencion-ciudadana');
 
   return (
-    <header className="sticky top-0 z-50 w-full backdrop-blur-md bg-gradient-to-r from-[#10312b] via-[#235b4e] to-[#10312b] transition-all duration-300 shadow-[0_8px_30px_rgb(0,0,0,0.25)] border-b border-white/10">
+    <header className="sticky top-0 z-30 w-full backdrop-blur-md bg-gradient-to-r from-[#10312b] via-[#235b4e] to-[#10312b] transition-all duration-300 shadow-[0_8px_30px_rgb(0,0,0,0.25)] border-b border-white/10">
       {/* 1. Nivel Superior: Identidad Institucional + Controles de Usuario y Sesión */}
       <div className="w-full px-4 sm:px-6 py-2 flex items-center justify-between gap-4 text-white">
         {/* Identidad SIVILAB */}

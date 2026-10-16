@@ -80,10 +80,10 @@ export default function LandingView() {
         /* SECCIÓN EXPLICATIVA DE SERVICIOS (Para usuarios públicos/empresas/buscadores) */
         <div className="py-4">
           <div className="text-center mb-12">
-            <h2 className="text-3xl font-black text-[#235b4e] mb-5 tracking-tight">
+            <h2 className="text-3xl font-black text-[#545454] mb-5 tracking-tight">
               Trámites del Portal de Empleo
             </h2>
-            <div className="h-1.5 w-24 bg-gradient-to-r from-[#235b4e] to-[#bc955c] mx-auto rounded-full mb-6"></div>
+            <div className="h-1.5 w-28 bg-gradient-to-r from-[#ddc9a3] via-[#98989a] to-[#9f2241] mx-auto rounded-full mb-6"></div>
             <p className="text-sm sm:text-base text-slate-500 max-w-xl mx-auto font-medium leading-relaxed">
               Selecciona la opción requerida para iniciar tu postulación o registro de manera ágil, segura y totalmente gratuita.
             </p>
@@ -94,11 +94,11 @@ export default function LandingView() {
             <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm hover:shadow-2xl hover:-translate-y-2 hover:border-[#bc955c]/50 transition-all duration-500 flex flex-col justify-between group relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-[#bc955c]/10 to-transparent rounded-bl-full -mr-8 -mt-8 transition-transform duration-500 group-hover:scale-150"></div>
               <div className="space-y-6 relative z-10">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#235b4e] to-[#10312b] flex items-center justify-center text-white shadow-lg shadow-[#235b4e]/20 group-hover:rotate-6 transition-transform duration-300">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#9f2241] to-[#73162d] flex items-center justify-center text-white shadow-lg shadow-[#9f2241]/20 group-hover:rotate-6 transition-transform duration-300">
                   <Users className="w-8 h-8" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#235b4e] transition-colors mb-3">Buscador de Trabajo</h3>
+                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#9f2241] transition-colors mb-3">Buscador de Trabajo</h3>
                   <p className="text-sm text-slate-500 leading-relaxed font-medium">
                     Crea tu perfil laboral, postúlate de forma gratuita a vacantes y agenda citas con consejeros autorizados para acelerar tu contratación.
                   </p>
@@ -106,7 +106,7 @@ export default function LandingView() {
               </div>
               <button
                 onClick={() => handleNavToRole('BUSCADOR')}
-                className="mt-10 bg-slate-50 hover:bg-[#235b4e] text-[#235b4e] hover:text-white border border-slate-200 hover:border-[#235b4e] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
+                className="mt-10 bg-slate-50 hover:bg-[#9f2241] text-[#9f2241] hover:text-white border border-slate-200 hover:border-[#9f2241] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
               >
                 <span>Ingresar al Portal</span>
                 <ArrowRight className="w-5 h-5 transform group-hover:translate-x-1 transition-transform" />
@@ -117,11 +117,11 @@ export default function LandingView() {
             <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm hover:shadow-2xl hover:-translate-y-2 hover:border-[#bc955c]/50 transition-all duration-500 flex flex-col justify-between group relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-[#175247]/10 to-transparent rounded-bl-full -mr-8 -mt-8 transition-transform duration-500 group-hover:scale-150"></div>
               <div className="space-y-6 relative z-10">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#235b4e] to-[#1a473d] flex items-center justify-center text-white shadow-lg shadow-[#235b4e]/20 group-hover:rotate-6 transition-transform duration-300">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#ddc9a3] to-[#c7b28a] flex items-center justify-center text-[#4a3f28] shadow-lg shadow-[#ddc9a3]/30 group-hover:rotate-6 transition-transform duration-300">
                   <Building2 className="w-8 h-8" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#235b4e] transition-colors mb-3">Portal Empresas</h3>
+                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#b89f70] transition-colors mb-3">Portal Empresas</h3>
                   <p className="text-sm text-slate-500 leading-relaxed font-medium">
                     Registra tu empresa, publica vacantes autorizadas y gestiona candidatos para tus ofertas laborales de forma centralizada y eficiente.
                   </p>
@@ -129,7 +129,7 @@ export default function LandingView() {
               </div>
               <button
                 onClick={() => handleNavToRole('EMPRESA')}
-                className="mt-10 bg-slate-50 hover:bg-[#235b4e] text-[#235b4e] hover:text-white border border-slate-200 hover:border-[#235b4e] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
+                className="mt-10 bg-[#ddc9a3]/20 hover:bg-[#ddc9a3] text-[#6b5838] hover:text-[#2d2415] border border-[#ddc9a3] hover:border-[#c7b28a] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
               >
                 <span>Publicar Vacantes</span>
                 <ArrowRight className="w-5 h-5 transform group-hover:translate-x-1 transition-transform" />
@@ -140,11 +140,11 @@ export default function LandingView() {
             <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm hover:shadow-2xl hover:-translate-y-2 hover:border-[#bc955c]/50 transition-all duration-500 flex flex-col justify-between group relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-amber-500/10 to-transparent rounded-bl-full -mr-8 -mt-8 transition-transform duration-500 group-hover:scale-150"></div>
               <div className="space-y-6 relative z-10">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#bc955c] to-[#d4b078] flex items-center justify-center text-white shadow-lg shadow-[#bc955c]/20 group-hover:rotate-6 transition-transform duration-300">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#98989a] to-[#757577] flex items-center justify-center text-white shadow-lg shadow-[#98989a]/30 group-hover:rotate-6 transition-transform duration-300">
                   <Calendar className="w-8 h-8" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#bc955c] transition-colors mb-3">Consejería Laboral</h3>
+                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#757577] transition-colors mb-3">Consejería Laboral</h3>
                   <p className="text-sm text-slate-500 leading-relaxed font-medium">
                     Atención diaria, asignación de expedientes, registro de notas de sesiones y vinculaciones rápidas a vacantes (Acceso exclusivo a personal).
                   </p>
@@ -152,7 +152,7 @@ export default function LandingView() {
               </div>
               <button
                 onClick={() => handleNavToRole('CONSEJERO')}
-                className="mt-10 bg-slate-50 hover:bg-[#bc955c] text-[#bc955c] hover:text-white border border-slate-200 hover:border-[#bc955c] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
+                className="mt-10 bg-[#98989a]/15 hover:bg-[#98989a] text-[#545454] hover:text-white border border-[#98989a] hover:border-[#838385] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
               >
                 <span>Módulo de Atención</span>
                 <ArrowRight className="w-5 h-5 transform group-hover:translate-x-1 transition-transform" />
@@ -228,14 +228,14 @@ export default function LandingView() {
       {/* AVISOS DE PRIVACIDAD */}
       <div className="pt-8 mb-16 border-t border-slate-200">
         <div className="flex items-center gap-3 mb-8 justify-center text-center">
-          <ShieldCheck className="w-8 h-8 text-[#bc955c]" />
-          <h2 className="text-2xl font-black text-[#235b4e]">Avisos de Privacidad</h2>
+          <ShieldCheck className="w-8 h-8 text-[#9f2241]" />
+          <h2 className="text-2xl font-black text-[#545454]">Avisos de Privacidad</h2>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto">
-          {/* Tarjeta 1 */}
-          <div className="bg-white border-l-4 border-[#235b4e] shadow-md hover:shadow-lg transition-shadow p-6 rounded-r-xl flex flex-col justify-between">
+          {/* Tarjeta 1 - Sand #DDC9A3 */}
+          <div className="bg-white border-l-4 border-[#ddc9a3] shadow-md hover:shadow-lg transition-shadow p-6 rounded-r-xl flex flex-col justify-between">
             <div>
-              <p className="text-[#bc955c] text-xs font-bold uppercase tracking-wider mb-2">Aviso de Privacidad</p>
+              <p className="text-[#a89063] text-xs font-bold uppercase tracking-wider mb-2">Aviso de Privacidad</p>
               <h3 className="text-slate-800 font-extrabold text-sm mb-4 leading-tight">
                 PERSONAS BUSCADORAS DE TRABAJO EN EL SERVICIO NACIONAL DE EMPLEO
               </h3>
@@ -247,16 +247,16 @@ export default function LandingView() {
               href="https://www.gob.mx/stps/documentos/programa-de-apoyo-al-empleo" 
               target="_blank" 
               rel="noreferrer"
-              className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#235b4e] font-bold text-xs py-2 px-4 rounded-lg transition-colors border border-slate-200 w-full"
+              className="inline-flex items-center justify-center bg-slate-50 hover:bg-[#ddc9a3]/20 text-[#545454] font-bold text-xs py-2 px-4 rounded-lg transition-colors border border-[#ddc9a3] w-full"
             >
               Consultar Avisos de Privacidad
             </a>
           </div>
 
-          {/* Tarjeta 2 */}
-          <div className="bg-white border-l-4 border-[#bc955c] shadow-md hover:shadow-lg transition-shadow p-6 rounded-r-xl flex flex-col justify-between">
+          {/* Tarjeta 2 - Silver #98989A */}
+          <div className="bg-white border-l-4 border-[#98989a] shadow-md hover:shadow-lg transition-shadow p-6 rounded-r-xl flex flex-col justify-between">
             <div>
-              <p className="text-[#bc955c] text-xs font-bold uppercase tracking-wider mb-2">Aviso de Privacidad</p>
+              <p className="text-[#98989a] text-xs font-bold uppercase tracking-wider mb-2">Aviso de Privacidad</p>
               <h3 className="text-slate-800 font-extrabold text-sm mb-4 leading-tight">
                 PERSONAS EMPLEADORAS: FÍSICAS CON ACTIVIDAD EMPRESARIAL O MORALES EN EL SERVICIO NACIONAL DE EMPLEO
               </h3>
@@ -268,7 +268,7 @@ export default function LandingView() {
               href="https://www.gob.mx/stps/documentos/programa-de-apoyo-al-empleo" 
               target="_blank" 
               rel="noreferrer"
-              className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#235b4e] font-bold text-xs py-2 px-4 rounded-lg transition-colors border border-slate-200 w-full"
+              className="inline-flex items-center justify-center bg-slate-50 hover:bg-[#98989a]/20 text-[#545454] font-bold text-xs py-2 px-4 rounded-lg transition-colors border border-[#98989a] w-full"
             >
               Consultar Avisos de Privacidad
             </a>

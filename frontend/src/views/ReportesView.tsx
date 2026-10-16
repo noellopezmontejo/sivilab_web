@@ -141,12 +141,12 @@ export default function ReportesView() {
     const kpis: { label: string; value: any; icon: any; color: string; bg: string; border: string; badge?: string }[] = [];
     if (canSeeGeneral) {
       kpis.push(
-        { label: 'Buscadores', value: resumen.totalBuscadores, icon: Users, color: 'text-sky-600', bg: 'bg-sky-50', border: 'border-sky-200' },
-        { label: 'Empresas', value: resumen.totalEmpresas, icon: Building2, color: 'text-indigo-600', bg: 'bg-indigo-50', border: 'border-indigo-200' },
-        { label: 'Ofertas Totales', value: resumen.totalVacantes, icon: Briefcase, color: 'text-[#235b4e]', bg: 'bg-emerald-50', border: 'border-emerald-200' },
-        { label: 'Postulaciones', value: resumen.totalPostulaciones, icon: Send, color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
-        { label: 'Colocaciones', value: resumen.totalColocaciones, icon: Award, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200', badge: `${resumen.tasaColocacion || 0}% tasa` },
-        { label: 'Rechazados', value: resumen.totalRechazados, icon: XCircle, color: 'text-rose-600', bg: 'bg-rose-50', border: 'border-rose-200' }
+        { label: 'Buscadores', value: resumen.totalBuscadores, icon: Users, color: 'text-[#545454]', bg: 'bg-[#98989a]/10', border: 'border-[#98989a]/30' },
+        { label: 'Empresas', value: resumen.totalEmpresas, icon: Building2, color: 'text-[#8a7249]', bg: 'bg-[#ddc9a3]/15', border: 'border-[#ddc9a3]/40' },
+        { label: 'Ofertas Totales', value: resumen.totalVacantes, icon: Briefcase, color: 'text-[#9f2241]', bg: 'bg-[#9f2241]/10', border: 'border-[#9f2241]/30' },
+        { label: 'Postulaciones', value: resumen.totalPostulaciones, icon: Send, color: 'text-[#8a7249]', bg: 'bg-[#ddc9a3]/15', border: 'border-[#ddc9a3]/40' },
+        { label: 'Colocaciones', value: resumen.totalColocaciones, icon: Award, color: 'text-[#9f2241]', bg: 'bg-[#9f2241]/15', border: 'border-[#9f2241]/40', badge: `${resumen.tasaColocacion || 0}% tasa` },
+        { label: 'Rechazados', value: resumen.totalRechazados, icon: XCircle, color: 'text-[#98989a]', bg: 'bg-[#98989a]/15', border: 'border-[#98989a]/30' }
       );
     }
     if (canSeeAtencion) {
@@ -380,12 +380,12 @@ export default function ReportesView() {
       <div className="pb-6 border-b border-gob-border flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#235b4e] to-[#10312b] text-white flex items-center justify-center shadow-md border border-[#bc955c]/30">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#ddc9a3] to-[#bc955c] text-[#2d2415] flex items-center justify-center shadow-md border border-[#bc955c]/30">
               <FileSpreadsheet size={24} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-2xl font-extrabold text-[#235b4e] tracking-tight">
+                <h2 className="text-2xl font-extrabold text-[#545454] tracking-tight">
                   Módulo Integral de Reportes SIVILAB
                 </h2>
                 <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-[#bc955c]/15 text-[#8d662c] border border-[#bc955c]/30 uppercase font-mono">
@@ -405,7 +405,7 @@ export default function ReportesView() {
               type="button"
               onClick={handleExportConsolidado}
               disabled={downloading}
-              className="bg-[#235b4e] hover:bg-[#1a473d] text-white text-xs font-extrabold uppercase tracking-wider px-5 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 shadow-sm disabled:opacity-50"
+              className="bg-[#9f2241] hover:bg-[#7e1741] text-white text-xs font-extrabold uppercase tracking-wider px-5 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 shadow-sm disabled:opacity-50"
               title="Descargar libro Excel con todas las hojas consolidadas"
             >
               <FileSpreadsheet size={16} />
@@ -460,7 +460,7 @@ export default function ReportesView() {
                 onClick={() => handlePeriodoPreset(p.id as any)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer border ${
                   periodoPreset === p.id
-                    ? 'bg-[#235b4e] text-white border-[#235b4e] shadow-2xs'
+                    ? 'bg-[#98989a] text-white border-[#98989a] shadow-2xs'
                     : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                 }`}
               >
@@ -473,7 +473,7 @@ export default function ReportesView() {
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Filtro de Unidad Operativa u Oficina */}
             <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs">
-              <Building2 size={14} className="text-[#235b4e] shrink-0" />
+              <Building2 size={14} className="text-[#98989a] shrink-0" />
               <span className="text-[10px] font-bold text-slate-400 uppercase">Oficina:</span>
               <select
                 value={cveUnOperativa}
@@ -553,11 +553,11 @@ export default function ReportesView() {
               }}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 border ${
                 isActive
-                  ? 'bg-[#235b4e] text-white border-[#235b4e] shadow-sm ring-2 ring-[#235b4e]/20'
+                  ? 'bg-[#98989a] text-white border-[#98989a] shadow-sm ring-2 ring-[#98989a]/20'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
-              <tab.icon size={15} className={isActive ? 'text-amber-300 shrink-0' : 'text-slate-400 shrink-0'} />
+              <tab.icon size={15} className={isActive ? 'text-amber-200 shrink-0' : 'text-slate-400 shrink-0'} />
               <span>{tab.label}</span>
               {tab.count !== undefined && (
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold shrink-0 ${
@@ -581,7 +581,7 @@ export default function ReportesView() {
             placeholder="Buscar en este reporte (CURP, nombre, folio, etc.)..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            className="w-full bg-white border border-slate-200 rounded-lg pl-9.5 pr-8 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e]"
+            className="w-full bg-white border border-slate-200 rounded-lg pl-9.5 pr-8 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#98989a] focus:ring-1 focus:ring-[#98989a]"
           />
           {busqueda && (
             <button
@@ -616,7 +616,7 @@ export default function ReportesView() {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
         {loading ? (
           <div className="p-16 text-center space-y-3">
-            <RefreshCw className="w-8 h-8 text-[#235b4e] animate-spin mx-auto" />
+            <RefreshCw className="w-8 h-8 text-[#98989a] animate-spin mx-auto" />
             <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">Cargando reporte institucional...</p>
           </div>
         ) : filteredData.length === 0 ? (
@@ -1065,7 +1065,7 @@ function renderTableRow(tab: ReportType, row: any, onVerFormato?: (row: any) => 
             <button
               type="button"
               onClick={() => onVerFormato && onVerFormato(row)}
-              className="p-1.5 rounded-lg bg-[#235b4e]/10 hover:bg-[#235b4e]/20 text-[#235b4e] text-xs font-bold transition-all inline-flex items-center gap-1 shadow-2xs cursor-pointer"
+              className="p-1.5 rounded-lg bg-[#ddc9a3]/25 hover:bg-[#ddc9a3]/50 text-[#545454] border border-[#ddc9a3] text-xs font-bold transition-all inline-flex items-center gap-1 shadow-2xs cursor-pointer"
               title="Imprimir Formato de Atención"
             >
               <Printer className="w-3.5 h-3.5" />
