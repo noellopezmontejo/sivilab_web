@@ -84,7 +84,8 @@ function AppContent() {
     setBuscadorSearchResults,
     handleNavigateToManageBuscador,
     empresaTab,
-    setEmpresaTab
+    setEmpresaTab,
+    palette
   } = useAppContext();
 
   const [showNuevoBuscadorModal, setShowNuevoBuscadorModal] = useState(false);
@@ -520,8 +521,10 @@ function AppContent() {
         </div>
       </div>
 
-      {/* PIE DE PÁGINA PREMIUM (Beige Primario #bc955c) */}
-      <footer className="bg-[#bc955c] text-white py-4 px-6 border-t border-white/20 shadow-inner">
+      {/* PIE DE PÁGINA PREMIUM DINÁMICO */}
+      <footer className={`text-white py-4 px-6 border-t border-white/20 shadow-inner transition-colors duration-300 ${
+        palette === 'jade' ? 'bg-[#009887]' : 'bg-[#bc955c]'
+      }`}>
         <div className="w-full flex flex-col sm:flex-row justify-between items-center gap-4 text-xs font-semibold">
           {/* Links */}
           <div className="flex flex-wrap justify-center sm:justify-start gap-x-6 gap-y-2">
@@ -570,7 +573,11 @@ function AppContent() {
       {showPrivacyModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
           <div className="bg-[#f5f5f7] rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col relative animate-fade-in">
-            <div className="bg-gradient-to-r from-[#bc955c] to-[#9c7844] p-6 flex justify-between items-center">
+            <div className={`p-6 flex justify-between items-center transition-colors duration-300 ${
+              palette === 'jade'
+                ? 'bg-gradient-to-r from-[#009887] to-[#005e54]'
+                : 'bg-gradient-to-r from-[#bc955c] to-[#9c7844]'
+            }`}>
               <div className="flex items-center gap-3">
                 <ShieldCheck className="w-8 h-8 text-white" />
                 <h2 className="text-2xl font-black text-white">Avisos de Privacidad</h2>

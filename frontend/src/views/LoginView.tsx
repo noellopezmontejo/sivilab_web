@@ -13,8 +13,11 @@ export default function LoginView() {
     handleAdminOtpSuccess,
     loginError,
     loginLoading,
-    setLoginError
+    setLoginError,
+    palette
   } = useAppContext();
+
+  const isJade = palette === 'jade';
 
   if (loginForm.type === '') {
     return (
@@ -26,13 +29,15 @@ export default function LoginView() {
               Portal Oficial de Empleo
             </div>
             <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight text-[#c90166] leading-tight drop-shadow-xs">
-              Servicio Nacional de Empleo <span className="text-[#bc955c] block sm:inline">Chiapas</span>
+              Servicio Nacional de Empleo <span className={`${isJade ? 'text-[#009887]' : 'text-[#bc955c]'} block sm:inline transition-colors duration-300`}>Chiapas</span>
             </h1>
 
             {/* Separador Rosa y Jade */}
             <div className="flex items-center justify-center gap-3 py-2 max-w-lg mx-auto">
               <div className="h-[2px] flex-1 bg-gradient-to-r from-transparent via-[#c90166] to-[#009887] rounded-full"></div>
-              <div className="w-2.5 h-2.5 rounded-full bg-[#bc955c] ring-4 ring-[#bc955c]/25"></div>
+              <div className={`w-2.5 h-2.5 rounded-full transition-all duration-300 ${
+                isJade ? 'bg-[#009887] ring-4 ring-[#009887]/25' : 'bg-[#bc955c] ring-4 ring-[#bc955c]/25'
+              }`}></div>
               <div className="h-[2px] flex-1 bg-gradient-to-l from-transparent via-[#c90166] to-[#009887] rounded-full"></div>
             </div>
 
@@ -59,15 +64,25 @@ export default function LoginView() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {/* BUSCADOR CARD - BEIGE PRIMARIO */}
-            <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm hover:shadow-2xl hover:-translate-y-2 hover:border-[#bc955c]/50 transition-all duration-500 flex flex-col justify-between group relative overflow-hidden text-left">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-[#bc955c]/10 to-transparent rounded-bl-full -mr-8 -mt-8 transition-transform duration-500 group-hover:scale-150"></div>
+            {/* BUSCADOR CARD */}
+            <div className={`bg-white rounded-3xl p-8 border border-slate-200 shadow-sm hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 flex flex-col justify-between group relative overflow-hidden text-left ${
+              isJade ? 'hover:border-[#009887]/50' : 'hover:border-[#bc955c]/50'
+            }`}>
+              <div className={`absolute top-0 right-0 w-32 h-32 rounded-bl-full -mr-8 -mt-8 transition-transform duration-500 group-hover:scale-150 ${
+                isJade ? 'bg-gradient-to-bl from-[#009887]/10 to-transparent' : 'bg-gradient-to-bl from-[#bc955c]/10 to-transparent'
+              }`}></div>
               <div className="space-y-6 relative z-10">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#bc955c] to-[#9c7844] flex items-center justify-center text-white shadow-lg shadow-[#bc955c]/25 group-hover:rotate-6 transition-transform duration-300">
+                <div className={`w-16 h-16 rounded-2xl flex items-center justify-center text-white shadow-lg group-hover:rotate-6 transition-transform duration-300 ${
+                  isJade
+                    ? 'bg-gradient-to-br from-[#009887] to-[#007063] shadow-[#009887]/25'
+                    : 'bg-gradient-to-br from-[#bc955c] to-[#9c7844] shadow-[#bc955c]/25'
+                }`}>
                   <Users className="w-8 h-8" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#bc955c] transition-colors mb-3">Buscador de Trabajo</h3>
+                  <h3 className={`text-2xl font-black text-slate-800 transition-colors mb-3 ${
+                    isJade ? 'group-hover:text-[#009887]' : 'group-hover:text-[#bc955c]'
+                  }`}>Buscador de Trabajo</h3>
                   <p className="text-sm text-slate-500 leading-relaxed font-medium">
                     Crea tu perfil laboral, postúlate de forma gratuita a vacantes y agenda citas con consejeros autorizados para acelerar tu contratación.
                   </p>
@@ -75,7 +90,11 @@ export default function LoginView() {
               </div>
               <button
                 onClick={() => setLoginForm({ ...loginForm, type: 'buscador' })}
-                className="mt-10 bg-slate-50 hover:bg-[#bc955c] text-[#bc955c] hover:text-white border border-slate-200 hover:border-[#bc955c] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
+                className={`mt-10 bg-slate-50 font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md border ${
+                  isJade
+                    ? 'hover:bg-[#009887] text-[#009887] hover:text-white border-slate-200 hover:border-[#009887]'
+                    : 'hover:bg-[#bc955c] text-[#bc955c] hover:text-white border-slate-200 hover:border-[#bc955c]'
+                }`}
               >
                 <span>Ingresar al Portal</span>
                 <ArrowRight className="w-5 h-5 transform group-hover:translate-x-1 transition-transform" />
@@ -105,15 +124,25 @@ export default function LoginView() {
               </button>
             </div>
 
-            {/* CONSEJERÍA CARD - VERDE JADE SECUNDARIO */}
-            <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm hover:shadow-2xl hover:-translate-y-2 hover:border-[#009887]/50 transition-all duration-500 flex flex-col justify-between group relative overflow-hidden text-left">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-[#009887]/10 to-transparent rounded-bl-full -mr-8 -mt-8 transition-transform duration-500 group-hover:scale-150"></div>
+            {/* CONSEJERÍA CARD */}
+            <div className={`bg-white rounded-3xl p-8 border border-slate-200 shadow-sm hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 flex flex-col justify-between group relative overflow-hidden text-left ${
+              isJade ? 'hover:border-[#bc955c]/50' : 'hover:border-[#009887]/50'
+            }`}>
+              <div className={`absolute top-0 right-0 w-32 h-32 rounded-bl-full -mr-8 -mt-8 transition-transform duration-500 group-hover:scale-150 ${
+                isJade ? 'bg-gradient-to-bl from-[#bc955c]/10 to-transparent' : 'bg-gradient-to-bl from-[#009887]/10 to-transparent'
+              }`}></div>
               <div className="space-y-6 relative z-10">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#009887] to-[#006f62] flex items-center justify-center text-white shadow-lg shadow-[#009887]/20 group-hover:rotate-6 transition-transform duration-300">
+                <div className={`w-16 h-16 rounded-2xl flex items-center justify-center text-white shadow-lg group-hover:rotate-6 transition-transform duration-300 ${
+                  isJade
+                    ? 'bg-gradient-to-br from-[#bc955c] to-[#9c7844] shadow-[#bc955c]/25'
+                    : 'bg-gradient-to-br from-[#009887] to-[#006f62] shadow-[#009887]/20'
+                }`}>
                   <Calendar className="w-8 h-8" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#009887] transition-colors mb-3">Consejería Laboral</h3>
+                  <h3 className={`text-2xl font-black text-slate-800 transition-colors mb-3 ${
+                    isJade ? 'group-hover:text-[#bc955c]' : 'group-hover:text-[#009887]'
+                  }`}>Consejería Laboral</h3>
                   <p className="text-sm text-slate-500 leading-relaxed font-medium">
                     Atención diaria, asignación de expedientes, registro de notas de sesiones y vinculaciones rápidas a vacantes (Acceso exclusivo a personal).
                   </p>
@@ -121,7 +150,11 @@ export default function LoginView() {
               </div>
               <button
                 onClick={() => setLoginForm({ ...loginForm, type: 'internal' })}
-                className="mt-10 bg-slate-50 hover:bg-[#009887] text-[#009887] hover:text-white border border-slate-200 hover:border-[#009887] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
+                className={`mt-10 bg-slate-50 font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md border ${
+                  isJade
+                    ? 'hover:bg-[#bc955c] text-[#bc955c] hover:text-white border-slate-200 hover:border-[#bc955c]'
+                    : 'hover:bg-[#009887] text-[#009887] hover:text-white border-slate-200 hover:border-[#009887]'
+                }`}
               >
                 <span>Módulo de Atención</span>
                 <ArrowRight className="w-5 h-5 transform group-hover:translate-x-1 transition-transform" />
@@ -144,7 +177,7 @@ export default function LoginView() {
         </button>
 
         <div className="flex justify-between items-center border-b border-gob-border pb-3">
-          <h3 className="text-lg font-bold text-[#bc955c]">Iniciar Sesión</h3>
+          <h3 className={`text-lg font-bold transition-colors duration-300 ${isJade ? 'text-[#009887]' : 'text-[#bc955c]'}`}>Iniciar Sesión</h3>
         </div>
 
         <div className="space-y-4 text-xs font-semibold">
@@ -207,7 +240,11 @@ export default function LoginView() {
                 <button 
                   type="submit"
                   disabled={loginLoading}
-                  className="w-full bg-[#bc955c] hover:bg-[#a6804a] disabled:bg-[#bc955c]/50 text-white font-bold text-xs uppercase tracking-wider px-4 py-3 rounded transition-all cursor-pointer shadow-sm flex items-center justify-center gap-2"
+                  className={`w-full ${
+                    isJade
+                      ? 'bg-[#009887] hover:bg-[#008072] disabled:bg-[#009887]/50'
+                      : 'bg-[#bc955c] hover:bg-[#a6804a] disabled:bg-[#bc955c]/50'
+                  } text-white font-bold text-xs uppercase tracking-wider px-4 py-3 rounded transition-all cursor-pointer shadow-sm flex items-center justify-center gap-2`}
                 >
                   {loginLoading ? (
                     <>

@@ -13,6 +13,16 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     return (localStorage.getItem('sivilab_role') as any) || 'VISITOR';
   });
 
+  // Selector de Paleta de Colores ('jade' o 'beige')
+  const [palette, setPalette] = useState<'jade' | 'beige'>(() => {
+    return (localStorage.getItem('sivilab_palette') as 'jade' | 'beige') || 'beige';
+  });
+
+  useEffect(() => {
+    localStorage.setItem('sivilab_palette', palette);
+    document.documentElement.setAttribute('data-theme', palette);
+  }, [palette]);
+
   // Estado del Modal de Login
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [loginForm, setLoginForm] = useState({
@@ -1535,6 +1545,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       seguimientoFilterOffice, setSeguimientoFilterOffice,
       seguimientoFilterMonth, setSeguimientoFilterMonth,
       catalogs, loadCatalogs,
+      palette, setPalette,
       hasPermission: (tarea: string) => {
         if (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN') return true;
         return userInfo?.tareas?.includes(tarea) ?? false;

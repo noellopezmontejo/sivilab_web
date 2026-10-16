@@ -27,8 +27,12 @@ export function FloatingNavbar() {
     activeRole,
     handleRoleSwitch,
     currentSession,
-    handleFinalizeAttention
+    handleFinalizeAttention,
+    palette,
+    setPalette
   } = useAppContext();
+
+  const isJade = palette === 'jade';
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -59,13 +63,19 @@ export function FloatingNavbar() {
   const getButtonClass = (isActive: boolean) =>
     `px-2.5 lg:px-3 py-1.5 rounded-lg text-[10px] sm:text-[10.5px] lg:text-[11px] font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer relative flex items-center gap-1.5 whitespace-nowrap shrink-0 select-none ${
       isActive
-        ? 'bg-white text-[#bc955c] shadow-[0_2px_10px_rgba(0,0,0,0.25)] font-black scale-[1.02]'
+        ? isJade
+          ? 'bg-white text-[#009887] shadow-[0_2px_10px_rgba(0,0,0,0.25)] font-black scale-[1.02]'
+          : 'bg-white text-[#bc955c] shadow-[0_2px_10px_rgba(0,0,0,0.25)] font-black scale-[1.02]'
         : 'text-white/85 hover:text-white hover:bg-white/15 active:scale-95'
     }`;
 
   const renderActiveIndicator = (isActive: boolean) =>
     isActive ? (
-      <span className="absolute bottom-0 left-2 right-2 h-[2.5px] bg-gradient-to-r from-[#009887] via-[#c90166] to-[#009887] rounded-t-sm shadow-sm" />
+      <span className={`absolute bottom-0 left-2 right-2 h-[2.5px] rounded-t-sm shadow-sm ${
+        isJade
+          ? 'bg-gradient-to-r from-[#c90166] via-[#d3c2b4] to-[#c90166]'
+          : 'bg-gradient-to-r from-[#009887] via-[#c90166] to-[#009887]'
+      }`} />
     ) : null;
 
   const isHomeActive = location.pathname === '/' && activeRole !== 'VISITOR';
@@ -81,12 +91,20 @@ export function FloatingNavbar() {
   const isAtencionCiudadanaActive = location.pathname.includes('/atencion-ciudadana');
 
   return (
-    <header className="sticky top-0 z-30 w-full backdrop-blur-md bg-[#bc955c] transition-all duration-300 shadow-[0_8px_30px_rgba(188,149,92,0.25)] border-b border-white/15">
+    <header className={`sticky top-0 z-30 w-full backdrop-blur-md transition-all duration-300 border-b border-white/15 ${
+      isJade
+        ? 'bg-[#009887] shadow-[0_8px_30px_rgba(0,152,135,0.25)]'
+        : 'bg-[#bc955c] shadow-[0_8px_30px_rgba(188,149,92,0.25)]'
+    }`}>
       {/* 1. Nivel Superior: Identidad Institucional + Controles de Usuario y Sesión */}
       <div className="w-full px-4 sm:px-6 py-2 flex items-center justify-between gap-4 text-white">
         {/* Identidad SIVILAB */}
         <div className="flex items-center gap-2.5">
-          <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-[#009887] to-[#00b39f] text-white flex items-center justify-center font-black shadow-md border border-white/20">
+          <div className={`h-7 w-7 rounded-lg text-white flex items-center justify-center font-black shadow-md border border-white/20 transition-all duration-300 ${
+            isJade
+              ? 'bg-gradient-to-tr from-[#c90166] to-[#e6368d]'
+              : 'bg-gradient-to-tr from-[#009887] to-[#00b39f]'
+          }`}>
             <Briefcase className="w-4 h-4 text-white" />
           </div>
           <div className="flex items-baseline gap-2">
@@ -103,7 +121,37 @@ export function FloatingNavbar() {
         </div>
 
         {/* Controles de Operación y Perfil de Usuario */}
-        <div className="flex items-center gap-3 shrink-0 text-xs font-semibold">
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 text-xs font-semibold">
+          {/* Selector de Paleta / Tema Dinámico */}
+          <div className="flex items-center bg-black/20 backdrop-blur-md rounded-xl p-1 border border-white/20 shadow-xs" title="Elige la paleta visual">
+            <button
+              type="button"
+              onClick={() => setPalette('jade')}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+                isJade
+                  ? 'bg-white text-[#009887] shadow-sm font-black scale-[1.02]'
+                  : 'text-white/80 hover:text-white hover:bg-white/10'
+              }`}
+              title="Cambiar a Tema Verde Jade"
+            >
+              <span className="w-2.5 h-2.5 rounded-full bg-[#009887] ring-1 ring-white/60"></span>
+              <span className="hidden sm:inline">Jade</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPalette('beige')}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+                !isJade
+                  ? 'bg-white text-[#bc955c] shadow-sm font-black scale-[1.02]'
+                  : 'text-white/80 hover:text-white hover:bg-white/10'
+              }`}
+              title="Cambiar a Tema Beige"
+            >
+              <span className="w-2.5 h-2.5 rounded-full bg-[#bc955c] ring-1 ring-white/60"></span>
+              <span className="hidden sm:inline">Beige</span>
+            </button>
+          </div>
+
           {/* Finalizar Atención */}
           <button
             disabled={!currentSession}
@@ -134,7 +182,11 @@ export function FloatingNavbar() {
               <NotificacionesWidget />
 
               <div className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl bg-black/20 border border-white/10 shadow-sm backdrop-blur-sm">
-                <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-[#009887] to-[#00b39f] text-white flex items-center justify-center font-black text-xs shadow-inner ring-1 ring-white/30 shrink-0">
+                <div className={`h-7 w-7 rounded-lg text-white flex items-center justify-center font-black text-xs shadow-inner ring-1 ring-white/30 shrink-0 transition-all duration-300 ${
+                  isJade
+                    ? 'bg-gradient-to-tr from-[#c90166] to-[#e6368d]'
+                    : 'bg-gradient-to-tr from-[#009887] to-[#00b39f]'
+                }`}>
                   <User className="h-4 w-4 text-white" />
                 </div>
 
@@ -168,7 +220,9 @@ export function FloatingNavbar() {
       </div>
 
       {/* 2. Nivel Inferior: Barra de Menú Completa que abarca el 100% del ancho */}
-      <div className="bg-[#a6824c] border-t border-white/20 px-3 sm:px-6 py-1.5 shadow-inner">
+      <div className={`border-t border-white/20 px-3 sm:px-6 py-1.5 shadow-inner transition-colors duration-300 ${
+        isJade ? 'bg-[#008577]' : 'bg-[#a6824c]'
+      }`}>
         <nav
           onWheel={handleWheel}
           className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar scroll-smooth w-full"
@@ -397,8 +451,12 @@ export function FloatingNavbar() {
         </nav>
       </div>
 
-      {/* Franja de Acento Institucional (#009887 / #C90166) */}
-      <div className="h-[3.5px] w-full bg-gradient-to-r from-[#009887] via-[#c90166] to-[#009887] shadow-[0_2px_8px_rgba(0,152,135,0.4)]"></div>
+      {/* Franja de Acento Institucional Dinámica */}
+      <div className={`h-[3.5px] w-full transition-all duration-300 ${
+        isJade
+          ? 'bg-gradient-to-r from-[#c90166] via-[#d3c2b4] to-[#c90166] shadow-[0_2px_8px_rgba(201,1,102,0.4)]'
+          : 'bg-gradient-to-r from-[#009887] via-[#c90166] to-[#009887] shadow-[0_2px_8px_rgba(0,152,135,0.4)]'
+      }`}></div>
     </header>
   );
 }
