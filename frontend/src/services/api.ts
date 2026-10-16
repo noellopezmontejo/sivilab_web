@@ -371,6 +371,12 @@ export const api = {
     });
   },
 
+  async buscarVacantesMatch(token: string, seekerId: number, query: string) {
+    return fetchApi<any[]>(`/consejeros/buscadores/${seekerId}/buscar-vacantes-match?q=${encodeURIComponent(query)}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
   async getBuscadorPostulacionesForConsejero(token: string, seekerId: number) {
     return fetchApi<any[]>(`/consejeros/buscadores/${seekerId}/postulaciones`, {
       headers: { Authorization: `Bearer ${token}` }

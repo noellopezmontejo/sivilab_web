@@ -1348,6 +1348,175 @@ namespace Sivilab.WebApi.Controllers
             }
         }
 
+        [HttpGet("buscadores/{id}/buscar-vacantes-match")]
+        public async Task<IActionResult> BuscarVacantesMatch(int id, [FromQuery] string? q)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(q))
+                {
+                    return Ok(new List<object>());
+                }
+
+                q = q.Trim();
+
+                var seeker = await _context.Solicitantes.FirstOrDefaultAsync(s => s.CveSolicitante == id);
+                if (seeker == null) return NotFound(new { error = "Buscador no encontrado." });
+
+                var activeSolicitud = await _context.Solicitudes
+                    .Where(sol => sol.CveSolicitante == id && sol.Estatus == 1)
+                    .OrderByDescending(sol => sol.FechaSolicitud)
+                    .ThenByDescending(sol => sol.CveSolicitud)
+                    .FirstOrDefaultAsync();
+
+                string seekerMunName = "";
+                if (seeker.CveMunicipio.HasValue)
+                {
+                    float seekerMunKey = (float)seeker.CveMunicipio.Value;
+                    var smun = await _context.CatMunicipios.FirstOrDefaultAsync(m => m.CveMunicipios == seekerMunKey);
+                    if (smun != null && !string.IsNullOrEmpty(smun.Nombre))
+                    {
+                        seekerMunName = smun.Nombre;
+                    }
+                }
+                var seekerCoords = GeoLocationService.GetCoordinates((int?)seeker.CveMunicipio, seekerMunName);
+
+                // Parse potential folio / numeric ID
+                string cleanQ = q.StartsWith("VAC-", StringComparison.OrdinalIgnoreCase) ? q.Substring(4).Trim() : q;
+                int.TryParse(cleanQ, out int folioAsInt);
+
+                List<Vacante> matchingVacancies = new List<Vacante>();
+
+                // Intento 1: Stored Procedure oficial dbo.sp_BuscarVacantesParaMatch (Regla de Proyecto AGENTS.md)
+                try
+                {
+                    using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                    var spRows = (await conn.QueryAsync<dynamic>(
+                        "EXEC dbo.sp_BuscarVacantesParaMatch @Query = @Query",
+                        new { Query = q }
+                    )).ToList();
+
+                    if (spRows != null && spRows.Count > 0)
+                    {
+                        var ids = spRows.Select(r => (int)r.CveVacante).Distinct().ToList();
+                        var dbVacancies = await _context.Vacantes
+                            .Include(v => v.Empresa)
+                            .Where(v => ids.Contains(v.CveVacante))
+                            .ToListAsync();
+
+                        matchingVacancies = ids
+                            .Select(i => dbVacancies.FirstOrDefault(v => v.CveVacante == i))
+                            .Where(v => v != null)
+                            .ToList()!;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[Consejeros] sp_BuscarVacantesParaMatch fallback: {ex.Message}");
+                }
+
+                // Fallback directo si el SP no está disponible o no devolvió registros
+                if (matchingVacancies.Count == 0)
+                {
+                    var query = _context.Vacantes
+                        .Include(v => v.Empresa)
+                        .Where(v => v.Estatus == 1);
+
+                    if (folioAsInt > 0)
+                    {
+                        query = query.Where(v => v.CveVacante == folioAsInt 
+                                              || (v.NoVacante != null && v.NoVacante.Contains(q))
+                                              || (v.PuestoOfrecido != null && v.PuestoOfrecido.Contains(q))
+                                              || (v.Empresa != null && v.Empresa.Nombre != null && v.Empresa.Nombre.Contains(q)));
+                    }
+                    else
+                    {
+                        query = query.Where(v => (v.NoVacante != null && v.NoVacante.Contains(q))
+                                              || (v.PuestoOfrecido != null && v.PuestoOfrecido.Contains(q))
+                                              || (v.Empresa != null && v.Empresa.Nombre != null && v.Empresa.Nombre.Contains(q)));
+                    }
+
+                    matchingVacancies = await query
+                        .OrderByDescending(v => v.CveVacante)
+                        .Take(50)
+                        .ToListAsync();
+                }
+
+                var diccionarioOcupaciones = await _context.DiccionarioOcupacion
+                    .ToDictionaryAsync(d => d.CveOcupacion, d => $"{d.PuestosInclusivos} {d.DenominacionesNeutras}".Trim());
+
+                var allMunicipios = await _context.CatMunicipios
+                    .Where(m => m.Nombre != null)
+                    .GroupBy(m => m.CveMunicipios)
+                    .ToDictionaryAsync(g => g.Key, g => g.First().Nombre ?? "");
+
+                var resultList = new List<object>();
+                foreach (var vac in matchingVacancies)
+                {
+                    string? inclusiveTerms = null;
+                    if (vac.CveOcupacion.HasValue && diccionarioOcupaciones.TryGetValue(vac.CveOcupacion.Value, out var terms))
+                    {
+                        inclusiveTerms = terms;
+                    }
+
+                    var matchScore = EmpresasController.CalculateMatchScore(vac, seeker, inclusiveTerms, activeSolicitud);
+
+                    string munName = "Tuxtla Gutiérrez";
+                    if (vac.CveMunicipio.HasValue && allMunicipios.TryGetValue((float)vac.CveMunicipio.Value, out var mName) && !string.IsNullOrEmpty(mName))
+                    {
+                        munName = mName;
+                    }
+
+                    var vacCoords = GeoLocationService.GetCoordinates(vac.CveMunicipio, munName, vac.CveVacante);
+                    double distanciaKm = GeoLocationService.CalculateDistanceKm(
+                        seekerCoords.Lat, seekerCoords.Lng,
+                        vacCoords.Lat, vacCoords.Lng
+                    );
+
+                    resultList.Add(new
+                    {
+                        match = new
+                        {
+                            scorePuesto = matchScore.ScorePuesto,
+                            scoreOcupacion = matchScore.ScoreOcupacion,
+                            scoreExperiencia = matchScore.ScoreExperiencia,
+                            scoreActividades = matchScore.ScoreActividades,
+                            scoreCompetencias = matchScore.ScoreCompetencias,
+                            scoreEscolaridad = matchScore.ScoreEscolaridad,
+                            scoreTotal = matchScore.ScoreTotal
+                        },
+                        vacante = new
+                        {
+                            id = vac.CveVacante,
+                            noVacante = vac.NoVacante ?? $"VAC-{vac.CveVacante}",
+                            puestoOfrecido = vac.PuestoOfrecido,
+                            cveUnOperativa = vac.CveUnOpertiva,
+                            salario = vac.Salario ?? 0,
+                            noPlazas = vac.NoPlazas ?? 1,
+                            isPremium = (vac.Salario >= 15000 || matchScore.ScoreTotal >= 85),
+                            distanciaKm = distanciaKm,
+                            lat = vacCoords.Lat,
+                            lng = vacCoords.Lng,
+                            empresa = new
+                            {
+                                nombre = vac.Empresa?.Nombre ?? "Empresa Registrada"
+                            },
+                            municipio = new
+                            {
+                                nombre = munName
+                            }
+                        }
+                    });
+                }
+
+                return Ok(resultList.OrderByDescending(r => ((dynamic)r).match.scoreTotal).ToList());
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = "Ocurrió un error buscando vacantes para match.", details = ex.Message });
+            }
+        }
+
         [HttpGet("buscadores/{id}/postulaciones")]
         public async Task<IActionResult> GetPostulacionesForSeeker(int id)
         {

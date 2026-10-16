@@ -4,7 +4,7 @@ import 'react-quill-new/dist/quill.snow.css';
 import { api } from '../services/api';
 import { toast } from 'sonner';
 import { useAppContext } from '../context/AppContext';
-import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X, Bell, Send, AlertTriangle, Check, MessageSquare } from 'lucide-react';
+import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X, Bell, Send, AlertTriangle, Check, MessageSquare, RotateCcw, Loader2 } from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
 import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
@@ -292,8 +292,10 @@ export default function ConsejeroView() {
 
   const [isBuscadorSidebarCollapsed, setIsBuscadorSidebarCollapsed] = useState(false);
   const [selectedVacancyDetails, setSelectedVacancyDetails] = useState<any>(null);
-  const [vacancyFolioSearch, setVacancyFolioSearch] = useState('');
-  const [isSearchingFolio, setIsSearchingFolio] = useState(false);
+  const [vacancyMatchSearchQuery, setVacancyMatchSearchQuery] = useState('');
+  const [isSearchingMatchVacancies, setIsSearchingMatchVacancies] = useState(false);
+  const [initialMatchJobsBackup, setInitialMatchJobsBackup] = useState<any[] | null>(null);
+  const [matchSearchResultsFeedback, setMatchSearchResultsFeedback] = useState<{ count: number; query: string } | null>(null);
   const [isVacancyReadOnly, setIsVacancyReadOnly] = useState(false);
 
   const handleOpenVacancyDetails = async (vacancyStub: any) => {
@@ -309,26 +311,47 @@ export default function ConsejeroView() {
     }
   };
 
-  const handleSearchSpecificVacancy = async () => {
-    if (!vacancyFolioSearch.trim() || !proxyBuscador) return;
-    setIsSearchingFolio(true);
-    try {
-      const matchResult = await api.getBuscadorMatchSpecificVacancy(token, proxyBuscador.id, vacancyFolioSearch.trim());
-      if (matchResult && !matchResult.error) {
-        // Prepend to proxyBuscadorJobs if not already present, or replace the first one if already present
-        setProxyBuscadorJobs((prev: any[]) => {
-          const filtered = prev.filter(p => p.vacante?.id !== matchResult.vacante?.id);
-          return [matchResult, ...filtered];
-        });
-        setVacancyFolioSearch('');
-      } else {
-        alert(matchResult?.error || 'No se encontró una vacante con ese folio.');
-      }
-    } catch (e: any) {
-      alert(e.message || 'Error buscando la vacante. Verifique el folio.');
-    } finally {
-      setIsSearchingFolio(false);
+  const handleSearchMatchVacancies = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const query = vacancyMatchSearchQuery.trim();
+    if (!query) {
+      toast.error('Ingrese un puesto, folio o empresa a buscar.');
+      return;
     }
+    if (!proxyBuscador?.id) return;
+
+    setIsSearchingMatchVacancies(true);
+    try {
+      // Guardar respaldo de la lista inicial de recomendaciones si no se ha guardado
+      if (!initialMatchJobsBackup && proxyBuscadorJobs && proxyBuscadorJobs.length > 0) {
+        setInitialMatchJobsBackup(proxyBuscadorJobs);
+      }
+
+      const results = await api.buscarVacantesMatch(token, proxyBuscador.id, query);
+      if (results && Array.isArray(results) && results.length > 0) {
+        setProxyBuscadorJobs(results);
+        setSelectedProxyJobIndex(0);
+        setMatchSearchResultsFeedback({ count: results.length, query });
+        toast.success(`Se encontraron ${results.length} vacantes con regla de Match evaluada.`);
+      } else {
+        toast.info(`No se encontraron vacantes activas que coincidan con "${query}".`);
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Error al buscar vacantes para match.');
+    } finally {
+      setIsSearchingMatchVacancies(false);
+    }
+  };
+
+  const handleResetMatchVacanciesSearch = () => {
+    if (initialMatchJobsBackup) {
+      setProxyBuscadorJobs(initialMatchJobsBackup);
+      setInitialMatchJobsBackup(null);
+    }
+    setVacancyMatchSearchQuery('');
+    setMatchSearchResultsFeedback(null);
+    setSelectedProxyJobIndex(0);
+    toast.info('Se restauraron las recomendaciones de Match inicial.');
   };
 
   const handleOpenCancelModal = (vacante: any) => {
@@ -4622,82 +4645,172 @@ export default function ConsejeroView() {
                             </div>
                           </div>
                         </div>
-                      </div>
-                    )}
-                    
-                    {/* TAB 2: OFERTAS MATCH */}
-                      {buscadorProxyTab === 'ofertas' && (
-                        <div className="animate-fade-in flex flex-col h-[85vh] min-h-[750px] border border-slate-200 rounded-xl overflow-hidden bg-slate-50 shadow-inner">
-                           <div className="flex items-center justify-between border-b border-slate-200 pb-3 bg-white px-6 pt-5 shrink-0 shadow-sm z-10 relative">
-                              <h4 className="text-base font-extrabold text-[#003B5C] uppercase tracking-wide flex items-center gap-2">
-                                <Zap className="w-5 h-5 text-[#bc955c]" />
-                                SIVILAB Match Engine
-                              </h4>
-                              <span className="text-[11px] bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full font-bold uppercase tracking-wider border border-slate-200">
-                                {proxyBuscadorJobs?.length || 0} Vacantes Compatibles
-                              </span>
-                           </div>
+                                           <div className="flex items-center justify-between border-b border-slate-200 pb-3 bg-white px-6 pt-5 shrink-0 shadow-sm z-10 relative">
+                              <div className="flex items-center gap-3">
+                                <h4 className="text-base font-extrabold text-[#003B5C] uppercase tracking-wide flex items-center gap-2">
+                                  <Zap className="w-5 h-5 text-[#bc955c]" />
+                                  SIVILAB Match Engine
+                                </h4>
+                                {matchSearchResultsFeedback && (
+                                  <span className="bg-emerald-50 text-emerald-700 text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full border border-emerald-200 flex items-center gap-1 shadow-sm">
+                                    <Sparkles className="w-3 h-3 text-emerald-600" />
+                                    Búsqueda: {matchSearchResultsFeedback.count} vacante(s)
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {initialMatchJobsBackup && (
+                                  <button
+                                    onClick={handleResetMatchVacanciesSearch}
+                                    className="text-[11px] bg-amber-50 hover:bg-amber-100 text-amber-800 px-3 py-1.5 rounded-lg font-bold uppercase tracking-wider border border-amber-300 transition-all flex items-center gap-1.5 shadow-sm"
+                                    title="Restablecer al listado de vacantes recomendadas por Match inicial"
+                                  >
+                                    <RotateCcw className="w-3.5 h-3.5" />
+                                    Restablecer Top Match
+                                  </button>
+                                )}
+                                <span className="text-[11px] bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full font-bold uppercase tracking-wider border border-slate-200">
+                                  {proxyBuscadorJobs?.length || 0} Vacantes {matchSearchResultsFeedback ? 'Evaluadas' : 'Compatibles'}
+                                </span>
+                              </div>
+                            </div>
 
-                           <div className="flex-1 flex overflow-hidden">
-                                {(() => {
-                                  const uniqueMunicipios = Array.from(new Set(proxyBuscadorJobs?.map((r: any) => r.vacante?.municipio?.nombre).filter(Boolean))) as string[];
-                                  // uniqueUnidades will be driven by centrosAtencion
-                                  
-                                  const filteredProxyJobs = proxyBuscadorJobs?.filter((rec: any) => {
-                                    const v = rec.vacante;
-                                    // Attempt to match by name if the property exists, otherwise match by ID if matchUnidadFilter is an ID, or skip if neither exists.
-                                    console.log('UnidadFilter:', matchUnidadFilter, 'cve:', v?.cveUnOperativa, 'empresa_cve:', v?.empresa?.cveUnOperativa); const mUnidad = matchUnidadFilter ? 
-                                      (String(v?.cveUnOperativa) === matchUnidadFilter || 
-                                       String(v?.empresa?.cveUnOperativa) === matchUnidadFilter) : true;
-                                    const mMunicipio = matchMunicipioFilter ? v?.municipio?.nombre === matchMunicipioFilter : true;
-                                    return mUnidad && mMunicipio;
-                                  }) || [];
+                            <div className="flex-1 flex overflow-hidden">
+                                 {(() => {
+                                   const uniqueMunicipios = Array.from(new Set(proxyBuscadorJobs?.map((r: any) => r.vacante?.municipio?.nombre).filter(Boolean))) as string[];
+                                   // uniqueUnidades will be driven by centrosAtencion
+                                   
+                                   const filteredProxyJobs = proxyBuscadorJobs?.filter((rec: any) => {
+                                     const v = rec.vacante;
+                                     // Attempt to match by name if the property exists, otherwise match by ID if matchUnidadFilter is an ID, or skip if neither exists.
+                                     console.log('UnidadFilter:', matchUnidadFilter, 'cve:', v?.cveUnOperativa, 'empresa_cve:', v?.empresa?.cveUnOperativa); const mUnidad = matchUnidadFilter ? 
+                                       (String(v?.cveUnOperativa) === matchUnidadFilter || 
+                                        String(v?.empresa?.cveUnOperativa) === matchUnidadFilter) : true;
+                                     const mMunicipio = matchMunicipioFilter ? v?.municipio?.nombre === matchMunicipioFilter : true;
+                                     return mUnidad && mMunicipio;
+                                   }) || [];
 
-                                  return (
-                                    <>
-                                      {/* Lista de Empleos (Master) */}
-                                      <div className="w-[420px] border-r border-slate-200 bg-[#f8fafc] flex flex-col overflow-y-auto shrink-0 shadow-[inset_-2px_0_10px_rgba(0,0,0,0.02)] relative z-0">
-                                        
-                                        <div className="p-4 border-b border-slate-200 bg-white sticky top-0 z-10 shadow-sm space-y-2">
-                                          <div className="relative">
-                                            <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                                            <select 
-                                              value={matchUnidadFilter}
-                                              onChange={(e) => { setMatchUnidadFilter(e.target.value); setSelectedProxyJobIndex(0); }}
-                                              className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-[#003B5C] focus:border-[#003B5C] transition-all font-medium"
-                                            >
-                                              <option value="">Todas las Unidades Operativas</option>
-                                              {centrosAtencion?.filter((c: any) => [1,2,3,4,5,7].includes(c.id)).map((c: any) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-                                            </select>
-                                          </div>
-                                          <div className="relative">
-                                            <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                                            <select 
-                                              value={matchMunicipioFilter}
-                                              onChange={(e) => { setMatchMunicipioFilter(e.target.value); setSelectedProxyJobIndex(0); }}
-                                              className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-[#003B5C] focus:border-[#003B5C] transition-all font-medium"
-                                            >
-                                              <option value="">Todos los Municipios</option>
-                                              {uniqueMunicipios.map((m, i) => <option key={i} value={m}>{m}</option>)}
-                                            </select>
-                                          </div>
-                                          
-                                          {(matchUnidadFilter || matchMunicipioFilter) && (
-                                            <div className="flex justify-between items-center pt-1">
-                                              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                                                {filteredProxyJobs.length} resultados
-                                              </span>
-                                              <button 
-                                                onClick={() => { setMatchUnidadFilter(''); setMatchMunicipioFilter(''); }}
-                                                className="text-[10px] font-bold text-[#235b4e] hover:underline uppercase tracking-wider"
-                                              >
-                                                Limpiar
-                                              </button>
-                                            </div>
-                                          )}
-                                        </div>
+                                   return (
+                                     <>
+                                       {/* Lista de Empleos (Master) */}
+                                       <div className="w-[420px] border-r border-slate-200 bg-[#f8fafc] flex flex-col overflow-y-auto shrink-0 shadow-[inset_-2px_0_10px_rgba(0,0,0,0.02)] relative z-0">
+                                         
+                                         <div className="p-4 border-b border-slate-200 bg-white sticky top-0 z-10 shadow-sm space-y-3">
+                                           {/* Apartado de Búsqueda de Ofertas Fuera del Match */}
+                                           <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 shadow-sm space-y-2">
+                                             <div className="flex items-center justify-between">
+                                               <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                                                 <Search className="w-3.5 h-3.5 text-[#bc955c]" />
+                                                 Buscar Oferta (Puesto / Folio)
+                                               </span>
+                                               {initialMatchJobsBackup && (
+                                                 <button
+                                                   type="button"
+                                                   onClick={handleResetMatchVacanciesSearch}
+                                                   className="text-[10px] font-bold text-[#bc955c] hover:underline flex items-center gap-1 uppercase tracking-wider"
+                                                   title="Restaurar recomendaciones iniciales"
+                                                 >
+                                                   <RotateCcw className="w-3 h-3" />
+                                                   Restablecer
+                                                 </button>
+                                               )}
+                                             </div>
 
-                                        {filteredProxyJobs.length > 0 ? (
+                                             <form onSubmit={handleSearchMatchVacancies} className="flex gap-1.5">
+                                               <div className="relative flex-1">
+                                                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                                                 <input
+                                                   type="text"
+                                                   value={vacancyMatchSearchQuery}
+                                                   onChange={(e) => setVacancyMatchSearchQuery(e.target.value)}
+                                                   placeholder="Puesto, folio (VAC-...) o empresa..."
+                                                   className="w-full pl-8 pr-5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#bc955c] focus:border-transparent transition-all"
+                                                 />
+                                                 {vacancyMatchSearchQuery && (
+                                                   <button
+                                                     type="button"
+                                                     onClick={() => setVacancyMatchSearchQuery('')}
+                                                     className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-300 hover:text-slate-500 text-xs"
+                                                   >
+                                                     ✕
+                                                   </button>
+                                                 )}
+                                               </div>
+                                               <button
+                                                 type="submit"
+                                                 disabled={isSearchingMatchVacancies || !vacancyMatchSearchQuery.trim()}
+                                                 className="bg-[#235b4e] hover:bg-[#1a443a] disabled:opacity-50 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1 shrink-0"
+                                                 title="Buscar vacantes y calcular regla de match con el candidato"
+                                               >
+                                                 {isSearchingMatchVacancies ? (
+                                                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                 ) : (
+                                                   <>
+                                                     <Sparkles className="w-3 h-3" />
+                                                     <span>Evaluar</span>
+                                                   </>
+                                                 )}
+                                               </button>
+                                             </form>
+
+                                             {matchSearchResultsFeedback && (
+                                               <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-2 py-1 rounded-md text-[10px] font-semibold flex items-center justify-between">
+                                                 <span className="truncate">
+                                                   Resultados: <strong>{matchSearchResultsFeedback.count}</strong> para "{matchSearchResultsFeedback.query}"
+                                                 </span>
+                                                 <button
+                                                   type="button"
+                                                   onClick={handleResetMatchVacanciesSearch}
+                                                   className="text-emerald-700 hover:text-emerald-900 font-bold ml-1.5 uppercase text-[9px]"
+                                                 >
+                                                   ✕ Cerrar
+                                                 </button>
+                                               </div>
+                                             )}
+                                           </div>
+
+                                           {/* Filtros de Unidad y Municipio */}
+                                           <div className="relative">
+                                             <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                                             <select 
+                                               value={matchUnidadFilter}
+                                               onChange={(e) => { setMatchUnidadFilter(e.target.value); setSelectedProxyJobIndex(0); }}
+                                               className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-[#003B5C] focus:border-[#003B5C] transition-all font-medium"
+                                             >
+                                               <option value="">Todas las Unidades Operativas</option>
+                                               {centrosAtencion?.filter((c: any) => [1,2,3,4,5,7].includes(c.id)).map((c: any) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                                             </select>
+                                           </div>
+                                           <div className="relative">
+                                             <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                                             <select 
+                                               value={matchMunicipioFilter}
+                                               onChange={(e) => { setMatchMunicipioFilter(e.target.value); setSelectedProxyJobIndex(0); }}
+                                               className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-[#003B5C] focus:border-[#003B5C] transition-all font-medium"
+                                             >
+                                               <option value="">Todos los Municipios</option>
+                                               {uniqueMunicipios.map((m, i) => <option key={i} value={m}>{m}</option>)}
+                                             </select>
+                                           </div>
+                                           
+                                           {(matchUnidadFilter || matchMunicipioFilter) && (
+                                             <div className="flex justify-between items-center pt-1">
+                                               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                                                 {filteredProxyJobs.length} resultados
+                                               </span>
+                                               <button 
+                                                 onClick={() => { setMatchUnidadFilter(''); setMatchMunicipioFilter(''); }}
+                                                 className="text-[10px] font-bold text-[#235b4e] hover:underline uppercase tracking-wider"
+                                               >
+                                                 Limpiar
+                                               </button>
+                                             </div>
+                                           )}
+                                         
+
+                                                                                  </div>
+
+{filteredProxyJobs.length > 0 ? (
                                           <div className="flex flex-col gap-3 p-4">
                                             {filteredProxyJobs.map((rec: any, idx: number) => {
                                               const vacante = rec.vacante;
