@@ -4,7 +4,19 @@ import {
   Briefcase,
   ChevronRight,
   Plus,
-  ShieldCheck
+  ShieldCheck,
+  Home,
+  Search,
+  Building2,
+  Headphones,
+  PhoneCall,
+  BarChart3,
+  Calendar,
+  FileSpreadsheet,
+  Inbox,
+  HeartHandshake,
+  CheckCircle2,
+  User
 } from 'lucide-react';
 
 import { AppProvider, useAppContext } from './context/AppContext';
@@ -26,6 +38,7 @@ import { BuscadorOtpLoginForm } from './components/BuscadorOtpLoginForm';
 import { AdminOtpLoginForm } from './components/AdminOtpLoginForm';
 import { api } from './services/api';
 import { NotificacionesWidget } from './components/NotificacionesWidget';
+import { FloatingNavbar } from './components/FloatingNavbar';
 import { BuscadorSearchSelector } from './components/BuscadorSearchSelector';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
@@ -121,279 +134,8 @@ function AppContent() {
   return (
     <div className="min-h-screen bg-white text-gob-text flex flex-col font-sans relative">
 
-      {/* 1. CABECERA PREMIUM GOB.MX V3 (Rojo/Vino #6f1827) */}
-      <div className="bg-[#6f1827] text-white px-6 py-3 flex flex-col md:flex-row justify-between items-center gap-4 relative z-50 shadow-md">
-
-        {/* Left/Center: Logo and Nav Spacer */}
-        <div className="flex-1 flex items-center justify-start gap-3">
-          <nav className="flex flex-wrap items-center gap-1 bg-black/15 p-1 rounded-lg border border-white/10 backdrop-blur-sm shadow-lg">
-            {/* Botón de INICIO explícito */}
-            <button
-              onClick={() => {
-                if (!token) return; // Si no está logueado, está en login, no hace nada extra
-                navigate('/');
-              }}
-              className={`px-3 py-1.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer relative ${location.pathname === '/' && activeRole !== 'VISITOR'
-                ? 'bg-white text-[#6f1827] shadow-md scale-[1.02]'
-                : 'text-white/80 hover:text-white hover:bg-white/10'
-                }`}
-            >
-              {(location.pathname === '/' && activeRole !== 'VISITOR') && (
-                <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
-              )}
-              Inicio
-            </button>
-
-            {/* Botón de Buscador */}
-            {!userInfo?.rol?.includes('CALL CENTER') && (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || userInfo?.rol === 'BUSCADOR') && (
-              <button
-                onClick={() => {
-                  if (activeRole !== 'BUSCADOR') {
-                    handleRoleSwitch('BUSCADOR');
-                  }
-                  navigate('/buscador');
-                }}
-                className={`px-3 py-1.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer relative ${location.pathname === '/buscador'
-                  ? 'bg-white text-[#6f1827] shadow-md scale-[1.02]'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
-                  }`}
-              >
-                {location.pathname === '/buscador' && (
-                  <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
-                )}
-                Buscador
-              </button>
-            )}
-
-            {/* Botón de Empresa */}
-            {!userInfo?.rol?.includes('CALL CENTER') && (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || userInfo?.rol === 'EMPRESA') && (
-              <button
-                onClick={() => {
-                  if (activeRole !== 'EMPRESA') {
-                    handleRoleSwitch('EMPRESA');
-                  }
-                  navigate('/empresa');
-                }}
-                className={`px-3 py-1.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer relative ${location.pathname === '/empresa'
-                  ? 'bg-white text-[#6f1827] shadow-md scale-[1.02]'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
-                  }`}
-              >
-                {location.pathname === '/empresa' && (
-                  <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
-                )}
-                Empresa
-              </button>
-            )}
-            {/* Botón de Panel de Atención (Bandeja Consejero) */}
-            {(userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || hasPermission('PANEL_ATENCION') || (userInfo?.rol?.includes('CONSEJERO') && !userInfo?.rol?.includes('CALL CENTER'))) && (
-              <button
-                onClick={() => {
-                  if (activeRole !== 'CONSEJERO') {
-                    handleRoleSwitch('CONSEJERO');
-                  }
-                  navigate('/consejero');
-                }}
-                className={`px-3 py-1.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer relative ${location.pathname === '/consejero'
-                  ? 'bg-white text-[#6f1827] shadow-md scale-[1.02]'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
-                  }`}
-              >
-                {location.pathname === '/consejero' && (
-                  <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
-                )}
-                Panel de Atención
-              </button>
-            )}
-
-            {/* Botón de Call Center */}
-            {(userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || userInfo?.rol?.includes('CALL CENTER')) && (
-              <button
-                onClick={() => {
-                  if (activeRole !== 'CALL_CENTER') {
-                    handleRoleSwitch('CALL_CENTER');
-                  }
-                  navigate('/callcenter');
-                }}
-                className={`px-3 py-1.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer relative ${location.pathname === '/callcenter'
-                  ? 'bg-white text-[#6f1827] shadow-md scale-[1.02]'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
-                  }`}
-              >
-                {location.pathname === '/callcenter' && (
-                  <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
-                )}
-                Call Center
-              </button>
-            )}
-
-            {/* Botón de Panel Estadística */}
-            {!userInfo?.rol?.includes('CALL CENTER') && (userInfo?.idRol === 1 || (userInfo?.idRol ?? 0) >= 2 || userInfo?.rol?.includes('CONSEJERO') || userInfo?.rol === 'OPERADOR OFICINA' || userInfo?.rol === 'ADMIN' || userInfo?.rol === 'ESTADISTICA' || userInfo?.rol === 'CONSULTOR') && (
-              <button
-                onClick={() => {
-                  if (activeRole !== 'ESTADISTICA') {
-                    handleRoleSwitch('ESTADISTICA');
-                  }
-                  navigate('/estadistica');
-                }}
-                className={`px-3 py-1.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer relative ${location.pathname === '/estadistica'
-                  ? 'bg-white text-[#6f1827] shadow-md scale-[1.02]'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
-                  }`}
-              >
-                {location.pathname === '/estadistica' && (
-                  <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
-                )}
-                Estadística
-              </button>
-            )}
-            {/* Botón de Eventos (Visible para todos autenticados excepto Call Center) */}
-            {!userInfo?.rol?.includes('CALL CENTER') && (
-              <button
-                onClick={() => {
-                navigate('/eventos');
-              }}
-              className={`px-3 py-1.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer relative ${location.pathname === '/eventos'
-                ? 'bg-white text-[#6f1827] shadow-md scale-[1.02]'
-                : 'text-white/80 hover:text-white hover:bg-white/10'
-                }`}
-            >
-              {location.pathname === '/eventos' && (
-                <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
-              )}
-              Eventos
-              </button>
-            )}
-
-            {/* Botón de Reportes (Gama completa con exportación a Excel) */}
-            {token && !userInfo?.rol?.includes('CALL CENTER') && (hasPermission('VER_REPORTES') || hasPermission('REPORTE_ATENCION')) && (
-              <button
-                onClick={() => {
-                  navigate('/reportes');
-                }}
-                className={`px-3 py-1.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer relative ${location.pathname === '/reportes'
-                  ? 'bg-white text-[#6f1827] shadow-md scale-[1.02]'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
-                  }`}
-              >
-                {location.pathname === '/reportes' && (
-                  <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
-                )}
-                Reportes
-              </button>
-            )}
-
-
-            {/* Botón de Panel Admin (Solo Administradores) */}
-            {(userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN') && (
-              <button
-                onClick={() => {
-                  if (activeRole !== 'ADMIN') {
-                    handleRoleSwitch('ADMIN');
-                  }
-                  navigate('/admin');
-                }}
-                className={`px-3 py-1.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer relative ${location.pathname === '/admin'
-                  ? 'bg-white text-[#6f1827] shadow-md scale-[1.02]'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
-                  }`}
-              >
-                {location.pathname === '/admin' && (
-                  <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
-                )}
-                Panel Admin
-              </button>
-            )}
-              {token && activeRole === 'ADMIN' && (
-                <button
-                  onClick={() => {
-                    navigate('/buzonbue');
-                  }}
-                  className={`px-3 py-1.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer relative ${location.pathname === '/buzonbue'
-                    ? 'bg-white text-[#6f1827] shadow-md scale-[1.02]'
-                    : 'text-white/80 hover:text-white hover:bg-white/10'
-                    }`}
-                >
-                  Buzón BUE
-                </button>
-              )}
-              {/* Botón de Atención Ciudadana */}
-              {token && (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN' || hasPermission('ATENCION_CIUDADANA')) && (
-                <button
-                  onClick={() => {
-                    navigate('/atencion-ciudadana');
-                  }}
-                  className={`px-3 py-1.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer relative ${location.pathname.includes('/atencion-ciudadana')
-                    ? 'bg-white text-[#6f1827] shadow-md scale-[1.02]'
-                    : 'text-white/80 hover:text-white hover:bg-white/10'
-                    }`}
-                >
-                  {location.pathname.includes('/atencion-ciudadana') && (
-                    <span className="absolute bottom-0 left-1.5 right-1.5 h-[2px] bg-[#bc955c] rounded-t-sm" />
-                  )}
-                  Atención Ciudadana
-                </button>
-              )}
-          </nav>
-        </div>
-
-        {/* Right: Operational controls and User Info */}
-        <div className="w-full md:w-auto flex flex-wrap items-center justify-center md:justify-end gap-5 text-xs font-semibold">
-          {/* Finalizar Atención */}
-          <button
-            disabled={!currentSession}
-            onClick={() => {
-              if (currentSession) {
-                handleFinalizeAttention(currentSession.citaId);
-              }
-            }}
-            className={`flex flex-col items-center justify-center transition-colors group cursor-pointer ${currentSession ? 'hover:text-white/80' : 'opacity-40 cursor-not-allowed'
-              }`}
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-white mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span className="text-[9px] font-bold tracking-tight uppercase">Finalizar atención</span>
-          </button>
-
-          {/* Vertical Divider */}
-          <div className="hidden sm:block h-8 w-px bg-white/30 mx-1"></div>
-
-          {/* Profile Section */}
-          {token ? (
-            <div className="flex items-center gap-3">
-              {/* Avatar Icon */}
-              <div className="h-9 w-9 rounded-full bg-[#bc955c]/20 flex items-center justify-center border border-[#bc955c]/40">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                </svg>
-              </div>
-              {/* Notificaciones & Username / Logout */}
-              <div className="flex items-center gap-4">
-                <NotificacionesWidget />
-                
-                <div className="flex flex-col text-left">
-                <span className="text-xs font-extrabold uppercase tracking-wide leading-none">{userInfo?.nombre || 'Operador'}</span>
-                {userInfo?.rol && (
-                  <span className="text-[9px] text-[#bc955c] font-bold uppercase tracking-wider mt-0.5 leading-none line-clamp-1 max-w-[200px]" title={userInfo.rol}>
-                    {userInfo.rol}
-                  </span>
-                )}
-                <button
-                  onClick={() => handleRoleSwitch('VISITOR')}
-                  className="text-[10px] text-white/80 hover:text-white underline font-semibold transition-colors mt-1.5 bg-transparent border-none p-0 cursor-pointer text-left"
-                >
-                  Cerrar sesión
-                </button>
-              </div>
-            </div>
-            </div>
-          ) : null}
-        </div>
-      </div>
-
-      {/* Franja Dorada Federal (#BC955C) */}
-      <div className="gob-stripe"></div>
+      {/* 1. CABECERA FLOTANTE INSTITUCIONAL PREMIUM GOB.MX / SIVILAB */}
+      <FloatingNavbar />
 
       {/* BREADCRUMBS OFICIALES (Migas de Pan) */}
       <div className="bg-[#f5f5f7] border-b border-gob-border px-6 py-2">

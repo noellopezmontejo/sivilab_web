@@ -106,3 +106,13 @@
     margin: 10mm 15mm 10mm 15mm;
   }
 }
+
+/* Utilidad para navegación horizontal limpia sin barra visible */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+

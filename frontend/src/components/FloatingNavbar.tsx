@@ -1,0 +1,404 @@
+import React, { useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  Home,
+  Search,
+  Building2,
+  Headphones,
+  PhoneCall,
+  BarChart3,
+  Calendar,
+  FileSpreadsheet,
+  ShieldCheck,
+  Inbox,
+  HeartHandshake,
+  CheckCircle2,
+  User,
+  LogOut,
+  Briefcase
+} from 'lucide-react';
+import { useAppContext } from '../context/AppContext';
+import { NotificacionesWidget } from './NotificacionesWidget';
+
+export function FloatingNavbar() {
+  const {
+    token,
+    userInfo,
+    activeRole,
+    handleRoleSwitch,
+    currentSession,
+    handleFinalizeAttention
+  } = useAppContext();
+
+  const navigate = useNavigate();
+  const location = useLocation();
+  const activeBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const hasPermission = (tarea: string) => {
+    if (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN') return true;
+    return userInfo?.tareas?.includes(tarea) ?? false;
+  };
+
+  // Mantener el botón activo enfocado si la pantalla es muy angosta
+  useEffect(() => {
+    if (activeBtnRef.current) {
+      activeBtnRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+        inline: 'center'
+      });
+    }
+  }, [location.pathname]);
+
+  const handleWheel = (e: React.WheelEvent<HTMLElement>) => {
+    if (e.deltaY !== 0) {
+      e.currentTarget.scrollLeft += e.deltaY;
+    }
+  };
+
+  const getButtonClass = (isActive: boolean) =>
+    `px-2.5 lg:px-3 py-1.5 rounded-lg text-[10px] sm:text-[10.5px] lg:text-[11px] font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer relative flex items-center gap-1.5 whitespace-nowrap shrink-0 select-none ${
+      isActive
+        ? 'bg-white text-[#6f1827] shadow-[0_2px_10px_rgba(0,0,0,0.25)] font-black scale-[1.02]'
+        : 'text-white/85 hover:text-white hover:bg-white/15 active:scale-95'
+    }`;
+
+  const renderActiveIndicator = (isActive: boolean) =>
+    isActive ? (
+      <span className="absolute bottom-0 left-2 right-2 h-[2.5px] bg-gradient-to-r from-[#bc955c] via-[#ddc9a3] to-[#bc955c] rounded-t-sm shadow-sm" />
+    ) : null;
+
+  const isHomeActive = location.pathname === '/' && activeRole !== 'VISITOR';
+  const isBuscadorActive = location.pathname === '/buscador';
+  const isEmpresaActive = location.pathname === '/empresa';
+  const isConsejeroActive = location.pathname === '/consejero';
+  const isCallCenterActive = location.pathname === '/callcenter';
+  const isEstadisticaActive = location.pathname === '/estadistica';
+  const isEventosActive = location.pathname === '/eventos';
+  const isReportesActive = location.pathname === '/reportes';
+  const isAdminActive = location.pathname === '/admin';
+  const isBuzonActive = location.pathname === '/buzonbue';
+  const isAtencionCiudadanaActive = location.pathname.includes('/atencion-ciudadana');
+
+  return (
+    <header className="sticky top-0 z-50 w-full backdrop-blur-md bg-gradient-to-r from-[#5a121e] via-[#6f1827] to-[#5a121e] transition-all duration-300 shadow-[0_8px_30px_rgb(0,0,0,0.25)] border-b border-white/10">
+      {/* 1. Nivel Superior: Identidad Institucional + Controles de Usuario y Sesión */}
+      <div className="w-full px-4 sm:px-6 py-2 flex items-center justify-between gap-4 text-white">
+        {/* Identidad SIVILAB */}
+        <div className="flex items-center gap-2.5">
+          <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-[#bc955c] to-[#e2c48e] text-[#540f1a] flex items-center justify-center font-black shadow-md border border-[#bc955c]/30">
+            <Briefcase className="w-4 h-4 text-[#540f1a]" />
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-lg font-black tracking-tight text-white drop-shadow-sm">
+              SIVILAB
+            </span>
+            <span className="text-[9px] font-bold px-1.5 py-[1px] rounded bg-[#bc955c]/25 text-[#f5deb3] border border-[#bc955c]/40 font-mono uppercase tracking-wider">
+              v3.0
+            </span>
+            <span className="hidden md:inline text-[10px] text-white/60 font-semibold uppercase tracking-wider">
+              • Bolsa Digital de Empleo
+            </span>
+          </div>
+        </div>
+
+        {/* Controles de Operación y Perfil de Usuario */}
+        <div className="flex items-center gap-3 shrink-0 text-xs font-semibold">
+          {/* Finalizar Atención */}
+          <button
+            disabled={!currentSession}
+            onClick={() => {
+              if (currentSession) {
+                handleFinalizeAttention(currentSession.citaId);
+              }
+            }}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all border ${
+              currentSession
+                ? 'bg-emerald-600/30 border-emerald-400/60 text-white hover:bg-emerald-600/50 shadow-md cursor-pointer animate-pulse'
+                : 'bg-white/5 border-white/10 text-white/40 cursor-not-allowed'
+            }`}
+            title={currentSession ? 'Finalizar atención activa' : 'Sin atención activa en curso'}
+          >
+            <CheckCircle2 className={`w-3.5 h-3.5 ${currentSession ? 'text-emerald-400' : 'text-white/40'}`} />
+            <span className="text-[10px] font-bold tracking-tight uppercase">
+              Finalizar atención
+            </span>
+          </button>
+
+          {/* Separador Vertical */}
+          <div className="hidden sm:block h-6 w-px bg-white/20"></div>
+
+          {/* Sección de Perfil */}
+          {token ? (
+            <div className="flex items-center gap-2.5">
+              <NotificacionesWidget />
+
+              <div className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl bg-black/20 border border-white/10 shadow-sm backdrop-blur-sm">
+                <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-[#bc955c] to-[#e2c48e] text-[#540f1a] flex items-center justify-center font-black text-xs shadow-inner ring-1 ring-white/30 shrink-0">
+                  <User className="h-4 w-4 text-[#540f1a]" />
+                </div>
+
+                <div className="flex flex-col text-left leading-tight">
+                  <span
+                    className="text-[11px] font-extrabold uppercase tracking-wide text-white line-clamp-1 max-w-[130px] lg:max-w-[180px]"
+                    title={userInfo?.nombre || 'Operador'}
+                  >
+                    {userInfo?.nombre || 'Operador'}
+                  </span>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    {userInfo?.rol && (
+                      <span className="text-[8.5px] text-[#e2c48e] font-extrabold uppercase tracking-wider px-1.5 py-[0.5px] rounded bg-[#bc955c]/20 border border-[#bc955c]/40 leading-none">
+                        {userInfo.rol}
+                      </span>
+                    )}
+                    <button
+                      onClick={() => handleRoleSwitch('VISITOR')}
+                      className="text-[9.5px] text-white/70 hover:text-red-300 font-bold transition-colors underline cursor-pointer leading-none flex items-center gap-0.5"
+                      title="Cerrar sesión"
+                    >
+                      <LogOut className="w-2.5 h-2.5 inline" />
+                      Cerrar sesión
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {/* 2. Nivel Inferior: Barra de Menú Completa que abarca el 100% del ancho */}
+      <div className="bg-black/30 border-t border-white/10 px-3 sm:px-6 py-1.5">
+        <nav
+          onWheel={handleWheel}
+          className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar scroll-smooth w-full"
+        >
+          {/* Inicio */}
+          <button
+            ref={isHomeActive ? activeBtnRef : null}
+            onClick={() => {
+              if (!token) return;
+              navigate('/');
+            }}
+            className={getButtonClass(isHomeActive)}
+            title="Inicio"
+          >
+            {renderActiveIndicator(isHomeActive)}
+            <Home className="w-3.5 h-3.5 shrink-0" />
+            <span>Inicio</span>
+          </button>
+
+          {/* Buscador */}
+          {!userInfo?.rol?.includes('CALL CENTER') &&
+            (userInfo?.idRol === 1 ||
+              userInfo?.rol === 'ADMINISTRADOR' ||
+              userInfo?.rol === 'ADMIN' ||
+              userInfo?.rol === 'BUSCADOR') && (
+              <button
+                ref={isBuscadorActive ? activeBtnRef : null}
+                onClick={() => {
+                  if (activeRole !== 'BUSCADOR') {
+                    handleRoleSwitch('BUSCADOR');
+                  }
+                  navigate('/buscador');
+                }}
+                className={getButtonClass(isBuscadorActive)}
+                title="Buscador"
+              >
+                {renderActiveIndicator(isBuscadorActive)}
+                <Search className="w-3.5 h-3.5 shrink-0" />
+                <span>Buscador</span>
+              </button>
+            )}
+
+          {/* Empresa */}
+          {!userInfo?.rol?.includes('CALL CENTER') &&
+            (userInfo?.idRol === 1 ||
+              userInfo?.rol === 'ADMINISTRADOR' ||
+              userInfo?.rol === 'ADMIN' ||
+              userInfo?.rol === 'EMPRESA') && (
+              <button
+                ref={isEmpresaActive ? activeBtnRef : null}
+                onClick={() => {
+                  if (activeRole !== 'EMPRESA') {
+                    handleRoleSwitch('EMPRESA');
+                  }
+                  navigate('/empresa');
+                }}
+                className={getButtonClass(isEmpresaActive)}
+                title="Empresa"
+              >
+                {renderActiveIndicator(isEmpresaActive)}
+                <Building2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Empresa</span>
+              </button>
+            )}
+
+          {/* Panel de Atención */}
+          {(userInfo?.idRol === 1 ||
+            userInfo?.rol === 'ADMINISTRADOR' ||
+            userInfo?.rol === 'ADMIN' ||
+            hasPermission('PANEL_ATENCION') ||
+            (userInfo?.rol?.includes('CONSEJERO') && !userInfo?.rol?.includes('CALL CENTER'))) && (
+            <button
+              ref={isConsejeroActive ? activeBtnRef : null}
+              onClick={() => {
+                if (activeRole !== 'CONSEJERO') {
+                  handleRoleSwitch('CONSEJERO');
+                }
+                navigate('/consejero');
+              }}
+              className={getButtonClass(isConsejeroActive)}
+              title="Panel de Atención"
+            >
+              {renderActiveIndicator(isConsejeroActive)}
+              <Headphones className="w-3.5 h-3.5 shrink-0" />
+              <span>Panel de Atención</span>
+            </button>
+          )}
+
+          {/* Call Center */}
+          {(userInfo?.idRol === 1 ||
+            userInfo?.rol === 'ADMINISTRADOR' ||
+            userInfo?.rol === 'ADMIN' ||
+            userInfo?.rol?.includes('CALL CENTER')) && (
+            <button
+              ref={isCallCenterActive ? activeBtnRef : null}
+              onClick={() => {
+                if (activeRole !== 'CALL_CENTER') {
+                  handleRoleSwitch('CALL_CENTER');
+                }
+                navigate('/callcenter');
+              }}
+              className={getButtonClass(isCallCenterActive)}
+              title="Call Center"
+            >
+              {renderActiveIndicator(isCallCenterActive)}
+              <PhoneCall className="w-3.5 h-3.5 shrink-0" />
+              <span>Call Center</span>
+            </button>
+          )}
+
+          {/* Estadística */}
+          {!userInfo?.rol?.includes('CALL CENTER') &&
+            (userInfo?.idRol === 1 ||
+              (userInfo?.idRol ?? 0) >= 2 ||
+              userInfo?.rol?.includes('CONSEJERO') ||
+              userInfo?.rol === 'OPERADOR OFICINA' ||
+              userInfo?.rol === 'ADMIN' ||
+              userInfo?.rol === 'ESTADISTICA' ||
+              userInfo?.rol === 'CONSULTOR') && (
+              <button
+                ref={isEstadisticaActive ? activeBtnRef : null}
+                onClick={() => {
+                  if (activeRole !== 'ESTADISTICA') {
+                    handleRoleSwitch('ESTADISTICA');
+                  }
+                  navigate('/estadistica');
+                }}
+                className={getButtonClass(isEstadisticaActive)}
+                title="Estadística"
+              >
+                {renderActiveIndicator(isEstadisticaActive)}
+                <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+                <span>Estadística</span>
+              </button>
+            )}
+
+          {/* Eventos */}
+          {!userInfo?.rol?.includes('CALL CENTER') && (
+            <button
+              ref={isEventosActive ? activeBtnRef : null}
+              onClick={() => {
+                navigate('/eventos');
+              }}
+              className={getButtonClass(isEventosActive)}
+              title="Eventos"
+            >
+              {renderActiveIndicator(isEventosActive)}
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
+              <span>Eventos</span>
+            </button>
+          )}
+
+          {/* Reportes */}
+          {token &&
+            !userInfo?.rol?.includes('CALL CENTER') &&
+            (hasPermission('VER_REPORTES') || hasPermission('REPORTE_ATENCION')) && (
+              <button
+                ref={isReportesActive ? activeBtnRef : null}
+                onClick={() => {
+                  navigate('/reportes');
+                }}
+                className={getButtonClass(isReportesActive)}
+                title="Reportes"
+              >
+                {renderActiveIndicator(isReportesActive)}
+                <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+                <span>Reportes</span>
+              </button>
+            )}
+
+          {/* Panel Admin */}
+          {(userInfo?.idRol === 1 ||
+            userInfo?.rol === 'ADMINISTRADOR' ||
+            userInfo?.rol === 'ADMIN') && (
+            <button
+              ref={isAdminActive ? activeBtnRef : null}
+              onClick={() => {
+                if (activeRole !== 'ADMIN') {
+                  handleRoleSwitch('ADMIN');
+                }
+                navigate('/admin');
+              }}
+              className={getButtonClass(isAdminActive)}
+              title="Panel Admin"
+            >
+              {renderActiveIndicator(isAdminActive)}
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span>Panel Admin</span>
+            </button>
+          )}
+
+          {/* Buzón BUE */}
+          {token && activeRole === 'ADMIN' && (
+            <button
+              ref={isBuzonActive ? activeBtnRef : null}
+              onClick={() => {
+                navigate('/buzonbue');
+              }}
+              className={getButtonClass(isBuzonActive)}
+              title="Buzón BUE"
+            >
+              <Inbox className="w-3.5 h-3.5 shrink-0" />
+              <span>Buzón BUE</span>
+            </button>
+          )}
+
+          {/* Atención Ciudadana */}
+          {token &&
+            (userInfo?.idRol === 1 ||
+              userInfo?.rol === 'ADMINISTRADOR' ||
+              userInfo?.rol === 'ADMIN' ||
+              hasPermission('ATENCION_CIUDADANA')) && (
+              <button
+                ref={isAtencionCiudadanaActive ? activeBtnRef : null}
+                onClick={() => {
+                  navigate('/atencion-ciudadana');
+                }}
+                className={getButtonClass(isAtencionCiudadanaActive)}
+                title="Atención Ciudadana"
+              >
+                {renderActiveIndicator(isAtencionCiudadanaActive)}
+                <HeartHandshake className="w-3.5 h-3.5 shrink-0" />
+                <span>Atención Ciudadana</span>
+              </button>
+            )}
+        </nav>
+      </div>
+
+      {/* Franja Dorada Federal (#BC955C) */}
+      <div className="h-[3.5px] w-full bg-gradient-to-r from-[#bc955c] via-[#f3d9a2] to-[#bc955c] shadow-[0_2px_8px_rgba(188,149,92,0.4)]"></div>
+    </header>
+  );
+}
