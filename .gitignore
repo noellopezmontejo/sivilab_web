@@ -17,8 +17,7 @@ build/
 *.suo
 
 # OS
-.DS_Store
-Thumbs.db
-
 scratch/
 PdfGen/
+* - copia/
+* - Copia/
