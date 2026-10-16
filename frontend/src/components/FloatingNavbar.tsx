@@ -81,7 +81,7 @@ export function FloatingNavbar() {
   const isAtencionCiudadanaActive = location.pathname.includes('/atencion-ciudadana');
 
   return (
-    <header className="sticky top-0 z-30 w-full backdrop-blur-md bg-gradient-to-r from-[#005e54] via-[#009887] to-[#005e54] transition-all duration-300 shadow-[0_8px_30px_rgb(0,0,0,0.25)] border-b border-white/10">
+    <header className="sticky top-0 z-30 w-full backdrop-blur-md bg-[#009887] transition-all duration-300 shadow-[0_8px_30px_rgba(0,152,135,0.25)] border-b border-white/15">
       {/* 1. Nivel Superior: Identidad Institucional + Controles de Usuario y Sesión */}
       <div className="w-full px-4 sm:px-6 py-2 flex items-center justify-between gap-4 text-white">
         {/* Identidad SIVILAB */}
@@ -168,7 +168,7 @@ export function FloatingNavbar() {
       </div>
 
       {/* 2. Nivel Inferior: Barra de Menú Completa que abarca el 100% del ancho */}
-      <div className="bg-black/30 border-t border-white/10 px-3 sm:px-6 py-1.5">
+      <div className="bg-[#008577] border-t border-white/20 px-3 sm:px-6 py-1.5 shadow-inner">
         <nav
           onWheel={handleWheel}
           className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar scroll-smooth w-full"
@@ -397,8 +397,8 @@ export function FloatingNavbar() {
         </nav>
       </div>
 
-      {/* Franja Dorada Federal (#BC955C) */}
-      <div className="h-[3.5px] w-full bg-gradient-to-r from-[#bc955c] via-[#f3d9a2] to-[#bc955c] shadow-[0_2px_8px_rgba(188,149,92,0.4)]"></div>
+      {/* Franja de Acento Institucional (#C90166 / #D3C2B4) */}
+      <div className="h-[3.5px] w-full bg-gradient-to-r from-[#c90166] via-[#d3c2b4] to-[#c90166] shadow-[0_2px_8px_rgba(201,1,102,0.4)]"></div>
     </header>
   );
 }

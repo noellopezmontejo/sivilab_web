@@ -2172,7 +2172,7 @@ export default function ConsejeroView() {
                   </div>
                   <div className="w-full bg-slate-100 h-2 rounded overflow-hidden">
                     <div 
-                      className="bg-gradient-to-r from-[#9f2241] to-[#bc955c] h-full transition-all duration-500"
+                      className="bg-gradient-to-r from-[#009887] to-[#c90166] h-full transition-all duration-500"
                       style={{
                         width: `${counselorAppointments.length > 0 
                           ? (counselorAppointments.filter((a: any) => a.estatus === 'Atendido').length / counselorAppointments.length) * 100 
@@ -2183,7 +2183,7 @@ export default function ConsejeroView() {
 
                   <div className="flex justify-between items-center pt-2">
                     <span className="text-slate-500 uppercase text-[10px] font-bold">Citas Restantes</span>
-                    <span className="text-[#9f2241] font-bold font-mono">
+                    <span className="text-[#c90166] font-bold font-mono">
                       {counselorAppointments.filter((a: any) => a.estatus !== 'Atendido').length} por atender
                     </span>
                   </div>
@@ -2192,7 +2192,7 @@ export default function ConsejeroView() {
                     <button
                       type="button"
                       onClick={() => setShowNewBuscadorModal(true)}
-                      className="w-full bg-gradient-to-r from-[#235b4e] to-[#10312b] hover:from-[#10312b] hover:to-[#10312b] text-white font-bold text-[10px] uppercase tracking-wider py-2.5 px-3 rounded-lg shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="w-full bg-gradient-to-r from-[#009887] to-[#005e54] hover:from-[#007063] hover:to-[#004d45] text-white font-bold text-[10px] uppercase tracking-wider py-2.5 px-3 rounded-lg shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                       title="Registrar nuevo candidato en el sistema"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -2206,8 +2206,8 @@ export default function ConsejeroView() {
             /* Asignación de Citas View */
             <div className="bg-[#f5f5f7] p-6 rounded border border-gob-border space-y-6 animate-fade-in text-slate-800">
               <div className="border-b border-gob-border pb-3">
-                <h3 className="text-sm font-bold text-[#235b4e] uppercase tracking-wider flex items-center gap-2">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-[#bc955c]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <h3 className="text-sm font-bold text-[#009887] uppercase tracking-wider flex items-center gap-2">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-[#009887]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                   Asignación de Nueva Cita a Consejero

@@ -520,8 +520,8 @@ function AppContent() {
         </div>
       </div>
 
-      {/* PIE DE PÁGINA PREMIUM (Verde Selva #10312B) */}
-      <footer className="bg-[#10312b] text-white py-4 px-6 border-t border-white/10">
+      {/* PIE DE PÁGINA PREMIUM (Verde Jade #009887) */}
+      <footer className="bg-[#009887] text-white py-4 px-6 border-t border-white/15">
         <div className="w-full flex flex-col sm:flex-row justify-between items-center gap-4 text-xs font-semibold">
           {/* Links */}
           <div className="flex flex-wrap justify-center sm:justify-start gap-x-6 gap-y-2">
