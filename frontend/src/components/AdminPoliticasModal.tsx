@@ -42,7 +42,7 @@ export const AdminPoliticasModal: React.FC<AdminPoliticasModalProps> = ({ onClos
           icon: 'success',
           title: 'Políticas Guardadas',
           text: 'Las políticas y condiciones han sido actualizadas exitosamente.',
-          confirmButtonColor: '#611232'
+          confirmButtonColor: '#235b4e'
         });
         onClose();
       } else {
@@ -60,7 +60,7 @@ export const AdminPoliticasModal: React.FC<AdminPoliticasModalProps> = ({ onClos
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 animate-fade-in text-slate-800 text-left">
       <div className="bg-[#f5f5f7] rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col relative max-h-[90vh]">
         
-        <div className="bg-gradient-to-r from-[#611232] to-[#7a163e] p-6 flex justify-between items-center shrink-0">
+        <div className="bg-gradient-to-r from-[#235b4e] to-[#7a163e] p-6 flex justify-between items-center shrink-0">
           <h2 className="text-xl font-black text-white">Editar Políticas y Condiciones</h2>
           <button onClick={onClose} className="text-white/80 hover:text-white font-bold text-sm tracking-widest outline-none">
             CERRAR ✕

@@ -152,12 +152,12 @@ function AppContent() {
       <header className="bg-white border-b border-gob-border px-6 py-5 shadow-sm">
         <div className="w-full flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="bg-[#9d2449] p-2.5 rounded border border-[#bc955c]/20">
+            <div className="bg-[#235b4e] p-2.5 rounded border border-[#bc955c]/20">
               <Briefcase className="w-5.5 h-5.5 text-white" />
             </div>
             <div>
               <div className="flex items-center gap-1.5 text-left">
-                <span className="text-2xl font-extrabold tracking-tight text-[#611232]">
+                <span className="text-2xl font-extrabold tracking-tight text-[#235b4e]">
                   SIVILAB
                 </span>
                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#bc955c]/15 text-[#a57f2c] border border-[#bc955c]/30 uppercase tracking-wider font-mono">
@@ -189,7 +189,7 @@ function AppContent() {
                   <button
                     onClick={() => setEmpresaTab('ofertas')}
                     className={`px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition-all rounded-md cursor-pointer relative ${empresaTab === 'ofertas'
-                      ? 'bg-[#6f1827] text-white shadow-sm'
+                      ? 'bg-[#235b4e] text-white shadow-sm'
                       : 'text-slate-655 hover:bg-slate-200/60 hover:text-slate-800'
                       }`}
                   >
@@ -198,7 +198,7 @@ function AppContent() {
                   <button
                     onClick={() => setEmpresaTab('perfil')}
                     className={`px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition-all rounded-md cursor-pointer relative ${empresaTab === 'perfil'
-                      ? 'bg-[#6f1827] text-white shadow-sm'
+                      ? 'bg-[#235b4e] text-white shadow-sm'
                       : 'text-slate-655 hover:bg-slate-200/60 hover:text-slate-800'
                       }`}
                   >
@@ -231,9 +231,8 @@ function AppContent() {
       {showNewCitaModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in text-slate-800 text-left">
           <div className="bg-white rounded-xl shadow-2xl border-0 max-w-2xl w-full relative overflow-hidden flex flex-col max-h-[90vh]">
-            
-            {/* Header con Gradiente Institucional */}
-            <div className="bg-gradient-to-r from-[#611232] to-[#bc955c] p-5 flex justify-between items-center shrink-0">
+                  {/* Header con Gradiente Institucional */}
+            <div className="bg-gradient-to-r from-[#235b4e] to-[#bc955c] p-5 flex justify-between items-center shrink-0">
               <h3 className="text-sm font-extrabold text-white uppercase tracking-wider flex items-center gap-2.5">
                 <div className="bg-white/20 p-1.5 rounded-lg">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-amber-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -252,7 +251,7 @@ function AppContent() {
                 className="text-white/80 hover:text-white hover:bg-white/10 p-1.5 rounded-full transition-colors cursor-pointer"
               >
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
@@ -269,7 +268,7 @@ function AppContent() {
                       <button
                         type="button"
                         onClick={() => setShowNuevoBuscadorModal(true)}
-                        className="text-white bg-[#611232] hover:bg-[#7e1c3a] font-extrabold text-[9px] uppercase tracking-wider px-2.5 py-1 rounded cursor-pointer transition-all flex items-center gap-1 shadow-sm"
+                        className="text-white bg-[#235b4e] hover:bg-[#1a473d] font-extrabold text-[9px] uppercase tracking-wider px-2.5 py-1 rounded cursor-pointer transition-all flex items-center gap-1 shadow-sm"
                       >
                         <Plus className="w-3 h-3" />
                         Nuevo Buscador
@@ -432,7 +431,7 @@ function AppContent() {
                       id="modalChkEvento"
                       checked={citaForm.chkEvento === 1}
                       onChange={(e) => setCitaForm({ ...citaForm, chkEvento: e.target.checked ? 1 : 0, cveEvento: e.target.checked ? (eventosCitas[0]?.id || 0) : 0 })}
-                      className="h-4 w-4 text-[#611232] border-slate-300 rounded focus:ring-[#611232] cursor-pointer"
+                      className="h-4 w-4 text-[#235b4e] border-slate-300 rounded focus:ring-[#235b4e] cursor-pointer"
                     />
                     <label htmlFor="modalChkEvento" className="text-slate-700 font-extrabold text-xs cursor-pointer select-none">La cita está vinculada a un evento especial</label>
                   </div>
@@ -484,7 +483,7 @@ function AppContent() {
                   </button>
                   <button
                     type="submit"
-                    className="bg-[#611232] hover:bg-[#7e1c3a] text-white font-extrabold text-xs uppercase tracking-wider px-6 py-2.5 rounded-lg transition-all cursor-pointer shadow-md flex items-center gap-2"
+                    className="bg-[#235b4e] hover:bg-[#1a473d] text-white font-extrabold text-xs uppercase tracking-wider px-6 py-2.5 rounded-lg transition-all cursor-pointer shadow-md flex items-center gap-2"
                   >
                     <span>Confirmar Cita</span>
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -521,8 +520,8 @@ function AppContent() {
         </div>
       </div>
 
-      {/* PIE DE PÁGINA PREMIUM (Rojo/Vino #6f1827) */}
-      <footer className="bg-[#6f1827] text-white py-4 px-6 border-t border-white/10">
+      {/* PIE DE PÁGINA PREMIUM (Verde Selva #10312B) */}
+      <footer className="bg-[#10312b] text-white py-4 px-6 border-t border-white/10">
         <div className="w-full flex flex-col sm:flex-row justify-between items-center gap-4 text-xs font-semibold">
           {/* Links */}
           <div className="flex flex-wrap justify-center sm:justify-start gap-x-6 gap-y-2">
@@ -571,7 +570,7 @@ function AppContent() {
       {showPrivacyModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
           <div className="bg-[#f5f5f7] rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col relative animate-fade-in">
-            <div className="bg-gradient-to-r from-[#611232] to-[#7a163e] p-6 flex justify-between items-center">
+            <div className="bg-gradient-to-r from-[#235b4e] to-[#10312b] p-6 flex justify-between items-center">
               <div className="flex items-center gap-3">
                 <ShieldCheck className="w-8 h-8 text-[#bc955c]" />
                 <h2 className="text-2xl font-black text-white">Avisos de Privacidad</h2>
@@ -582,7 +581,7 @@ function AppContent() {
             </div>
             <div className="p-8 overflow-y-auto max-h-[80vh]">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div className="bg-white border-l-4 border-[#611232] shadow-md hover:shadow-lg transition-all p-8 rounded-r-xl flex flex-col justify-between">
+                <div className="bg-white border-l-4 border-[#235b4e] shadow-md hover:shadow-lg transition-all p-8 rounded-r-xl flex flex-col justify-between">
                   <div>
                     <p className="text-[#bc955c] text-xs font-bold uppercase tracking-widest mb-3">Aviso de Privacidad</p>
                     <h3 className="text-slate-800 font-extrabold text-sm mb-4 leading-relaxed">
@@ -596,7 +595,7 @@ function AppContent() {
                     href="https://www.gob.mx/stps/documentos/programa-de-apoyo-al-empleo" 
                     target="_blank" 
                     rel="noreferrer"
-                    className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#611232] font-bold text-xs py-3 px-6 rounded-lg transition-colors border border-slate-200 w-full uppercase tracking-wider"
+                    className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#235b4e] font-bold text-xs py-3 px-6 rounded-lg transition-colors border border-slate-200 w-full uppercase tracking-wider"
                   >
                     Consultar Aviso
                   </a>
@@ -616,7 +615,7 @@ function AppContent() {
                     href="https://www.gob.mx/stps/documentos/programa-de-apoyo-al-empleo" 
                     target="_blank" 
                     rel="noreferrer"
-                    className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#611232] font-bold text-xs py-3 px-6 rounded-lg transition-colors border border-slate-200 w-full uppercase tracking-wider"
+                    className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#235b4e] font-bold text-xs py-3 px-6 rounded-lg transition-colors border border-slate-200 w-full uppercase tracking-wider"
                   >
                     Consultar Aviso
                   </a>

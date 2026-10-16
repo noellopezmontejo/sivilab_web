@@ -307,7 +307,7 @@ export const ModalMunicipiosUnidades: React.FC<ModalMunicipiosUnidadesProps> = (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
       <div className="bg-white w-full max-w-5xl max-h-[92vh] rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
         {/* ── HEADER ── */}
-        <div className="px-6 py-4 bg-linear-to-r from-[#611232] to-[#4d0e27] text-white flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-linear-to-r from-[#235b4e] to-[#1a473d] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center backdrop-blur-xs border border-white/20">
               <MapPin size={22} className="text-[#BC955C]" />
@@ -385,7 +385,7 @@ export const ModalMunicipiosUnidades: React.FC<ModalMunicipiosUnidadesProps> = (
                 placeholder="Buscar municipio o clave..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#611232] focus:bg-white transition-colors"
+                className="w-full pl-8 pr-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#235b4e] focus:bg-white transition-colors"
               />
             </div>
 
@@ -431,7 +431,7 @@ export const ModalMunicipiosUnidades: React.FC<ModalMunicipiosUnidadesProps> = (
               type="button"
               onClick={handleApplyBulk}
               disabled={selectedKeys.size === 0 || bulkOffice === 0 || saving}
-              className="bg-[#611232] hover:bg-[#4d0e27] text-white text-xs font-extrabold px-3.5 py-1.5 rounded-lg transition-all cursor-pointer disabled:opacity-40 shadow-xs flex items-center gap-1.5"
+              className="bg-[#235b4e] hover:bg-[#1a473d] text-white text-xs font-extrabold px-3.5 py-1.5 rounded-lg transition-all cursor-pointer disabled:opacity-40 shadow-xs flex items-center gap-1.5"
             >
               {saving ? <RefreshCw size={13} className="animate-spin" /> : <Save size={13} />}
               <span>{saving ? 'Guardando...' : `Asignar y Guardar (${selectedKeys.size})`}</span>
@@ -443,7 +443,7 @@ export const ModalMunicipiosUnidades: React.FC<ModalMunicipiosUnidadesProps> = (
         <div className="flex-1 overflow-y-auto">
           {loading ? (
             <div className="py-20 flex flex-col items-center justify-center gap-2 text-slate-400">
-              <RefreshCw size={28} className="animate-spin text-[#611232]" />
+              <RefreshCw size={28} className="animate-spin text-[#235b4e]" />
               <p className="text-xs font-medium">Cargando catálogo de municipios y asignaciones...</p>
             </div>
           ) : filteredMunicipios.length === 0 ? (
@@ -455,7 +455,7 @@ export const ModalMunicipiosUnidades: React.FC<ModalMunicipiosUnidadesProps> = (
                   setSearchTerm('');
                   setFilterOffice(0);
                 }}
-                className="mt-2 text-xs text-[#611232] font-bold hover:underline cursor-pointer"
+                className="mt-2 text-xs text-[#235b4e] font-bold hover:underline cursor-pointer"
               >
                 Limpiar filtros
               </button>
@@ -472,7 +472,7 @@ export const ModalMunicipiosUnidades: React.FC<ModalMunicipiosUnidadesProps> = (
                       title="Seleccionar o deseleccionar todos los visibles"
                     >
                       {selectedKeys.size > 0 && selectedKeys.size === filteredMunicipios.length ? (
-                        <CheckSquare size={16} className="text-[#611232]" />
+                        <CheckSquare size={16} className="text-[#235b4e]" />
                       ) : (
                         <Square size={16} />
                       )}
@@ -504,7 +504,7 @@ export const ModalMunicipiosUnidades: React.FC<ModalMunicipiosUnidadesProps> = (
                           className="cursor-pointer text-slate-400 hover:text-slate-700"
                         >
                           {isSelected ? (
-                            <CheckSquare size={16} className="text-[#611232]" />
+                            <CheckSquare size={16} className="text-[#235b4e]" />
                           ) : (
                             <Square size={16} />
                           )}

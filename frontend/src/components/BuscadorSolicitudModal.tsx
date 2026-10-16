@@ -484,12 +484,12 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
         {/* Modal Header */}
         <div className="flex justify-between items-center border-b border-slate-200 pb-3 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-[#611232]/10 rounded-lg">
-              <FileIcon className="w-6 h-6 text-[#611232]" />
+            <div className="p-2.5 bg-[#235b4e]/10 rounded-lg">
+              <FileIcon className="w-6 h-6 text-[#235b4e]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-lg font-bold text-[#611232] uppercase tracking-wider">
+                <h3 className="text-lg font-bold text-[#235b4e] uppercase tracking-wider">
                   Solicitud de Empleo
                 </h3>
                 {activeSolicitud ? (
@@ -570,7 +570,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                 <button
                   type="button"
                   onClick={prepareNewSolicitudForm}
-                  className="bg-[#611232] hover:bg-[#4d0e28] text-white text-[11px] font-bold px-3 py-1.5 rounded flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                  className="bg-[#235b4e] hover:bg-[#4d0e28] text-white text-[11px] font-bold px-3 py-1.5 rounded flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
                 >
                   <PlusIcon className="w-3.5 h-3.5" />
                   Agregar Nueva Solicitud
@@ -580,7 +580,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
 
             {loading ? (
               <div className="py-4 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
-                <RefreshIcon className="w-4 h-4 animate-spin text-[#611232]" />
+                <RefreshIcon className="w-4 h-4 animate-spin text-[#235b4e]" />
                 Cargando historial de solicitudes...
               </div>
             ) : solicitudes.length === 0 ? (
@@ -640,7 +640,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                               onClick={() => selectSolicitudForEditing(sol)}
                               className={`text-[10px] font-bold px-2.5 py-1 rounded transition-colors flex items-center gap-1 ml-auto cursor-pointer ${
                                 isSelected
-                                  ? 'bg-[#611232] text-white'
+                                  ? 'bg-[#235b4e] text-white'
                                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                               }`}
                             >
@@ -660,17 +660,17 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowAllSolicitudes(!showAllSolicitudes)}
-                      className="text-xs font-bold text-[#611232] hover:text-[#4d0e28] hover:underline inline-flex items-center gap-1.5 cursor-pointer uppercase tracking-wider py-1 px-3 bg-white rounded border border-[#611232]/30 shadow-2xs transition-all hover:bg-slate-100"
+                      className="text-xs font-bold text-[#235b4e] hover:text-[#4d0e28] hover:underline inline-flex items-center gap-1.5 cursor-pointer uppercase tracking-wider py-1 px-3 bg-white rounded border border-[#235b4e]/30 shadow-2xs transition-all hover:bg-slate-100"
                     >
                       {showAllSolicitudes ? (
                         <>
                           <span>Ver menos solicitudes</span>
-                          <ChevronUp className="w-4 h-4 text-[#611232]" />
+                          <ChevronUp className="w-4 h-4 text-[#235b4e]" />
                         </>
                       ) : (
                         <>
                           <span>Ver más solicitudes ({solicitudes.length - 2} restantes)</span>
-                          <ChevronDown className="w-4 h-4 text-[#611232]" />
+                          <ChevronDown className="w-4 h-4 text-[#235b4e]" />
                         </>
                       )}
                     </button>
@@ -691,7 +691,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
 
             <div className="flex items-center justify-between border-b pb-3">
               <div>
-                <h4 className="text-sm font-extrabold text-[#611232] uppercase tracking-wider flex items-center gap-2">
+                <h4 className="text-sm font-extrabold text-[#235b4e] uppercase tracking-wider flex items-center gap-2">
                   {isCreatingNew ? (
                     <>
                       <PlusIcon className="w-4 h-4 text-[#bc955c]" />
@@ -715,7 +715,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                 <button
                   type="button"
                   onClick={prepareNewSolicitudForm}
-                  className="text-xs text-[#611232] hover:underline font-bold"
+                  className="text-xs text-[#235b4e] hover:underline font-bold"
                 >
                   Volver a Crear Solicitud Activa &rarr;
                 </button>
@@ -819,7 +819,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                           handleInputChange('puestoSol', op.descripcion);
                           handleInputChange('cveOcupacion', op.id);
                         }}
-                        className="px-2 py-0.5 text-[10px] font-bold bg-white hover:bg-[#611232] text-[#611232] hover:text-white rounded transition-colors cursor-pointer border border-[#611232]/30 shadow-2xs"
+                        className="px-2 py-0.5 text-[10px] font-bold bg-white hover:bg-[#235b4e] text-[#235b4e] hover:text-white rounded transition-colors cursor-pointer border border-[#235b4e]/30 shadow-2xs"
                       >
                         + {op.descripcion}
                       </button>
@@ -995,7 +995,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                     type="checkbox"
                     checked={formState.viajar === 1}
                     onChange={(e) => handleInputChange('viajar', e.target.checked ? 1 : 0)}
-                    className="w-4 h-4 text-[#611232] accent-[#611232]"
+                    className="w-4 h-4 text-[#235b4e] accent-[#235b4e]"
                   />
                   ¿Disponibilidad para Viajar por Trabajo?
                 </label>
@@ -1004,7 +1004,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                     type="checkbox"
                     checked={formState.radicar === 1}
                     onChange={(e) => handleInputChange('radicar', e.target.checked ? 1 : 0)}
-                    className="w-4 h-4 text-[#611232] accent-[#611232]"
+                    className="w-4 h-4 text-[#235b4e] accent-[#235b4e]"
                   />
                   ¿Disponibilidad para Cambiar de Residencia (Radicar)?
                 </label>
@@ -1095,7 +1095,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                         type="button"
                         onClick={handleSave}
                         disabled={saving}
-                        className="bg-[#611232] hover:bg-[#4d0e28] text-white font-bold text-xs uppercase tracking-wider px-6 py-2.5 rounded transition-colors shadow-md cursor-pointer disabled:opacity-50 flex items-center gap-2"
+                        className="bg-[#235b4e] hover:bg-[#4d0e28] text-white font-bold text-xs uppercase tracking-wider px-6 py-2.5 rounded transition-colors shadow-md cursor-pointer disabled:opacity-50 flex items-center gap-2"
                       >
                         <FileIcon className="w-4 h-4" />
                         {saving ? 'Guardando...' : isCreatingNew ? 'Activar Nueva Solicitud' : 'Guardar Cambios'}
@@ -1123,7 +1123,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                   <BriefcaseIcon className="w-5 h-5 text-[#bc955c]" />
                 </div>
                 <div>
-                  <h4 className="text-base font-bold text-[#611232] uppercase tracking-wider">
+                  <h4 className="text-base font-bold text-[#235b4e] uppercase tracking-wider">
                     Experiencia Laboral del Candidato
                   </h4>
                   <p className="text-xs text-slate-500 font-medium">
@@ -1153,7 +1153,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
 
               {/* Formulario de Registro de Nueva Experiencia */}
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-                <h5 className="font-extrabold text-[#611232] uppercase text-[11px] flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#235b4e] uppercase text-[11px] flex items-center gap-1.5">
                   <PlusIcon className="w-4 h-4 text-[#bc955c]" />
                   Capturar Empleo / Experiencia Laboral Anterior
                 </h5>
@@ -1234,7 +1234,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                       type="checkbox"
                       checked={expFormState.esActivoEnSolicitud}
                       onChange={(e) => setExpFormState(prev => ({ ...prev, esActivoEnSolicitud: e.target.checked }))}
-                      className="w-4 h-4 text-[#611232] accent-[#611232]"
+                      className="w-4 h-4 text-[#235b4e] accent-[#235b4e]"
                     />
                     Activar e integrar inmediatamente a la Solicitud actual
                   </label>
@@ -1243,7 +1243,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                     type="button"
                     onClick={handleSaveExperiencia}
                     disabled={savingExp}
-                    className="bg-[#611232] hover:bg-[#4d0e28] text-white font-bold text-xs uppercase px-4 py-2 rounded transition-colors cursor-pointer shadow-xs disabled:opacity-50 flex items-center gap-1.5"
+                    className="bg-[#235b4e] hover:bg-[#4d0e28] text-white font-bold text-xs uppercase px-4 py-2 rounded transition-colors cursor-pointer shadow-xs disabled:opacity-50 flex items-center gap-1.5"
                   >
                     <BriefcaseIcon className="w-3.5 h-3.5" />
                     {savingExp ? 'Guardando...' : 'Guardar Experiencia'}

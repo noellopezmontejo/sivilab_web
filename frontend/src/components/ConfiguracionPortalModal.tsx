@@ -65,7 +65,7 @@ export const ConfiguracionPortalModal: React.FC<ConfiguracionPortalModalProps> =
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left">
       <div className="bg-white rounded-lg border border-gob-border w-full max-w-lg p-6 space-y-4 shadow-xl">
         <div className="flex justify-between items-center border-b border-gob-border pb-3">
-          <h3 className="text-lg font-bold text-[#611232]">Configuración del Portal</h3>
+          <h3 className="text-lg font-bold text-[#235b4e]">Configuración del Portal</h3>
           <button 
             onClick={onClose}
             className="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer"
@@ -95,7 +95,7 @@ export const ConfiguracionPortalModal: React.FC<ConfiguracionPortalModalProps> =
                 value={mensaje}
                 onChange={(e) => setMensaje(e.target.value)}
                 rows={4}
-                className="w-full border border-gob-border rounded p-2 text-sm focus:outline-none focus:border-[#611232]"
+                className="w-full border border-gob-border rounded p-2 text-sm focus:outline-none focus:border-[#235b4e]"
                 placeholder="Ej. ¡Te has postulado con éxito a esta vacante!"
               />
             )}
@@ -136,7 +136,7 @@ export const ConfiguracionPortalModal: React.FC<ConfiguracionPortalModalProps> =
           <button 
             onClick={handleSave}
             disabled={loading || saving}
-            className="bg-[#611232] hover:bg-[#4d0e28] text-white font-bold text-xs uppercase px-5 py-2 rounded transition-colors cursor-pointer disabled:opacity-50"
+            className="bg-[#235b4e] hover:bg-[#4d0e28] text-white font-bold text-xs uppercase px-5 py-2 rounded transition-colors cursor-pointer disabled:opacity-50"
           >
             {saving ? 'Guardando...' : 'Guardar Cambios'}
           </button>

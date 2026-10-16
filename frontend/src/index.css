@@ -1,16 +1,19 @@
 @import "tailwindcss";
 
 @theme {
-  --color-gob-dark-wine: #611232;     /* Vino oscuro institucional */
-  --color-gob-wine: #9d2449;          /* Vino principal */
+  --color-gob-dark-wine: #10312b;     /* Verde oscuro institucional */
+  --color-gob-wine: #235b4e;          /* Verde principal institucional */
+  --color-gob-green: #235b4e;         /* Verde principal oficial GobMx */
+  --color-gob-dark-green: #10312b;    /* Verde selva contraste */
+  --color-gob-primary: #235b4e;       /* Verde principal */
+  --color-gob-secondary: #9f2241;     /* Guinda institucional secundario */
   --color-gob-gold: #bc955c;          /* Dorado */
   --color-gob-sand: #ddc9a3;          /* Arena */
-  --color-gob-dark-green: #13322e;    /* Verde oscuro para cabecera/pie */
-  --color-gob-text: #545454;          /* Gris oscuro oficial para textos */
+  --color-gob-text: #545454;          /* Negro/Gris oficial para cuerpo de texto */
   --color-gob-border: #d8d8d8;        /* Gris claro para bordes */
   
-  --color-gob-btn-blue: #4a90e2;      /* Azul para botones primarios v3 */
-  --color-gob-btn-red: #d75452;       /* Rojo para acciones negativas */
+  --color-gob-btn-blue: #235b4e;      /* Verde para botones primarios */
+  --color-gob-btn-red: #9f2241;       /* Guinda para acciones secundarias */
   
   --font-sans: "Inter", "Montserrat", system-ui, sans-serif;
 }
@@ -20,7 +23,7 @@
     margin: 0;
     font-family: var(--font-sans);
     background-color: #ffffff;         /* Fondo blanco limpio gob.mx */
-    color: var(--color-gob-text);
+    color: var(--color-gob-text);      /* #545454 */
     line-height: 1.6;
     min-height: 100vh;
   }
@@ -28,7 +31,7 @@
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-sans);
     font-weight: 700;
-    color: var(--color-gob-dark-wine);
+    color: var(--color-gob-primary);   /* #235B4E */
     margin-top: 0;
   }
 
@@ -66,7 +69,7 @@
     min-height: 0 !important;
     overflow: visible !important;
     background-color: #ffffff !important;
-    color: #000000 !important;
+    color: #545454 !important;
     margin: 0 !important;
     padding: 0 !important;
   }

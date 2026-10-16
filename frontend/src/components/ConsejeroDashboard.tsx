@@ -39,7 +39,7 @@ export const ConsejeroDashboard: React.FC = () => {
     const fireAnimation = () => {
       const duration = 3000;
       const end = Date.now() + duration;
-      const colors = ['#8c1c40', '#b38e5d', '#215a36', '#4a90e2', '#f1c40f'];
+      const colors = ['#10312b', '#b38e5d', '#215a36', '#4a90e2', '#f1c40f'];
 
       // Pick a random animation type: 0 = side cannons, 1 = stars, 2 = center shower
       const animType = Math.floor(Math.random() * 3);
@@ -54,7 +54,7 @@ export const ConsejeroDashboard: React.FC = () => {
         frame();
       } else if (animType === 1) {
         // Stars
-        const defaults = { spread: 360, ticks: 50, gravity: 0, decay: 0.94, startVelocity: 30, colors: ['#f1c40f', '#b38e5d', '#8c1c40'] };
+        const defaults = { spread: 360, ticks: 50, gravity: 0, decay: 0.94, startVelocity: 30, colors: ['#f1c40f', '#b38e5d', '#10312b'] };
         const shoot = () => {
           confetti({ ...defaults, particleCount: 40, scalar: 1.2, shapes: ['star'] });
           confetti({ ...defaults, particleCount: 10, scalar: 0.75, shapes: ['circle'] });
@@ -118,7 +118,7 @@ export const ConsejeroDashboard: React.FC = () => {
         duration: 5000,
         position: 'top-center',
         style: {
-          background: '#8c1c40',
+          background: '#10312b',
           color: 'white',
           border: 'none',
           fontWeight: 'bold',
@@ -140,7 +140,7 @@ export const ConsejeroDashboard: React.FC = () => {
       case 'platino': return { badge: 'bg-slate-800 text-slate-100 border-slate-700', text: 'text-slate-800', bar: 'bg-slate-800' };
       case 'oro': return { badge: 'bg-[#b38e5d] text-white border-[#9c7a4b]', text: 'text-[#b38e5d]', bar: 'bg-[#b38e5d]' };
       case 'plata': return { badge: 'bg-slate-200 text-slate-700 border-slate-300', text: 'text-slate-600', bar: 'bg-slate-400' };
-      default: return { badge: 'bg-[#8c1c40] text-white border-[#6f1827]', text: 'text-[#8c1c40]', bar: 'bg-[#8c1c40]' }; // Bronce uses Wine color
+      default: return { badge: 'bg-[#10312b] text-white border-[#235b4e]', text: 'text-[#10312b]', bar: 'bg-[#10312b]' }; // Bronce uses Wine color
     }
   };
   
@@ -162,7 +162,7 @@ export const ConsejeroDashboard: React.FC = () => {
     return (
       <div className="flex items-center justify-center p-12 text-slate-400">
         <div className="animate-pulse flex flex-col items-center gap-2">
-          <div className="h-8 w-8 rounded-full border-4 border-slate-200 border-t-[#6f1827] animate-spin"></div>
+          <div className="h-8 w-8 rounded-full border-4 border-slate-200 border-t-[#235b4e] animate-spin"></div>
           <span className="text-sm font-bold uppercase tracking-wider">Cargando Estadísticas...</span>
         </div>
       </div>
@@ -177,7 +177,7 @@ export const ConsejeroDashboard: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Perfil del Consejero */}
           <div className={`${gamificationLeaderboard && gamificationLeaderboard.length > 0 ? 'lg:col-span-2' : 'lg:col-span-3'} relative overflow-hidden rounded-2xl shadow-sm border border-gob-border p-8 bg-white`}>
-            <div className="absolute top-0 right-0 p-8 opacity-[0.03] text-[#6f1827]">
+            <div className="absolute top-0 right-0 p-8 opacity-[0.03] text-[#235b4e]">
               <Shield size={180} />
             </div>
             <div className="relative z-10 flex flex-col md:flex-row gap-8 items-center md:items-start">
@@ -185,7 +185,7 @@ export const ConsejeroDashboard: React.FC = () => {
                 <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold border ${getNivelStyle(gamificationProfile.nivelActual).badge}`}>
                   <Star size={14} fill="currentColor" /> Nivel {gamificationProfile.nivelActual}
                 </div>
-                <h2 className="text-4xl md:text-5xl font-black tracking-tighter text-[#611232]">
+                <h2 className="text-4xl md:text-5xl font-black tracking-tighter text-[#235b4e]">
                   {gamificationProfile.puntosActuales.toLocaleString()} <span className="text-xl font-bold text-slate-400 uppercase tracking-widest">PTS</span>
                 </h2>
                 
@@ -247,7 +247,7 @@ export const ConsejeroDashboard: React.FC = () => {
           {/* Leaderboard */}
           {gamificationLeaderboard && gamificationLeaderboard.length > 0 && (
             <div className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden flex flex-col">
-              <div className="bg-[#611232] text-white p-4">
+              <div className="bg-[#235b4e] text-white p-4">
                 <h3 className="font-black flex items-center gap-2 tracking-wide"><Award size={20} /> TOP 5 OFICINA</h3>
                 <p className="text-xs text-rose-200">Líderes del mes</p>
               </div>
@@ -262,7 +262,7 @@ export const ConsejeroDashboard: React.FC = () => {
                       <p className="text-[10px] font-semibold text-slate-500 uppercase">@{user.username}</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-black text-[#611232]">{user.puntosTotales.toLocaleString()}</p>
+                      <p className="text-sm font-black text-[#235b4e]">{user.puntosTotales.toLocaleString()}</p>
                       <p className="text-[9px] font-bold text-slate-400 uppercase">PTS</p>
                     </div>
                   </div>
@@ -279,7 +279,7 @@ export const ConsejeroDashboard: React.FC = () => {
         {/* Card 1 */}
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-gob-border flex flex-col hover:shadow-md transition-shadow relative overflow-hidden group">
           <div className="absolute -bottom-2 -right-2 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
-            <Users size={120} className="text-[#6f1827]" />
+            <Users size={120} className="text-[#235b4e]" />
           </div>
           <div className="flex items-center justify-between mb-4 relative z-10">
             <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-widest">Buscadores Registrados</span>
@@ -287,7 +287,7 @@ export const ConsejeroDashboard: React.FC = () => {
               <Users size={16} strokeWidth={2.5} />
             </div>
           </div>
-          <span className="text-4xl font-black text-[#611232] tracking-tighter mb-1 relative z-10">
+          <span className="text-4xl font-black text-[#235b4e] tracking-tighter mb-1 relative z-10">
             {kpis.totalBuscadores.toLocaleString('en-US')}
           </span>
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider relative z-10">
@@ -298,7 +298,7 @@ export const ConsejeroDashboard: React.FC = () => {
         {/* Card 2 */}
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-gob-border flex flex-col hover:shadow-md transition-shadow relative overflow-hidden group">
           <div className="absolute -bottom-2 -right-2 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
-            <Briefcase size={120} className="text-[#6f1827]" />
+            <Briefcase size={120} className="text-[#235b4e]" />
           </div>
           <div className="flex items-center justify-between mb-4 relative z-10">
             <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-widest">Vacantes Activas</span>
@@ -306,7 +306,7 @@ export const ConsejeroDashboard: React.FC = () => {
               <Briefcase size={16} strokeWidth={2.5} />
             </div>
           </div>
-          <span className="text-4xl font-black text-[#611232] tracking-tighter mb-1 relative z-10">
+          <span className="text-4xl font-black text-[#235b4e] tracking-tighter mb-1 relative z-10">
             {kpis.totalVacantesActivas.toLocaleString('en-US')}
           </span>
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider relative z-10">
@@ -317,7 +317,7 @@ export const ConsejeroDashboard: React.FC = () => {
         {/* Card 3 */}
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-gob-border flex flex-col hover:shadow-md transition-shadow relative overflow-hidden group">
           <div className="absolute -bottom-2 -right-2 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
-            <CheckCircle size={120} className="text-[#6f1827]" />
+            <CheckCircle size={120} className="text-[#235b4e]" />
           </div>
           <div className="flex items-center justify-between mb-4 relative z-10">
             <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-widest">Colocaciones Certificadas</span>
@@ -325,7 +325,7 @@ export const ConsejeroDashboard: React.FC = () => {
               <CheckCircle size={16} strokeWidth={2.5} />
             </div>
           </div>
-          <span className="text-4xl font-black text-[#611232] tracking-tighter mb-1 relative z-10">
+          <span className="text-4xl font-black text-[#235b4e] tracking-tighter mb-1 relative z-10">
             {kpis.totalColocados.toLocaleString('en-US')}
           </span>
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider relative z-10">
@@ -336,7 +336,7 @@ export const ConsejeroDashboard: React.FC = () => {
         {/* Card 4 */}
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-gob-border flex flex-col hover:shadow-md transition-shadow relative overflow-hidden group">
           <div className="absolute -bottom-2 -right-2 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
-            <TrendingUp size={120} className="text-[#6f1827]" />
+            <TrendingUp size={120} className="text-[#235b4e]" />
           </div>
           <div className="flex items-center justify-between mb-4 relative z-10">
             <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-widest">Tasa de Colocación PAE</span>
@@ -344,7 +344,7 @@ export const ConsejeroDashboard: React.FC = () => {
               <TrendingUp size={16} strokeWidth={2.5} />
             </div>
           </div>
-          <span className="text-4xl font-black text-[#611232] tracking-tighter mb-1 relative z-10">
+          <span className="text-4xl font-black text-[#235b4e] tracking-tighter mb-1 relative z-10">
             {kpis.tasaColocacion}%
           </span>
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider relative z-10">

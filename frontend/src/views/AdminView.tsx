@@ -71,7 +71,7 @@ export default function AdminView() {
   return (
     <div className="space-y-8 animate-fade-in gob-card p-8 bg-white text-left">
       <div className="pb-6 border-b border-gob-border">
-        <h2 className="text-2xl font-bold text-[#611232]">Panel de Administración</h2>
+        <h2 className="text-2xl font-bold text-[#235b4e]">Panel de Administración</h2>
         <p className="text-xs text-slate-500 mt-1">Configuración global del portal y auditorías de seguridad.</p>
       </div>
 
@@ -128,7 +128,7 @@ export default function AdminView() {
           <button
             type="button"
             onClick={() => setShowAuditoriaModal(true)}
-            className="w-full bg-[#611232] hover:bg-[#7e1741] text-white font-bold text-xs uppercase tracking-wider py-3 px-4 rounded-lg transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer mt-2"
+            className="w-full bg-[#235b4e] hover:bg-[#1a473d] text-white font-bold text-xs uppercase tracking-wider py-3 px-4 rounded-lg transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer mt-2"
           >
             <span>🛡️ Abrir Centro de Auditoría Completo (360°)</span>
           </button>
@@ -140,7 +140,7 @@ export default function AdminView() {
             {hasPermission('ADMIN_CATALOGOS') && (
               <button
                 onClick={() => setShowEscuelasModal(true)}
-                className="bg-[#611232] text-white p-4 rounded border border-[#611232] hover:bg-[#4a0d26] transition-all text-xs font-bold uppercase tracking-wider text-left cursor-pointer col-span-2 flex items-center justify-between shadow-sm"
+                className="bg-[#235b4e] text-white p-4 rounded border border-[#235b4e] hover:bg-[#1a473d] transition-all text-xs font-bold uppercase tracking-wider text-left cursor-pointer col-span-2 flex items-center justify-between shadow-sm"
               >
                 <span>🏛️ Escuelas y Carreras (CRUD)</span>
                 <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded font-mono">ADMIN</span>
@@ -158,10 +158,10 @@ export default function AdminView() {
             {hasPermission('CONFIG_REPORTES') && (
               <button 
                 onClick={() => setShowFormatoAtencionAdminModal(true)}
-                className="bg-white p-4 rounded border border-gob-border hover:border-[#611232] hover:bg-[#611232]/5 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#611232] cursor-pointer col-span-2 sm:col-span-1 shadow-xs flex items-center justify-between"
+                className="bg-white p-4 rounded border border-gob-border hover:border-[#235b4e] hover:bg-[#235b4e]/5 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#235b4e] cursor-pointer col-span-2 sm:col-span-1 shadow-xs flex items-center justify-between"
               >
                 <span>📋 Formato de Atención</span>
-                <span className="text-[10px] bg-[#611232] text-white px-2 py-0.5 rounded font-mono">OFICIAL</span>
+                <span className="text-[10px] bg-[#235b4e] text-white px-2 py-0.5 rounded font-mono">OFICIAL</span>
               </button>
             )}
             <button 
@@ -194,17 +194,17 @@ export default function AdminView() {
             {hasPermission('ADMIN_CATALOGOS') && (
               <button 
                 onClick={() => setShowAdminGamificacionModal(true)}
-                className="bg-white p-4 rounded border border-gob-border hover:border-[#b38e5d] hover:bg-[#b38e5d]/10 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#8c1c40] cursor-pointer col-span-2 shadow-sm flex items-center justify-between"
+                className="bg-white p-4 rounded border border-gob-border hover:border-[#b38e5d] hover:bg-[#b38e5d]/10 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#235b4e] cursor-pointer col-span-2 shadow-sm flex items-center justify-between"
               >
                 <span>🏆 Progreso de Gamificación (Consejeros)</span>
-                <span className="text-[10px] bg-[#8c1c40] text-white px-2 py-0.5 rounded font-mono">NUEVO</span>
+                <span className="text-[10px] bg-[#235b4e] text-white px-2 py-0.5 rounded font-mono">NUEVO</span>
               </button>
             )}
             {hasPermission('ADMIN_CATALOGOS') && (
               <>
                 <button 
                   onClick={() => setShowFuncionariosAdmin(true)}
-                  className="bg-white p-4 rounded border border-gob-border hover:border-[#b38e5d] hover:bg-[#b38e5d]/10 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#8c1c40] cursor-pointer"
+                  className="bg-white p-4 rounded border border-gob-border hover:border-[#b38e5d] hover:bg-[#b38e5d]/10 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#235b4e] cursor-pointer"
                 >
                   👥 Funcionarios y Emisores
                 </button>
@@ -229,7 +229,7 @@ export default function AdminView() {
         {showFuncionariosAdmin && (
           <div className="md:col-span-2 mb-6 animate-fade-in">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-bold text-[#611232]">Gestión de Catálogos</h3>
+              <h3 className="text-lg font-bold text-[#235b4e]">Gestión de Catálogos</h3>
               <button 
                 onClick={() => setShowFuncionariosAdmin(false)}
                 className="text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-slate-800"
@@ -327,12 +327,12 @@ export default function AdminView() {
       <div className="pt-8 border-t border-gob-border space-y-6 text-slate-800 text-left">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
-            <h3 className="text-lg font-bold text-[#611232]">Gestión de Usuarios</h3>
+            <h3 className="text-lg font-bold text-[#235b4e]">Gestión de Usuarios</h3>
             <p className="text-xs text-slate-500">Cuentas internas y accesos web de buscadores y empresas.</p>
           </div>
           <button 
             onClick={() => setUserFormState({ isOpen: true, mode: 'create' })}
-            className="bg-[#6f1827] hover:bg-[#53111d] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm"
+            className="bg-[#235b4e] hover:bg-[#1a473d] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm"
           >
             + Registrar Nuevo Usuario
           </button>
@@ -485,7 +485,7 @@ export default function AdminView() {
               title: '¡Operación Exitosa!',
               text: `El usuario se ha ${actionText} correctamente en el sistema.`,
               icon: 'success',
-              confirmButtonColor: '#611232',
+              confirmButtonColor: '#235b4e',
               confirmButtonText: 'Aceptar',
               customClass: {
                 popup: 'rounded-xl',
@@ -502,7 +502,7 @@ export default function AdminView() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left">
           <div className="bg-white rounded-lg border border-gob-border max-w-sm w-full p-6 space-y-4 shadow-xl">
             <div className="flex justify-between items-center border-b border-gob-border pb-3">
-              <h3 className="text-lg font-bold text-[#611232]">Restablecer Contraseña</h3>
+              <h3 className="text-lg font-bold text-[#235b4e]">Restablecer Contraseña</h3>
               <button 
                 onClick={() => setShowResetPasswordModal(false)}
                 className="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer"
@@ -521,7 +521,7 @@ export default function AdminView() {
                   type="password" 
                   value={resetPasswordForm.newPassword}
                   onChange={(e) => setResetPasswordForm({ ...resetPasswordForm, newPassword: e.target.value })}
-                  className="p-2.5 border border-gob-border rounded focus:outline-none focus:border-[#4a90e2] text-slate-800"
+                  className="p-2.5 border border-gob-border rounded focus:outline-none focus:border-[#235b4e] text-slate-800"
                   placeholder="Mínimo 6 caracteres"
                 />
               </div>
@@ -536,7 +536,7 @@ export default function AdminView() {
               </button>
               <button 
                 onClick={handleResetPassword}
-                className="bg-[#6f1827] hover:bg-[#53111d] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm"
+                className="bg-[#235b4e] hover:bg-[#1a473d] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm"
               >
                 Guardar Nueva Clave
               </button>

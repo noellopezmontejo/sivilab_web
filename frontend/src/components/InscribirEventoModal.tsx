@@ -71,7 +71,7 @@ export default function InscribirEventoInline({ token, buscadorId, hasActiveSess
   return (
     <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden w-full animate-fade-in">
       <div className="p-6 bg-slate-50 border-b border-slate-200">
-        <h3 className="text-lg font-bold text-[#611232] uppercase tracking-wider flex items-center gap-2">
+        <h3 className="text-lg font-bold text-[#235b4e] uppercase tracking-wider flex items-center gap-2">
           <Calendar className="w-5 h-5 text-[#bc955c]" />
           Eventos de Empleo (Vigentes)
         </h3>
@@ -97,7 +97,7 @@ export default function InscribirEventoInline({ token, buscadorId, hasActiveSess
             <select
               value={filtroOficina}
               onChange={(e) => setFiltroOficina(e.target.value)}
-              className="w-full text-sm border-slate-200 rounded-lg focus:ring-[#611232] focus:border-[#611232]"
+              className="w-full text-sm border-slate-200 rounded-lg focus:ring-[#235b4e] focus:border-[#235b4e]"
             >
               <option value="">Todas las Oficinas</option>
               {unidades.map(u => (
@@ -114,7 +114,7 @@ export default function InscribirEventoInline({ token, buscadorId, hasActiveSess
                 type="month"
                 value={filtroFecha}
                 onChange={(e) => setFiltroFecha(e.target.value)}
-                className="w-full text-sm border-slate-200 rounded-lg focus:ring-[#611232] focus:border-[#611232] pr-8"
+                className="w-full text-sm border-slate-200 rounded-lg focus:ring-[#235b4e] focus:border-[#235b4e] pr-8"
               />
               {filtroFecha && (
                 <button 

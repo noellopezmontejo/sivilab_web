@@ -143,7 +143,7 @@ export default function ReportesView() {
       kpis.push(
         { label: 'Buscadores', value: resumen.totalBuscadores, icon: Users, color: 'text-sky-600', bg: 'bg-sky-50', border: 'border-sky-200' },
         { label: 'Empresas', value: resumen.totalEmpresas, icon: Building2, color: 'text-indigo-600', bg: 'bg-indigo-50', border: 'border-indigo-200' },
-        { label: 'Ofertas Totales', value: resumen.totalVacantes, icon: Briefcase, color: 'text-[#611232]', bg: 'bg-rose-50', border: 'border-rose-200' },
+        { label: 'Ofertas Totales', value: resumen.totalVacantes, icon: Briefcase, color: 'text-[#235b4e]', bg: 'bg-emerald-50', border: 'border-emerald-200' },
         { label: 'Postulaciones', value: resumen.totalPostulaciones, icon: Send, color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
         { label: 'Colocaciones', value: resumen.totalColocaciones, icon: Award, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200', badge: `${resumen.tasaColocacion || 0}% tasa` },
         { label: 'Rechazados', value: resumen.totalRechazados, icon: XCircle, color: 'text-rose-600', bg: 'bg-rose-50', border: 'border-rose-200' }
@@ -380,12 +380,12 @@ export default function ReportesView() {
       <div className="pb-6 border-b border-gob-border flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#611232] to-[#8d1d49] text-white flex items-center justify-center shadow-md border border-[#bc955c]/30">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#235b4e] to-[#10312b] text-white flex items-center justify-center shadow-md border border-[#bc955c]/30">
               <FileSpreadsheet size={24} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-2xl font-extrabold text-[#611232] tracking-tight">
+                <h2 className="text-2xl font-extrabold text-[#235b4e] tracking-tight">
                   Módulo Integral de Reportes SIVILAB
                 </h2>
                 <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-[#bc955c]/15 text-[#8d662c] border border-[#bc955c]/30 uppercase font-mono">
@@ -405,7 +405,7 @@ export default function ReportesView() {
               type="button"
               onClick={handleExportConsolidado}
               disabled={downloading}
-              className="bg-[#611232] hover:bg-[#4d0e27] text-white text-xs font-extrabold uppercase tracking-wider px-5 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 shadow-sm disabled:opacity-50"
+              className="bg-[#235b4e] hover:bg-[#1a473d] text-white text-xs font-extrabold uppercase tracking-wider px-5 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 shadow-sm disabled:opacity-50"
               title="Descargar libro Excel con todas las hojas consolidadas"
             >
               <FileSpreadsheet size={16} />
@@ -460,7 +460,7 @@ export default function ReportesView() {
                 onClick={() => handlePeriodoPreset(p.id as any)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer border ${
                   periodoPreset === p.id
-                    ? 'bg-[#611232] text-white border-[#611232] shadow-2xs'
+                    ? 'bg-[#235b4e] text-white border-[#235b4e] shadow-2xs'
                     : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                 }`}
               >
@@ -473,7 +473,7 @@ export default function ReportesView() {
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Filtro de Unidad Operativa u Oficina */}
             <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs">
-              <Building2 size={14} className="text-[#611232] shrink-0" />
+              <Building2 size={14} className="text-[#235b4e] shrink-0" />
               <span className="text-[10px] font-bold text-slate-400 uppercase">Oficina:</span>
               <select
                 value={cveUnOperativa}
@@ -553,7 +553,7 @@ export default function ReportesView() {
               }}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 border ${
                 isActive
-                  ? 'bg-[#611232] text-white border-[#611232] shadow-sm ring-2 ring-[#611232]/20'
+                  ? 'bg-[#235b4e] text-white border-[#235b4e] shadow-sm ring-2 ring-[#235b4e]/20'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
@@ -581,7 +581,7 @@ export default function ReportesView() {
             placeholder="Buscar en este reporte (CURP, nombre, folio, etc.)..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            className="w-full bg-white border border-slate-200 rounded-lg pl-9.5 pr-8 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#611232] focus:ring-1 focus:ring-[#611232]"
+            className="w-full bg-white border border-slate-200 rounded-lg pl-9.5 pr-8 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e]"
           />
           {busqueda && (
             <button
@@ -616,7 +616,7 @@ export default function ReportesView() {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
         {loading ? (
           <div className="p-16 text-center space-y-3">
-            <RefreshCw className="w-8 h-8 text-[#611232] animate-spin mx-auto" />
+            <RefreshCw className="w-8 h-8 text-[#235b4e] animate-spin mx-auto" />
             <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">Cargando reporte institucional...</p>
           </div>
         ) : filteredData.length === 0 ? (
@@ -892,7 +892,7 @@ function renderTableRow(tab: ReportType, row: any, onVerFormato?: (row: any) => 
         <>
           <td className="p-3 font-mono text-[10px] text-slate-600 font-bold">{row.curp || `SOL-${row.cveSolicitante}`}</td>
           <td className="p-3 font-bold text-slate-800">{row.nombreCompleto}</td>
-          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#235b4e]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3">{row.sexo}</td>
           <td className="p-3 font-mono">{row.edad ? `${row.edad} años` : 'N/D'}</td>
           <td className="p-3 text-[11px] text-slate-600">{row.escolaridad}</td>
@@ -922,7 +922,7 @@ function renderTableRow(tab: ReportType, row: any, onVerFormato?: (row: any) => 
         <>
           <td className="p-3 font-mono text-[10px] text-slate-600 font-bold">{row.rfc || `EMP-${row.cveEmpresa}`}</td>
           <td className="p-3 font-bold text-slate-800">{row.nombreComercial}</td>
-          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#235b4e]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3">{row.municipio}</td>
           <td className="p-3 text-[11px] text-slate-600">{row.contacto}</td>
           <td className="p-3 text-[11px]">
@@ -942,7 +942,7 @@ function renderTableRow(tab: ReportType, row: any, onVerFormato?: (row: any) => 
           <td className="p-3 font-mono text-[10px] text-slate-600 font-bold">{row.noVacante || `VAC-${row.cveVacante}`}</td>
           <td className="p-3 font-bold text-slate-800">{row.puestoOfrecido}</td>
           <td className="p-3 text-slate-600">{row.empresaNombre}</td>
-          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#235b4e]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3 text-center font-mono font-bold">{row.noPlazas}</td>
           <td className="p-3 font-mono font-bold text-emerald-700">{formatCurrency(row.salario)}</td>
           <td className="p-3 font-mono text-[11px]">{formatDate(row.vigencia)}</td>
@@ -975,7 +975,7 @@ function renderTableRow(tab: ReportType, row: any, onVerFormato?: (row: any) => 
             <p className="font-mono text-[10px] text-slate-400">{row.noVacante}</p>
           </td>
           <td className="p-3 text-slate-600">{row.empresaNombre}</td>
-          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#235b4e]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3 font-mono text-[11px]">{formatDate(row.fechaEnvio)}</td>
           <td className="p-3">
             <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
@@ -1007,7 +1007,7 @@ function renderTableRow(tab: ReportType, row: any, onVerFormato?: (row: any) => 
           </td>
           <td className="p-3 text-slate-800 font-semibold">{row.puestoOfrecido}</td>
           <td className="p-3 text-slate-600">{row.empresaNombre}</td>
-          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#235b4e]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3 font-mono font-bold text-emerald-700">{formatCurrency(row.salario)}</td>
           <td className="p-3 font-mono font-bold text-emerald-800">{formatDate(row.fechaColocacion)}</td>
           <td className="p-3 text-slate-600">{row.municipioEmpresa}</td>
@@ -1024,7 +1024,7 @@ function renderTableRow(tab: ReportType, row: any, onVerFormato?: (row: any) => 
           </td>
           <td className="p-3 text-slate-800 font-semibold">{row.puestoOfrecido}</td>
           <td className="p-3 text-slate-600">{row.empresaNombre}</td>
-          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#235b4e]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3 font-mono font-bold text-rose-800">{formatDate(row.fechaRechazo)}</td>
           <td className="p-3 text-rose-700 font-medium text-[11px] max-w-xs truncate" title={row.motivoRechazo}>
             {row.motivoRechazo}
@@ -1046,7 +1046,7 @@ function renderTableRow(tab: ReportType, row: any, onVerFormato?: (row: any) => 
           </td>
           <td className="p-3 text-[11px] text-slate-600">{row.telefonoBuscador}</td>
           <td className="p-3 font-semibold text-slate-700">{row.consejeroNombre}</td>
-          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || row.centroAtencion || 'Oficina SNE'}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#235b4e]">{row.unidadOperativa || row.centroAtencion || 'Oficina SNE'}</td>
           <td className="p-3">
             <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
               row.estatusCita === 'Atendida'
@@ -1065,7 +1065,7 @@ function renderTableRow(tab: ReportType, row: any, onVerFormato?: (row: any) => 
             <button
               type="button"
               onClick={() => onVerFormato && onVerFormato(row)}
-              className="p-1.5 rounded-lg bg-[#611232]/10 hover:bg-[#611232]/20 text-[#611232] text-xs font-bold transition-all inline-flex items-center gap-1 shadow-2xs cursor-pointer"
+              className="p-1.5 rounded-lg bg-[#235b4e]/10 hover:bg-[#235b4e]/20 text-[#235b4e] text-xs font-bold transition-all inline-flex items-center gap-1 shadow-2xs cursor-pointer"
               title="Imprimir Formato de Atención"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -1080,7 +1080,7 @@ function renderTableRow(tab: ReportType, row: any, onVerFormato?: (row: any) => 
           <td className="p-3 font-mono text-[10px] font-bold text-slate-600">EVT-{row.cveEvento}</td>
           <td className="p-3 font-bold text-slate-800">{row.nombreEvento}</td>
           <td className="p-3 text-[11px] text-slate-600">{row.tipoEvento}</td>
-          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#235b4e]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3 text-slate-600">{row.sede}</td>
           <td className="p-3 font-mono text-[11px]">{formatDate(row.fechaEvento)}</td>
           <td className="p-3 text-center font-mono font-bold text-slate-700">{row.empresasParticipantes}</td>
@@ -1100,7 +1100,7 @@ function renderTableRow(tab: ReportType, row: any, onVerFormato?: (row: any) => 
           <td className="p-3 font-mono text-[10px] font-bold text-slate-600">AUD-{row.idSeguimiento}</td>
           <td className="p-3 font-mono text-[11px]">{formatDate(row.fechaRegistro)}</td>
           <td className="p-3 font-bold text-slate-800">{row.consejeroNombre}</td>
-          <td className="p-3 text-[11px] font-semibold text-[#611232]">{row.unidadOperativa || 'Oficina SNE'}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#235b4e]">{row.unidadOperativa || 'Oficina SNE'}</td>
           <td className="p-3 text-[11px] text-slate-500">{row.rol}</td>
           <td className="p-3 font-mono text-[11px] text-indigo-700 font-bold">{row.tipoAccion}</td>
           <td className="p-3 text-slate-600">{row.modulo}</td>

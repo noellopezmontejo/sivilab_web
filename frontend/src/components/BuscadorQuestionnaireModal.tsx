@@ -277,7 +277,7 @@ export const BuscadorQuestionnaireModal: React.FC<BuscadorQuestionnaireModalProp
       <div className="bg-white rounded-lg shadow-2xl border border-slate-200 w-full max-w-3xl flex flex-col max-h-[90vh] overflow-hidden text-left">
         
         {/* Header */}
-        <div className="bg-[#611232] text-white p-4 flex items-center justify-between">
+        <div className="bg-[#235b4e] text-white p-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             {tipoPrueba === 'TERMAN' && <Award className="w-5 h-5 text-[#bc955c]" />}
             {tipoPrueba === 'ZAVIC' && <Shield className="w-5 h-5 text-[#bc955c]" />}
@@ -329,7 +329,7 @@ export const BuscadorQuestionnaireModal: React.FC<BuscadorQuestionnaireModalProp
                           key={optIdx}
                           className={`p-2.5 rounded border flex items-center gap-2 cursor-pointer transition-all ${
                             answers[`terman_${currentStep}_${qIdx}`] === optIdx
-                              ? 'bg-[#611232]/10 border-[#611232] text-[#611232] font-bold shadow-sm'
+                              ? 'bg-[#235b4e]/10 border-[#235b4e] text-[#235b4e] font-bold shadow-sm'
                               : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
                           }`}
                         >
@@ -363,7 +363,7 @@ export const BuscadorQuestionnaireModal: React.FC<BuscadorQuestionnaireModalProp
                   <button
                     type="button"
                     onClick={() => setCurrentStep(prev => prev + 1)}
-                    className="px-5 py-2 bg-[#611232] text-white rounded font-bold hover:bg-[#4d0e28] transition-colors cursor-pointer flex items-center gap-1 shadow"
+                    className="px-5 py-2 bg-[#235b4e] text-white rounded font-bold hover:bg-[#4d0e28] transition-colors cursor-pointer flex items-center gap-1 shadow"
                   >
                     Siguiente Serie <ArrowRight className="w-4 h-4" />
                   </button>
@@ -398,7 +398,7 @@ export const BuscadorQuestionnaireModal: React.FC<BuscadorQuestionnaireModalProp
                         key={optIdx}
                         className={`p-3 rounded border flex items-center gap-3 cursor-pointer transition-all ${
                           answers[`zavic_${idx}`] === optIdx
-                            ? 'bg-[#611232]/10 border-[#611232] text-[#611232] font-bold'
+                            ? 'bg-[#235b4e]/10 border-[#235b4e] text-[#235b4e] font-bold'
                             : 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-700'
                         }`}
                       >
@@ -407,7 +407,7 @@ export const BuscadorQuestionnaireModal: React.FC<BuscadorQuestionnaireModalProp
                           name={`zavic_${idx}`}
                           checked={answers[`zavic_${idx}`] === optIdx}
                           onChange={() => setAnswers({ ...answers, [`zavic_${idx}`]: optIdx })}
-                          className="text-[#611232] focus:ring-[#611232]"
+                          className="text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         <span>{opt}</span>
                       </label>
@@ -446,7 +446,7 @@ export const BuscadorQuestionnaireModal: React.FC<BuscadorQuestionnaireModalProp
                         key={optIdx}
                         className={`p-3 rounded border flex items-center gap-3 cursor-pointer transition-all ${
                           answers[`lifo_${idx}`] === optIdx
-                            ? 'bg-[#611232]/10 border-[#611232] text-[#611232] font-bold'
+                            ? 'bg-[#235b4e]/10 border-[#235b4e] text-[#235b4e] font-bold'
                             : 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-700'
                         }`}
                       >
@@ -455,7 +455,7 @@ export const BuscadorQuestionnaireModal: React.FC<BuscadorQuestionnaireModalProp
                           name={`lifo_${idx}`}
                           checked={answers[`lifo_${idx}`] === optIdx}
                           onChange={() => setAnswers({ ...answers, [`lifo_${idx}`]: optIdx })}
-                          className="text-[#611232] focus:ring-[#611232]"
+                          className="text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         <span>{opt}</span>
                       </label>

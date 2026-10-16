@@ -145,7 +145,7 @@ export const ReportesConfigModal: React.FC<ReportesConfigModalProps> = ({ token,
           
           {/* Zona de Subida de Logos */}
           <div className="bg-white p-6 rounded-lg border border-gob-border shadow-sm">
-            <h3 className="font-bold text-[#611232] border-b border-gob-border pb-2 mb-6">1. Subir Logos Oficiales</h3>
+            <h3 className="font-bold text-[#235b4e] border-b border-gob-border pb-2 mb-6">1. Subir Logos Oficiales</h3>
             <p className="text-xs text-slate-500 mb-6">Estas imágenes reemplazarán a los escudos de texto predeterminados en todos los reportes habilitados. Se recomiendan imágenes PNG con fondo transparente.</p>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -294,7 +294,7 @@ export const ReportesConfigModal: React.FC<ReportesConfigModalProps> = ({ token,
               <button
                 onClick={handleSaveLogos}
                 disabled={saving}
-                className="bg-[#611232] hover:bg-[#4a0d25] disabled:opacity-50 text-white px-6 py-2 rounded text-sm font-bold flex items-center gap-2 transition-colors cursor-pointer shadow-md"
+                className="bg-[#235b4e] hover:bg-[#1a473d] disabled:opacity-50 text-white px-6 py-2 rounded text-sm font-bold flex items-center gap-2 transition-colors cursor-pointer shadow-md"
               >
                 <Save className="w-4 h-4" /> {saving ? 'Guardando...' : 'Guardar Configuración'}
               </button>
@@ -303,7 +303,7 @@ export const ReportesConfigModal: React.FC<ReportesConfigModalProps> = ({ token,
 
           {/* Configuración de Reportes */}
           <div className="bg-white p-6 rounded-lg border border-gob-border shadow-sm">
-            <h3 className="font-bold text-[#611232] border-b border-gob-border pb-2 mb-6">2. Aplicar a Reportes</h3>
+            <h3 className="font-bold text-[#235b4e] border-b border-gob-border pb-2 mb-6">2. Aplicar a Reportes</h3>
             <p className="text-xs text-slate-500 mb-6">Enciende los interruptores de los reportes en los que desees que aparezcan las imágenes oficiales en lugar de los escudos de texto genéricos.</p>
             
             {loading ? (
@@ -325,7 +325,7 @@ export const ReportesConfigModal: React.FC<ReportesConfigModalProps> = ({ token,
                       {/* Pleca Position Dropdown */}
                       {reporte.usaLogos && (
                         <select 
-                          className="text-xs border border-slate-300 rounded px-2 py-1 bg-white text-slate-700 outline-none focus:border-[#611232]"
+                          className="text-xs border border-slate-300 rounded px-2 py-1 bg-white text-slate-700 outline-none focus:border-[#235b4e]"
                           value={reporte.plecaPosicion || 'PIE'}
                           onChange={(e) => handlePositionChange(reporte.clave, reporte.usaLogos, e.target.value)}
                         >
@@ -358,10 +358,10 @@ export const ReportesConfigModal: React.FC<ReportesConfigModalProps> = ({ token,
           <div className="bg-white p-6 rounded-lg border border-gob-border shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-gob-border pb-2">
               <div>
-                <h3 className="font-bold text-[#611232]">3. Formato de Atención Institucional</h3>
+                <h3 className="font-bold text-[#235b4e]">3. Formato de Atención Institucional</h3>
                 <p className="text-xs text-slate-500">Configura el texto introductorio oficial que aparecerá en el primer párrafo del Formato de Atención impreso o exportado a PDF.</p>
               </div>
-              <span className="text-[10px] font-mono bg-[#611232]/10 text-[#611232] px-2.5 py-1 rounded font-bold uppercase">
+              <span className="text-[10px] font-mono bg-[#235b4e]/10 text-[#235b4e] px-2.5 py-1 rounded font-bold uppercase">
                 Módulo Oficial
               </span>
             </div>
@@ -375,7 +375,7 @@ export const ReportesConfigModal: React.FC<ReportesConfigModalProps> = ({ token,
                 value={formatoAtencionParrafo}
                 onChange={(e) => setFormatoAtencionParrafo(e.target.value)}
                 placeholder="Escriba aquí el texto oficial que encabeza el Formato de Atención..."
-                className="w-full border border-slate-300 rounded-lg p-3 text-xs leading-relaxed focus:border-[#611232] focus:ring-1 focus:ring-[#611232] outline-none transition-all text-slate-800"
+                className="w-full border border-slate-300 rounded-lg p-3 text-xs leading-relaxed focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] outline-none transition-all text-slate-800"
               />
               <div className="flex items-center justify-between text-[11px] text-slate-400 mt-1">
                 <span>Este texto se incluye en los formatos generados para las personas atendidas.</span>
@@ -388,7 +388,7 @@ export const ReportesConfigModal: React.FC<ReportesConfigModalProps> = ({ token,
               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
                 Vista previa del párrafo en el documento:
               </span>
-              <p className="text-xs text-slate-700 italic leading-relaxed border-l-2 border-[#611232] pl-3 py-1">
+              <p className="text-xs text-slate-700 italic leading-relaxed border-l-2 border-[#235b4e] pl-3 py-1">
                 "{formatoAtencionParrafo || 'Sin texto configurado actualmente.'}"
               </p>
             </div>
@@ -398,7 +398,7 @@ export const ReportesConfigModal: React.FC<ReportesConfigModalProps> = ({ token,
                 type="button"
                 onClick={handleSaveLogos}
                 disabled={saving}
-                className="bg-[#611232] hover:bg-[#4a0d25] disabled:opacity-50 text-white px-6 py-2 rounded text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-colors cursor-pointer shadow-md"
+                className="bg-[#235b4e] hover:bg-[#1a473d] disabled:opacity-50 text-white px-6 py-2 rounded text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-colors cursor-pointer shadow-md"
               >
                 <Save className="w-4 h-4" /> {saving ? 'Guardando...' : 'Guardar Todo'}
               </button>

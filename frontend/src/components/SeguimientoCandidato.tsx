@@ -404,7 +404,7 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
         <div className="bg-slate-50/50 p-1 md:p-6 rounded-2xl border border-slate-100 shadow-sm animate-fade-in">
           <div className="flex justify-between items-center mb-6 border-b border-slate-200 pb-4">
             <div>
-              <h3 className="text-lg font-bold text-[#611232] uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-lg font-bold text-[#235b4e] uppercase tracking-wider flex items-center gap-2">
                 <Briefcase className="w-5 h-5 text-[#bc955c]" />
                 Ofertas Vinculadas / Postuladas
               </h3>
@@ -415,7 +415,7 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
             {lastCita && (
               <button 
                 onClick={() => setShowLibreModal(true)}
-                className="bg-[#611232] text-white px-4 py-2 rounded-md font-bold text-xs uppercase tracking-wider hover:bg-[#821843] transition-colors flex items-center gap-2 shadow-sm"
+                className="bg-[#235b4e] text-white px-4 py-2 rounded-md font-bold text-xs uppercase tracking-wider hover:bg-[#821843] transition-colors flex items-center gap-2 shadow-sm"
               >
                 <MessageSquarePlus className="w-4 h-4" />
                 Seguimiento Libre
@@ -429,7 +429,7 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
               <button onClick={() => setShowLibreModal(false)} className="absolute top-3 right-3 text-slate-400 hover:text-slate-700">
                 <X className="w-5 h-5" />
               </button>
-              <h4 className="text-sm font-bold text-[#611232] uppercase tracking-wider mb-3">Registrar Seguimiento a Última Cita</h4>
+              <h4 className="text-sm font-bold text-[#235b4e] uppercase tracking-wider mb-3">Registrar Seguimiento a Última Cita</h4>
               <div className="mb-4">
                 <ReactQuill 
                   theme="snow"
@@ -456,11 +456,11 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {postulaciones.map((post, idx) => (
                 <div key={idx} className="bg-white border border-slate-200 rounded-xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all hover:border-[#bc955c] relative overflow-hidden group">
-                  <div className="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-[#611232] to-[#bc955c]"></div>
+                  <div className="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-[#235b4e] to-[#bc955c]"></div>
                   
                   <div className="flex justify-between items-start gap-4">
                     <div className="flex-1">
-                      <h4 className="font-extrabold text-[#13322e] text-sm uppercase mb-1 group-hover:text-[#611232] transition-colors">{post.puestoOfrecido || 'Puesto no especificado'}</h4>
+                      <h4 className="font-extrabold text-[#13322e] text-sm uppercase mb-1 group-hover:text-[#235b4e] transition-colors">{post.puestoOfrecido || 'Puesto no especificado'}</h4>
                       <div className="flex items-center gap-1.5 text-xs text-slate-600 mb-3 font-medium">
                         <Building2 className="w-3.5 h-3.5 text-slate-400" />
                         <span className="uppercase">{post.empresaNombre || 'Empresa Confidencial'}</span>
@@ -477,10 +477,10 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
                           <button 
                             type="button"
                             onClick={() => setPrintEnvioId(post.cveAtencion!)}
-                            className="bg-white hover:bg-[#611232] text-slate-700 hover:text-white border border-slate-300 hover:border-[#611232] font-bold text-[9px] uppercase px-2.5 py-1.5 rounded transition-all shadow-xs flex items-center gap-1 cursor-pointer group/print"
+                            className="bg-white hover:bg-[#235b4e] text-slate-700 hover:text-white border border-slate-300 hover:border-[#235b4e] font-bold text-[9px] uppercase px-2.5 py-1.5 rounded transition-all shadow-xs flex items-center gap-1 cursor-pointer group/print"
                             title="Imprimir Talón de Postulación"
                           >
-                            <Printer className="w-3.5 h-3.5 text-[#611232] group-hover/print:text-white transition-colors" />
+                            <Printer className="w-3.5 h-3.5 text-[#235b4e] group-hover/print:text-white transition-colors" />
                             <span>Imprimir Talón</span>
                           </button>
                         )}
@@ -616,7 +616,7 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
       {/* Hidden layout for PDF Export */}
       <div id="pdf-content-wrapper" style={{ display: 'none' }}>
         <div style={{ padding: '2.5rem', fontFamily: 'sans-serif', backgroundColor: '#ffffff', color: '#1f2937' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '4px solid #611232', paddingBottom: '1.5rem', marginBottom: '2rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '4px solid #235b4e', paddingBottom: '1.5rem', marginBottom: '2rem' }}>
             <div style={{ width: '120px', height: '80px', display: 'flex', alignItems: 'center', justifyContent: 'flex-start' }}>
               <img 
                 src={`${api.assetsUrl}/uploads/logos/logo_izq.png`} 
@@ -627,7 +627,7 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
             </div>
             
             <div style={{ flex: '1', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-              {pdfHeaders.secretaria && <h2 style={{ fontSize: '1.125rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.025em', color: '#611232', margin: '0' }}>{pdfHeaders.secretaria}</h2>}
+              {pdfHeaders.secretaria && <h2 style={{ fontSize: '1.125rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.025em', color: '#235b4e', margin: '0' }}>{pdfHeaders.secretaria}</h2>}
               {pdfHeaders.dependencia && <h3 style={{ fontSize: '0.875rem', fontWeight: '600', textTransform: 'uppercase', color: '#4b5563', margin: '0' }}>{pdfHeaders.dependencia}</h3>}
               {pdfHeaders.direccion && <h4 style={{ fontSize: '0.75rem', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#6b7280', margin: '0' }}>{pdfHeaders.direccion}</h4>}
               
@@ -655,7 +655,7 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
               <div key={idx} style={{ position: 'relative', paddingBottom: '0.5rem', pageBreakInside: 'avoid' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '2px solid #f3f4f6', paddingBottom: '0.5rem', marginBottom: '0.75rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <span style={{ fontWeight: 'bold', fontSize: '0.875rem', letterSpacing: '0.1em', textTransform: 'uppercase', padding: '0.25rem 0.75rem', borderRadius: '0.375rem', color: '#611232', backgroundColor: 'rgba(97, 18, 50, 0.1)' }}>
+                    <span style={{ fontWeight: 'bold', fontSize: '0.875rem', letterSpacing: '0.1em', textTransform: 'uppercase', padding: '0.25rem 0.75rem', borderRadius: '0.375rem', color: '#235b4e', backgroundColor: 'rgba(97, 18, 50, 0.1)' }}>
                       {item.tipo}
                     </span>
                     <span style={{ fontSize: '0.875rem', fontWeight: '600', color: '#6b7280' }}>

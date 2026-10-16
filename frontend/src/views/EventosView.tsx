@@ -114,7 +114,7 @@ export default function EventosView() {
     <div className="p-4 sm:p-8 h-full bg-slate-50 flex flex-col overflow-y-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-[#611232]">Ferias y Días por el Empleo</h2>
+          <h2 className="text-2xl font-bold text-[#235b4e]">Ferias y Días por el Empleo</h2>
           <p className="text-slate-500 mt-1">Explora e inscríbete a los próximos eventos de vinculación laboral.</p>
         </div>
         <div className="flex gap-2">
@@ -198,7 +198,7 @@ export default function EventosView() {
                     <span className="text-sm mt-2 font-medium">Sin Imagen</span>
                   </div>
                 )}
-                <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-[#611232] shadow-sm">
+                <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-[#235b4e] shadow-sm">
                   {new Date(evento.fechaEvento).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })}
                 </div>
               </div>

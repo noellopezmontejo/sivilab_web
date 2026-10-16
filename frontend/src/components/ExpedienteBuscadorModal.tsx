@@ -393,7 +393,7 @@ export default function ExpedienteBuscadorModal({
     <div className={inline ? "bg-white rounded-xl shadow-inner w-full flex flex-col border border-slate-200 mt-4 overflow-hidden relative" : "bg-white rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]"}>
           <div className="flex justify-between items-center p-6 border-b border-slate-100 bg-slate-50">
             <div>
-              <h2 className="text-xl font-bold text-[#611232]">Expediente del Buscador</h2>
+              <h2 className="text-xl font-bold text-[#235b4e]">Expediente del Buscador</h2>
               <p className="text-slate-500 text-sm mt-1 font-medium">{buscadorNombre}</p>
             </div>
             <button onClick={onClose} className="text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-full hover:bg-slate-200">
@@ -494,7 +494,7 @@ export default function ExpedienteBuscadorModal({
                   type="button"
                   disabled={isProcessingAction}
                   onClick={handleExecuteAction}
-                  className="px-4 py-1.5 bg-[#9d2449] hover:bg-[#801c3b] text-white text-xs font-bold uppercase tracking-wider rounded transition-all shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="px-4 py-1.5 bg-[#9f2241] hover:bg-[#801c3b] text-white text-xs font-bold uppercase tracking-wider rounded transition-all shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {isProcessingAction ? 'Procesando...' : 'Confirmar y Guardar'}
                 </button>
@@ -609,7 +609,7 @@ export default function ExpedienteBuscadorModal({
       <div id="pdf-content-wrapper" style={{ display: 'none', position: 'absolute', top: 0, left: 0, zIndex: -100 }}>
         <div style={{ padding: '40px', fontFamily: 'sans-serif', backgroundColor: '#ffffff', color: '#1f2937', width: '800px', margin: '0 auto' }}>
           {/* Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '4px solid #611232', paddingBottom: '20px', marginBottom: '30px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '4px solid #235b4e', paddingBottom: '20px', marginBottom: '30px' }}>
             {/* Logo Izquierdo */}
             <div style={{ width: '150px' }}>
               <img 
@@ -622,7 +622,7 @@ export default function ExpedienteBuscadorModal({
             
             {/* Textos Centrales */}
             <div style={{ flex: '1', textAlign: 'center', padding: '0 20px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              {pdfHeaders.secretaria && <h2 style={{ fontSize: '16px', fontWeight: 'bold', textTransform: 'uppercase', color: '#611232', margin: '0 0 5px 0', lineHeight: '1.2' }}>{pdfHeaders.secretaria}</h2>}
+              {pdfHeaders.secretaria && <h2 style={{ fontSize: '16px', fontWeight: 'bold', textTransform: 'uppercase', color: '#235b4e', margin: '0 0 5px 0', lineHeight: '1.2' }}>{pdfHeaders.secretaria}</h2>}
               {pdfHeaders.dependencia && <h3 style={{ fontSize: '13px', fontWeight: '600', textTransform: 'uppercase', color: '#4b5563', margin: '0 0 5px 0', lineHeight: '1.2' }}>{pdfHeaders.dependencia}</h3>}
               {pdfHeaders.direccion && <h4 style={{ fontSize: '11px', fontWeight: '600', textTransform: 'uppercase', color: '#6b7280', margin: '0 0 15px 0', lineHeight: '1.2' }}>{pdfHeaders.direccion}</h4>}
               
@@ -652,7 +652,7 @@ export default function ExpedienteBuscadorModal({
               <div key={idx} style={{ position: 'relative', paddingBottom: '0.5rem', pageBreakInside: 'avoid' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '2px solid #f3f4f6', paddingBottom: '0.5rem', marginBottom: '0.75rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <span style={{ fontWeight: 'bold', fontSize: '0.875rem', letterSpacing: '0.1em', textTransform: 'uppercase', padding: '0.25rem 0.75rem', borderRadius: '0.375rem', color: '#611232', backgroundColor: 'rgba(97, 18, 50, 0.1)' }}>
+                    <span style={{ fontWeight: 'bold', fontSize: '0.875rem', letterSpacing: '0.1em', textTransform: 'uppercase', padding: '0.25rem 0.75rem', borderRadius: '0.375rem', color: '#235b4e', backgroundColor: 'rgba(97, 18, 50, 0.1)' }}>
                       {item.tipo}
                     </span>
                     <span style={{ fontSize: '0.875rem', fontWeight: '600', color: '#6b7280' }}>

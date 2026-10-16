@@ -90,7 +90,7 @@ export const FuncionariosAdmin = ({ token }: { token: string }) => {
     <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 animate-fade-in">
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h2 className="text-xl font-extrabold text-[#611232]">Gestión de Funcionarios</h2>
+          <h2 className="text-xl font-extrabold text-[#235b4e]">Gestión de Funcionarios</h2>
           <p className="text-sm text-slate-500 font-medium">Administra emisores y destinatarios para Atención Ciudadana</p>
         </div>
         <button
@@ -162,7 +162,7 @@ export const FuncionariosAdmin = ({ token }: { token: string }) => {
       {modalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col animate-fade-in-up">
-            <div className="bg-[#611232] px-6 py-4 flex justify-between items-center">
+            <div className="bg-[#235b4e] px-6 py-4 flex justify-between items-center">
               <h3 className="text-white font-bold text-lg">
                 {editingFuncionario ? 'Editar Funcionario' : 'Nuevo Funcionario'}
               </h3>
@@ -224,7 +224,7 @@ export const FuncionariosAdmin = ({ token }: { token: string }) => {
                 </button>
                 <button 
                   type="submit" 
-                  className="px-5 py-2.5 bg-[#611232] hover:bg-[#7e1c3a] text-white rounded-lg font-bold text-xs uppercase tracking-wider transition-colors shadow-md"
+                  className="px-5 py-2.5 bg-[#235b4e] hover:bg-[#1a473d] text-white rounded-lg font-bold text-xs uppercase tracking-wider transition-colors shadow-md"
                 >
                   Guardar
                 </button>

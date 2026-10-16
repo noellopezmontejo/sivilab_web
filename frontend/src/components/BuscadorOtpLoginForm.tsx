@@ -74,7 +74,7 @@ export const BuscadorOtpLoginForm: React.FC<BuscadorOtpLoginFormProps> = ({ onSu
             <span>{infoMessage}</span>
           </div>
           {codeDemo && (
-            <div className="mt-1 p-2 bg-white rounded border border-emerald-300 text-center font-mono font-bold text-sm text-[#611232]">
+            <div className="mt-1 p-2 bg-white rounded border border-emerald-300 text-center font-mono font-bold text-sm text-[#235b4e]">
               Código Demo Generado: <span className="underline">{codeDemo}</span>
             </div>
           )}
@@ -89,7 +89,7 @@ export const BuscadorOtpLoginForm: React.FC<BuscadorOtpLoginFormProps> = ({ onSu
 
           <div className="flex flex-col gap-1">
             <label className="text-slate-700 font-bold uppercase text-[10px] flex items-center gap-1">
-              <Mail className="w-3.5 h-3.5 text-[#611232]" /> Correo Electrónico
+              <Mail className="w-3.5 h-3.5 text-[#235b4e]" /> Correo Electrónico
             </label>
             <input
               type="email"
@@ -103,7 +103,7 @@ export const BuscadorOtpLoginForm: React.FC<BuscadorOtpLoginFormProps> = ({ onSu
 
           <div className="flex flex-col gap-1">
             <label className="text-slate-700 font-bold uppercase text-[10px] flex items-center gap-1">
-              <KeyRound className="w-3.5 h-3.5 text-[#611232]" /> CURP del Buscador
+              <KeyRound className="w-3.5 h-3.5 text-[#235b4e]" /> CURP del Buscador
             </label>
             <input
               type="text"
@@ -127,7 +127,7 @@ export const BuscadorOtpLoginForm: React.FC<BuscadorOtpLoginFormProps> = ({ onSu
             <button
               type="submit"
               disabled={loading}
-              className="bg-[#611232] hover:bg-[#4d0e28] disabled:bg-[#611232]/50 text-white font-bold text-xs uppercase tracking-wider px-5 py-2.5 rounded transition-all cursor-pointer shadow-sm flex items-center justify-center gap-2"
+              className="bg-[#235b4e] hover:bg-[#4d0e28] disabled:bg-[#235b4e]/50 text-white font-bold text-xs uppercase tracking-wider px-5 py-2.5 rounded transition-all cursor-pointer shadow-sm flex items-center justify-center gap-2"
             >
               {loading ? (
                 <>
@@ -156,7 +156,7 @@ export const BuscadorOtpLoginForm: React.FC<BuscadorOtpLoginFormProps> = ({ onSu
               value={code}
               onChange={(e) => setCode(e.target.value.trim())}
               maxLength={6}
-              className="p-3 border-2 border-[#611232] rounded focus:outline-none text-slate-800 text-center font-mono font-black text-xl tracking-widest bg-white"
+              className="p-3 border-2 border-[#235b4e] rounded focus:outline-none text-slate-800 text-center font-mono font-black text-xl tracking-widest bg-white"
               placeholder="123456"
               autoFocus
               required

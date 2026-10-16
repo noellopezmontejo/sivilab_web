@@ -209,7 +209,7 @@ export const EscuelasCarrerasAdmin: React.FC<EscuelasCarrerasAdminProps> = ({ to
       <div className="bg-white rounded-lg shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden border border-gob-border animate-fade-in">
         
         {/* Header */}
-        <div className="p-6 bg-[#611232] text-white flex justify-between items-center">
+        <div className="p-6 bg-[#235b4e] text-white flex justify-between items-center">
           <div>
             <h2 className="text-xl font-bold">Gestión Administrativa de Escuelas y Carreras</h2>
             <p className="text-xs text-white/80 mt-1">Configuración y vinculación del catálogo educativo oficial.</p>
@@ -240,7 +240,7 @@ export const EscuelasCarrerasAdmin: React.FC<EscuelasCarrerasAdminProps> = ({ to
             onClick={() => setActiveTab('ESCUELAS')}
             className={`pb-3 px-4 font-bold text-xs uppercase tracking-wider transition-all border-b-2 cursor-pointer ${
               activeTab === 'ESCUELAS'
-                ? 'border-[#611232] text-[#611232]'
+                ? 'border-[#235b4e] text-[#235b4e]'
                 : 'border-transparent text-slate-500 hover:text-slate-700'
             }`}
           >
@@ -250,7 +250,7 @@ export const EscuelasCarrerasAdmin: React.FC<EscuelasCarrerasAdminProps> = ({ to
             onClick={() => setActiveTab('CARRERAS')}
             className={`pb-3 px-4 font-bold text-xs uppercase tracking-wider transition-all border-b-2 cursor-pointer ${
               activeTab === 'CARRERAS'
-                ? 'border-[#611232] text-[#611232]'
+                ? 'border-[#235b4e] text-[#235b4e]'
                 : 'border-transparent text-slate-500 hover:text-slate-700'
             }`}
           >
@@ -277,7 +277,7 @@ export const EscuelasCarrerasAdmin: React.FC<EscuelasCarrerasAdminProps> = ({ to
                 />
                 <button
                   onClick={handleOpenCreateEscuela}
-                  className="bg-[#611232] hover:bg-[#4a0d26] text-white font-bold text-xs uppercase px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm"
+                  className="bg-[#235b4e] hover:bg-[#4a0d26] text-white font-bold text-xs uppercase px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm"
                 >
                   + Nueva Escuela
                 </button>
@@ -285,7 +285,7 @@ export const EscuelasCarrerasAdmin: React.FC<EscuelasCarrerasAdminProps> = ({ to
 
               <div className="border border-gob-border rounded overflow-hidden shadow-sm">
                 <table className="w-full text-xs text-left border-collapse">
-                  <thead className="bg-[#f5f5f7] text-[#611232] uppercase font-bold border-b border-gob-border">
+                  <thead className="bg-[#f5f5f7] text-[#235b4e] uppercase font-bold border-b border-gob-border">
                     <tr>
                       <th className="p-3 w-16 text-center">ID</th>
                       <th className="p-3">Nombre de la Institución</th>
@@ -347,7 +347,7 @@ export const EscuelasCarrerasAdmin: React.FC<EscuelasCarrerasAdminProps> = ({ to
                 />
                 <button
                   onClick={handleOpenCreateCarrera}
-                  className="bg-[#611232] hover:bg-[#4a0d26] text-white font-bold text-xs uppercase px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm"
+                  className="bg-[#235b4e] hover:bg-[#4a0d26] text-white font-bold text-xs uppercase px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm"
                 >
                   + Nueva Carrera
                 </button>
@@ -355,7 +355,7 @@ export const EscuelasCarrerasAdmin: React.FC<EscuelasCarrerasAdminProps> = ({ to
 
               <div className="border border-gob-border rounded overflow-hidden shadow-sm">
                 <table className="w-full text-xs text-left border-collapse">
-                  <thead className="bg-[#f5f5f7] text-[#611232] uppercase font-bold border-b border-gob-border">
+                  <thead className="bg-[#f5f5f7] text-[#235b4e] uppercase font-bold border-b border-gob-border">
                     <tr>
                       <th className="p-3 w-16 text-center">ID</th>
                       <th className="p-3">Descripción de la Carrera</th>
@@ -413,7 +413,7 @@ export const EscuelasCarrerasAdmin: React.FC<EscuelasCarrerasAdminProps> = ({ to
       {showEscuelaModal && (
         <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6 border border-gob-border space-y-4 text-left animate-fade-in">
-            <h3 className="text-base font-bold text-[#611232] border-b border-gob-border pb-2">
+            <h3 className="text-base font-bold text-[#235b4e] border-b border-gob-border pb-2">
               {editingEscuelaId ? 'Editar Escuela / Universidad' : 'Nueva Escuela / Universidad'}
             </h3>
             <form onSubmit={handleSaveEscuela} className="space-y-4">
@@ -448,7 +448,7 @@ export const EscuelasCarrerasAdmin: React.FC<EscuelasCarrerasAdminProps> = ({ to
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#611232] text-white text-xs font-bold uppercase rounded hover:bg-[#4a0d26]"
+                  className="px-4 py-2 bg-[#235b4e] text-white text-xs font-bold uppercase rounded hover:bg-[#4a0d26]"
                 >
                   Guardar
                 </button>
@@ -462,7 +462,7 @@ export const EscuelasCarrerasAdmin: React.FC<EscuelasCarrerasAdminProps> = ({ to
       {showCarreraModal && (
         <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6 border border-gob-border space-y-4 text-left animate-fade-in">
-            <h3 className="text-base font-bold text-[#611232] border-b border-gob-border pb-2">
+            <h3 className="text-base font-bold text-[#235b4e] border-b border-gob-border pb-2">
               {editingCarreraId ? 'Editar Carrera Profesional' : 'Nueva Carrera Profesional'}
             </h3>
             <form onSubmit={handleSaveCarrera} className="space-y-4">
@@ -487,7 +487,7 @@ export const EscuelasCarrerasAdmin: React.FC<EscuelasCarrerasAdminProps> = ({ to
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#611232] text-white text-xs font-bold uppercase rounded hover:bg-[#4a0d26]"
+                  className="px-4 py-2 bg-[#235b4e] text-white text-xs font-bold uppercase rounded hover:bg-[#4a0d26]"
                 >
                   Guardar
                 </button>
@@ -501,7 +501,7 @@ export const EscuelasCarrerasAdmin: React.FC<EscuelasCarrerasAdminProps> = ({ to
       {showLinkModal && selectedEscuelaForLink && (
         <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-lg shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden border border-gob-border animate-fade-in text-left">
-            <div className="p-4 bg-[#611232] text-white flex justify-between items-center">
+            <div className="p-4 bg-[#235b4e] text-white flex justify-between items-center">
               <div>
                 <h3 className="text-sm font-bold">Vincular Carreras para:</h3>
                 <p className="text-xs font-semibold text-white/90">{selectedEscuelaForLink.nombre}</p>
@@ -559,7 +559,7 @@ export const EscuelasCarrerasAdmin: React.FC<EscuelasCarrerasAdminProps> = ({ to
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => {}} // handled by parent label click
-                        className="w-4 h-4 text-[#611232] rounded focus:ring-0 cursor-pointer"
+                        className="w-4 h-4 text-[#235b4e] rounded focus:ring-0 cursor-pointer"
                       />
                       <span className="text-xs">{car.nombre}</span>
                     </label>
@@ -580,7 +580,7 @@ export const EscuelasCarrerasAdmin: React.FC<EscuelasCarrerasAdminProps> = ({ to
                 type="button"
                 disabled={savingLink}
                 onClick={handleSaveLinkage}
-                className="px-5 py-2 bg-[#611232] hover:bg-[#4a0d26] text-white text-xs font-bold uppercase rounded shadow-sm transition-all cursor-pointer"
+                className="px-5 py-2 bg-[#235b4e] hover:bg-[#4a0d26] text-white text-xs font-bold uppercase rounded shadow-sm transition-all cursor-pointer"
               >
                 {savingLink ? 'Guardando...' : 'Guardar Vinculación'}
               </button>

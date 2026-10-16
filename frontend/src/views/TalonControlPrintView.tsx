@@ -35,7 +35,7 @@ export default function TalonControlPrintView() {
   }
 
   return (
-    <div className="bg-white min-h-screen text-black font-sans print-container text-[11px] leading-relaxed max-w-4xl mx-auto p-8">
+    <div className="bg-white min-h-screen text-[#545454] font-sans print-container text-[11px] leading-relaxed max-w-4xl mx-auto p-8">
       <style>{`
         @media print {
           @page {
@@ -44,6 +44,7 @@ export default function TalonControlPrintView() {
           }
           body {
             background-color: white;
+            color: #545454 !important;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
           }
@@ -59,9 +60,9 @@ export default function TalonControlPrintView() {
       `}</style>
 
       {/* Header Placeholder (Logos) */}
-      <div className="flex justify-between items-center mb-4 pb-2 border-b-[6px] border-[#611232]">
+      <div className="flex justify-between items-center mb-4 pb-2 border-b-[6px] border-[#235b4e]">
         <div className="flex space-x-6 items-center w-full justify-between px-2">
-           <div className="text-[#611232] font-serif">
+           <div className="text-[#235b4e] font-serif">
              <h1 className="text-3xl font-bold tracking-tighter">Trabajo</h1>
              <p className="text-[8px] font-bold uppercase">Secretaría del Trabajo<br/>y Previsión Social</p>
            </div>
@@ -69,7 +70,7 @@ export default function TalonControlPrintView() {
              <span className="text-5xl">SNE</span>
              <span className="text-[7px] uppercase leading-tight mt-1">Servicio Nacional<br/>de Empleo</span>
            </div>
-           <div className="text-[#611232] text-right font-serif flex items-center gap-2">
+           <div className="text-[#235b4e] text-right font-serif flex items-center gap-2">
              <div className="text-right">
                 <h2 className="text-[8px] font-bold uppercase leading-tight">Secretaría<br/>de Economía<br/>y del Trabajo</h2>
                 <p className="text-[6px] uppercase text-slate-500 mt-1">Gobierno de Chiapas<br/>2024 - 2030</p>
@@ -214,7 +215,7 @@ export default function TalonControlPrintView() {
         </button>
         <button 
           onClick={() => window.print()}
-          className="bg-[#611232] text-white px-6 py-3 rounded-full font-bold shadow-lg hover:bg-[#4a0d25] cursor-pointer"
+          className="bg-[#235b4e] text-white px-6 py-3 rounded-full font-bold shadow-lg hover:bg-[#1a473d] cursor-pointer"
         >
           Imprimir / Guardar PDF
         </button>

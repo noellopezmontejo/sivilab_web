@@ -234,7 +234,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
           <div className="bg-white rounded-lg border border-gob-border max-w-4xl w-full flex flex-col shadow-2xl overflow-hidden h-[90vh]">
             
             {/* Modal Header */}
-            <div className="bg-[#6f1827] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
+            <div className="bg-[#235b4e] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
               <div>
                 <h3 className="text-base font-bold uppercase tracking-wider flex items-center gap-2">
                   <Briefcase className="w-5 h-5 text-[#bc955c]" />
@@ -328,7 +328,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                   
                   {/* Datos Personales */}
                   <div className="space-y-4">
-                    <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b border-gob-border pb-1.5">
+                    <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b border-gob-border pb-1.5">
                       Datos Personales y del Puesto
                     </h4>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-semibold font-sans">
@@ -392,7 +392,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
 
                   {/* Descripción de Oferta y Actividades */}
                   <div className="space-y-4">
-                    <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b border-gob-border pb-1.5">
+                    <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b border-gob-border pb-1.5">
                       Descripción de la Oferta y Actividades
                     </h4>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-semibold font-sans">
@@ -490,7 +490,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                   
                   {/* Requisitos del Puesto */}
                   <div className="space-y-4">
-                    <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b border-gob-border pb-1.5">
+                    <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b border-gob-border pb-1.5">
                       Requisitos del Puesto
                     </h4>
                     {/* Escolaridad y Acreditación */}
@@ -559,7 +559,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                     <div className="bg-slate-50/80 p-4 rounded-xl border border-gob-border space-y-2.5 shadow-2xs">
                       <div className="flex flex-wrap items-center justify-between gap-1 border-b border-gob-border/80 pb-2">
                         <div>
-                          <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">
+                          <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">
                             ACTIVIDADES A REALIZAR (FUNCIONES Y TAREAS DIARIAS)
                           </h4>
                           <p className="text-[10.5px] text-slate-500 font-medium mt-0.5">
@@ -582,7 +582,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                     {/* SECTION: IDIOMAS */}
                     <div className="bg-slate-50/80 p-4 rounded-xl border border-gob-border space-y-4 shadow-2xs">
                       <div className="border-b border-gob-border/80 pb-2">
-                        <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">
+                        <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">
                           IDIOMAS
                         </h4>
                         <p className="text-[10.5px] text-rose-600 font-semibold mt-0.5">
@@ -658,7 +658,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           <button
                             type="button"
                             onClick={handleAddIdioma}
-                            className="bg-[#611232] hover:bg-[#4d0e28] text-white text-xs font-bold px-4 py-2 rounded transition-colors uppercase cursor-pointer shadow-xs"
+                            className="bg-[#235b4e] hover:bg-[#4d0e28] text-white text-xs font-bold px-4 py-2 rounded transition-colors uppercase cursor-pointer shadow-xs"
                           >
                             + AGREGAR IDIOMA
                           </button>
@@ -680,7 +680,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                                 <div className="space-y-0.5">
                                   <h6 className="font-bold text-xs text-slate-800 flex items-center gap-2">
                                     <span>🌐 {item.idioma}</span>
-                                    <span className="bg-[#bc955c]/20 text-[#611232] text-[10px] font-bold px-2 py-0.5 rounded border border-[#bc955c]/40">
+                                    <span className="bg-[#bc955c]/20 text-[#235b4e] text-[10px] font-bold px-2 py-0.5 rounded border border-[#bc955c]/40">
                                       {item.nivel}
                                     </span>
                                   </h6>
@@ -718,7 +718,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                     {/* COMPETENCIAS Y HABILIDADES */}
                     <div className="bg-slate-50/80 p-4 rounded-xl border border-gob-border space-y-3.5 shadow-2xs">
                       <div className="border-b border-gob-border/80 pb-2">
-                        <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">
+                        <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">
                           COMPETENCIAS
                         </h4>
                         <ul className="text-[10.5px] text-slate-600 mt-1 space-y-0.5 font-medium leading-tight">
@@ -882,7 +882,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                     {/* JORNADA Y HORARIO DE TRABAJO */}
                     <div className="bg-slate-50/90 p-4 rounded-xl border border-gob-border space-y-4 shadow-2xs font-sans mt-2">
                       <div className="border-b border-gob-border/80 pb-2 flex justify-between items-center">
-                        <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">
+                        <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">
                           JORNADA Y HORARIO DE TRABAJO
                         </h4>
                         <span className="text-[10px] text-rose-600 font-semibold">* Campos requeridos</span>
@@ -908,7 +908,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                                 value={jornada}
                                 checked={(newVacancyForm.jornadaLaboral || 'Tiempo completo') === jornada}
                                 onChange={e => setNewVacancyForm({ ...newVacancyForm, jornadaLaboral: e.target.value })}
-                                className="text-[#611232] focus:ring-[#611232]"
+                                className="text-[#235b4e] focus:ring-[#235b4e]"
                               />
                               <span>{jornada}</span>
                             </label>
@@ -1039,7 +1039,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           type="checkbox"
                           checked={newVacancyForm.disponibilidadViajar}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, disponibilidadViajar: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Disponibilidad para Viajar
                       </label>
@@ -1048,7 +1048,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           type="checkbox"
                           checked={newVacancyForm.disponibilidadRadicarFuera}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, disponibilidadRadicarFuera: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Disponibilidad para Radicar Fuera
                       </label>
@@ -1057,7 +1057,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           type="checkbox"
                           checked={newVacancyForm.licenciaMotociclista}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, licenciaMotociclista: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Licencia de Motociclista
                       </label>
@@ -1066,7 +1066,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           type="checkbox"
                           checked={newVacancyForm.pasaporte}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, pasaporte: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Pasaporte
                       </label>
@@ -1075,7 +1075,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                   
                   {/* Prestaciones Ofrecidas */}
                   <div className="space-y-4">
-                    <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b border-gob-border pb-1.5">
+                    <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b border-gob-border pb-1.5">
                       Prestaciones Ofrecidas
                     </h4>
                     <div className="border border-gob-border p-3.5 rounded bg-slate-50/50 flex flex-wrap gap-x-6 gap-y-2 text-xs font-bold font-sans">
@@ -1084,7 +1084,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           type="checkbox"
                           checked={newVacancyForm.prestacionesLey}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, prestacionesLey: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Prestaciones de Ley
                       </label>
@@ -1093,7 +1093,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           type="checkbox"
                           checked={newVacancyForm.capacitacionEntrenamiento}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, capacitacionEntrenamiento: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Capacitación/Entrenamiento
                       </label>
@@ -1102,7 +1102,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           type="checkbox"
                           checked={newVacancyForm.posibilidadesPlanta}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, posibilidadesPlanta: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Posibilidades de Planta
                       </label>
@@ -1111,7 +1111,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           type="checkbox"
                           checked={newVacancyForm.posibilidadesPromocion}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, posibilidadesPromocion: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Posibilidades de Promoción
                       </label>
@@ -1166,7 +1166,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                   {/* Empresa y Enlaces */}
                   <div className="space-y-4">
                     <div className="flex justify-between items-center border-b border-gob-border pb-1.5">
-                      <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">
+                      <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">
                         Razón Social Empleadora
                       </h4>
                       <div className="flex gap-3 text-[10px] font-bold text-blue-600">
@@ -1273,7 +1273,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
 
                   {/* Ubicación de la Vacante */}
                   <div className="space-y-4">
-                    <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b border-gob-border pb-1.5">
+                    <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b border-gob-border pb-1.5">
                       Ubicación de la Vacante (Centro de Trabajo)
                     </h4>
 
@@ -1284,26 +1284,26 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                       </label>
                       <div className="flex flex-col sm:flex-row gap-3 text-xs font-semibold">
                         <label className={`flex items-center gap-2 cursor-pointer p-2.5 rounded-md border transition-all ${
-                          esMismoDomicilio ? 'bg-white border-[#611232] shadow-xs text-[#611232]' : 'bg-white/60 border-gob-border text-slate-700 hover:border-slate-400'
+                          esMismoDomicilio ? 'bg-white border-[#235b4e] shadow-xs text-[#235b4e]' : 'bg-white/60 border-gob-border text-slate-700 hover:border-slate-400'
                         }`}>
                           <input
                             type="radio"
                             name="esMismoDomicilioOferta"
                             checked={esMismoDomicilio}
                             onChange={() => handleSetMismoDomicilio(true)}
-                            className="text-[#611232] focus:ring-[#611232]"
+                            className="text-[#235b4e] focus:ring-[#235b4e]"
                           />
                           <span>Sí, es el mismo domicilio de la empresa</span>
                         </label>
                         <label className={`flex items-center gap-2 cursor-pointer p-2.5 rounded-md border transition-all ${
-                          !esMismoDomicilio ? 'bg-white border-[#611232] shadow-xs text-[#611232]' : 'bg-white/60 border-gob-border text-slate-700 hover:border-slate-400'
+                          !esMismoDomicilio ? 'bg-white border-[#235b4e] shadow-xs text-[#235b4e]' : 'bg-white/60 border-gob-border text-slate-700 hover:border-slate-400'
                         }`}>
                           <input
                             type="radio"
                             name="esMismoDomicilioOferta"
                             checked={!esMismoDomicilio}
                             onChange={() => handleSetMismoDomicilio(false)}
-                            className="text-[#611232] focus:ring-[#611232]"
+                            className="text-[#235b4e] focus:ring-[#235b4e]"
                           />
                           <span>No, cambia domicilio (Nuevo centro de trabajo)</span>
                         </label>
@@ -1311,7 +1311,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
 
                       {esMismoDomicilio ? (
                         <div className="bg-white p-3 rounded border border-slate-200 text-xs text-slate-600 flex items-start gap-2.5 shadow-2xs mt-2">
-                          <Building className="w-4 h-4 text-[#611232] shrink-0 mt-0.5" />
+                          <Building className="w-4 h-4 text-[#235b4e] shrink-0 mt-0.5" />
                           <div>
                             <p className="font-bold text-slate-800">Domicilio Oficial de la Empresa Se Utilizará Para Esta Vacante:</p>
                             <p className="font-medium text-slate-600 mt-0.5">
@@ -1443,7 +1443,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                   
                   {/* Info Complementaria inputs */}
                   <div className="space-y-4">
-                    <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b border-gob-border pb-1.5">
+                    <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b border-gob-border pb-1.5">
                       Información de Vinculación e Inclusión
                     </h4>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-semibold">
@@ -1575,7 +1575,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                 {!isReadOnly && (
                   <button 
                     onClick={handleCreateVacante}
-                    className="bg-[#6f1827] hover:bg-[#53111d] text-white cursor-pointer shadow-sm font-bold text-xs uppercase tracking-wider px-5 py-2.5 rounded transition-all flex items-center gap-1.5"
+                    className="bg-[#235b4e] hover:bg-[#1a473d] text-white cursor-pointer shadow-sm font-bold text-xs uppercase tracking-wider px-5 py-2.5 rounded transition-all flex items-center gap-1.5"
                   >
                     <CheckCircle className="w-4 h-4 text-[#bc955c]" />
                     Guardar Vacante

@@ -29,7 +29,7 @@ export default function LandingView() {
     <div className="space-y-16 animate-fade-in">
 
       {/* HERO SECTION - PREMIUM */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#611232] via-[#7a163e] to-[#3a0a1e] p-10 sm:p-16 shadow-xl mb-12">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#10312b] via-[#235b4e] to-[#10312b] p-10 sm:p-16 shadow-xl mb-12">
         <div className="relative z-10 max-w-4xl mx-auto text-center space-y-6">
           <div className="inline-flex items-center justify-center px-4 py-1.5 rounded-full bg-white/10 border border-white/20 text-white/90 text-[10px] font-bold uppercase tracking-widest mb-2 backdrop-blur-sm">
             Portal Oficial de Empleo
@@ -60,12 +60,12 @@ export default function LandingView() {
               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                 {stat.label}
               </span>
-              <div className="p-2.5 bg-slate-50 group-hover:bg-[#bc955c]/10 rounded-xl text-[#9d2449] group-hover:text-[#bc955c] transition-colors">
+              <div className="p-2.5 bg-slate-50 group-hover:bg-[#bc955c]/10 rounded-xl text-[#235b4e] group-hover:text-[#bc955c] transition-colors">
                 <stat.icon className="w-5 h-5" />
               </div>
             </div>
             <div className="relative z-10 mt-6 space-y-1">
-              <h3 className="text-3xl font-black text-slate-800 tracking-tight group-hover:text-[#611232] transition-colors">
+              <h3 className="text-3xl font-black text-slate-800 tracking-tight group-hover:text-[#235b4e] transition-colors">
                 {stat.value}
               </h3>
               <span className="text-[10px] font-bold text-slate-400 block uppercase tracking-wide">
@@ -80,10 +80,10 @@ export default function LandingView() {
         /* SECCIÓN EXPLICATIVA DE SERVICIOS (Para usuarios públicos/empresas/buscadores) */
         <div className="py-4">
           <div className="text-center mb-12">
-            <h2 className="text-3xl font-black text-[#611232] mb-5 tracking-tight">
+            <h2 className="text-3xl font-black text-[#235b4e] mb-5 tracking-tight">
               Trámites del Portal de Empleo
             </h2>
-            <div className="h-1.5 w-24 bg-gradient-to-r from-[#611232] to-[#bc955c] mx-auto rounded-full mb-6"></div>
+            <div className="h-1.5 w-24 bg-gradient-to-r from-[#235b4e] to-[#bc955c] mx-auto rounded-full mb-6"></div>
             <p className="text-sm sm:text-base text-slate-500 max-w-xl mx-auto font-medium leading-relaxed">
               Selecciona la opción requerida para iniciar tu postulación o registro de manera ágil, segura y totalmente gratuita.
             </p>
@@ -94,11 +94,11 @@ export default function LandingView() {
             <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm hover:shadow-2xl hover:-translate-y-2 hover:border-[#bc955c]/50 transition-all duration-500 flex flex-col justify-between group relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-[#bc955c]/10 to-transparent rounded-bl-full -mr-8 -mt-8 transition-transform duration-500 group-hover:scale-150"></div>
               <div className="space-y-6 relative z-10">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#611232] to-[#9d2449] flex items-center justify-center text-white shadow-lg shadow-[#611232]/20 group-hover:rotate-6 transition-transform duration-300">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#235b4e] to-[#10312b] flex items-center justify-center text-white shadow-lg shadow-[#235b4e]/20 group-hover:rotate-6 transition-transform duration-300">
                   <Users className="w-8 h-8" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#611232] transition-colors mb-3">Buscador de Trabajo</h3>
+                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#235b4e] transition-colors mb-3">Buscador de Trabajo</h3>
                   <p className="text-sm text-slate-500 leading-relaxed font-medium">
                     Crea tu perfil laboral, postúlate de forma gratuita a vacantes y agenda citas con consejeros autorizados para acelerar tu contratación.
                   </p>
@@ -106,7 +106,7 @@ export default function LandingView() {
               </div>
               <button
                 onClick={() => handleNavToRole('BUSCADOR')}
-                className="mt-10 bg-slate-50 hover:bg-[#611232] text-[#611232] hover:text-white border border-slate-200 hover:border-[#611232] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
+                className="mt-10 bg-slate-50 hover:bg-[#235b4e] text-[#235b4e] hover:text-white border border-slate-200 hover:border-[#235b4e] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
               >
                 <span>Ingresar al Portal</span>
                 <ArrowRight className="w-5 h-5 transform group-hover:translate-x-1 transition-transform" />
@@ -117,11 +117,11 @@ export default function LandingView() {
             <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm hover:shadow-2xl hover:-translate-y-2 hover:border-[#bc955c]/50 transition-all duration-500 flex flex-col justify-between group relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-[#175247]/10 to-transparent rounded-bl-full -mr-8 -mt-8 transition-transform duration-500 group-hover:scale-150"></div>
               <div className="space-y-6 relative z-10">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#175247] to-[#20695b] flex items-center justify-center text-white shadow-lg shadow-[#175247]/20 group-hover:rotate-6 transition-transform duration-300">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#235b4e] to-[#1a473d] flex items-center justify-center text-white shadow-lg shadow-[#235b4e]/20 group-hover:rotate-6 transition-transform duration-300">
                   <Building2 className="w-8 h-8" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#175247] transition-colors mb-3">Portal Empresas</h3>
+                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#235b4e] transition-colors mb-3">Portal Empresas</h3>
                   <p className="text-sm text-slate-500 leading-relaxed font-medium">
                     Registra tu empresa, publica vacantes autorizadas y gestiona candidatos para tus ofertas laborales de forma centralizada y eficiente.
                   </p>
@@ -129,7 +129,7 @@ export default function LandingView() {
               </div>
               <button
                 onClick={() => handleNavToRole('EMPRESA')}
-                className="mt-10 bg-slate-50 hover:bg-[#175247] text-[#175247] hover:text-white border border-slate-200 hover:border-[#175247] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
+                className="mt-10 bg-slate-50 hover:bg-[#235b4e] text-[#235b4e] hover:text-white border border-slate-200 hover:border-[#235b4e] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
               >
                 <span>Publicar Vacantes</span>
                 <ArrowRight className="w-5 h-5 transform group-hover:translate-x-1 transition-transform" />
@@ -170,7 +170,7 @@ export default function LandingView() {
               <div className="w-16 h-16 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center mb-4">
                 <TrendingUp className="w-8 h-8" />
               </div>
-              <h3 className="text-lg font-extrabold text-[#611232] mb-2">Evolución de Colocaciones</h3>
+              <h3 className="text-lg font-extrabold text-[#235b4e] mb-2">Evolución de Colocaciones</h3>
               <p className="text-xs text-slate-500 text-center max-w-xs mb-6">Métrica de desempeño mensual por región y efectividad de vinculación directa.</p>
               {/* Gráfica Dinámica */}
               <div className="w-full h-32 flex items-end justify-between gap-2 px-8">
@@ -196,7 +196,7 @@ export default function LandingView() {
               <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center mb-4">
                 <Users className="w-8 h-8" />
               </div>
-              <h3 className="text-lg font-extrabold text-[#611232] mb-2">Demografía de Buscadores</h3>
+              <h3 className="text-lg font-extrabold text-[#235b4e] mb-2">Demografía de Buscadores</h3>
               <p className="text-xs text-slate-500 text-center max-w-xs mb-6">Distribución por nivel educativo y rango salarial esperado.</p>
               {/* Gráfica circular dinámica con conic-gradient */}
               {(() => {
@@ -229,11 +229,11 @@ export default function LandingView() {
       <div className="pt-8 mb-16 border-t border-slate-200">
         <div className="flex items-center gap-3 mb-8 justify-center text-center">
           <ShieldCheck className="w-8 h-8 text-[#bc955c]" />
-          <h2 className="text-2xl font-black text-[#611232]">Avisos de Privacidad</h2>
+          <h2 className="text-2xl font-black text-[#235b4e]">Avisos de Privacidad</h2>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto">
           {/* Tarjeta 1 */}
-          <div className="bg-white border-l-4 border-[#611232] shadow-md hover:shadow-lg transition-shadow p-6 rounded-r-xl flex flex-col justify-between">
+          <div className="bg-white border-l-4 border-[#235b4e] shadow-md hover:shadow-lg transition-shadow p-6 rounded-r-xl flex flex-col justify-between">
             <div>
               <p className="text-[#bc955c] text-xs font-bold uppercase tracking-wider mb-2">Aviso de Privacidad</p>
               <h3 className="text-slate-800 font-extrabold text-sm mb-4 leading-tight">
@@ -247,7 +247,7 @@ export default function LandingView() {
               href="https://www.gob.mx/stps/documentos/programa-de-apoyo-al-empleo" 
               target="_blank" 
               rel="noreferrer"
-              className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#611232] font-bold text-xs py-2 px-4 rounded-lg transition-colors border border-slate-200 w-full"
+              className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#235b4e] font-bold text-xs py-2 px-4 rounded-lg transition-colors border border-slate-200 w-full"
             >
               Consultar Avisos de Privacidad
             </a>
@@ -268,7 +268,7 @@ export default function LandingView() {
               href="https://www.gob.mx/stps/documentos/programa-de-apoyo-al-empleo" 
               target="_blank" 
               rel="noreferrer"
-              className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#611232] font-bold text-xs py-2 px-4 rounded-lg transition-colors border border-slate-200 w-full"
+              className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#235b4e] font-bold text-xs py-2 px-4 rounded-lg transition-colors border border-slate-200 w-full"
             >
               Consultar Avisos de Privacidad
             </a>

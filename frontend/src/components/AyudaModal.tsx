@@ -127,7 +127,7 @@ export const AyudaModal: React.FC<AyudaModalProps> = ({ onClose }) => {
                       <p className="font-bold text-lg">¡Mensaje enviado con éxito!</p>
                       <p className="text-sm mt-2">Nos pondremos en contacto contigo lo antes posible.</p>
                     </div>
-                    <button onClick={onClose} className="mt-4 bg-[#611232] hover:bg-[#4a0d25] text-white px-8 py-2 rounded font-bold transition-colors">
+                    <button onClick={onClose} className="mt-4 bg-[#235b4e] hover:bg-[#1a473d] text-white px-8 py-2 rounded font-bold transition-colors">
                       Cerrar
                     </button>
                   </div>

@@ -1709,7 +1709,7 @@ export default function ConsejeroView() {
     <div className="space-y-8 animate-fade-in gob-card p-8 bg-white text-left">
       <div className="pb-6 border-b border-gob-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-[#611232]">Bandeja de Atención</h2>
+          <h2 className="text-2xl font-bold text-[#235b4e]">Bandeja de Atención</h2>
           <p className="text-xs text-slate-500 mt-1">
             {centrosAtencion.find((c: any) => c.id === (userInfo as any)?.cveUnOperativa)?.nombre || 'Oficina SNE'} | {
               (userInfo as any)?.idRol === 1
@@ -1723,7 +1723,7 @@ export default function ConsejeroView() {
         {currentSession && (
           <button
             onClick={() => handleFinalizeAttention(currentSession.citaId)}
-            className="bg-[#9d2449] hover:bg-[#7e1c3a] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer flex items-center gap-1.5"
+            className="bg-[#9f2241] hover:bg-[#1a473d] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer flex items-center gap-1.5"
           >
             <CheckCircle2 className="w-4 h-4" /> Finalizar Sesión Activa
           </button>
@@ -1785,8 +1785,8 @@ export default function ConsejeroView() {
               }}
               className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 ${
                 consejeroTab === 'agenda'
-                  ? 'bg-gradient-to-r from-[#6f1827] to-[#8c1c40] text-white shadow-md transform scale-[1.02]'
-                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#6f1827]'
+                  ? 'bg-gradient-to-r from-[#235b4e] to-[#10312b] text-white shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#235b4e]'
               }`}
             >
               <Calendar className={`w-4 h-4 ${consejeroTab === 'agenda' ? 'text-white' : 'text-slate-400'}`} />
@@ -1816,8 +1816,8 @@ export default function ConsejeroView() {
                 onClick={() => setConsejeroTab('prospectos')}
                 className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 ${
                   consejeroTab === 'prospectos'
-                    ? 'bg-gradient-to-r from-[#8c1c40] to-[#b02350] text-white shadow-md transform scale-[1.02]'
-                    : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#8c1c40]'
+                    ? 'bg-gradient-to-r from-[#10312b] to-[#b02350] text-white shadow-md transform scale-[1.02]'
+                    : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#10312b]'
                 }`}
               >
                 <Phone className={`w-4 h-4 ${consejeroTab === 'prospectos' ? 'text-white' : 'text-slate-400'}`} />
@@ -1834,8 +1834,8 @@ export default function ConsejeroView() {
               }}
               className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer ${
                 consejeroTab === 'seguimiento' && seguimientoMainTab !== 'notificaciones'
-                  ? 'bg-gradient-to-r from-[#8c1c40] to-[#b02350] text-white shadow-md transform scale-[1.02]'
-                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#8c1c40]'
+                  ? 'bg-gradient-to-r from-[#10312b] to-[#b02350] text-white shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#10312b]'
               }`}
             >
               <Activity className={`w-4 h-4 ${consejeroTab === 'seguimiento' && seguimientoMainTab !== 'notificaciones' ? 'text-white' : 'text-slate-400'}`} />
@@ -1850,8 +1850,8 @@ export default function ConsejeroView() {
               }}
               className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer ${
                 consejeroTab === 'seguimiento' && seguimientoMainTab === 'notificaciones'
-                  ? 'bg-gradient-to-r from-[#611232] to-[#80183b] text-white shadow-md transform scale-[1.02]'
-                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#611232]'
+                  ? 'bg-gradient-to-r from-[#235b4e] to-[#10312b] text-white shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#235b4e]'
               }`}
             >
               <Bell className={`w-4 h-4 ${consejeroTab === 'seguimiento' && seguimientoMainTab === 'notificaciones' ? 'text-[#C5A572]' : 'text-slate-400'}`} />
@@ -1859,7 +1859,7 @@ export default function ConsejeroView() {
               {notifResumen.totalAlertas > 0 && (
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-normal transition-all ${
                   consejeroTab === 'seguimiento' && seguimientoMainTab === 'notificaciones'
-                    ? 'bg-[#C5A572] text-[#4A0E26] shadow-xs'
+                    ? 'bg-[#C5A572] text-[#10312b] shadow-xs'
                     : 'bg-rose-600 text-white animate-pulse'
                 }`}>
                   {notifResumen.totalAlertas > 99 ? '99+' : notifResumen.totalAlertas}
@@ -1880,13 +1880,13 @@ export default function ConsejeroView() {
               <div className="lg:col-span-2 bg-[#f5f5f7] p-6 rounded border border-gob-border space-y-4">
                 <div className="border-b border-gob-border pb-3 flex justify-between items-center flex-wrap gap-2">
                   <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-[#9d2449]" />
+                    <Calendar className="w-4 h-4 text-[#9f2241]" />
                     Citas Programadas de Orientación Laboral
                   </h3>
                   <button
                     type="button"
                     onClick={() => setShowNewBuscadorModal(true)}
-                    className="bg-gradient-to-r from-[#6f1827] to-[#8c1c40] hover:from-[#5a1320] hover:to-[#731633] text-white font-bold text-[10px] uppercase tracking-wider px-3.5 py-1.5 rounded-lg cursor-pointer flex items-center gap-1.5 shadow-sm hover:shadow-md transition-all shrink-0 transform hover:scale-[1.02]"
+                    className="bg-gradient-to-r from-[#235b4e] to-[#10312b] hover:from-[#10312b] hover:to-[#10312b] text-white font-bold text-[10px] uppercase tracking-wider px-3.5 py-1.5 rounded-lg cursor-pointer flex items-center gap-1.5 shadow-sm hover:shadow-md transition-all shrink-0 transform hover:scale-[1.02]"
                     title="Registrar nuevo candidato en el sistema"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -1898,7 +1898,7 @@ export default function ConsejeroView() {
                 <div className="bg-white p-4 rounded-xl border border-gob-border shadow-xs space-y-3 text-xs text-slate-800">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-2.5">
                     <div className="flex items-center gap-2">
-                      <div className="p-1.5 rounded-md bg-[#6f1827]/10 text-[#6f1827]">
+                      <div className="p-1.5 rounded-md bg-[#235b4e]/10 text-[#235b4e]">
                         <Calendar className="w-4 h-4" />
                       </div>
                       <div>
@@ -1911,7 +1911,7 @@ export default function ConsejeroView() {
                           ) : (
                             <span className="font-semibold text-emerald-700">Mostrando todo el historial de citas</span>
                           )}
-                          {' '}&bull; <span className="font-bold text-[#6f1827]">{counselorAppointments ? counselorAppointments.length : 0}</span> citas encontradas
+                          {' '}&bull; <span className="font-bold text-[#235b4e]">{counselorAppointments ? counselorAppointments.length : 0}</span> citas encontradas
                         </p>
                       </div>
                     </div>
@@ -1923,7 +1923,7 @@ export default function ConsejeroView() {
                         onClick={() => handleQuickFilter('today')}
                         className={`px-3 py-1 text-[11px] font-bold rounded-md transition-all cursor-pointer ${
                           isCitasTodayActive
-                            ? 'bg-[#6f1827] text-white shadow-xs'
+                            ? 'bg-[#235b4e] text-white shadow-xs'
                             : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80'
                         }`}
                         title="Ver citas de hoy"
@@ -1951,7 +1951,7 @@ export default function ConsejeroView() {
                         onClick={() => handleQuickFilter('all')}
                         className={`px-3 py-1 text-[11px] font-bold rounded-md transition-all cursor-pointer ${
                           isCitasAllActive
-                            ? 'bg-[#6f1827] text-white shadow-xs'
+                            ? 'bg-[#235b4e] text-white shadow-xs'
                             : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80'
                         }`}
                         title="Ver todas las citas sin filtro de fecha"
@@ -1969,7 +1969,7 @@ export default function ConsejeroView() {
                         <select
                           value={citasFilterOffice}
                           onChange={(e) => setCitasFilterOffice(Number(e.target.value))}
-                          className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800"
+                          className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#235b4e] focus:border-[#235b4e] text-slate-800"
                         >
                           <option value="0">Todas las oficinas</option>
                           {centrosAtencion.map((centro: any) => (
@@ -1990,7 +1990,7 @@ export default function ConsejeroView() {
                         type="date"
                         value={citasFilterDateStart}
                         onChange={(e) => setCitasFilterDateStart(e.target.value)}
-                        className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] w-full text-slate-800"
+                        className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#235b4e] focus:border-[#235b4e] w-full text-slate-800"
                       />
                     </div>
 
@@ -2002,7 +2002,7 @@ export default function ConsejeroView() {
                         type="date"
                         value={citasFilterDateEnd}
                         onChange={(e) => setCitasFilterDateEnd(e.target.value)}
-                        className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] w-full text-slate-800"
+                        className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#235b4e] focus:border-[#235b4e] w-full text-slate-800"
                       />
                     </div>
 
@@ -2053,7 +2053,7 @@ export default function ConsejeroView() {
                                 <Clock size={12} /> Pendiente
                               </span>
                             )}
-                            <span className="text-[10px] font-bold text-[#9d2449] font-mono flex items-center gap-1 mt-0.5">
+                            <span className="text-[10px] font-bold text-[#9f2241] font-mono flex items-center gap-1 mt-0.5">
                               <Clock size={10} /> {app.hora}
                             </span>
                           </div>
@@ -2111,7 +2111,7 @@ export default function ConsejeroView() {
                               });
                               setShowFormatoAtencionSessionModal(true);
                             }}
-                            className="bg-white text-[#611232] hover:bg-[#611232] hover:text-white border border-[#611232]/50 hover:border-[#611232] transition-all px-3 py-1.5 rounded-md flex items-center gap-1.5 shadow-xs cursor-pointer"
+                            className="bg-white text-[#235b4e] hover:bg-[#235b4e] hover:text-white border border-[#235b4e]/50 hover:border-[#235b4e] transition-all px-3 py-1.5 rounded-md flex items-center gap-1.5 shadow-xs cursor-pointer"
                             title="Ver / Imprimir Formato de Atención"
                           >
                             <Printer size={14} />
@@ -2172,7 +2172,7 @@ export default function ConsejeroView() {
                   </div>
                   <div className="w-full bg-slate-100 h-2 rounded overflow-hidden">
                     <div 
-                      className="bg-gradient-to-r from-[#9d2449] to-[#bc955c] h-full transition-all duration-500"
+                      className="bg-gradient-to-r from-[#9f2241] to-[#bc955c] h-full transition-all duration-500"
                       style={{
                         width: `${counselorAppointments.length > 0 
                           ? (counselorAppointments.filter((a: any) => a.estatus === 'Atendido').length / counselorAppointments.length) * 100 
@@ -2183,7 +2183,7 @@ export default function ConsejeroView() {
 
                   <div className="flex justify-between items-center pt-2">
                     <span className="text-slate-500 uppercase text-[10px] font-bold">Citas Restantes</span>
-                    <span className="text-[#9d2449] font-bold font-mono">
+                    <span className="text-[#9f2241] font-bold font-mono">
                       {counselorAppointments.filter((a: any) => a.estatus !== 'Atendido').length} por atender
                     </span>
                   </div>
@@ -2192,7 +2192,7 @@ export default function ConsejeroView() {
                     <button
                       type="button"
                       onClick={() => setShowNewBuscadorModal(true)}
-                      className="w-full bg-gradient-to-r from-[#6f1827] to-[#8c1c40] hover:from-[#5a1320] hover:to-[#731633] text-white font-bold text-[10px] uppercase tracking-wider py-2.5 px-3 rounded-lg shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="w-full bg-gradient-to-r from-[#235b4e] to-[#10312b] hover:from-[#10312b] hover:to-[#10312b] text-white font-bold text-[10px] uppercase tracking-wider py-2.5 px-3 rounded-lg shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                       title="Registrar nuevo candidato en el sistema"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -2206,7 +2206,7 @@ export default function ConsejeroView() {
             /* Asignación de Citas View */
             <div className="bg-[#f5f5f7] p-6 rounded border border-gob-border space-y-6 animate-fade-in text-slate-800">
               <div className="border-b border-gob-border pb-3">
-                <h3 className="text-sm font-bold text-[#6f1827] uppercase tracking-wider flex items-center gap-2">
+                <h3 className="text-sm font-bold text-[#235b4e] uppercase tracking-wider flex items-center gap-2">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-[#bc955c]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
@@ -2345,7 +2345,7 @@ export default function ConsejeroView() {
                     id="inlineChkEvento"
                     checked={citaForm.chkEvento === 1}
                     onChange={(e) => setCitaForm({ ...citaForm, chkEvento: e.target.checked ? 1 : 0, cveEvento: e.target.checked ? (eventosCitas[0]?.id || 0) : 0 })}
-                    className="h-4 w-4 text-[#6f1827] border-gob-border rounded focus:ring-[#6f1827]"
+                    className="h-4 w-4 text-[#235b4e] border-gob-border rounded focus:ring-[#235b4e]"
                   />
                   <label htmlFor="inlineChkEvento" className="text-slate-650 font-semibold text-xs">Participa en un evento</label>
                 </div>
@@ -2434,7 +2434,7 @@ export default function ConsejeroView() {
                   </button>
                   <button 
                     type="submit"
-                    className="bg-[#6f1827] hover:bg-[#53111d] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm"
+                    className="bg-[#235b4e] hover:bg-[#1a473d] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm"
                   >
                     Confirmar y Asignar Cita
                   </button>
@@ -2449,8 +2449,8 @@ export default function ConsejeroView() {
               {/* HEADER DEL MÓDULO */}
               <div className="bg-[#f5f5f7] p-4 rounded-xl border border-gob-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shadow-xs">
                 <div>
-                  <h3 className="text-sm font-black text-[#611232] uppercase tracking-wider flex items-center gap-2">
-                    <Activity className="w-4 h-4 text-[#9d2449]" /> MÓDULO DE SEGUIMIENTO INTEGRAL
+                  <h3 className="text-sm font-black text-[#235b4e] uppercase tracking-wider flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-[#9f2241]" /> MÓDULO DE SEGUIMIENTO INTEGRAL
                   </h3>
                   <p className="text-[11px] text-slate-500 mt-0.5 font-medium">
                     Supervisión de candidatos vinculados y gestión de ofertas de empleo.
@@ -2462,7 +2462,7 @@ export default function ConsejeroView() {
                   disabled={isLoadingSeguimientoData}
                   className="bg-white border border-gob-border hover:bg-slate-50 text-slate-700 font-bold text-[10px] uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingSeguimientoData ? 'animate-spin text-[#9d2449]' : ''}`} />
+                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingSeguimientoData ? 'animate-spin text-[#9f2241]' : ''}`} />
                   Actualizar Listados
                 </button>
               </div>
@@ -2483,7 +2483,7 @@ export default function ConsejeroView() {
                             loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, val, seguimientoFilterMonth);
                           }
                         }}
-                        className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800 cursor-pointer"
+                        className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#235b4e] focus:border-[#235b4e] text-slate-800 cursor-pointer"
                       >
                         <option value="0">Todas las oficinas</option>
                         {centrosAtencion.map((centro: any) => (
@@ -2497,7 +2497,7 @@ export default function ConsejeroView() {
 
                   {/* Month filter */}
                   <div className="flex flex-col gap-1.5 min-w-[180px] flex-1">
-                    <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Filtrar por Mes de Atención <span className="text-[#9d2449]">*</span></label>
+                    <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Filtrar por Mes de Atención <span className="text-[#9f2241]">*</span></label>
                     <input
                       type="month"
                       value={seguimientoFilterMonth}
@@ -2511,7 +2511,7 @@ export default function ConsejeroView() {
                           setSeguimientoOfertasList([]);
                         }
                       }}
-                      className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800 cursor-pointer w-full"
+                      className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#235b4e] focus:border-[#235b4e] text-slate-800 cursor-pointer w-full"
                     />
                   </div>
 
@@ -2519,7 +2519,7 @@ export default function ConsejeroView() {
                     <button
                       type="button"
                       onClick={() => loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, seguimientoFilterOffice, seguimientoFilterMonth, true)}
-                      className="bg-[#611232] hover:bg-[#8c1c40] text-white font-bold px-4 py-2.5 rounded-lg transition-all cursor-pointer text-xs flex items-center gap-2 shadow-xs"
+                      className="bg-[#235b4e] hover:bg-[#10312b] text-white font-bold px-4 py-2.5 rounded-lg transition-all cursor-pointer text-xs flex items-center gap-2 shadow-xs"
                     >
                       <Search className="w-3.5 h-3.5" /> Buscar
                     </button>
@@ -2551,8 +2551,8 @@ export default function ConsejeroView() {
                   }}
                   className={`flex-1 py-3 px-4 rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 cursor-pointer ${
                     seguimientoMainTab === 'buscadores'
-                      ? 'bg-[#611232] text-white shadow-md'
-                      : 'text-slate-600 hover:text-[#611232] hover:bg-white/60'
+                      ? 'bg-[#235b4e] text-white shadow-md'
+                      : 'text-slate-600 hover:text-[#235b4e] hover:bg-white/60'
                   }`}
                 >
                   <Users className={`w-4 h-4 ${seguimientoMainTab === 'buscadores' ? 'text-white' : 'text-slate-500'}`} />
@@ -2569,8 +2569,8 @@ export default function ConsejeroView() {
                   }}
                   className={`flex-1 py-3 px-4 rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 cursor-pointer ${
                     seguimientoMainTab === 'ofertas'
-                      ? 'bg-[#611232] text-white shadow-md'
-                      : 'text-slate-600 hover:text-[#611232] hover:bg-white/60'
+                      ? 'bg-[#235b4e] text-white shadow-md'
+                      : 'text-slate-600 hover:text-[#235b4e] hover:bg-white/60'
                   }`}
                 >
                   <Briefcase className={`w-4 h-4 ${seguimientoMainTab === 'ofertas' ? 'text-white' : 'text-slate-500'}`} />
@@ -2584,8 +2584,8 @@ export default function ConsejeroView() {
                   }}
                   className={`flex-1 py-3 px-4 rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 cursor-pointer relative ${
                     seguimientoMainTab === 'notificaciones'
-                      ? 'bg-gradient-to-r from-[#611232] to-[#80183b] text-white shadow-md'
-                      : 'text-slate-600 hover:text-[#611232] hover:bg-white/60'
+                      ? 'bg-gradient-to-r from-[#235b4e] to-[#10312b] text-white shadow-md'
+                      : 'text-slate-600 hover:text-[#235b4e] hover:bg-white/60'
                   }`}
                 >
                   <Bell className={`w-4 h-4 ${seguimientoMainTab === 'notificaciones' ? 'text-[#C5A572]' : 'text-slate-500'}`} />
@@ -2593,7 +2593,7 @@ export default function ConsejeroView() {
                   {notifResumen.totalAlertas > 0 && (
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-normal transition-all ${
                       seguimientoMainTab === 'notificaciones'
-                        ? 'bg-[#C5A572] text-[#4A0E26] shadow-xs'
+                        ? 'bg-[#C5A572] text-[#10312b] shadow-xs'
                         : 'bg-rose-600 text-white animate-pulse'
                     }`}>
                       {notifResumen.totalAlertas > 99 ? '99+' : notifResumen.totalAlertas}
@@ -2617,14 +2617,14 @@ export default function ConsejeroView() {
                       }}
                       className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         seguimientoBuscadoresSubTab === 'citados-sin-postulacion'
-                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          ? 'border-[#9f2241] text-[#9f2241] font-extrabold'
                           : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
                       }`}
                     >
                       <Calendar className="w-3.5 h-3.5" />
                       Citados sin Postulación
                       {seguimientoFilterMonth && seguimientoBuscadoresSubTab === 'citados-sin-postulacion' && (
-                        <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-[#9d2449]/10 text-[#9d2449] rounded-full font-mono">
+                        <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-[#9f2241]/10 text-[#9f2241] rounded-full font-mono">
                           {seguimientoBuscadoresList.length}
                         </span>
                       )}
@@ -2640,14 +2640,14 @@ export default function ConsejeroView() {
                       }}
                       className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         seguimientoBuscadoresSubTab === 'citados-eventos'
-                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          ? 'border-[#9f2241] text-[#9f2241] font-extrabold'
                           : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
                       }`}
                     >
-                      <CalendarCheck className="w-3.5 h-3.5 text-[#9d2449]" />
+                      <CalendarCheck className="w-3.5 h-3.5 text-[#9f2241]" />
                       Citados para Eventos
                       {seguimientoFilterMonth && seguimientoBuscadoresSubTab === 'citados-eventos' && (
-                        <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-[#9d2449]/10 text-[#9d2449] rounded-full font-mono">
+                        <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-[#9f2241]/10 text-[#9f2241] rounded-full font-mono">
                           {seguimientoBuscadoresList.length}
                         </span>
                       )}
@@ -2663,7 +2663,7 @@ export default function ConsejeroView() {
                       }}
                       className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         seguimientoBuscadoresSubTab === 'postulados-proceso'
-                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          ? 'border-[#9f2241] text-[#9f2241] font-extrabold'
                           : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
                       }`}
                     >
@@ -2686,7 +2686,7 @@ export default function ConsejeroView() {
                       }}
                       className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         seguimientoBuscadoresSubTab === 'postulados-rechazados'
-                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          ? 'border-[#9f2241] text-[#9f2241] font-extrabold'
                           : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
                       }`}
                     >
@@ -2709,7 +2709,7 @@ export default function ConsejeroView() {
                       }}
                       className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         seguimientoBuscadoresSubTab === 'postulados-colocados'
-                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          ? 'border-[#9f2241] text-[#9f2241] font-extrabold'
                           : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
                       }`}
                     >
@@ -2727,7 +2727,7 @@ export default function ConsejeroView() {
                   <div className="bg-white rounded-xl border border-gob-border overflow-hidden shadow-sm">
                     {!seguimientoFilterMonth ? (
                       <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
-                        <div className="w-12 h-12 rounded-full bg-[#9d2449]/10 flex items-center justify-center text-[#9d2449]">
+                        <div className="w-12 h-12 rounded-full bg-[#9f2241]/10 flex items-center justify-center text-[#9f2241]">
                           <Calendar className="w-6 h-6" />
                         </div>
                         <h4 className="text-sm font-bold text-slate-800">Seleccione el Mes de Atención</h4>
@@ -2737,7 +2737,7 @@ export default function ConsejeroView() {
                       </div>
                     ) : isLoadingSeguimientoData ? (
                       <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
-                        <div className="w-8 h-8 border-3 border-[#9d2449] border-t-transparent rounded-full animate-spin"></div>
+                        <div className="w-8 h-8 border-3 border-[#9f2241] border-t-transparent rounded-full animate-spin"></div>
                         <p className="text-xs font-semibold text-slate-500">Cargando registros de buscadores...</p>
                       </div>
                     ) : seguimientoBuscadoresSubTab === 'citados-sin-postulacion' ? (
@@ -2785,7 +2785,7 @@ export default function ConsejeroView() {
                                     <button
                                       type="button"
                                       onClick={() => handleNavigateToManageBuscador(item.id)}
-                                      className="bg-[#6f1827]/10 hover:bg-[#6f1827]/20 text-[#6f1827] font-bold text-[10px] uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer"
+                                      className="bg-[#235b4e]/10 hover:bg-[#235b4e]/20 text-[#235b4e] font-bold text-[10px] uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer"
                                     >
                                       Vincular / Gestionar
                                     </button>
@@ -2833,7 +2833,7 @@ export default function ConsejeroView() {
                                     <div className="flex items-center gap-2 mt-0.5">
                                       <span className="text-[10px] text-slate-400 font-mono">Folio: {seekerFolio || '—'}</span>
                                       {item.nombreEvento && (
-                                        <span className="text-[9px] bg-[#9d2449]/10 text-[#9d2449] font-bold px-1.5 py-0.2 rounded font-sans uppercase">
+                                        <span className="text-[9px] bg-[#9f2241]/10 text-[#9f2241] font-bold px-1.5 py-0.2 rounded font-sans uppercase">
                                           {item.nombreEvento}
                                         </span>
                                       )}
@@ -2866,7 +2866,7 @@ export default function ConsejeroView() {
                                         })}
                                         title="Ver detalles de la cita actual"
                                       >
-                                        <span className="font-semibold text-slate-700 group-hover:text-[#9d2449] group-hover:underline transition-colors">{seekerCita.fecha}</span>
+                                        <span className="font-semibold text-slate-700 group-hover:text-[#9f2241] group-hover:underline transition-colors">{seekerCita.fecha}</span>
                                         {seekerCita.hora && <span className="text-[10px] text-slate-500 font-mono">({seekerCita.hora})</span>}
                                         <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase border ${
                                           seekerCita.estatus?.toLowerCase().includes('atendid') 
@@ -3090,7 +3090,7 @@ export default function ConsejeroView() {
                                     <button
                                       type="button"
                                       onClick={() => handleNavigateToManageBuscador(item.buscador?.id)}
-                                      className="bg-[#611232]/10 hover:bg-[#611232]/20 text-[#611232] font-bold text-[10px] uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer"
+                                      className="bg-[#235b4e]/10 hover:bg-[#235b4e]/20 text-[#235b4e] font-bold text-[10px] uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer"
                                     >
                                       Nueva Vinculación
                                     </button>
@@ -3177,7 +3177,7 @@ export default function ConsejeroView() {
                       }}
                       className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         seguimientoOfertasSubTab === 'con-postulaciones'
-                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          ? 'border-[#9f2241] text-[#9f2241] font-extrabold'
                           : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
                       }`}
                     >
@@ -3200,7 +3200,7 @@ export default function ConsejeroView() {
                       }}
                       className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         seguimientoOfertasSubTab === 'sin-postulaciones'
-                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          ? 'border-[#9f2241] text-[#9f2241] font-extrabold'
                           : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
                       }`}
                     >
@@ -3223,7 +3223,7 @@ export default function ConsejeroView() {
                       }}
                       className={`pb-2.5 pt-1 px-1 font-bold text-xs uppercase tracking-wider border-b-2 cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         seguimientoOfertasSubTab === 'caducadas-sin-postulaciones'
-                          ? 'border-[#9d2449] text-[#9d2449] font-extrabold'
+                          ? 'border-[#9f2241] text-[#9f2241] font-extrabold'
                           : 'border-transparent text-slate-500 hover:text-slate-700 font-medium'
                       }`}
                     >
@@ -3241,7 +3241,7 @@ export default function ConsejeroView() {
                   <div className="bg-white rounded-xl border border-gob-border overflow-hidden shadow-sm">
                     {!seguimientoFilterMonth ? (
                       <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
-                        <div className="w-12 h-12 rounded-full bg-[#611232]/10 flex items-center justify-center text-[#611232]">
+                        <div className="w-12 h-12 rounded-full bg-[#235b4e]/10 flex items-center justify-center text-[#235b4e]">
                           <Calendar className="w-6 h-6" />
                         </div>
                         <h4 className="text-sm font-bold text-slate-800">Seleccione el Mes de Atención</h4>
@@ -3251,7 +3251,7 @@ export default function ConsejeroView() {
                       </div>
                     ) : isLoadingSeguimientoData ? (
                       <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
-                        <div className="w-8 h-8 border-3 border-[#9d2449] border-t-transparent rounded-full animate-spin"></div>
+                        <div className="w-8 h-8 border-3 border-[#9f2241] border-t-transparent rounded-full animate-spin"></div>
                         <p className="text-xs font-semibold text-slate-500">Cargando ofertas de empleo...</p>
                       </div>
                     ) : seguimientoOfertasSubTab === 'con-postulaciones' ? (
@@ -3315,7 +3315,7 @@ export default function ConsejeroView() {
                                     <button
                                       type="button"
                                       onClick={() => handleOpenOfertaPostulados(item)}
-                                      className="bg-[#611232] hover:bg-[#8c1c40] text-white font-bold text-[10px] uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer shadow-xs"
+                                      className="bg-[#235b4e] hover:bg-[#10312b] text-white font-bold text-[10px] uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer shadow-xs"
                                     >
                                       Ver Postulados
                                     </button>
@@ -3470,7 +3470,7 @@ export default function ConsejeroView() {
                 /* ─── PESTAÑA NOTIFICACIONES Y ALERTAS DEL SISTEMA ─── */
                 <div className="space-y-6 animate-fade-in">
                   {/* Hero / Header Card institucional */}
-                  <div className="bg-gradient-to-r from-[#611232] via-[#75163D] to-[#4A0E26] text-white p-6 rounded-2xl shadow-md border border-[#80183b] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                  <div className="bg-gradient-to-r from-[#235b4e] via-[#1a473d] to-[#10312b] text-white p-6 rounded-2xl shadow-md border border-[#10312b] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#C5A572]/30 text-[#F7E8D0] border border-[#C5A572]/50">
@@ -3511,12 +3511,12 @@ export default function ConsejeroView() {
                         <div className={`p-2.5 rounded-xl flex items-center justify-center ${
                           (userInfo?.idRol === 1 || notifInfoBandeja?.esAdmin)
                             ? 'bg-amber-100 text-amber-800'
-                            : 'bg-[#611232]/10 text-[#611232]'
+                            : 'bg-[#235b4e]/10 text-[#235b4e]'
                         }`}>
                           {(userInfo?.idRol === 1 || notifInfoBandeja?.esAdmin) ? (
                             <Shield className="w-5 h-5 text-amber-700" />
                           ) : (
-                            <User className="w-5 h-5 text-[#611232]" />
+                            <User className="w-5 h-5 text-[#235b4e]" />
                           )}
                         </div>
                         <div>
@@ -3549,7 +3549,7 @@ export default function ConsejeroView() {
                           <select
                             value={notifConsejeroId}
                             onChange={(e) => handleApplyNotifFilters({ consejeroId: e.target.value })}
-                            className="flex-1 lg:flex-none text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#611232]"
+                            className="flex-1 lg:flex-none text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#235b4e]"
                           >
                             <option value="ALL">🌐 Todos los Consejeros (Supervisión General)</option>
                             {availableCounselors && availableCounselors.map((c: any) => (
@@ -3575,7 +3575,7 @@ export default function ConsejeroView() {
                           onClick={() => handleApplyNotifFilters({ periodo: 'MES' })}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                             notifPeriodo === 'MES'
-                              ? 'bg-[#611232] text-white shadow-xs'
+                              ? 'bg-[#235b4e] text-white shadow-xs'
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >
@@ -3589,7 +3589,7 @@ export default function ConsejeroView() {
                           onClick={() => handleApplyNotifFilters({ periodo: 'HOY' })}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                             notifPeriodo === 'HOY'
-                              ? 'bg-[#611232] text-white shadow-xs'
+                              ? 'bg-[#235b4e] text-white shadow-xs'
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >
@@ -3603,7 +3603,7 @@ export default function ConsejeroView() {
                           onClick={() => handleApplyNotifFilters({ periodo: 'RANGO' })}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                             notifPeriodo === 'RANGO'
-                              ? 'bg-[#611232] text-white shadow-xs'
+                              ? 'bg-[#235b4e] text-white shadow-xs'
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >
@@ -3617,7 +3617,7 @@ export default function ConsejeroView() {
                           onClick={() => handleApplyNotifFilters({ periodo: 'HISTORICO' })}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                             notifPeriodo === 'HISTORICO'
-                              ? 'bg-[#611232] text-white shadow-xs'
+                              ? 'bg-[#235b4e] text-white shadow-xs'
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >
@@ -3663,7 +3663,7 @@ export default function ConsejeroView() {
                             <button
                               type="button"
                               onClick={() => handleApplyNotifFilters({ periodo: 'RANGO', fechaInicio: notifFechaInicio, fechaFin: notifFechaFin })}
-                              className="px-3.5 py-1.5 bg-[#611232] hover:bg-[#80183b] text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer"
+                              className="px-3.5 py-1.5 bg-[#235b4e] hover:bg-[#10312b] text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer"
                             >
                               Aplicar
                             </button>
@@ -3813,7 +3813,7 @@ export default function ConsejeroView() {
                           onClick={() => handleApplyNotifFilters({ tipo: f.id })}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                             notifFilterTipo === f.id
-                              ? 'bg-[#611232] text-white shadow-xs'
+                              ? 'bg-[#235b4e] text-white shadow-xs'
                               : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
                           }`}
                         >
@@ -3830,7 +3830,7 @@ export default function ConsejeroView() {
                         placeholder="Buscar por buscador, empresa, puesto..."
                         value={notifSearchTerm}
                         onChange={(e) => setNotifSearchTerm(e.target.value)}
-                        className="w-full bg-[#f8fafc] border border-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#611232] focus:border-[#611232]"
+                        className="w-full bg-[#f8fafc] border border-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#235b4e] focus:border-[#235b4e]"
                       />
                       {notifSearchTerm && (
                         <button
@@ -3848,7 +3848,7 @@ export default function ConsejeroView() {
                   <div className="space-y-3">
                     {isLoadingNotifs ? (
                       <div className="bg-white rounded-xl border border-slate-200 p-12 text-center flex flex-col items-center justify-center gap-3 shadow-xs">
-                        <div className="w-8 h-8 border-3 border-[#611232] border-t-transparent rounded-full animate-spin"></div>
+                        <div className="w-8 h-8 border-3 border-[#235b4e] border-t-transparent rounded-full animate-spin"></div>
                         <p className="text-xs font-bold text-slate-600">Consultando alertas activas del sistema...</p>
                       </div>
                     ) : (() => {
@@ -3949,7 +3949,7 @@ export default function ConsejeroView() {
                                   {item.titulo}
                                 </h4>
                                 {item.subtitulo && (
-                                  <p className="text-xs font-bold text-[#611232] mt-0.5">
+                                  <p className="text-xs font-bold text-[#235b4e] mt-0.5">
                                     {item.subtitulo}
                                   </p>
                                 )}
@@ -4001,7 +4001,7 @@ export default function ConsejeroView() {
                                         toast.error('No se pudo identificar al candidato para iniciar la atención.');
                                       }
                                     }}
-                                    className="bg-[#611232] hover:bg-[#7e1c3a] text-white font-black text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
+                                    className="bg-[#235b4e] hover:bg-[#1a473d] text-white font-black text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
                                   >
                                     <CalendarCheck className="w-3.5 h-3.5" />
                                     Atender Cita Ahora
@@ -4151,17 +4151,17 @@ export default function ConsejeroView() {
             /* ── GESTIÓN DE EXPEDIENTES ── */
             <div className="animate-fade-in space-y-6">
               {currentSession && proxyBuscador && currentSession.buscador?.id === proxyBuscador.id && (
-                <div className="bg-white rounded border-l-4 border-l-[#6f1827] border-y border-r border-gob-border p-4 shadow-sm space-y-4 mb-4">
+                <div className="bg-white rounded border-l-4 border-l-[#235b4e] border-y border-r border-gob-border p-4 shadow-sm space-y-4 mb-4">
                   <div className="flex justify-between items-center border-b border-slate-100 pb-3">
                     <div>
                       <span className="px-2 py-0.5 text-[9px] font-bold bg-[#bc955c]/10 text-[#a57f2c] rounded border border-[#bc955c]/20 uppercase tracking-wider font-mono">ATENCIÓN EN CURSO</span>
-                      <h3 className="text-sm font-bold text-[#611232] mt-1 uppercase tracking-wider">
+                      <h3 className="text-sm font-bold text-[#235b4e] mt-1 uppercase tracking-wider">
                         {currentSession.buscador?.nombre} {currentSession.buscador?.paterno || ''} {currentSession.buscador?.materno || ''}
                       </h3>
                     </div>
                     <button
                       onClick={() => handleFinalizeAttention(currentSession.citaId)}
-                      className="bg-[#9d2449] hover:bg-[#7e1c3a] text-white font-bold text-xs uppercase tracking-wider px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
+                      className="bg-[#9f2241] hover:bg-[#1a473d] text-white font-bold text-xs uppercase tracking-wider px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
                     >
                       <CheckCircle2 className="w-4 h-4" /> Finalizar Sesión
                     </button>
@@ -4169,7 +4169,7 @@ export default function ConsejeroView() {
                   <div className="space-y-2">
                     <div className="flex justify-between items-center">
                       <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                        <Edit2 className="w-3.5 h-3.5 text-[#611232]" />
+                        <Edit2 className="w-3.5 h-3.5 text-[#235b4e]" />
                         Nueva Observación / Nota de Atención
                       </label>
                       <button
@@ -4181,7 +4181,7 @@ export default function ConsejeroView() {
                           });
                           setShowExpedienteModal(true);
                         }}
-                        className="text-xs font-semibold text-[#611232] hover:text-[#7e1c3a] hover:underline flex items-center gap-1 cursor-pointer transition-colors"
+                        className="text-xs font-semibold text-[#235b4e] hover:text-[#1a473d] hover:underline flex items-center gap-1 cursor-pointer transition-colors"
                         title="Consultar historial y expediente completo del candidato"
                       >
                         <FolderOpen className="w-3.5 h-3.5 text-[#bc955c]" />
@@ -4222,7 +4222,7 @@ export default function ConsejeroView() {
                             });
                             setShowFormatoAtencionSessionModal(true);
                           }}
-                          className="bg-white border border-[#611232] hover:bg-[#611232]/5 text-[#611232] font-bold text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
+                          className="bg-white border border-[#235b4e] hover:bg-[#235b4e]/5 text-[#235b4e] font-bold text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                         >
                           <Printer className="w-3.5 h-3.5" />
                           <span>Formato de Atención</span>
@@ -4240,7 +4240,7 @@ export default function ConsejeroView() {
                               setSessionNotes('');
                             }).catch(err => toast.error(err.message || 'Error al guardar observación'));
                           }}
-                          className="bg-[#611232] hover:bg-[#7e1c3a] text-white font-bold text-xs uppercase tracking-wider px-4 py-2 rounded-lg transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
+                          className="bg-[#235b4e] hover:bg-[#1a473d] text-white font-bold text-xs uppercase tracking-wider px-4 py-2 rounded-lg transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                         >
                           <Check className="w-3.5 h-3.5" />
                           Guardar Observación
@@ -4257,11 +4257,11 @@ export default function ConsejeroView() {
                     {hasPermission('ADMIN_BUSCADORES') && (
                       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow space-y-5">
                         <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-                          <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-[#6f1827]/10 to-[#6f1827]/5 text-[#6f1827] border border-[#6f1827]/20 shadow-inner">
+                          <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-[#235b4e]/10 to-[#235b4e]/5 text-[#235b4e] border border-[#235b4e]/20 shadow-inner">
                             <User size={18} strokeWidth={1.5} />
                           </div>
                           <div className="flex-1">
-                            <h3 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">Gestionar Candidato</h3>
+                            <h3 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">Gestionar Candidato</h3>
                             <p className="text-[10px] text-slate-500 mt-0.5">Búsqueda rápida y registro de nuevos perfiles</p>
                           </div>
                           
@@ -4270,7 +4270,7 @@ export default function ConsejeroView() {
                             onClick={() => {
                               setShowNewBuscadorModal(true);
                             }}
-                            className="bg-gradient-to-r from-[#6f1827] to-[#8c1c40] hover:from-[#5a1320] hover:to-[#731633] text-white font-bold text-[10px] uppercase tracking-wider px-4 py-2 rounded-lg cursor-pointer flex items-center gap-1.5 shadow-md hover:shadow-lg transition-all ml-auto shrink-0 transform hover:scale-[1.02]"
+                            className="bg-gradient-to-r from-[#235b4e] to-[#10312b] hover:from-[#10312b] hover:to-[#10312b] text-white font-bold text-[10px] uppercase tracking-wider px-4 py-2 rounded-lg cursor-pointer flex items-center gap-1.5 shadow-md hover:shadow-lg transition-all ml-auto shrink-0 transform hover:scale-[1.02]"
                           >
                             <Plus className="w-3.5 h-3.5" />
                             Nuevo Candidato
@@ -4358,7 +4358,7 @@ export default function ConsejeroView() {
                         <span className="px-2 py-0.5 text-[9px] font-bold bg-[#bc955c]/10 text-[#a57f2c] rounded border border-[#bc955c]/20 uppercase tracking-wider font-mono">
                           Modo Gestión Consejero
                         </span>
-                        <h3 className="text-lg font-bold text-[#611232] mt-1">
+                        <h3 className="text-lg font-bold text-[#235b4e] mt-1">
                           {proxyBuscador.nombre} {proxyBuscador.paterno || ''} {proxyBuscador.materno || ''}
                         </h3>
                         <p className="text-[10px] text-slate-500 font-mono">
@@ -4388,8 +4388,8 @@ export default function ConsejeroView() {
                           onClick={() => setBuscadorProxyTab(tab.id as any)}
                           className={`flex items-center gap-2 px-4 py-2.5 rounded-md font-bold text-[11px] uppercase tracking-wider transition-all whitespace-nowrap ${
                             buscadorProxyTab === tab.id
-                              ? 'bg-[#6f1827] text-white shadow-md transform scale-[1.02]'
-                              : 'text-slate-600 hover:bg-slate-50 hover:text-[#6f1827]'
+                              ? 'bg-[#235b4e] text-white shadow-md transform scale-[1.02]'
+                              : 'text-slate-600 hover:bg-slate-50 hover:text-[#235b4e]'
                           }`}
                         >
                           <tab.icon size={14} className={buscadorProxyTab === tab.id ? 'text-white' : 'text-slate-400'} />
@@ -4410,7 +4410,7 @@ export default function ConsejeroView() {
                             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#bc955c]/10 to-[#bc955c]/5 text-[#bc955c] flex items-center justify-center border border-[#bc955c]/20 shadow-inner">
                               <Sparkles size={18} strokeWidth={1.5} />
                             </div>
-                            <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">Acciones de Gestión</h4>
+                            <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">Acciones de Gestión</h4>
                           </div>
                           
                           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -4518,10 +4518,10 @@ export default function ConsejeroView() {
                         {/* Seccion 2: Datos del Perfil (Debajo de los botones) */}
                         <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200">
                           <div className="flex items-center gap-3 border-b border-slate-200 pb-4 mb-5">
-                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6f1827]/10 to-[#6f1827]/5 text-[#6f1827] flex items-center justify-center border border-[#6f1827]/10 shadow-inner">
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#235b4e]/10 to-[#235b4e]/5 text-[#235b4e] flex items-center justify-center border border-[#235b4e]/10 shadow-inner">
                               <User size={18} strokeWidth={1.5} />
                             </div>
-                            <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">Perfil del Candidato</h4>
+                            <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">Perfil del Candidato</h4>
                           </div>
                           
                           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs font-medium">
@@ -4689,7 +4689,7 @@ export default function ConsejeroView() {
                                               </span>
                                               <button 
                                                 onClick={() => { setMatchUnidadFilter(''); setMatchMunicipioFilter(''); }}
-                                                className="text-[10px] font-bold text-[#611232] hover:underline uppercase tracking-wider"
+                                                className="text-[10px] font-bold text-[#235b4e] hover:underline uppercase tracking-wider"
                                               >
                                                 Limpiar
                                               </button>
@@ -4827,7 +4827,7 @@ export default function ConsejeroView() {
                                                         toast.success(`Canalización registrada para: ${vacante?.puestoOfrecido}`);
                                                       }).catch((err) => toast.error(err.message || 'Ocurrió un error al canalizar al buscador.'));
                                                     }}
-                                                    className="bg-[#611232] hover:bg-[#7a163e] text-white font-bold text-sm px-8 py-3 rounded-xl transition-all shadow-lg hover:shadow-xl hover:-translate-y-0.5 flex items-center gap-2"
+                                                    className="bg-[#235b4e] hover:bg-[#7a163e] text-white font-bold text-sm px-8 py-3 rounded-xl transition-all shadow-lg hover:shadow-xl hover:-translate-y-0.5 flex items-center gap-2"
                                                   >
                                                     <User className="w-4 h-4" />
                                                     Canalizar Candidato
@@ -5127,7 +5127,7 @@ export default function ConsejeroView() {
                       <span className="px-2 py-0.5 text-[9px] font-bold bg-[#bc955c]/10 text-[#a57f2c] rounded border border-[#bc955c]/20 uppercase tracking-wider font-mono">
                         Modo Gestión Consejero — Empresa
                       </span>
-                      <h3 className="text-lg font-bold text-[#611232] mt-1">
+                      <h3 className="text-lg font-bold text-[#235b4e] mt-1">
                         {proxyEmpresa.nombre || proxyEmpresa.razonSocial}
                       </h3>
                       <p className="text-[10px] text-slate-500 font-mono">
@@ -5180,8 +5180,8 @@ export default function ConsejeroView() {
                         onClick={() => setEmpresaProxyTab(tab.id as any)}
                         className={`flex items-center gap-2 px-4 py-2.5 rounded-md font-bold text-[11px] uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer ${
                           empresaProxyTab === tab.id
-                            ? 'bg-[#6f1827] text-white shadow-md transform scale-[1.02]'
-                            : 'text-slate-600 hover:bg-slate-50 hover:text-[#6f1827]'
+                            ? 'bg-[#235b4e] text-white shadow-md transform scale-[1.02]'
+                            : 'text-slate-600 hover:bg-slate-50 hover:text-[#235b4e]'
                         }`}
                       >
                         <tab.icon size={14} className={empresaProxyTab === tab.id ? 'text-white' : 'text-slate-400'} />
@@ -5202,7 +5202,7 @@ export default function ConsejeroView() {
                             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#bc955c]/10 to-[#bc955c]/5 text-[#bc955c] flex items-center justify-center border border-[#bc955c]/20 shadow-inner">
                               <Sparkles size={18} strokeWidth={1.5} />
                             </div>
-                            <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">Acciones de Gestión</h4>
+                            <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">Acciones de Gestión</h4>
                           </div>
 
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -5251,10 +5251,10 @@ export default function ConsejeroView() {
                         {/* Seccion 2: Datos de la Empresa (6 tarjetas de resumen) */}
                         <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200">
                           <div className="flex items-center gap-3 border-b border-slate-200 pb-4 mb-5">
-                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6f1827]/10 to-[#6f1827]/5 text-[#6f1827] flex items-center justify-center border border-[#6f1827]/10 shadow-inner">
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#235b4e]/10 to-[#235b4e]/5 text-[#235b4e] flex items-center justify-center border border-[#235b4e]/10 shadow-inner">
                               <Building2 size={18} strokeWidth={1.5} />
                             </div>
-                            <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">Datos de la Empresa</h4>
+                            <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">Datos de la Empresa</h4>
                           </div>
 
                           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs font-medium">
@@ -5338,7 +5338,7 @@ export default function ConsejeroView() {
                                 <Edit2 size={18} strokeWidth={1.5} />
                               </div>
                               <div>
-                                <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">Actualizar Expediente de la Empresa</h4>
+                                <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">Actualizar Expediente de la Empresa</h4>
                                 <p className="text-[11px] text-slate-500">Modifique los datos fiscales, de contacto o de ubicación de la empresa</p>
                               </div>
                             </div>
@@ -5352,7 +5352,7 @@ export default function ConsejeroView() {
                                   <input
                                     type="text"
                                     placeholder="Ingrese Folio SIISNE"
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                     value={proxyCompanyForm.folioSIISNE || ''}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, folioSIISNE: e.target.value })}
                                   />
@@ -5365,7 +5365,7 @@ export default function ConsejeroView() {
                                     type="text"
                                     required
                                     placeholder="Ingrese Nombre de la Empresa"
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                     value={proxyCompanyForm.nombre || ''}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, nombre: e.target.value })}
                                   />
@@ -5379,7 +5379,7 @@ export default function ConsejeroView() {
                                     required
                                     placeholder="Ingrese RFC"
                                     maxLength={13}
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 uppercase bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 uppercase bg-white"
                                     value={proxyCompanyForm.rfc || ''}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, rfc: e.target.value.toUpperCase() })}
                                   />
@@ -5392,7 +5392,7 @@ export default function ConsejeroView() {
                                     type="text"
                                     required
                                     placeholder="Ingrese Contraseña para la Empresa"
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                     value={proxyCompanyForm.password || ''}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, password: e.target.value })}
                                   />
@@ -5406,7 +5406,7 @@ export default function ConsejeroView() {
                                       type="text"
                                       maxLength={5}
                                       placeholder="Ej. 96400"
-                                      className="w-full border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                      className="w-full border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                       value={proxyCompanyForm.cp || ''}
                                       onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, cp: e.target.value.replace(/\D/g, '') })}
                                     />
@@ -5423,13 +5423,13 @@ export default function ConsejeroView() {
                                     <input
                                       type="text"
                                       placeholder="Escriba la colonia"
-                                      className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                      className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                       value={proxyCompanyForm.colonia || ''}
                                       onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, colonia: e.target.value })}
                                     />
                                   ) : (
                                     <select
-                                      className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white font-medium cursor-pointer"
+                                      className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white font-medium cursor-pointer"
                                       value={proxyCompanyForm.cveLocalidad || ''}
                                       onChange={e => {
                                         const selId = Number(e.target.value);
@@ -5472,7 +5472,7 @@ export default function ConsejeroView() {
                                   <input
                                     type="text"
                                     placeholder="Calle, Avenida..."
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                     value={proxyCompanyForm.direccion || ''}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, direccion: e.target.value })}
                                   />
@@ -5484,7 +5484,7 @@ export default function ConsejeroView() {
                                   <input
                                     type="text"
                                     placeholder="No. Exterior"
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                     value={proxyCompanyForm.numExterior || ''}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, numExterior: e.target.value })}
                                   />
@@ -5497,7 +5497,7 @@ export default function ConsejeroView() {
                                     type="text"
                                     required
                                     placeholder="10 dígitos"
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                     value={proxyCompanyForm.telefono || ''}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, telefono: e.target.value })}
                                   />
@@ -5510,7 +5510,7 @@ export default function ConsejeroView() {
                                     type="email"
                                     required
                                     placeholder="correo@empresa.com"
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                     value={proxyCompanyForm.correo || ''}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, correo: e.target.value })}
                                   />
@@ -5520,7 +5520,7 @@ export default function ConsejeroView() {
                                 <div className="flex flex-col gap-1">
                                   <label className="text-slate-500 uppercase text-[9px] font-bold">Actividad Econo.</label>
                                   <select
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                     value={proxyCompanyForm.cveActividad || 1}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, cveActividad: Number(e.target.value) })}
                                   >
@@ -5538,7 +5538,7 @@ export default function ConsejeroView() {
                                 <div className="flex flex-col gap-1">
                                   <label className="text-slate-500 uppercase text-[9px] font-bold">No Trabajadores</label>
                                   <select
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                     value={proxyCompanyForm.cveNoTrab || 1}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, cveNoTrab: Number(e.target.value) })}
                                   >
@@ -5555,7 +5555,7 @@ export default function ConsejeroView() {
                                   <input
                                     type="text"
                                     placeholder="Nombre del Solicitante"
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                     value={proxyCompanyForm.contactoNombre || ''}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, contactoNombre: e.target.value })}
                                   />
@@ -5565,7 +5565,7 @@ export default function ConsejeroView() {
                                   <input
                                     type="text"
                                     placeholder="Puesto del Solicitante"
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                     value={proxyCompanyForm.contactoPuesto || ''}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, contactoPuesto: e.target.value })}
                                   />
@@ -5577,7 +5577,7 @@ export default function ConsejeroView() {
                                   <input
                                     type="text"
                                     placeholder="Nombre del Entrevistador"
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                     value={proxyCompanyForm.entrevistador || ''}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, entrevistador: e.target.value })}
                                   />
@@ -5587,7 +5587,7 @@ export default function ConsejeroView() {
                                   <input
                                     type="text"
                                     placeholder="Puesto del Entrevistador"
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                     value={proxyCompanyForm.entrevistaPuesto || ''}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, entrevistaPuesto: e.target.value })}
                                   />
@@ -5599,7 +5599,7 @@ export default function ConsejeroView() {
                                   <input
                                     type="text"
                                     placeholder="Ej. 09:00 a 14:00"
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                     value={proxyCompanyForm.horarioEntrevista || ''}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, horarioEntrevista: e.target.value })}
                                   />
@@ -5609,7 +5609,7 @@ export default function ConsejeroView() {
                                   <input
                                     type="text"
                                     placeholder="Ej. Lunes a Viernes"
-                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] text-slate-800 bg-white"
+                                    className="border border-slate-300 p-2.5 rounded-lg focus:outline-none focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] text-slate-800 bg-white"
                                     value={proxyCompanyForm.diasEntrevista || ''}
                                     onChange={e => setProxyCompanyForm({ ...proxyCompanyForm, diasEntrevista: e.target.value })}
                                   />
@@ -5620,7 +5620,7 @@ export default function ConsejeroView() {
                               <div className="flex justify-end pt-4 border-t border-slate-200">
                                 <button
                                   type="submit"
-                                  className="bg-[#6f1827] hover:bg-[#591320] text-white font-bold text-xs uppercase px-6 py-2.5 rounded-lg transition-all cursor-pointer shadow-md flex items-center gap-1.5"
+                                  className="bg-[#235b4e] hover:bg-[#591320] text-white font-bold text-xs uppercase px-6 py-2.5 rounded-lg transition-all cursor-pointer shadow-md flex items-center gap-1.5"
                                 >
                                   <CheckCircle className="w-4 h-4" />
                                   Actualizar Registro de Empresa
@@ -5702,11 +5702,11 @@ export default function ConsejeroView() {
                           <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-4">
                             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-200 pb-4">
                               <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6f1827]/10 to-[#6f1827]/5 text-[#6f1827] flex items-center justify-center border border-[#6f1827]/10 shadow-inner">
+                                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#235b4e]/10 to-[#235b4e]/5 text-[#235b4e] flex items-center justify-center border border-[#235b4e]/10 shadow-inner">
                                   <Briefcase size={18} strokeWidth={1.5} />
                                 </div>
                                 <div>
-                                  <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">
+                                  <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">
                                     Vacantes Publicadas del Año ({baseVacancies.length})
                                   </h4>
                                   <p className="text-[11px] text-slate-500">
@@ -5727,7 +5727,7 @@ export default function ConsejeroView() {
                                     onClick={() => setEmpresaVacancyViewMode('cards')}
                                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                                       empresaVacancyViewMode === 'cards'
-                                        ? 'bg-[#6f1827] text-white shadow-xs'
+                                        ? 'bg-[#235b4e] text-white shadow-xs'
                                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                                     }`}
                                     title="Vista de Tarjetas Elegantes"
@@ -5740,7 +5740,7 @@ export default function ConsejeroView() {
                                     onClick={() => setEmpresaVacancyViewMode('table')}
                                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                                       empresaVacancyViewMode === 'table'
-                                        ? 'bg-[#6f1827] text-white shadow-xs'
+                                        ? 'bg-[#235b4e] text-white shadow-xs'
                                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                                     }`}
                                     title="Vista de Tabla"
@@ -5753,7 +5753,7 @@ export default function ConsejeroView() {
                                 <button
                                   type="button"
                                   onClick={handleOpenProxyVacancyModal}
-                                  className="bg-[#6f1827] hover:bg-[#591320] text-white text-[10px] uppercase tracking-wider font-bold px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
+                                  className="bg-[#235b4e] hover:bg-[#591320] text-white text-[10px] uppercase tracking-wider font-bold px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
                                 >
                                   <Plus className="w-3.5 h-3.5" />
                                   Registrar Vacante
@@ -5780,7 +5780,7 @@ export default function ConsejeroView() {
                                       onClick={() => setEmpresaVacancyFilter(f.id as any)}
                                       className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 border ${
                                         active
-                                          ? 'bg-[#6f1827] text-white border-[#6f1827] shadow-xs transform scale-[1.02]'
+                                          ? 'bg-[#235b4e] text-white border-[#235b4e] shadow-xs transform scale-[1.02]'
                                           : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
                                       }`}
                                     >
@@ -5808,7 +5808,7 @@ export default function ConsejeroView() {
                                   placeholder="Buscar por puesto o folio..."
                                   value={empresaVacancySearch}
                                   onChange={e => setEmpresaVacancySearch(e.target.value)}
-                                  className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8.5 pr-8 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#6f1827] focus:ring-1 focus:ring-[#6f1827] transition-all"
+                                  className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8.5 pr-8 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#235b4e] focus:ring-1 focus:ring-[#235b4e] transition-all"
                                 />
                                 {empresaVacancySearch && (
                                   <button
@@ -5838,14 +5838,14 @@ export default function ConsejeroView() {
                                         key={v.id}
                                         className={`bg-white rounded-2xl border transition-all duration-200 flex flex-col justify-between shadow-xs hover:shadow-md relative overflow-hidden group ${
                                           isExpanded 
-                                            ? 'border-[#6f1827] ring-1 ring-[#6f1827]/20 shadow-md' 
-                                            : 'border-slate-200/90 hover:border-[#6f1827]/40'
+                                            ? 'border-[#235b4e] ring-1 ring-[#235b4e]/20 shadow-md' 
+                                            : 'border-slate-200/90 hover:border-[#235b4e]/40'
                                         }`}
                                       >
                                         {/* Barra decorativa superior con degradado institucional */}
                                         <div className={`h-1.5 w-full ${
                                           v.estatus === 1 
-                                            ? 'bg-gradient-to-r from-[#611232] via-[#bc955c] to-emerald-500' 
+                                            ? 'bg-gradient-to-r from-[#235b4e] via-[#bc955c] to-emerald-500' 
                                             : v.estatus === 3 
                                               ? 'bg-gradient-to-r from-rose-400 to-rose-600' 
                                               : 'bg-gradient-to-r from-slate-300 via-amber-400 to-slate-400'
@@ -5855,7 +5855,7 @@ export default function ConsejeroView() {
                                           {/* Cabecera de tarjeta: Folio y Estado */}
                                           <div className="flex items-center justify-between gap-2">
                                             <span className="font-mono text-[11px] font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/80 flex items-center gap-1.5">
-                                              <Briefcase size={12} className="text-[#611232]" />
+                                              <Briefcase size={12} className="text-[#235b4e]" />
                                               {v.noVacante || `VAC-${v.id}`}
                                             </span>
                                             <div>
@@ -5880,7 +5880,7 @@ export default function ConsejeroView() {
 
                                           {/* Título de la Vacante */}
                                           <div>
-                                            <h4 className="text-base font-extrabold text-slate-800 tracking-tight leading-snug group-hover:text-[#611232] transition-colors">
+                                            <h4 className="text-base font-extrabold text-slate-800 tracking-tight leading-snug group-hover:text-[#235b4e] transition-colors">
                                               {v.puestoOfrecido}
                                             </h4>
                                             {v.escolaridad && (
@@ -5935,16 +5935,16 @@ export default function ConsejeroView() {
                                               onClick={() => setSelectedVacancyForCandidates(isExpanded ? null : v.id)}
                                               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
                                                 isExpanded
-                                                  ? 'bg-[#6f1827]/5 border-[#6f1827]/30 text-[#6f1827]'
+                                                  ? 'bg-[#235b4e]/5 border-[#235b4e]/30 text-[#235b4e]'
                                                   : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
                                               }`}
                                             >
                                               <div className="flex items-center gap-2">
-                                                <Users size={14} className={isExpanded ? 'text-[#6f1827]' : 'text-slate-500'} />
+                                                <Users size={14} className={isExpanded ? 'text-[#235b4e]' : 'text-slate-500'} />
                                                 <span>Candidatos Canalizados</span>
                                                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
                                                   candidates.length > 0 
-                                                    ? 'bg-[#6f1827] text-white' 
+                                                    ? 'bg-[#235b4e] text-white' 
                                                     : 'bg-slate-200 text-slate-600'
                                                 }`}>
                                                   {v.postuladosCount ?? candidates.length}
@@ -6001,7 +6001,7 @@ export default function ConsejeroView() {
                                                           <button
                                                             type="button"
                                                             onClick={() => handleNavigateToManageBuscador(ap.buscador?.id)}
-                                                            className="bg-[#6f1827]/10 hover:bg-[#6f1827]/20 text-[#6f1827] font-bold text-[9px] uppercase px-2.5 py-1 rounded transition-colors cursor-pointer"
+                                                            className="bg-[#235b4e]/10 hover:bg-[#235b4e]/20 text-[#235b4e] font-bold text-[9px] uppercase px-2.5 py-1 rounded transition-colors cursor-pointer"
                                                           >
                                                             Gestionar
                                                           </button>
@@ -6113,7 +6113,7 @@ export default function ConsejeroView() {
                                         return (
                                         <Fragment key={v.id}>
                                         <tr 
-                                          className={`transition-colors cursor-pointer ${isExpanded ? 'bg-[#6f1827]/5' : 'hover:bg-slate-50'}`}
+                                          className={`transition-colors cursor-pointer ${isExpanded ? 'bg-[#235b4e]/5' : 'hover:bg-slate-50'}`}
                                           onClick={() => setSelectedVacancyForCandidates(isExpanded ? null : v.id)}
                                         >
                                           <td className="p-3 font-mono text-[10px] text-slate-500">{v.noVacante}</td>
@@ -6231,7 +6231,7 @@ export default function ConsejeroView() {
                                                             <button
                                                               type="button"
                                                               onClick={() => handleNavigateToManageBuscador(ap.buscador?.id)}
-                                                              className="bg-[#6f1827]/10 hover:bg-[#6f1827]/20 text-[#6f1827] font-bold text-[9px] uppercase px-2.5 py-1 rounded transition-colors cursor-pointer"
+                                                              className="bg-[#235b4e]/10 hover:bg-[#235b4e]/20 text-[#235b4e] font-bold text-[9px] uppercase px-2.5 py-1 rounded transition-colors cursor-pointer"
                                                             >
                                                               Gestionar
                                                             </button>
@@ -6287,7 +6287,7 @@ export default function ConsejeroView() {
                                         setEmpresaVacancyFilter('todas');
                                         setEmpresaVacancySearch('');
                                       }}
-                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-[#6f1827] bg-[#6f1827]/10 hover:bg-[#6f1827]/20 transition-colors cursor-pointer"
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-[#235b4e] bg-[#235b4e]/10 hover:bg-[#235b4e]/20 transition-colors cursor-pointer"
                                     >
                                       Restablecer filtros
                                     </button>
@@ -6311,15 +6311,15 @@ export default function ConsejeroView() {
       {(isLoadingProxyEmpresa || isLoadingProxyBuscador) && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-md p-4 animate-fade-in font-sans">
           <div className="bg-white rounded-xl border border-[#bc955c]/30 p-8 max-w-xs w-full flex flex-col items-center text-center shadow-2xl overflow-hidden relative">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#bc955c] via-[#611232] to-[#bc955c]"></div>
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#bc955c] via-[#235b4e] to-[#bc955c]"></div>
             <div className="relative w-16 h-16 mb-6">
               <div className="absolute inset-0 border-4 border-slate-100 rounded-full"></div>
-              <div className="absolute inset-0 border-4 border-[#611232] rounded-full border-t-transparent animate-spin"></div>
+              <div className="absolute inset-0 border-4 border-[#235b4e] rounded-full border-t-transparent animate-spin"></div>
               <div className="absolute inset-0 flex items-center justify-center">
                 <span className="w-2 h-2 bg-[#bc955c] rounded-full animate-pulse"></span>
               </div>
             </div>
-            <h3 className="text-xs font-extrabold text-[#611232] uppercase tracking-widest mb-2">Preparando Gestión</h3>
+            <h3 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-widest mb-2">Preparando Gestión</h3>
             <p className="text-[10px] text-slate-500 font-medium leading-relaxed">
               {isLoadingProxyEmpresa 
                 ? "Cargando perfil institucional, vacantes activas y expedientes de candidatos..."
@@ -6360,7 +6360,7 @@ export default function ConsejeroView() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-2 md:p-4 animate-fade-in text-slate-800 text-left">
           <div className="bg-white rounded-lg border border-gob-border w-[95vw] max-w-5xl flex flex-col p-4 md:p-6 space-y-4 shadow-xl h-[95vh] md:h-[85vh]">
             <div className="flex justify-between items-center border-b border-gob-border pb-3 shrink-0">
-              <h3 className="text-lg font-bold text-[#611232] uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-lg font-bold text-[#235b4e] uppercase tracking-wider flex items-center gap-2">
                 <User className="w-5 h-5 text-[#bc955c]" />
                 Perfil del Candidato: {proxyBuscador.nombre}
               </h3>
@@ -6411,7 +6411,7 @@ export default function ConsejeroView() {
                     }
                   }
                 }}
-                className="bg-[#6f1827] hover:bg-[#53111d] disabled:bg-slate-400 text-white font-bold text-xs uppercase tracking-wider px-6 py-2.5 rounded transition-all cursor-pointer shadow-sm flex items-center gap-2"
+                className="bg-[#235b4e] hover:bg-[#1a473d] disabled:bg-slate-400 text-white font-bold text-xs uppercase tracking-wider px-6 py-2.5 rounded transition-all cursor-pointer shadow-sm flex items-center gap-2"
               >
                 {isSavingProxyBuscador ? (
                   <>
@@ -6448,7 +6448,7 @@ export default function ConsejeroView() {
           <div className="bg-white rounded-lg border border-gob-border max-w-4xl w-full flex flex-col shadow-2xl overflow-hidden h-[90vh]">
             
             {/* Modal Header */}
-            <div className="bg-[#6f1827] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
+            <div className="bg-[#235b4e] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
               <div>
                 <h3 className="text-base font-bold uppercase tracking-wider flex items-center gap-2">
                   <Briefcase className="w-5 h-5 text-[#bc955c]" />
@@ -6536,7 +6536,7 @@ export default function ConsejeroView() {
               {vacancyModalTab === 'generales' && (
                 <div className="space-y-6 animate-fade-in">
                   <div className="space-y-4">
-                    <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b border-gob-border pb-1.5">
+                    <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b border-gob-border pb-1.5">
                       Datos Personales y del Puesto
                     </h4>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-semibold">
@@ -6606,7 +6606,7 @@ export default function ConsejeroView() {
 
                   {/* Descripción de Oferta y Actividades */}
                   <div className="space-y-4 font-semibold">
-                    <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b border-gob-border pb-1.5">
+                    <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b border-gob-border pb-1.5">
                       Descripción de la Oferta y Actividades
                     </h4>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-semibold">
@@ -6703,7 +6703,7 @@ export default function ConsejeroView() {
                   
                   {/* Requisitos del Puesto */}
                   <div className="space-y-4">
-                    <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b border-gob-border pb-1.5">
+                    <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b border-gob-border pb-1.5">
                       Requisitos del Puesto
                     </h4>
                     {/* Escolaridad y Acreditación */}
@@ -6781,7 +6781,7 @@ export default function ConsejeroView() {
                     <div className="bg-slate-50/80 p-4 rounded-xl border border-gob-border space-y-2.5 shadow-2xs">
                       <div className="flex flex-wrap items-center justify-between gap-1 border-b border-gob-border/80 pb-2">
                         <div>
-                          <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">
+                          <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">
                             ACTIVIDADES A REALIZAR (FUNCIONES Y TAREAS DIARIAS)
                           </h4>
                           <p className="text-[10.5px] text-slate-500 font-medium mt-0.5">
@@ -6804,7 +6804,7 @@ export default function ConsejeroView() {
                     {/* SECTION: IDIOMAS */}
                     <div className="bg-slate-50/80 p-4 rounded-xl border border-gob-border space-y-4 shadow-2xs">
                       <div className="border-b border-gob-border/80 pb-2">
-                        <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">
+                        <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">
                           IDIOMAS
                         </h4>
                         <p className="text-[10.5px] text-rose-600 font-semibold mt-0.5">
@@ -6888,7 +6888,7 @@ export default function ConsejeroView() {
                           <button
                             type="button"
                             onClick={handleAddIdioma}
-                            className="bg-[#611232] hover:bg-[#4d0e28] text-white text-xs font-bold px-4 py-2 rounded transition-colors uppercase cursor-pointer shadow-xs"
+                            className="bg-[#235b4e] hover:bg-[#4d0e28] text-white text-xs font-bold px-4 py-2 rounded transition-colors uppercase cursor-pointer shadow-xs"
                           >
                             + AGREGAR IDIOMA
                           </button>
@@ -6910,7 +6910,7 @@ export default function ConsejeroView() {
                                 <div className="space-y-0.5">
                                   <h6 className="font-bold text-xs text-slate-800 flex items-center gap-2">
                                     <span>🌐 {item.idioma}</span>
-                                    <span className="bg-[#bc955c]/20 text-[#611232] text-[10px] font-bold px-2 py-0.5 rounded border border-[#bc955c]/40">
+                                    <span className="bg-[#bc955c]/20 text-[#235b4e] text-[10px] font-bold px-2 py-0.5 rounded border border-[#bc955c]/40">
                                       {item.nivel}
                                     </span>
                                   </h6>
@@ -6948,7 +6948,7 @@ export default function ConsejeroView() {
                     {/* COMPETENCIAS Y HABILIDADES */}
                     <div className="bg-slate-50/80 p-4 rounded-xl border border-gob-border space-y-3.5 shadow-2xs">
                       <div className="border-b border-gob-border/80 pb-2">
-                        <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">
+                        <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">
                           COMPETENCIAS
                         </h4>
                         <ul className="text-[10.5px] text-slate-600 mt-1 space-y-0.5 font-medium leading-tight">
@@ -7111,7 +7111,7 @@ export default function ConsejeroView() {
                     {/* JORNADA Y HORARIO DE TRABAJO */}
                     <div className="bg-slate-50/90 p-4 rounded-xl border border-gob-border space-y-4 shadow-2xs font-sans mt-2">
                       <div className="border-b border-gob-border/80 pb-2 flex justify-between items-center">
-                        <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">
+                        <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">
                           JORNADA Y HORARIO DE TRABAJO
                         </h4>
                         <span className="text-[10px] text-rose-600 font-semibold">* Campos requeridos</span>
@@ -7137,7 +7137,7 @@ export default function ConsejeroView() {
                                 value={jornada}
                                 checked={(newVacancyForm.jornadaLaboral || 'Tiempo completo') === jornada}
                                 onChange={e => setNewVacancyForm({ ...newVacancyForm, jornadaLaboral: e.target.value })}
-                                className="text-[#611232] focus:ring-[#611232]"
+                                className="text-[#235b4e] focus:ring-[#235b4e]"
                               />
                               <span>{jornada}</span>
                             </label>
@@ -7268,7 +7268,7 @@ export default function ConsejeroView() {
                           type="checkbox"
                           checked={newVacancyForm.disponibilidadViajar}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, disponibilidadViajar: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Disponibilidad para Viajar
                       </label>
@@ -7277,7 +7277,7 @@ export default function ConsejeroView() {
                           type="checkbox"
                           checked={newVacancyForm.disponibilidadRadicarFuera}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, disponibilidadRadicarFuera: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Disponibilidad para Radicar Fuera
                       </label>
@@ -7286,7 +7286,7 @@ export default function ConsejeroView() {
                           type="checkbox"
                           checked={newVacancyForm.licenciaMotociclista}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, licenciaMotociclista: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Licencia de Motociclista
                       </label>
@@ -7295,7 +7295,7 @@ export default function ConsejeroView() {
                           type="checkbox"
                           checked={newVacancyForm.pasaporte}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, pasaporte: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Pasaporte
                       </label>
@@ -7304,7 +7304,7 @@ export default function ConsejeroView() {
                   
                   {/* Prestaciones Ofrecidas */}
                   <div className="space-y-4">
-                    <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b border-gob-border pb-1.5">
+                    <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b border-gob-border pb-1.5">
                       Prestaciones Ofrecidas
                     </h4>
                     <div className="border border-gob-border p-3.5 rounded bg-slate-50 flex flex-wrap gap-x-6 gap-y-2 text-xs font-bold">
@@ -7313,7 +7313,7 @@ export default function ConsejeroView() {
                           type="checkbox"
                           checked={newVacancyForm.prestacionesLey}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, prestacionesLey: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Prestaciones de Ley
                       </label>
@@ -7322,7 +7322,7 @@ export default function ConsejeroView() {
                           type="checkbox"
                           checked={newVacancyForm.capacitacionEntrenamiento}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, capacitacionEntrenamiento: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Capacitación/Entrenamiento
                       </label>
@@ -7331,7 +7331,7 @@ export default function ConsejeroView() {
                           type="checkbox"
                           checked={newVacancyForm.posibilidadesPlanta}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, posibilidadesPlanta: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Posibilidades de Planta
                       </label>
@@ -7340,7 +7340,7 @@ export default function ConsejeroView() {
                           type="checkbox"
                           checked={newVacancyForm.posibilidadesPromocion}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, posibilidadesPromocion: e.target.checked })}
-                          className="rounded text-[#6f1827] focus:ring-[#6f1827]"
+                          className="rounded text-[#235b4e] focus:ring-[#235b4e]"
                         />
                         Posibilidades de Promoción
                       </label>
@@ -7392,7 +7392,7 @@ export default function ConsejeroView() {
               {vacancyModalTab === 'empresa' && (
                 <div className="space-y-6 animate-fade-in text-xs font-semibold">
                   <div className="space-y-4">
-                    <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b border-gob-border pb-1.5">
+                    <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b border-gob-border pb-1.5">
                       Razón Social Empleadora (Proxy)
                     </h4>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -7483,7 +7483,7 @@ export default function ConsejeroView() {
 
                   {/* Ubicación de la Vacante */}
                   <div className="space-y-4 border-t border-gob-border pt-4">
-                    <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider">
+                    <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">
                       Ubicación de la Vacante (Centro de Trabajo)
                     </h4>
 
@@ -7494,26 +7494,26 @@ export default function ConsejeroView() {
                       </label>
                       <div className="flex flex-col sm:flex-row gap-3 text-xs font-semibold">
                         <label className={`flex items-center gap-2 cursor-pointer p-2.5 rounded-md border transition-all ${
-                          esMismoDomicilio ? 'bg-white border-[#611232] shadow-xs text-[#611232]' : 'bg-white/60 border-gob-border text-slate-700 hover:border-slate-400'
+                          esMismoDomicilio ? 'bg-white border-[#235b4e] shadow-xs text-[#235b4e]' : 'bg-white/60 border-gob-border text-slate-700 hover:border-slate-400'
                         }`}>
                           <input
                             type="radio"
                             name="esMismoDomicilioConsejero"
                             checked={esMismoDomicilio}
                             onChange={() => handleSetMismoDomicilio(true)}
-                            className="text-[#611232] focus:ring-[#611232]"
+                            className="text-[#235b4e] focus:ring-[#235b4e]"
                           />
                           <span>Sí, es el mismo domicilio de la empresa</span>
                         </label>
                         <label className={`flex items-center gap-2 cursor-pointer p-2.5 rounded-md border transition-all ${
-                          !esMismoDomicilio ? 'bg-white border-[#611232] shadow-xs text-[#611232]' : 'bg-white/60 border-gob-border text-slate-700 hover:border-slate-400'
+                          !esMismoDomicilio ? 'bg-white border-[#235b4e] shadow-xs text-[#235b4e]' : 'bg-white/60 border-gob-border text-slate-700 hover:border-slate-400'
                         }`}>
                           <input
                             type="radio"
                             name="esMismoDomicilioConsejero"
                             checked={!esMismoDomicilio}
                             onChange={() => handleSetMismoDomicilio(false)}
-                            className="text-[#611232] focus:ring-[#611232]"
+                            className="text-[#235b4e] focus:ring-[#235b4e]"
                           />
                           <span>No, cambia domicilio (Nuevo centro de trabajo)</span>
                         </label>
@@ -7521,7 +7521,7 @@ export default function ConsejeroView() {
 
                       {esMismoDomicilio ? (
                         <div className="bg-white p-3 rounded border border-slate-200 text-xs text-slate-600 flex items-start gap-2.5 shadow-2xs mt-2">
-                          <Building className="w-4 h-4 text-[#611232] shrink-0 mt-0.5" />
+                          <Building className="w-4 h-4 text-[#235b4e] shrink-0 mt-0.5" />
                           <div>
                             <p className="font-bold text-slate-800">Domicilio Oficial de la Empresa Se Utilizará Para Esta Vacante:</p>
                             <p className="font-medium text-slate-600 mt-0.5">
@@ -7651,7 +7651,7 @@ export default function ConsejeroView() {
               {vacancyModalTab === 'complementaria' && (
                 <div className="space-y-6 animate-fade-in font-sans">
                   <div className="space-y-4">
-                    <h4 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b border-gob-border pb-1.5">
+                    <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b border-gob-border pb-1.5">
                       Información de Vinculación e Inclusión
                     </h4>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-semibold">
@@ -7762,7 +7762,7 @@ export default function ConsejeroView() {
               <button 
                 onClick={handleCreateVacante}
                 disabled={newVacancyForm.estatus !== 1}
-                className={`${newVacancyForm.estatus !== 1 ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-[#6f1827] hover:bg-[#53111d] text-white cursor-pointer shadow-sm'} font-bold text-xs uppercase tracking-wider px-5 py-2.5 rounded transition-all flex items-center gap-1.5`}
+                className={`${newVacancyForm.estatus !== 1 ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-[#235b4e] hover:bg-[#1a473d] text-white cursor-pointer shadow-sm'} font-bold text-xs uppercase tracking-wider px-5 py-2.5 rounded transition-all flex items-center gap-1.5`}
               >
                 <CheckCircle className={`w-4 h-4 ${newVacancyForm.estatus !== 1 ? 'text-slate-400' : 'text-[#bc955c]'}`} />
                 Guardar Vacante
@@ -7775,7 +7775,7 @@ export default function ConsejeroView() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overflow-y-auto text-slate-800 text-left font-sans">
           <div className="bg-white rounded-lg border border-gob-border max-w-6xl w-full p-6 space-y-4 shadow-xl my-8">
             <div className="flex justify-between items-center border-b border-gob-border pb-3">
-              <h3 className="text-lg font-bold text-[#611232] uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-lg font-bold text-[#235b4e] uppercase tracking-wider flex items-center gap-2">
                 <FileText className="w-5 h-5 text-[#bc955c]" />
                 Seguimiento y Colocación - {seguimientoCandidatoInfo.buscador?.nombre || seguimientoCandidatoInfo.candidatoNombre || seguimientoCandidatoInfo.solicitanteNombre || seguimientoCandidatoInfo.nombre || ''} {seguimientoCandidatoInfo.buscador?.paterno || seguimientoCandidatoInfo.paterno || ''}
               </h3>
@@ -7797,7 +7797,7 @@ export default function ConsejeroView() {
                       onClick={() => setSeguimientoLeftTab('expediente')}
                       className={`text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded transition-all cursor-pointer flex items-center gap-1.5 ${
                         seguimientoLeftTab === 'expediente'
-                          ? 'bg-[#611232] text-white shadow-xs'
+                          ? 'bg-[#235b4e] text-white shadow-xs'
                           : 'bg-white text-slate-600 hover:bg-slate-200 border border-slate-200'
                       }`}
                     >
@@ -7809,7 +7809,7 @@ export default function ConsejeroView() {
                       onClick={() => setSeguimientoLeftTab('observaciones')}
                       className={`text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded transition-all cursor-pointer flex items-center gap-1.5 ${
                         seguimientoLeftTab === 'observaciones'
-                          ? 'bg-[#611232] text-white shadow-xs'
+                          ? 'bg-[#235b4e] text-white shadow-xs'
                           : 'bg-white text-slate-600 hover:bg-slate-200 border border-slate-200'
                       }`}
                     >
@@ -7967,7 +7967,7 @@ export default function ConsejeroView() {
 
                                 {item.descripcion && (
                                   <div className="mt-2 text-xs bg-slate-50 p-2.5 rounded border border-slate-200 text-slate-700 leading-relaxed whitespace-pre-wrap">
-                                    {isCita && <span className="font-bold text-[#611232] block mb-1">Observación registrada:</span>}
+                                    {isCita && <span className="font-bold text-[#235b4e] block mb-1">Observación registrada:</span>}
                                     {item.descripcion}
                                   </div>
                                 )}
@@ -7998,7 +7998,7 @@ export default function ConsejeroView() {
                             <div className="absolute w-3 h-3 bg-[#bc955c] rounded-full -left-[7px] top-1.5 shadow"></div>
                             <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-xs hover:shadow-md transition-shadow">
                               <div className="flex justify-between items-start mb-2">
-                                <span className="font-bold text-xs text-[#611232] bg-pink-50 px-2 py-0.5 rounded border border-pink-100">
+                                <span className="font-bold text-xs text-[#235b4e] bg-pink-50 px-2 py-0.5 rounded border border-pink-100">
                                   {seg.origen || 'Registro de Seguimiento'}
                                 </span>
                                 <div className="flex gap-2 items-center">
@@ -8073,7 +8073,7 @@ export default function ConsejeroView() {
               <div className="flex flex-col h-full border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm">
                 <div className="bg-slate-100 border-b border-slate-200 px-4 py-3 shrink-0">
                   <h4 className="text-sm font-bold text-slate-700 uppercase flex items-center gap-2">
-                    <CheckCircle className="w-4 h-4 text-[#611232]" />
+                    <CheckCircle className="w-4 h-4 text-[#235b4e]" />
                     Registrar Nuevo Seguimiento
                   </h4>
                 </div>
@@ -8088,7 +8088,7 @@ export default function ConsejeroView() {
                           const isTerminal = seguimientoCandidatoInfo.colocado === 'S' || seguimientoCandidatoInfo.status === 4 || seguimientoCandidatoInfo.fechaRechazo || seguimientoCandidatoInfo.status === 3 || seguimientoCandidatoInfo.status === 5;
                           const disabled = isTerminal && opt !== 'Seguimiento';
                           return (
-                          <label key={opt} className={`flex items-center gap-2 text-xs p-2 rounded border transition-colors ${disabled ? 'opacity-60 cursor-not-allowed bg-slate-50 border-slate-200' : (seguimientoForm.opcion === opt ? 'border-[#611232] bg-[#611232]/5 cursor-pointer' : 'border-slate-200 hover:bg-slate-50 cursor-pointer')}`}>
+                          <label key={opt} className={`flex items-center gap-2 text-xs p-2 rounded border transition-colors ${disabled ? 'opacity-60 cursor-not-allowed bg-slate-50 border-slate-200' : (seguimientoForm.opcion === opt ? 'border-[#235b4e] bg-[#235b4e]/5 cursor-pointer' : 'border-slate-200 hover:bg-slate-50 cursor-pointer')}`}>
                             <input 
                               type="radio" 
                               name="opcion" 
@@ -8096,9 +8096,9 @@ export default function ConsejeroView() {
                               checked={seguimientoForm.opcion === opt}
                               onChange={() => !disabled && handleOpcionChange(opt)}
                               disabled={disabled}
-                              className={`accent-[#611232] w-3.5 h-3.5 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                              className={`accent-[#235b4e] w-3.5 h-3.5 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                             />
-                            <span className={`font-medium ${disabled ? 'text-slate-400' : (seguimientoForm.opcion === opt ? 'text-[#611232]' : 'text-slate-600')}`}>{opt}</span>
+                            <span className={`font-medium ${disabled ? 'text-slate-400' : (seguimientoForm.opcion === opt ? 'text-[#235b4e]' : 'text-slate-600')}`}>{opt}</span>
                           </label>
                           );
                         })}
@@ -8215,7 +8215,7 @@ export default function ConsejeroView() {
                     )}
 
                     <div className="space-y-1.5 mt-2">
-                        <label className="text-[10px] font-bold text-[#611232] uppercase tracking-wider flex items-center gap-1 mb-1">
+                        <label className="text-[10px] font-bold text-[#235b4e] uppercase tracking-wider flex items-center gap-1 mb-1">
                           <FileText className="w-3.5 h-3.5 text-[#bc955c]" />
                           Observaciones / Detalles
                         </label>
@@ -8241,7 +8241,7 @@ export default function ConsejeroView() {
                     </button>
                     <button
                       type="submit"
-                      className="bg-gradient-to-r from-[#611232] to-[#8a1a48] hover:from-[#4a0d26] hover:to-[#611232] text-white font-bold text-xs uppercase tracking-wider px-6 py-2.5 rounded-md shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-2 transform hover:-translate-y-0.5"
+                      className="bg-gradient-to-r from-[#235b4e] to-[#8a1a48] hover:from-[#4a0d26] hover:to-[#235b4e] text-white font-bold text-xs uppercase tracking-wider px-6 py-2.5 rounded-md shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-2 transform hover:-translate-y-0.5"
                     >
                       <CheckCircle className="w-4 h-4" />
                       Guardar
@@ -8257,7 +8257,7 @@ export default function ConsejeroView() {
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-md p-3 md:p-6 animate-fade-in text-slate-800 text-left font-sans">
           <div className="bg-slate-50 rounded-2xl border border-slate-200/90 shadow-2xl max-w-4xl w-full flex flex-col max-h-[92vh] overflow-hidden">
             {/* Header Institucional Chiapas / SIVILAB */}
-            <div className="bg-gradient-to-r from-[#611232] via-[#78183e] to-[#4a0d26] text-white px-6 py-4.5 border-b-2 border-[#C5A572] flex items-center justify-between shrink-0 shadow-md">
+            <div className="bg-gradient-to-r from-[#235b4e] via-[#78183e] to-[#4a0d26] text-white px-6 py-4.5 border-b-2 border-[#C5A572] flex items-center justify-between shrink-0 shadow-md">
               <div className="flex items-center gap-3.5">
                 <div className="p-2.5 rounded-xl bg-white/10 border border-[#C5A572]/40 text-[#C5A572] shadow-inner flex items-center justify-center">
                   <Building2 className="w-6 h-6 text-[#C5A572]" />
@@ -8292,10 +8292,10 @@ export default function ConsejeroView() {
                 <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm space-y-4">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                     <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-[#611232]/10 text-[#611232] flex items-center justify-center font-bold text-xs">
+                      <div className="w-7 h-7 rounded-lg bg-[#235b4e]/10 text-[#235b4e] flex items-center justify-center font-bold text-xs">
                         1
                       </div>
-                      <h4 className="text-xs font-black uppercase tracking-wider text-[#611232] flex items-center gap-2">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-[#235b4e] flex items-center gap-2">
                         <Building className="w-4 h-4 text-[#C5A572]" />
                         Identificación y Credenciales de Acceso
                       </h4>
@@ -8313,7 +8313,7 @@ export default function ConsejeroView() {
                       <input
                         type="text"
                         placeholder="Ingrese Folio SIISNE (opcional)"
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
                         value={newCompanyForm.folioSIISNE}
                         onChange={e => setNewCompanyForm({ ...newCompanyForm, folioSIISNE: e.target.value })}
                       />
@@ -8325,13 +8325,13 @@ export default function ConsejeroView() {
                         <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
                           Nombre / Razón Social <span className="text-red-500">*</span>
                         </label>
-                        <span className="text-[10px] text-[#611232] font-semibold">Obligatorio</span>
+                        <span className="text-[10px] text-[#235b4e] font-semibold">Obligatorio</span>
                       </div>
                       <input
                         type="text"
                         required
                         placeholder="Ej. Innovación Tecnológica del Sureste S.A. de C.V."
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs font-semibold transition-all shadow-sm bg-white"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs font-semibold transition-all shadow-sm bg-white"
                         value={newCompanyForm.nombre}
                         onChange={e => setNewCompanyForm({ ...newCompanyForm, nombre: e.target.value })}
                       />
@@ -8350,7 +8350,7 @@ export default function ConsejeroView() {
                         required
                         placeholder="RFC de la Empresa"
                         maxLength={13}
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs font-bold uppercase tracking-wider transition-all shadow-sm bg-white"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs font-bold uppercase tracking-wider transition-all shadow-sm bg-white"
                         value={newCompanyForm.rfc}
                         onChange={e => setNewCompanyForm({ ...newCompanyForm, rfc: e.target.value.toUpperCase() })}
                       />
@@ -8369,7 +8369,7 @@ export default function ConsejeroView() {
                           type="text"
                           required
                           placeholder="Ingrese Contraseña para la Empresa"
-                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white font-mono"
+                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white font-mono"
                           value={newCompanyForm.password}
                           onChange={e => setNewCompanyForm({ ...newCompanyForm, password: e.target.value })}
                         />
@@ -8403,7 +8403,7 @@ export default function ConsejeroView() {
                           type="text"
                           maxLength={5}
                           placeholder="Ej. 29000"
-                          className="w-full border border-slate-200 p-2.5 pr-24 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs font-bold transition-all shadow-sm bg-white"
+                          className="w-full border border-slate-200 p-2.5 pr-24 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs font-bold transition-all shadow-sm bg-white"
                           value={newCompanyForm.codigoPostal || ''}
                           onChange={e => setNewCompanyForm({ ...newCompanyForm, codigoPostal: e.target.value.replace(/\D/g, '') })}
                         />
@@ -8428,13 +8428,13 @@ export default function ConsejeroView() {
                         <input
                           type="text"
                           placeholder="Escriba la colonia"
-                          className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                          className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
                           value={newCompanyForm.colonia || ''}
                           onChange={e => setNewCompanyForm({ ...newCompanyForm, colonia: e.target.value })}
                         />
                       ) : (
                         <select
-                          className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs bg-white font-medium cursor-pointer transition-all shadow-sm"
+                          className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs bg-white font-medium cursor-pointer transition-all shadow-sm"
                           value={newCompanyForm.cveLocalidad || ''}
                           onChange={e => {
                             const selId = Number(e.target.value);
@@ -8477,7 +8477,7 @@ export default function ConsejeroView() {
                       <input
                         type="text"
                         placeholder="Calle, Avenida o Boulevard..."
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
                         value={newCompanyForm.direccion || ''}
                         onChange={e => setNewCompanyForm({ ...newCompanyForm, direccion: e.target.value })}
                       />
@@ -8489,7 +8489,7 @@ export default function ConsejeroView() {
                       <input
                         type="text"
                         placeholder="No. Exterior, Manzana o Lote"
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
                         value={newCompanyForm.numExterior || ''}
                         onChange={e => setNewCompanyForm({ ...newCompanyForm, numExterior: e.target.value })}
                       />
@@ -8523,7 +8523,7 @@ export default function ConsejeroView() {
                           type="text"
                           required
                           placeholder="10 dígitos telefónicos"
-                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs font-semibold transition-all shadow-sm bg-white"
+                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs font-semibold transition-all shadow-sm bg-white"
                           value={newCompanyForm.telefono}
                           onChange={e => setNewCompanyForm({ ...newCompanyForm, telefono: e.target.value })}
                         />
@@ -8541,7 +8541,7 @@ export default function ConsejeroView() {
                           type="email"
                           required
                           placeholder="contacto@empresa.com"
-                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
                           value={newCompanyForm.email}
                           onChange={e => setNewCompanyForm({ ...newCompanyForm, email: e.target.value })}
                         />
@@ -8553,7 +8553,7 @@ export default function ConsejeroView() {
                     <div className="flex flex-col gap-1">
                       <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Actividad Económica</label>
                       <select
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs bg-white font-medium cursor-pointer transition-all shadow-sm"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs bg-white font-medium cursor-pointer transition-all shadow-sm"
                         value={newCompanyForm.cveActividad}
                         onChange={e => setNewCompanyForm({ ...newCompanyForm, cveActividad: Number(e.target.value) })}
                       >
@@ -8571,7 +8571,7 @@ export default function ConsejeroView() {
                     <div className="flex flex-col gap-1">
                       <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Número de Trabajadores</label>
                       <select
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs bg-white font-medium cursor-pointer transition-all shadow-sm"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs bg-white font-medium cursor-pointer transition-all shadow-sm"
                         value={newCompanyForm.cveNoTrab}
                         onChange={e => setNewCompanyForm({ ...newCompanyForm, cveNoTrab: Number(e.target.value) })}
                       >
@@ -8606,7 +8606,7 @@ export default function ConsejeroView() {
                       <input
                         type="text"
                         placeholder="Nombre del solicitante o representante"
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
                         value={newCompanyForm.psServicio}
                         onChange={e => setNewCompanyForm({ ...newCompanyForm, psServicio: e.target.value })}
                       />
@@ -8618,7 +8618,7 @@ export default function ConsejeroView() {
                       <input
                         type="text"
                         placeholder="Ej. Gerente de Recursos Humanos"
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
                         value={newCompanyForm.puestoPSS}
                         onChange={e => setNewCompanyForm({ ...newCompanyForm, puestoPSS: e.target.value })}
                       />
@@ -8630,7 +8630,7 @@ export default function ConsejeroView() {
                       <input
                         type="text"
                         placeholder="Nombre del reclutador o entrevistador"
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
                         value={newCompanyForm.entrevistador}
                         onChange={e => setNewCompanyForm({ ...newCompanyForm, entrevistador: e.target.value })}
                       />
@@ -8642,7 +8642,7 @@ export default function ConsejeroView() {
                       <input
                         type="text"
                         placeholder="Ej. Coordinador de Selección"
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
                         value={newCompanyForm.puestoEntr}
                         onChange={e => setNewCompanyForm({ ...newCompanyForm, puestoEntr: e.target.value })}
                       />
@@ -8655,7 +8655,7 @@ export default function ConsejeroView() {
                         <input
                           type="text"
                           placeholder="Ej. 09:00 a 14:00 hrs"
-                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
                           value={newCompanyForm.horarioEntr}
                           onChange={e => setNewCompanyForm({ ...newCompanyForm, horarioEntr: e.target.value })}
                         />
@@ -8670,7 +8670,7 @@ export default function ConsejeroView() {
                         <input
                           type="text"
                           placeholder="Ej. Lunes a Viernes"
-                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
                           value={newCompanyForm.diaEntr}
                           onChange={e => setNewCompanyForm({ ...newCompanyForm, diaEntr: e.target.value })}
                         />
@@ -8684,7 +8684,7 @@ export default function ConsejeroView() {
               {/* Footer Institucional Sticky */}
               <div className="bg-white px-6 py-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0 shadow-lg">
                 <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <Shield className="w-4 h-4 text-[#611232] shrink-0" />
+                  <Shield className="w-4 h-4 text-[#235b4e] shrink-0" />
                   <span className="font-medium text-[11px]">
                     Campos con <strong className="text-red-500 font-bold">*</strong> son obligatorios para el registro en SIVILAB.
                   </span>
@@ -8699,7 +8699,7 @@ export default function ConsejeroView() {
                   </button>
                   <button
                     type="submit"
-                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#611232] to-[#8a1a48] hover:from-[#4d0d27] hover:to-[#73153c] text-white font-bold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all flex items-center gap-2 transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
+                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#235b4e] to-[#8a1a48] hover:from-[#4d0d27] hover:to-[#73153c] text-white font-bold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all flex items-center gap-2 transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
                   >
                     <CheckCircle className="w-4 h-4 text-emerald-300" />
                     Registrar Empresa
@@ -8717,11 +8717,11 @@ export default function ConsejeroView() {
             {/* Header del Modal (Oculto en Impresión) */}
             <div className="flex justify-between items-center border-b border-gob-border pb-3 shrink-0 print:hidden">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-[#611232]/10 border border-[#611232]/20">
-                  <Printer className="w-5 h-5 text-[#611232]" />
+                <div className="p-2 rounded-lg bg-[#235b4e]/10 border border-[#235b4e]/20">
+                  <Printer className="w-5 h-5 text-[#235b4e]" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-[#611232] uppercase tracking-wider">
+                  <h3 className="text-base font-bold text-[#235b4e] uppercase tracking-wider">
                     Curriculum Vitae — Bolsa de Trabajo (SNE)
                   </h3>
                   <p className="text-xs text-slate-500 font-medium">
@@ -8736,7 +8736,7 @@ export default function ConsejeroView() {
                   <button
                     onClick={() => setCvStyleTemplate('classic')}
                     className={`px-3 py-1 font-bold rounded cursor-pointer transition-all ${
-                      cvStyleTemplate === 'classic' ? 'bg-[#611232] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      cvStyleTemplate === 'classic' ? 'bg-[#235b4e] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
                     Plantilla Clasica (Guinda)
@@ -8843,10 +8843,10 @@ export default function ConsejeroView() {
                     <>
                       {/* ENCABEZADO ESTILO 1: CLÁSICO GUINDA GOB */}
                       {cvStyleTemplate === 'classic' && (
-                        <div className="border-b-4 border-[#611232] pb-6 mb-6">
+                        <div className="border-b-4 border-[#235b4e] pb-6 mb-6">
                           <div className="flex justify-between items-start">
                             <div>
-                              <h1 className="text-3xl font-extrabold text-[#611232] uppercase tracking-wide">
+                              <h1 className="text-3xl font-extrabold text-[#235b4e] uppercase tracking-wide">
                                 {editBuscadorForm.nombre || proxyBuscador.nombre} {editBuscadorForm.paterno || proxyBuscador.paterno} {editBuscadorForm.materno || proxyBuscador.materno}
                               </h1>
                               <h2 className="text-sm font-bold text-[#bc955c] uppercase tracking-widest mt-1">
@@ -8854,7 +8854,7 @@ export default function ConsejeroView() {
                               </h2>
                             </div>
                             <div className="text-right text-[11px] font-mono text-slate-500">
-                              <div className="font-bold text-[#611232]">SUBSECRETARÍA DEL SERVICIO NACIONAL DE EMPLEO CHIAPAS</div>
+                              <div className="font-bold text-[#235b4e]">SUBSECRETARÍA DEL SERVICIO NACIONAL DE EMPLEO CHIAPAS</div>
                               <div>Folio SIVILAB: {editBuscadorForm.folio || proxyBuscador.cveSolicitante || 'SIV-2026'}</div>
                               <div>CURP: {editBuscadorForm.curp || proxyBuscador.curp || '—'}</div>
                             </div>
@@ -8899,7 +8899,7 @@ export default function ConsejeroView() {
                       {/* SECCIÓN: SEMBLANZA Y RESUMEN CURRICULAR */}
                       {editBuscadorForm.otrosestudios && (
                         <div className="mb-6">
-                          <h3 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b-2 border-[#611232]/20 pb-1 mb-2">
+                          <h3 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b-2 border-[#235b4e]/20 pb-1 mb-2">
                             Semblanza Profesional / Resumen Curricular
                           </h3>
                           <div 
@@ -8911,7 +8911,7 @@ export default function ConsejeroView() {
 
                       {/* SECCIÓN: CONOCIMIENTOS, HABILIDADES Y COMPETENCIAS */}
                       <div className="mb-6">
-                        <h3 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b-2 border-[#611232]/20 pb-1 mb-3">
+                        <h3 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b-2 border-[#235b4e]/20 pb-1 mb-3">
                           Conocimientos, Habilidades y Experiencia Relevante
                         </h3>
                         <div className="p-3.5 bg-slate-50 rounded border border-slate-200 text-xs text-slate-700 font-medium leading-relaxed">
@@ -8923,7 +8923,7 @@ export default function ConsejeroView() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                         {/* FORMACIÓN ACADÉMICA */}
                         <div className="space-y-3">
-                          <h3 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b-2 border-[#611232]/20 pb-1">
+                          <h3 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b-2 border-[#235b4e]/20 pb-1">
                             Formación Académica
                           </h3>
                           <div className="bg-white border border-slate-200 p-3.5 rounded space-y-2 text-xs">
@@ -8944,7 +8944,7 @@ export default function ConsejeroView() {
 
                         {/* DATOS GENERALES Y EXPECTATIVAS */}
                         <div className="space-y-3">
-                          <h3 className="text-xs font-extrabold text-[#611232] uppercase tracking-wider border-b-2 border-[#611232]/20 pb-1">
+                          <h3 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b-2 border-[#235b4e]/20 pb-1">
                             Expectativas Laborales
                           </h3>
                           <div className="bg-white border border-slate-200 p-3.5 rounded space-y-2 text-xs">
@@ -8968,7 +8968,7 @@ export default function ConsejeroView() {
 
                       {/* PIE DE PÁGINA IMPRESO */}
                       <div className="mt-12 pt-6 border-t border-slate-300 text-center text-xs space-y-1 print:mt-8">
-                        <div className="font-bold text-[#611232] uppercase tracking-wider">
+                        <div className="font-bold text-[#235b4e] uppercase tracking-wider">
                           Subsecretaría del Servicio Nacional de Empleo Chiapas
                         </div>
                         <div className="text-[10px] text-slate-500 font-medium">
@@ -8988,7 +8988,7 @@ export default function ConsejeroView() {
       {cancelingVacante && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
           <div className="bg-white rounded-lg border border-gob-border max-w-lg w-full flex flex-col shadow-2xl overflow-hidden">
-            <div className="bg-[#6f1827] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
+            <div className="bg-[#235b4e] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
               <div>
                 <h3 className="text-base font-bold uppercase tracking-wider flex items-center gap-2">
                   <Briefcase className="w-5 h-5 text-[#bc955c]" />
@@ -9361,7 +9361,7 @@ export default function ConsejeroView() {
       {selectedOfertaForPostulados && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
           <div className="bg-white rounded-xl border border-gob-border max-w-4xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
-            <div className="bg-[#611232] text-white p-5 flex justify-between items-center shrink-0">
+            <div className="bg-[#235b4e] text-white p-5 flex justify-between items-center shrink-0">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-lg bg-white/10 border border-white/20">
                   <Users className="w-5 h-5 text-white" />
@@ -9387,7 +9387,7 @@ export default function ConsejeroView() {
             <div className="p-6 overflow-y-auto flex-1 bg-slate-50 space-y-4">
               {isLoadingOfertaPostulados ? (
                 <div className="flex flex-col items-center justify-center py-16 space-y-3">
-                  <div className="w-8 h-8 border-3 border-[#611232] border-t-transparent rounded-full animate-spin"></div>
+                  <div className="w-8 h-8 border-3 border-[#235b4e] border-t-transparent rounded-full animate-spin"></div>
                   <p className="text-xs font-semibold text-slate-500">Cargando candidatos vinculados...</p>
                 </div>
               ) : ofertaPostuladosList.length > 0 ? (
@@ -9493,7 +9493,7 @@ export default function ConsejeroView() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-scale-up">
             {/* Header */}
-            <div className="bg-gradient-to-r from-[#611232] to-[#4A0E26] text-white px-6 py-5 flex items-center justify-between">
+            <div className="bg-gradient-to-r from-[#235b4e] to-[#10312b] text-white px-6 py-5 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 bg-white/10 rounded-lg">
                   <Mail className="w-5 h-5 text-[#C5A572]" />
@@ -9525,7 +9525,7 @@ export default function ConsejeroView() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500 font-semibold">Batería Asignada:</span>
-                  <span className="font-bold text-[#611232]">{guiaEmailModal.tipoPrueba}</span>
+                  <span className="font-bold text-[#235b4e]">{guiaEmailModal.tipoPrueba}</span>
                 </div>
               </div>
 
@@ -9538,7 +9538,7 @@ export default function ConsejeroView() {
                   value={guiaEmailModal.email}
                   onChange={(e) => setGuiaEmailModal(prev => ({ ...prev, email: e.target.value }))}
                   placeholder="ejemplo@correo.com"
-                  className="w-full bg-[#f8fafc] border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#611232]/30 focus:border-[#611232]"
+                  className="w-full bg-[#f8fafc] border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#235b4e]/30 focus:border-[#235b4e]"
                 />
                 <p className="text-[11px] text-slate-500 mt-1">
                   Se enviará la plantilla institucional con las instrucciones de acceso, credenciales e introducción oficial a la prueba.
@@ -9575,7 +9575,7 @@ export default function ConsejeroView() {
                 type="button"
                 onClick={() => handleEnviarGuiaPsicometria(guiaEmailModal.alerta.idReferencia, guiaEmailModal.email, guiaEmailModal.tipoPrueba)}
                 disabled={sendingGuiaId === guiaEmailModal.alerta.idReferencia || !guiaEmailModal.email.includes('@')}
-                className="px-5 py-2.5 rounded-xl bg-[#611232] hover:bg-[#7e1c3a] disabled:opacity-50 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer flex items-center gap-2"
+                className="px-5 py-2.5 rounded-xl bg-[#235b4e] hover:bg-[#1a473d] disabled:opacity-50 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer flex items-center gap-2"
               >
                 {sendingGuiaId === guiaEmailModal.alerta.idReferencia ? (
                   <>

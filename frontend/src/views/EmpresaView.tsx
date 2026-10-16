@@ -58,7 +58,7 @@ export default function EmpresaView() {
     <div className="space-y-8 animate-fade-in gob-card p-8 bg-white text-left">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-6 border-b border-gob-border">
         <div>
-          <h2 className="text-2xl font-bold text-[#611232]">Perfil y Registro de Empresa</h2>
+          <h2 className="text-2xl font-bold text-[#235b4e]">Perfil y Registro de Empresa</h2>
           <p className="text-xs text-slate-500 font-mono mt-1">
             Administre la información oficial de su empresa registrada ante el Servicio Nacional de Empleo.
           </p>
@@ -80,7 +80,7 @@ export default function EmpresaView() {
       <form onSubmit={handleSubmit} className="space-y-8 text-xs font-semibold font-sans">
         {/* Sección 1: Datos Generales de la Razón Social */}
         <div className="space-y-4">
-          <h3 className="text-sm font-bold text-[#6f1827] uppercase tracking-wider border-b border-[#bc955c]/30 pb-1.5 flex items-center gap-2">
+          <h3 className="text-sm font-bold text-[#235b4e] uppercase tracking-wider border-b border-[#bc955c]/30 pb-1.5 flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full bg-[#bc955c]" />
             Identificación de la Empresa (Razón Social)
           </h3>
@@ -145,7 +145,7 @@ export default function EmpresaView() {
 
         {/* Sección 2: Persona de Contacto & Entrevistas */}
         <div className="space-y-4">
-          <h3 className="text-sm font-bold text-[#6f1827] uppercase tracking-wider border-b border-[#bc955c]/30 pb-1.5 flex items-center gap-2">
+          <h3 className="text-sm font-bold text-[#235b4e] uppercase tracking-wider border-b border-[#bc955c]/30 pb-1.5 flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full bg-[#bc955c]" />
             Contactos de Reclutamiento y Entrevistas
           </h3>
@@ -209,7 +209,7 @@ export default function EmpresaView() {
 
         {/* Sección 3: Domicilio de la Empresa */}
         <div className="space-y-4">
-          <h3 className="text-sm font-bold text-[#6f1827] uppercase tracking-wider border-b border-[#bc955c]/30 pb-1.5 flex items-center gap-2">
+          <h3 className="text-sm font-bold text-[#235b4e] uppercase tracking-wider border-b border-[#bc955c]/30 pb-1.5 flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full bg-[#bc955c]" />
             Domicilio Comercial y Ubicación
           </h3>
@@ -294,7 +294,7 @@ export default function EmpresaView() {
 
         {/* Sección 4: Contacto para las Vacantes */}
         <div className="space-y-4">
-          <h3 className="text-sm font-bold text-[#6f1827] uppercase tracking-wider border-b border-[#bc955c]/30 pb-1.5 flex items-center gap-2">
+          <h3 className="text-sm font-bold text-[#235b4e] uppercase tracking-wider border-b border-[#bc955c]/30 pb-1.5 flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full bg-[#bc955c]" />
             Contacto de Publicación de Ofertas (Vacantes)
           </h3>
@@ -342,7 +342,7 @@ export default function EmpresaView() {
         <div className="flex justify-end pt-4 border-t border-gob-border">
           <button
             type="submit"
-            className="bg-[#6f1827] hover:bg-[#53111d] text-white font-bold text-xs uppercase tracking-wider px-6 py-3 rounded transition-all cursor-pointer shadow-md hover:shadow-lg flex items-center gap-2"
+            className="bg-[#235b4e] hover:bg-[#1a473d] text-white font-bold text-xs uppercase tracking-wider px-6 py-3 rounded transition-all cursor-pointer shadow-md hover:shadow-lg flex items-center gap-2"
           >
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4.5 w-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />

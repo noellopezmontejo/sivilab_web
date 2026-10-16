@@ -67,12 +67,12 @@ export default function CallCenterCitasList() {
     <div className="bg-[#f5f5f7] p-6 rounded border border-gob-border space-y-4">
       <div className="border-b border-gob-border pb-2 flex justify-between items-center flex-wrap gap-2">
         <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-          <Calendar className="w-4 h-4 text-[#6f1827]" />
+          <Calendar className="w-4 h-4 text-[#235b4e]" />
           Citas de Call Center
         </h3>
         <button
           onClick={fetchCitas}
-          className="text-xs font-bold text-[#6f1827] hover:text-[#4a0f19] flex items-center gap-1 bg-white px-3 py-1.5 rounded border border-slate-200 shadow-sm"
+          className="text-xs font-bold text-[#235b4e] hover:text-[#4a0f19] flex items-center gap-1 bg-white px-3 py-1.5 rounded border border-slate-200 shadow-sm"
         >
           <RefreshCw className="w-3 h-3" />
           Actualizar
@@ -90,7 +90,7 @@ export default function CallCenterCitasList() {
             type="date"
             value={fechaInicio}
             onChange={(e) => setFechaInicio(e.target.value)}
-            className="bg-[#f5f5f7] border border-gob-border rounded px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800"
+            className="bg-[#f5f5f7] border border-gob-border rounded px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#235b4e] focus:border-[#235b4e] text-slate-800"
           />
         </div>
 
@@ -103,7 +103,7 @@ export default function CallCenterCitasList() {
             type="date"
             value={fechaFin}
             onChange={(e) => setFechaFin(e.target.value)}
-            className="bg-[#f5f5f7] border border-gob-border rounded px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800"
+            className="bg-[#f5f5f7] border border-gob-border rounded px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#235b4e] focus:border-[#235b4e] text-slate-800"
           />
         </div>
 
@@ -115,7 +115,7 @@ export default function CallCenterCitasList() {
           <select
             value={capturaId}
             onChange={(e) => setCapturaId(Number(e.target.value))}
-            className="bg-[#f5f5f7] border border-gob-border rounded px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800"
+            className="bg-[#f5f5f7] border border-gob-border rounded px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#235b4e] focus:border-[#235b4e] text-slate-800"
           >
             <option value={0}>-- Todos --</option>
             {consejeros.map((c) => (
@@ -134,7 +134,7 @@ export default function CallCenterCitasList() {
           <select
             value={canalizadoId}
             onChange={(e) => setCanalizadoId(Number(e.target.value))}
-            className="bg-[#f5f5f7] border border-gob-border rounded px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#6f1827] focus:border-[#6f1827] text-slate-800"
+            className="bg-[#f5f5f7] border border-gob-border rounded px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#235b4e] focus:border-[#235b4e] text-slate-800"
           >
             <option value={0}>-- Todos --</option>
             {consejeros.map((c) => (
@@ -162,7 +162,7 @@ export default function CallCenterCitasList() {
       <div className="space-y-4 mt-6">
         {loading ? (
           <div className="bg-white p-8 rounded-lg shadow-sm border border-gob-border text-center text-slate-400 flex flex-col items-center gap-3">
-            <div className="w-6 h-6 border-2 border-[#6f1827] border-t-transparent rounded-full animate-spin"></div>
+            <div className="w-6 h-6 border-2 border-[#235b4e] border-t-transparent rounded-full animate-spin"></div>
             <span className="font-bold uppercase tracking-wider text-xs">Cargando citas...</span>
           </div>
         ) : citas.length === 0 ? (
@@ -202,7 +202,7 @@ export default function CallCenterCitasList() {
                       {cita.estatusNombre}
                     </span>
                   )}
-                  <span className="text-[10px] font-bold text-[#9d2449] font-mono flex items-center gap-1 mt-0.5">
+                  <span className="text-[10px] font-bold text-[#9f2241] font-mono flex items-center gap-1 mt-0.5">
                     <Calendar size={10} /> {cita.horario || 'Sin horario'}
                   </span>
                 </div>
@@ -261,7 +261,7 @@ export default function CallCenterCitasList() {
                     });
                     setShowFormatoModal(true);
                   }}
-                  className="bg-white text-[#611232] hover:bg-[#611232] hover:text-white border border-[#611232]/50 hover:border-[#611232] transition-all px-3 py-1.5 rounded-md flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  className="bg-white text-[#235b4e] hover:bg-[#235b4e] hover:text-white border border-[#235b4e]/50 hover:border-[#235b4e] transition-all px-3 py-1.5 rounded-md flex items-center gap-1.5 shadow-xs cursor-pointer"
                   title="Ver Formato Oficial de Atención"
                 >
                   <Printer size={14} />

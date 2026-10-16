@@ -150,7 +150,7 @@ export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose,
       <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col relative z-10 overflow-hidden border border-slate-200 shadow-2xl my-4 sm:my-8 animate-fade-in">
         
         {/* Header */}
-        <div className="relative bg-gradient-to-r from-[#6f1827] to-[#50101b] p-6 sm:p-8 flex-shrink-0">
+        <div className="relative bg-gradient-to-r from-[#235b4e] to-[#50101b] p-6 sm:p-8 flex-shrink-0">
           <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
           
           <button 
@@ -165,7 +165,7 @@ export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose,
           <div className="relative z-10 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
             <div className="flex items-center gap-4">
               <div className="w-14 h-14 bg-white rounded-xl shadow-lg flex items-center justify-center shrink-0">
-                <UserPlus size={28} className="text-[#6f1827]" strokeWidth={1.5} />
+                <UserPlus size={28} className="text-[#235b4e]" strokeWidth={1.5} />
               </div>
               <div>
                 <h3 className="text-2xl font-black text-white tracking-tight">Registrar Nuevo Candidato</h3>

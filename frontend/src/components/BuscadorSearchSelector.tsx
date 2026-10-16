@@ -157,7 +157,7 @@ export const BuscadorSearchSelector: React.FC<BuscadorSearchSelectorProps> = ({
       <span>
         {parts.map((part, i) =>
           regex.test(part) ? (
-            <mark key={i} className="bg-amber-100 text-[#611232] font-black rounded-xs px-0.5">
+            <mark key={i} className="bg-amber-100 text-[#235b4e] font-black rounded-xs px-0.5">
               {part}
             </mark>
           ) : (
@@ -172,9 +172,9 @@ export const BuscadorSearchSelector: React.FC<BuscadorSearchSelectorProps> = ({
     <div ref={containerRef} className={`relative w-full ${className}`}>
       {/* ── Search Input Box ── */}
       <div className="relative group">
-        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none transition-colors group-focus-within:text-[#611232] text-slate-400">
+        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none transition-colors group-focus-within:text-[#235b4e] text-slate-400">
           {isLoading ? (
-            <Loader2 className="w-4 h-4 animate-spin text-[#611232]" />
+            <Loader2 className="w-4 h-4 animate-spin text-[#235b4e]" />
           ) : (
             <Search className="w-4 h-4" />
           )}
@@ -198,7 +198,7 @@ export const BuscadorSearchSelector: React.FC<BuscadorSearchSelectorProps> = ({
           }}
           onKeyDown={handleKeyDown}
           autoComplete="off"
-          className="w-full pl-10 pr-10 py-3 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#611232] focus:ring-2 focus:ring-[#611232]/10 rounded-xl text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 shadow-xs transition-all outline-none"
+          className="w-full pl-10 pr-10 py-3 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/10 rounded-xl text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 shadow-xs transition-all outline-none"
         />
 
         {query && (
@@ -262,12 +262,12 @@ export const BuscadorSearchSelector: React.FC<BuscadorSearchSelectorProps> = ({
                       onMouseEnter={() => setSelectedIndex(index)}
                       className={`px-4 py-3 cursor-pointer transition-all flex items-center gap-3.5 ${
                         isSelected
-                          ? 'bg-[#611232]/5 border-l-4 border-l-[#611232]'
+                          ? 'bg-[#235b4e]/5 border-l-4 border-l-[#235b4e]'
                           : 'hover:bg-slate-50 border-l-4 border-l-transparent'
                       }`}
                     >
                       {/* Avatar Initials */}
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#611232] to-[#801c3f] text-white font-bold flex items-center justify-center text-xs tracking-wider shrink-0 shadow-sm border border-[#bc955c]/30">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#235b4e] to-[#801c3f] text-white font-bold flex items-center justify-center text-xs tracking-wider shrink-0 shadow-sm border border-[#bc955c]/30">
                         {initials}
                       </div>
 
@@ -313,8 +313,8 @@ export const BuscadorSearchSelector: React.FC<BuscadorSearchSelectorProps> = ({
                           type="button"
                           className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
                             isSelected
-                              ? 'bg-[#611232] text-white shadow-sm'
-                              : 'bg-slate-100 text-slate-600 group-hover:bg-[#611232] group-hover:text-white'
+                              ? 'bg-[#235b4e] text-white shadow-sm'
+                              : 'bg-slate-100 text-slate-600 group-hover:bg-[#235b4e] group-hover:text-white'
                           }`}
                         >
                           <span>Gestionar</span>
@@ -372,7 +372,7 @@ export const BuscadorSearchSelector: React.FC<BuscadorSearchSelectorProps> = ({
                         onClick={() => handleSelect(candidate)}
                         onMouseEnter={() => setSelectedIndex(index)}
                         className={`px-4 py-2.5 cursor-pointer transition-all flex items-center gap-3 ${
-                          isSelected ? 'bg-[#611232]/5 border-l-4 border-l-[#611232]' : 'hover:bg-slate-50 border-l-4 border-l-transparent'
+                          isSelected ? 'bg-[#235b4e]/5 border-l-4 border-l-[#235b4e]' : 'hover:bg-slate-50 border-l-4 border-l-transparent'
                         }`}
                       >
                         <div className="w-8 h-8 rounded-lg bg-slate-200 text-slate-700 font-bold flex items-center justify-center text-[10px] tracking-wider shrink-0">
@@ -384,7 +384,7 @@ export const BuscadorSearchSelector: React.FC<BuscadorSearchSelectorProps> = ({
                             CURP: {candidate.curp || '—'} | Folio: {folio}
                           </p>
                         </div>
-                        <div className="text-slate-400 hover:text-[#611232] transition-colors">
+                        <div className="text-slate-400 hover:text-[#235b4e] transition-colors">
                           <ArrowRight className="w-3.5 h-3.5" />
                         </div>
                       </div>
@@ -403,7 +403,7 @@ export const BuscadorSearchSelector: React.FC<BuscadorSearchSelectorProps> = ({
           {/* Footer Guide */}
           <div className="px-4 py-2 bg-slate-50 text-[10px] text-slate-400 flex items-center justify-between border-t border-slate-100">
             <span className="font-medium">Búsqueda inteligente: reconoce nombres compuestos y datos cruzados</span>
-            <span className="font-mono text-[#611232] font-semibold">SIVILAB 2026</span>
+            <span className="font-mono text-[#235b4e] font-semibold">SIVILAB 2026</span>
           </div>
         </div>
       )}
@@ -411,7 +411,7 @@ export const BuscadorSearchSelector: React.FC<BuscadorSearchSelectorProps> = ({
       {/* Quick recent chips below input if showRecent is enabled and dropdown is closed */}
       {showRecent && !isOpen && recentBuscadores && recentBuscadores.length > 0 && (
         <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] font-bold text-[#611232] uppercase tracking-wider flex items-center gap-1 mr-1">
+          <span className="text-[10px] font-bold text-[#235b4e] uppercase tracking-wider flex items-center gap-1 mr-1">
             <Clock className="w-3 h-3 text-[#bc955c]" />
             Recientes:
           </span>
@@ -420,7 +420,7 @@ export const BuscadorSearchSelector: React.FC<BuscadorSearchSelectorProps> = ({
               key={b.id || b.cveSolicitante}
               type="button"
               onClick={() => handleSelect(b)}
-              className="bg-white hover:bg-[#611232] text-slate-700 hover:text-white border border-slate-200 hover:border-[#611232] text-[10px] font-semibold py-0.5 px-2.5 rounded-full transition-all cursor-pointer shadow-2xs flex items-center gap-1"
+              className="bg-white hover:bg-[#235b4e] text-slate-700 hover:text-white border border-slate-200 hover:border-[#235b4e] text-[10px] font-semibold py-0.5 px-2.5 rounded-full transition-all cursor-pointer shadow-2xs flex items-center gap-1"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-[#bc955c]"></span>
               {b.nombre} {b.paterno}

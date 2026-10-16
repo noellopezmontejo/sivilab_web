@@ -375,7 +375,7 @@ Servicio Nacional de Empleo / SIVILAB`;
   ) => (
     <div className="bg-white p-4 rounded border border-slate-200 flex flex-col gap-3 shadow-xs">
       <div className="flex items-center justify-between border-b pb-2">
-        <h5 className="font-bold text-slate-800 text-xs uppercase text-[#611232] flex items-center gap-1.5">
+        <h5 className="font-bold text-slate-800 text-xs uppercase text-[#235b4e] flex items-center gap-1.5">
           <FileText className="w-4 h-4 text-[#bc955c]" /> Documento de Resultado Formal y Completo ({tipoPrueba})
         </h5>
         <span className="text-[10px] text-slate-400 font-semibold">Expediente completo / PDF escaneado</span>
@@ -416,7 +416,7 @@ Servicio Nacional de Empleo / SIVILAB`;
             <span className="font-bold text-slate-700 text-xs block">Adjuntar Documento Formal de Resultado ({tipoPrueba})</span>
             <span className="text-slate-400 text-[10px]">Formatos aceptados: PDF, JPG, PNG (Máx 10MB)</span>
           </div>
-          <label className="bg-[#611232] hover:bg-[#4d0e28] text-white font-bold px-4 py-2 rounded text-xs transition-colors cursor-pointer shadow-sm mt-1">
+          <label className="bg-[#235b4e] hover:bg-[#4d0e28] text-white font-bold px-4 py-2 rounded text-xs transition-colors cursor-pointer shadow-sm mt-1">
             {uploading[tipoPrueba] ? 'Subiendo...' : 'Examinar Archivo'}
             <input
               type="file"
@@ -478,7 +478,7 @@ Servicio Nacional de Empleo / SIVILAB`;
           type="button"
           onClick={() => { setActiveSubTab('terman'); setMessage(null); }}
           className={`px-4 py-2 rounded-t font-bold text-xs cursor-pointer flex items-center gap-1.5 transition-colors ${
-            activeSubTab === 'terman' ? 'bg-[#611232] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            activeSubTab === 'terman' ? 'bg-[#235b4e] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
           <Award className="w-4 h-4" /> TERMAN-MERRILL
@@ -488,7 +488,7 @@ Servicio Nacional de Empleo / SIVILAB`;
           type="button"
           onClick={() => { setActiveSubTab('zavic'); setMessage(null); }}
           className={`px-4 py-2 rounded-t font-bold text-xs cursor-pointer flex items-center gap-1.5 transition-colors ${
-            activeSubTab === 'zavic' ? 'bg-[#611232] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            activeSubTab === 'zavic' ? 'bg-[#235b4e] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
           <Shield className="w-4 h-4" /> ZAVIC (Valores e Intereses)
@@ -498,7 +498,7 @@ Servicio Nacional de Empleo / SIVILAB`;
           type="button"
           onClick={() => { setActiveSubTab('lifo'); setMessage(null); }}
           className={`px-4 py-2 rounded-t font-bold text-xs cursor-pointer flex items-center gap-1.5 transition-colors ${
-            activeSubTab === 'lifo' ? 'bg-[#611232] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            activeSubTab === 'lifo' ? 'bg-[#235b4e] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
           <BarChart2 className="w-4 h-4" /> LIFO (Estilos de Trabajo)
@@ -508,7 +508,7 @@ Servicio Nacional de Empleo / SIVILAB`;
           type="button"
           onClick={() => { setActiveSubTab('valpar'); setMessage(null); }}
           className={`px-4 py-2 rounded-t font-bold text-xs cursor-pointer flex items-center gap-1.5 transition-colors ${
-            activeSubTab === 'valpar' ? 'bg-[#611232] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            activeSubTab === 'valpar' ? 'bg-[#235b4e] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
           <FileText className="w-4 h-4" /> VALPAR (Documento)
@@ -519,8 +519,8 @@ Servicio Nacional de Empleo / SIVILAB`;
           onClick={() => setShowManualInstructions(prev => !prev)}
           className={`ml-auto text-[11px] font-bold px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs border ${
             showManualInstructions
-              ? 'bg-[#611232] text-white border-[#611232]'
-              : 'text-[#611232] hover:text-[#4d0e28] bg-amber-50 hover:bg-amber-100 border-amber-200/80'
+              ? 'bg-[#235b4e] text-white border-[#235b4e]'
+              : 'text-[#235b4e] hover:text-[#4d0e28] bg-amber-50 hover:bg-amber-100 border-amber-200/80'
           }`}
           title="Ver o copiar las instrucciones que se deben proporcionar al candidato para ingresar al sistema"
         >
@@ -566,7 +566,7 @@ Servicio Nacional de Empleo / SIVILAB`;
             <div className="bg-white p-3.5 rounded-lg border border-emerald-200/80 shadow-xs space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                 <div>
-                  <span className="font-extrabold text-[#611232] text-xs uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="font-extrabold text-[#235b4e] text-xs uppercase tracking-wider flex items-center gap-1.5">
                     <Info className="w-4 h-4 text-[#bc955c]" />
                     Instrucciones para que el candidato ingrese a realizar su evaluación
                   </span>
@@ -588,17 +588,17 @@ Servicio Nacional de Empleo / SIVILAB`;
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] text-slate-700 font-medium">
                 <div className="space-y-1 bg-slate-50/80 p-2.5 rounded-lg border border-slate-200/70">
                   <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                    <span className="w-4 h-4 rounded-full bg-[#611232] text-white flex items-center justify-center text-[9px] font-mono">1</span>
+                    <span className="w-4 h-4 rounded-full bg-[#235b4e] text-white flex items-center justify-center text-[9px] font-mono">1</span>
                     Portal de Ingreso
                   </div>
                   <p className="text-slate-600 pl-5 text-[11px] leading-relaxed">
-                    El buscador debe ingresar al portal oficial <strong className="font-mono text-[#611232]">{window.location.origin}/login</strong> y seleccionar la pestaña <span className="font-bold text-slate-800">"Buscador de Empleo"</span>.
+                    El buscador debe ingresar al portal oficial <strong className="font-mono text-[#235b4e]">{window.location.origin}/login</strong> y seleccionar la pestaña <span className="font-bold text-slate-800">"Buscador de Empleo"</span>.
                   </p>
                 </div>
 
                 <div className="space-y-1 bg-slate-50/80 p-2.5 rounded-lg border border-slate-200/70">
                   <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                    <span className="w-4 h-4 rounded-full bg-[#611232] text-white flex items-center justify-center text-[9px] font-mono">2</span>
+                    <span className="w-4 h-4 rounded-full bg-[#235b4e] text-white flex items-center justify-center text-[9px] font-mono">2</span>
                     Autenticación por Correo y CURP
                   </div>
                   <p className="text-slate-600 pl-5 text-[11px] leading-relaxed">
@@ -608,7 +608,7 @@ Servicio Nacional de Empleo / SIVILAB`;
 
                 <div className="space-y-1 bg-slate-50/80 p-2.5 rounded-lg border border-slate-200/70">
                   <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                    <span className="w-4 h-4 rounded-full bg-[#611232] text-white flex items-center justify-center text-[9px] font-mono">3</span>
+                    <span className="w-4 h-4 rounded-full bg-[#235b4e] text-white flex items-center justify-center text-[9px] font-mono">3</span>
                     Módulo de Evaluaciones Asignadas
                   </div>
                   <p className="text-slate-600 pl-5 text-[11px] leading-relaxed">
@@ -618,7 +618,7 @@ Servicio Nacional de Empleo / SIVILAB`;
 
                 <div className="space-y-1 bg-slate-50/80 p-2.5 rounded-lg border border-slate-200/70">
                   <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                    <span className="w-4 h-4 rounded-full bg-[#611232] text-white flex items-center justify-center text-[9px] font-mono">4</span>
+                    <span className="w-4 h-4 rounded-full bg-[#235b4e] text-white flex items-center justify-center text-[9px] font-mono">4</span>
                     Aplicación y Calificación en Expediente
                   </div>
                   <p className="text-slate-600 pl-5 text-[11px] leading-relaxed">
@@ -633,7 +633,7 @@ Servicio Nacional de Empleo / SIVILAB`;
                   <Sparkles className="w-3.5 h-3.5 text-[#bc955c] shrink-0" />
                   <strong>Recomendación:</strong> Sugiera al candidato realizar la prueba en un ambiente tranquilo, sin distracciones y con conexión a internet continua.
                 </span>
-                <span className="hidden sm:inline font-mono text-[#611232] font-bold">SIVILAB SNE</span>
+                <span className="hidden sm:inline font-mono text-[#235b4e] font-bold">SIVILAB SNE</span>
               </div>
             </div>
           )}
@@ -651,7 +651,7 @@ Servicio Nacional de Empleo / SIVILAB`;
             <div className="flex items-center gap-4 bg-white p-3 rounded border border-slate-300 shadow-sm">
               <div className="text-center border-r border-slate-200 pr-4">
                 <span className="text-slate-400 text-[9px] uppercase font-bold block">Puntaje Total</span>
-                <span className="text-xl font-black text-[#611232]">{termanRawTotal} / 198</span>
+                <span className="text-xl font-black text-[#235b4e]">{termanRawTotal} / 198</span>
               </div>
               <div className="text-center border-r border-slate-200 pr-4">
                 <span className="text-slate-400 text-[9px] uppercase font-bold block">CI Estimado</span>
@@ -749,7 +749,7 @@ Servicio Nacional de Empleo / SIVILAB`;
                 <button
                   type="button"
                   onClick={() => setTermanData({ ...termanData, interpretacion: generateTermanDictamen() })}
-                  className="text-[#611232] hover:text-[#4d0e28] bg-[#611232]/10 hover:bg-[#611232]/20 px-2.5 py-1 rounded text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                  className="text-[#235b4e] hover:text-[#4d0e28] bg-[#235b4e]/10 hover:bg-[#235b4e]/20 px-2.5 py-1 rounded text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
                   title="Genera una propuesta de dictamen profesional basada en las puntuaciones obtenidas"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-[#bc955c]" /> Generar Dictamen Automático
@@ -781,7 +781,7 @@ Servicio Nacional de Empleo / SIVILAB`;
                 type="button"
                 onClick={handleSaveTerman}
                 disabled={saving}
-                className="bg-[#611232] hover:bg-[#4d0e28] text-white font-bold px-6 py-2.5 rounded text-xs transition-colors shadow cursor-pointer disabled:opacity-50"
+                className="bg-[#235b4e] hover:bg-[#4d0e28] text-white font-bold px-6 py-2.5 rounded text-xs transition-colors shadow cursor-pointer disabled:opacity-50"
               >
                 {saving ? 'Guardando...' : 'Guardar TERMAN'}
               </button>
@@ -801,7 +801,7 @@ Servicio Nacional de Empleo / SIVILAB`;
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Valores Inputs & Chart */}
             <div className="bg-white p-4 rounded border border-slate-200 flex flex-col gap-3">
-              <h5 className="font-bold text-slate-800 text-xs uppercase border-b pb-1 text-[#611232]">Perfil de Valores</h5>
+              <h5 className="font-bold text-slate-800 text-xs uppercase border-b pb-1 text-[#235b4e]">Perfil de Valores</h5>
               <div className="grid grid-cols-2 gap-3 text-xs">
                 {[
                   { key: 'moral', label: 'Moral' },
@@ -845,7 +845,7 @@ Servicio Nacional de Empleo / SIVILAB`;
 
             {/* Intereses Inputs & Chart */}
             <div className="bg-white p-4 rounded border border-slate-200 flex flex-col gap-3">
-              <h5 className="font-bold text-slate-800 text-xs uppercase border-b pb-1 text-[#611232]">Perfil de Intereses</h5>
+              <h5 className="font-bold text-slate-800 text-xs uppercase border-b pb-1 text-[#235b4e]">Perfil de Intereses</h5>
               <div className="grid grid-cols-2 gap-3 text-xs">
                 {[
                   { key: 'economico', label: 'Económico' },
@@ -901,7 +901,7 @@ Servicio Nacional de Empleo / SIVILAB`;
                 <button
                   type="button"
                   onClick={() => setZavicData({ ...zavicData, interpretacion: generateZavicDictamen() })}
-                  className="text-[#611232] hover:text-[#4d0e28] bg-[#611232]/10 hover:bg-[#611232]/20 px-2.5 py-1 rounded text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                  className="text-[#235b4e] hover:text-[#4d0e28] bg-[#235b4e]/10 hover:bg-[#235b4e]/20 px-2.5 py-1 rounded text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
                   title="Genera una propuesta de dictamen profesional basada en las puntuaciones obtenidas"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-[#bc955c]" /> Generar Dictamen Automático
@@ -933,7 +933,7 @@ Servicio Nacional de Empleo / SIVILAB`;
                 type="button"
                 onClick={handleSaveZavic}
                 disabled={saving}
-                className="bg-[#611232] hover:bg-[#4d0e28] text-white font-bold px-6 py-2.5 rounded text-xs transition-colors shadow cursor-pointer disabled:opacity-50"
+                className="bg-[#235b4e] hover:bg-[#4d0e28] text-white font-bold px-6 py-2.5 rounded text-xs transition-colors shadow cursor-pointer disabled:opacity-50"
               >
                 {saving ? 'Guardando...' : 'Guardar ZAVIC'}
               </button>
@@ -1046,7 +1046,7 @@ Servicio Nacional de Empleo / SIVILAB`;
                 <button
                   type="button"
                   onClick={() => setLifoData({ ...lifoData, interpretacion: generateLifoDictamen() })}
-                  className="text-[#611232] hover:text-[#4d0e28] bg-[#611232]/10 hover:bg-[#611232]/20 px-2.5 py-1 rounded text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                  className="text-[#235b4e] hover:text-[#4d0e28] bg-[#235b4e]/10 hover:bg-[#235b4e]/20 px-2.5 py-1 rounded text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
                   title="Genera una propuesta de dictamen profesional basada en las puntuaciones obtenidas"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-[#bc955c]" /> Generar Dictamen Automático
@@ -1078,7 +1078,7 @@ Servicio Nacional de Empleo / SIVILAB`;
                 type="button"
                 onClick={handleSaveLifo}
                 disabled={saving}
-                className="bg-[#611232] hover:bg-[#4d0e28] text-white font-bold px-6 py-2.5 rounded text-xs transition-colors shadow cursor-pointer disabled:opacity-50"
+                className="bg-[#235b4e] hover:bg-[#4d0e28] text-white font-bold px-6 py-2.5 rounded text-xs transition-colors shadow cursor-pointer disabled:opacity-50"
               >
                 {saving ? 'Guardando...' : 'Guardar LIFO'}
               </button>
@@ -1128,7 +1128,7 @@ Servicio Nacional de Empleo / SIVILAB`;
                 type="button"
                 onClick={handleSaveValpar}
                 disabled={saving}
-                className="bg-[#611232] hover:bg-[#4d0e28] text-white font-bold px-6 py-2.5 rounded text-xs transition-colors shadow cursor-pointer disabled:opacity-50"
+                className="bg-[#235b4e] hover:bg-[#4d0e28] text-white font-bold px-6 py-2.5 rounded text-xs transition-colors shadow cursor-pointer disabled:opacity-50"
               >
                 {saving ? 'Guardando...' : 'Guardar VALPAR'}
               </button>

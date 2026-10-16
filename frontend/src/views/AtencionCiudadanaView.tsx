@@ -207,7 +207,7 @@ export const AtencionCiudadanaView: React.FC = () => {
         <div className="w-12 h-12 mx-auto rounded-full bg-red-100 text-red-700 flex items-center justify-center font-bold text-xl">
           ⚠️
         </div>
-        <h2 className="text-xl font-bold text-[#611232]">Acceso Restringido</h2>
+        <h2 className="text-xl font-bold text-[#235b4e]">Acceso Restringido</h2>
         <p className="text-xs text-slate-600">
           Su rol no tiene asignada la tarea <strong>Módulo de Atención Ciudadana (ATENCION_CIUDADANA)</strong>. Contacte al administrador si requiere acceso a este módulo.
         </p>
@@ -328,7 +328,7 @@ export const AtencionCiudadanaView: React.FC = () => {
                             setSelectedMemo(memo.idMemorandum);
                             setShowVincular(true);
                           }}
-                          className="bg-gob-wine text-white px-5 py-2 rounded-xl hover:bg-[#7e1c3a] hover:shadow-md transition-all text-sm font-semibold flex items-center gap-2"
+                          className="bg-gob-wine text-white px-5 py-2 rounded-xl hover:bg-[#1a473d] hover:shadow-md transition-all text-sm font-semibold flex items-center gap-2"
                         >
                           <LinkIcon size={16} /> Vincular
                         </button>
@@ -720,7 +720,7 @@ export const AtencionCiudadanaView: React.FC = () => {
                                     });
                                     setShowFormatoModal(true);
                                   }}
-                                  className="text-[10px] font-bold uppercase tracking-wider border border-[#611232]/30 text-[#611232] hover:bg-[#611232] hover:text-white px-3 py-1.5 rounded transition-colors flex items-center gap-1 shadow-sm cursor-pointer"
+                                  className="text-[10px] font-bold uppercase tracking-wider border border-[#235b4e]/30 text-[#235b4e] hover:bg-[#235b4e] hover:text-white px-3 py-1.5 rounded transition-colors flex items-center gap-1 shadow-sm cursor-pointer"
                                   title="Ver / Imprimir Formato de Atención"
                                 >
                                   <Printer size={12} />

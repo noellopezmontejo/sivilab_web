@@ -20,7 +20,7 @@ export default function LoginView() {
     return (
       <div className="w-full space-y-16 animate-fade-in max-w-7xl mx-auto">
         {/* HERO SECTION - PREMIUM */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#611232] via-[#7a163e] to-[#3a0a1e] p-10 sm:p-16 shadow-xl mt-4 mb-12">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#10312b] via-[#235b4e] to-[#10312b] p-10 sm:p-16 shadow-xl mt-4 mb-12">
           <div className="relative z-10 max-w-4xl mx-auto text-center space-y-6">
             <div className="inline-flex items-center justify-center px-4 py-1.5 rounded-full bg-white/10 border border-white/20 text-white/90 text-[10px] font-bold uppercase tracking-widest mb-2 backdrop-blur-sm">
               Portal Oficial de Empleo
@@ -41,10 +41,10 @@ export default function LoginView() {
 
         <div className="py-4 mb-12">
           <div className="text-center mb-12">
-            <h2 className="text-3xl font-black text-[#611232] mb-5 tracking-tight">
+            <h2 className="text-3xl font-black text-[#235b4e] mb-5 tracking-tight">
               Trámites del Portal de Empleo
             </h2>
-            <div className="h-1.5 w-24 bg-gradient-to-r from-[#611232] to-[#bc955c] mx-auto rounded-full mb-6"></div>
+            <div className="h-1.5 w-24 bg-gradient-to-r from-[#235b4e] to-[#bc955c] mx-auto rounded-full mb-6"></div>
             <p className="text-sm sm:text-base text-slate-500 max-w-xl mx-auto font-medium leading-relaxed">
               Selecciona la opción requerida para iniciar tu postulación o registro de manera ágil, segura y totalmente gratuita.
             </p>
@@ -55,11 +55,11 @@ export default function LoginView() {
             <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm hover:shadow-2xl hover:-translate-y-2 hover:border-[#bc955c]/50 transition-all duration-500 flex flex-col justify-between group relative overflow-hidden text-left">
               <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-[#bc955c]/10 to-transparent rounded-bl-full -mr-8 -mt-8 transition-transform duration-500 group-hover:scale-150"></div>
               <div className="space-y-6 relative z-10">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#611232] to-[#9d2449] flex items-center justify-center text-white shadow-lg shadow-[#611232]/20 group-hover:rotate-6 transition-transform duration-300">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#235b4e] to-[#10312b] flex items-center justify-center text-white shadow-lg shadow-[#235b4e]/20 group-hover:rotate-6 transition-transform duration-300">
                   <Users className="w-8 h-8" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#611232] transition-colors mb-3">Buscador de Trabajo</h3>
+                  <h3 className="text-2xl font-black text-slate-800 group-hover:text-[#235b4e] transition-colors mb-3">Buscador de Trabajo</h3>
                   <p className="text-sm text-slate-500 leading-relaxed font-medium">
                     Crea tu perfil laboral, postúlate de forma gratuita a vacantes y agenda citas con consejeros autorizados para acelerar tu contratación.
                   </p>
@@ -67,7 +67,7 @@ export default function LoginView() {
               </div>
               <button
                 onClick={() => setLoginForm({ ...loginForm, type: 'buscador' })}
-                className="mt-10 bg-slate-50 hover:bg-[#611232] text-[#611232] hover:text-white border border-slate-200 hover:border-[#611232] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
+                className="mt-10 bg-slate-50 hover:bg-[#235b4e] text-[#235b4e] hover:text-white border border-slate-200 hover:border-[#235b4e] font-bold text-xs uppercase tracking-widest px-6 py-4 rounded-xl flex items-center justify-between transition-all duration-300 cursor-pointer w-full relative z-10 shadow-sm group-hover:shadow-md"
               >
                 <span>Ingresar al Portal</span>
                 <ArrowRight className="w-5 h-5 transform group-hover:translate-x-1 transition-transform" />
@@ -136,7 +136,7 @@ export default function LoginView() {
         </button>
 
         <div className="flex justify-between items-center border-b border-gob-border pb-3">
-          <h3 className="text-lg font-bold text-[#611232]">Iniciar Sesión</h3>
+          <h3 className="text-lg font-bold text-[#235b4e]">Iniciar Sesión</h3>
         </div>
 
         <div className="space-y-4 text-xs font-semibold">
@@ -199,7 +199,7 @@ export default function LoginView() {
                 <button 
                   type="submit"
                   disabled={loginLoading}
-                  className="w-full bg-[#6f1827] hover:bg-[#53111d] disabled:bg-[#6f1827]/50 text-white font-bold text-xs uppercase tracking-wider px-4 py-3 rounded transition-all cursor-pointer shadow-sm flex items-center justify-center gap-2"
+                  className="w-full bg-[#235b4e] hover:bg-[#1a473d] disabled:bg-[#235b4e]/50 text-white font-bold text-xs uppercase tracking-wider px-4 py-3 rounded transition-all cursor-pointer shadow-sm flex items-center justify-center gap-2"
                 >
                   {loginLoading ? (
                     <>

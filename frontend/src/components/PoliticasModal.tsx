@@ -28,7 +28,7 @@ export const PoliticasModal: React.FC<PoliticasModalProps> = ({ onClose }) => {
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 p-4 animate-fade-in">
       <div className="bg-[#f5f5f7] rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col relative max-h-[90vh]">
-        <div className="bg-gradient-to-r from-[#611232] to-[#7a163e] p-6 flex justify-between items-center shrink-0">
+        <div className="bg-gradient-to-r from-[#235b4e] to-[#7a163e] p-6 flex justify-between items-center shrink-0">
           <div className="flex items-center gap-3">
             <FileText className="w-8 h-8 text-[#bc955c]" />
             <h2 className="text-2xl font-black text-white">Políticas y Condiciones</h2>

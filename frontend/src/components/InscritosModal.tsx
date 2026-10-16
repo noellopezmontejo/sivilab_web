@@ -89,7 +89,7 @@ export default function InscritosModal({ token, evento, onClose }: InscritosModa
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
         <div className="flex justify-between items-center p-6 border-b border-slate-100 bg-slate-50">
           <div>
-            <h2 className="text-xl font-bold text-[#611232]">Inscritos al Evento</h2>
+            <h2 className="text-xl font-bold text-[#235b4e]">Inscritos al Evento</h2>
             <p className="text-slate-500 text-sm mt-1">{evento.descripcion}</p>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-full hover:bg-slate-200">

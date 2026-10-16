@@ -44,7 +44,7 @@ export const AdminGamificacionModal: React.FC<AdminGamificacionModalProps> = ({ 
       case 'platino': return 'bg-slate-800 text-slate-100 border-slate-700';
       case 'oro': return 'bg-[#b38e5d] text-white border-[#9c7a4b]';
       case 'plata': return 'bg-slate-200 text-slate-700 border-slate-300';
-      default: return 'bg-[#8c1c40] text-white border-[#6f1827]'; // Bronce
+      default: return 'bg-[#10312b] text-white border-[#235b4e]'; // Bronce
     }
   };
 
@@ -68,7 +68,7 @@ export const AdminGamificacionModal: React.FC<AdminGamificacionModalProps> = ({ 
         {/* Header */}
         <div className="p-6 border-b border-gob-border bg-[#f8f9fa] rounded-t-xl flex justify-between items-center">
           <div>
-            <h2 className="text-xl font-black text-[#611232] flex items-center gap-2">
+            <h2 className="text-xl font-black text-[#235b4e] flex items-center gap-2">
               <Award size={24} /> Progreso de Gamificación - Consejeros
             </h2>
             <p className="text-xs text-slate-500 font-medium mt-1">Supervisión del rendimiento y niveles alcanzados por los consejeros de empleo.</p>
@@ -91,7 +91,7 @@ export const AdminGamificacionModal: React.FC<AdminGamificacionModalProps> = ({ 
                 placeholder="Buscar por nombre u oficina..." 
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gob-border rounded-lg focus:outline-none focus:border-[#611232] text-sm text-slate-800 bg-slate-50"
+                className="w-full pl-10 pr-4 py-2 border border-gob-border rounded-lg focus:outline-none focus:border-[#235b4e] text-sm text-slate-800 bg-slate-50"
               />
             </div>
             
@@ -101,7 +101,7 @@ export const AdminGamificacionModal: React.FC<AdminGamificacionModalProps> = ({ 
                 <select
                   value={filterActivo}
                   onChange={(e) => setFilterActivo(e.target.value)}
-                  className="p-1.5 border border-gob-border rounded-lg focus:outline-none focus:border-[#611232] text-xs text-slate-800 bg-slate-50 font-bold"
+                  className="p-1.5 border border-gob-border rounded-lg focus:outline-none focus:border-[#235b4e] text-xs text-slate-800 bg-slate-50 font-bold"
                 >
                   <option value="ALL">Todos</option>
                   <option value="1">Activos</option>
@@ -114,7 +114,7 @@ export const AdminGamificacionModal: React.FC<AdminGamificacionModalProps> = ({ 
                 <select
                   value={filterNivel}
                   onChange={(e) => setFilterNivel(e.target.value)}
-                  className="p-1.5 border border-gob-border rounded-lg focus:outline-none focus:border-[#611232] text-xs text-slate-800 bg-slate-50 font-bold"
+                  className="p-1.5 border border-gob-border rounded-lg focus:outline-none focus:border-[#235b4e] text-xs text-slate-800 bg-slate-50 font-bold"
                 >
                   <option value="ALL">Todos los Niveles</option>
                   <option value="Platino">Platino</option>
@@ -134,7 +134,7 @@ export const AdminGamificacionModal: React.FC<AdminGamificacionModalProps> = ({ 
                 type="date" 
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="p-1.5 border border-gob-border rounded-lg focus:outline-none focus:border-[#611232] text-xs text-slate-800 bg-white"
+                className="p-1.5 border border-gob-border rounded-lg focus:outline-none focus:border-[#235b4e] text-xs text-slate-800 bg-white"
               />
             </div>
             <div className="flex items-center gap-2">
@@ -143,7 +143,7 @@ export const AdminGamificacionModal: React.FC<AdminGamificacionModalProps> = ({ 
                 type="date" 
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="p-1.5 border border-gob-border rounded-lg focus:outline-none focus:border-[#611232] text-xs text-slate-800 bg-white"
+                className="p-1.5 border border-gob-border rounded-lg focus:outline-none focus:border-[#235b4e] text-xs text-slate-800 bg-white"
               />
             </div>
             {(!startDate || !endDate) && (
@@ -156,14 +156,14 @@ export const AdminGamificacionModal: React.FC<AdminGamificacionModalProps> = ({ 
         <div className="flex-1 overflow-auto bg-slate-50 p-6">
           {loading ? (
             <div className="flex justify-center items-center h-40">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#611232]"></div>
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#235b4e]"></div>
             </div>
           ) : filteredConsejeros.length > 0 ? (
             <div className="flex flex-col gap-8">
               {Object.keys(groupedConsejeros).sort().map((oficina) => (
                 <div key={oficina} className="flex flex-col gap-4">
-                  <h3 className="text-lg font-black text-[#611232] border-b border-slate-200 pb-2 flex items-center gap-2">
-                    <Target size={18} className="text-[#8c1c40]" />
+                  <h3 className="text-lg font-black text-[#235b4e] border-b border-slate-200 pb-2 flex items-center gap-2">
+                    <Target size={18} className="text-[#10312b]" />
                     {oficina}
                     <span className="text-xs font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full ml-2">
                       {groupedConsejeros[oficina].length} {groupedConsejeros[oficina].length === 1 ? 'Consejero' : 'Consejeros'}
@@ -174,7 +174,7 @@ export const AdminGamificacionModal: React.FC<AdminGamificacionModalProps> = ({ 
                       <div key={idx} className="bg-white rounded-xl shadow-sm border border-gob-border p-5 flex flex-col gap-4 relative overflow-hidden group hover:shadow-md transition-shadow">
                         
                         {/* Decorative background icon */}
-                        <div className="absolute -top-4 -right-4 opacity-[0.03] text-[#6f1827] transform rotate-12 transition-transform group-hover:scale-110">
+                        <div className="absolute -top-4 -right-4 opacity-[0.03] text-[#235b4e] transform rotate-12 transition-transform group-hover:scale-110">
                           <Shield size={120} />
                         </div>
 
@@ -198,7 +198,7 @@ export const AdminGamificacionModal: React.FC<AdminGamificacionModalProps> = ({ 
                         <div className="relative z-10 flex justify-between items-end mt-auto pt-4 border-t border-slate-100">
                           <div>
                             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total Puntos</p>
-                            <p className="text-xl font-black text-[#611232] leading-none mt-1">
+                            <p className="text-xl font-black text-[#235b4e] leading-none mt-1">
                               {consejero.puntosTotales.toLocaleString()} <span className="text-xs text-slate-400">pts</span>
                             </p>
                           </div>
@@ -213,7 +213,7 @@ export const AdminGamificacionModal: React.FC<AdminGamificacionModalProps> = ({ 
                               </div>
                             )}
                             {consejero.badgePerfilador && (
-                              <div className="flex items-center justify-center w-8 h-8 rounded-full bg-[#f8f9fa] border border-slate-200 text-[#8c1c40] tooltip-trigger group/tooltip relative" title="Perfilador Experto: 10+ Expedientes Perfectos">
+                              <div className="flex items-center justify-center w-8 h-8 rounded-full bg-[#f8f9fa] border border-slate-200 text-[#10312b] tooltip-trigger group/tooltip relative" title="Perfilador Experto: 10+ Expedientes Perfectos">
                                 <Shield size={14} />
                                 <span className="absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover/tooltip:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
                                   Perfilador

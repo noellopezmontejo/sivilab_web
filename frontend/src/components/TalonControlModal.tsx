@@ -127,7 +127,7 @@ export const TalonControlModal: React.FC<TalonControlModalProps> = ({ envioId, o
              <button
                 onClick={handleDownload}
                 disabled={loading || !!error}
-                className="bg-[#611232] hover:bg-[#4a0d25] text-white px-4 py-2 rounded text-sm font-bold flex items-center gap-2 transition-colors disabled:opacity-50"
+                className="bg-[#235b4e] hover:bg-[#1a473d] text-white px-4 py-2 rounded text-sm font-bold flex items-center gap-2 transition-colors disabled:opacity-50"
              >
                 <Download className="w-4 h-4" /> Descargar PDF
              </button>
@@ -167,7 +167,7 @@ export const TalonControlModal: React.FC<TalonControlModalProps> = ({ envioId, o
               {/* Header (Logos Oficiales o Genéricos) */}
               {usaLogos ? (
                 plecaPosicion === 'ENCABEZADO' ? null : (
-                  <div className="flex justify-between items-center mb-2 pb-1 border-b-[6px] border-[#611232]">
+                  <div className="flex justify-between items-center mb-2 pb-1 border-b-[6px] border-[#235b4e]">
                     <div className="flex w-full justify-between items-center px-2">
                       <img 
                         src={`${api.assetsUrl}/uploads/logos/logo_izq.png?t=${cacheBuster.current}`} 
@@ -191,9 +191,9 @@ export const TalonControlModal: React.FC<TalonControlModalProps> = ({ envioId, o
                   </div>
                 )
               ) : (
-                <div className="flex justify-between items-center mb-4 pb-2 border-b-[6px] border-[#611232]">
+                <div className="flex justify-between items-center mb-4 pb-2 border-b-[6px] border-[#235b4e]">
                   <div className="flex space-x-6 items-center w-full justify-between px-2">
-                    <div className="text-[#611232] font-serif">
+                    <div className="text-[#235b4e] font-serif">
                       <h1 className="text-3xl font-bold tracking-tighter">Trabajo</h1>
                       <p className="text-[8px] font-bold uppercase">Secretaría del Trabajo<br/>y Previsión Social</p>
                     </div>
@@ -201,7 +201,7 @@ export const TalonControlModal: React.FC<TalonControlModalProps> = ({ envioId, o
                       <span className="text-5xl">SNE</span>
                       <span className="text-[7px] uppercase leading-tight mt-1">Servicio Nacional<br/>de Empleo</span>
                     </div>
-                    <div className="text-[#611232] text-right font-serif flex items-center gap-2">
+                    <div className="text-[#235b4e] text-right font-serif flex items-center gap-2">
                       <div className="text-right">
                           <h2 className="text-[8px] font-bold uppercase leading-tight">Secretaría<br/>de Economía<br/>y del Trabajo</h2>
                           <p className="text-[6px] uppercase text-slate-500 mt-1">Gobierno de Chiapas<br/>2024 - 2030</p>

@@ -60,9 +60,9 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({ value, onChange, placeh
         <span className="text-[10px] text-slate-500 font-bold uppercase mr-0.5">Color:</span>
         <button
           type="button"
-          onClick={() => execCmd('foreColor', '#611232')}
-          className="w-5 h-5 rounded-full bg-[#611232] border border-white shadow-2xs hover:scale-110 transition-transform cursor-pointer"
-          title="Guinda SIVILAB (#611232)"
+          onClick={() => execCmd('foreColor', '#235b4e')}
+          className="w-5 h-5 rounded-full bg-[#235b4e] border border-white shadow-2xs hover:scale-110 transition-transform cursor-pointer"
+          title="Guinda SIVILAB (#235b4e)"
         />
         <button
           type="button"
@@ -992,7 +992,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
             <div className="flex flex-col gap-1.5 md:col-span-2 mt-1">
               <div className="flex items-center justify-between border-b border-slate-200 pb-1">
                 <label className="text-slate-700 font-extrabold uppercase text-xs tracking-wider flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#611232]"></span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#235b4e]"></span>
                   Semblanza del Candidato (Resumen Curricular)
                 </label>
                 <span className="text-[10px] text-[#bc955c] font-bold">Formato enriquecido (Negritas, colores, viñetas)</span>
@@ -1049,7 +1049,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                         value="SÍ"
                         checked={cursoForm.tieneDocumento === 'SÍ'}
                         onChange={(e) => setCursoForm({ ...cursoForm, tieneDocumento: e.target.value })}
-                        className="w-4 h-4 text-[#611232] accent-[#611232]"
+                        className="w-4 h-4 text-[#235b4e] accent-[#235b4e]"
                       />
                       SÍ
                     </label>
@@ -1060,7 +1060,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                         value="NO"
                         checked={cursoForm.tieneDocumento === 'NO'}
                         onChange={(e) => setCursoForm({ ...cursoForm, tieneDocumento: e.target.value })}
-                        className="w-4 h-4 text-[#611232] accent-[#611232]"
+                        className="w-4 h-4 text-[#235b4e] accent-[#235b4e]"
                       />
                       NO
                     </label>
@@ -1071,7 +1071,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                   <button
                     type="button"
                     onClick={handleAddCurso}
-                    className="bg-[#611232] hover:bg-[#4d0e28] text-white text-xs font-bold px-4 py-2 rounded transition-colors uppercase cursor-pointer shadow-xs"
+                    className="bg-[#235b4e] hover:bg-[#4d0e28] text-white text-xs font-bold px-4 py-2 rounded transition-colors uppercase cursor-pointer shadow-xs"
                   >
                     + Agregar Curso / Diplomado
                   </button>
@@ -1193,7 +1193,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                   <button
                     type="button"
                     onClick={handleAddIdioma}
-                    className="bg-[#611232] hover:bg-[#4d0e28] text-white text-xs font-bold px-4 py-2 rounded transition-colors uppercase cursor-pointer shadow-xs"
+                    className="bg-[#235b4e] hover:bg-[#4d0e28] text-white text-xs font-bold px-4 py-2 rounded transition-colors uppercase cursor-pointer shadow-xs"
                   >
                     + Agregar Idioma
                   </button>
@@ -1215,7 +1215,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                         <div className="space-y-0.5">
                           <h6 className="font-bold text-xs text-slate-800 flex items-center gap-2">
                             <span>🌐 {item.idioma}</span>
-                            <span className="bg-[#bc955c]/20 text-[#611232] text-[10px] font-bold px-2 py-0.5 rounded border border-[#bc955c]/40">
+                            <span className="bg-[#bc955c]/20 text-[#235b4e] text-[10px] font-bold px-2 py-0.5 rounded border border-[#bc955c]/40">
                               {item.nivel}
                             </span>
                           </h6>
@@ -1254,17 +1254,17 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-2">
                   <label className="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" checked={formData.capacitacion === 1} onChange={(e) => handleInputChange('capacitacion', e.target.checked ? 1 : 0)} className="w-4 h-4 text-[#6f1827]" />
+                    <input type="checkbox" checked={formData.capacitacion === 1} onChange={(e) => handleInputChange('capacitacion', e.target.checked ? 1 : 0)} className="w-4 h-4 text-[#235b4e]" />
                     ¿Requiere Capacitación?
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" checked={formData.oficio === 1} onChange={(e) => handleInputChange('oficio', e.target.checked ? 1 : 0)} className="w-4 h-4 text-[#6f1827]" />
+                    <input type="checkbox" checked={formData.oficio === 1} onChange={(e) => handleInputChange('oficio', e.target.checked ? 1 : 0)} className="w-4 h-4 text-[#235b4e]" />
                     ¿Desea aprender un oficio?
                   </label>
                 </div>
                 <div className="flex flex-col gap-2">
                   <label className="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" checked={formData.recursos === 1} onChange={(e) => handleInputChange('recursos', e.target.checked ? 1 : 0)} className="w-4 h-4 text-[#6f1827]" />
+                    <input type="checkbox" checked={formData.recursos === 1} onChange={(e) => handleInputChange('recursos', e.target.checked ? 1 : 0)} className="w-4 h-4 text-[#235b4e]" />
                     ¿Cuenta con recursos propios?
                   </label>
                 </div>
@@ -1328,7 +1328,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
             {/* REGISTRO DE PRIMERA INFANCIA (< 16 AÑOS) */}
             <div className="border border-gob-border rounded bg-[#f5f5f7] p-5 space-y-4 text-left">
               <div className="border-b border-gob-border pb-2 flex justify-between items-center">
-                <h4 className="text-xs font-bold text-[#611232] uppercase tracking-wider">
+                <h4 className="text-xs font-bold text-[#235b4e] uppercase tracking-wider">
                   👶 Registro de Primera Infancia / Dependientes Menores de 16 Años
                 </h4>
                 <span className="text-[11px] font-bold text-slate-500 bg-white px-2.5 py-0.5 rounded border border-gob-border">
@@ -1382,7 +1382,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                     type="button"
                     disabled={loadingChild}
                     onClick={handleAddChild}
-                    className="w-full bg-[#611232] hover:bg-[#4a0d26] text-white font-bold text-xs uppercase py-2 px-3 rounded shadow-sm transition-all cursor-pointer"
+                    className="w-full bg-[#235b4e] hover:bg-[#4a0d26] text-white font-bold text-xs uppercase py-2 px-3 rounded shadow-sm transition-all cursor-pointer"
                   >
                     {loadingChild ? '...' : '+ Agregar'}
                   </button>
@@ -1392,7 +1392,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
               {/* Tabla de Menores Registrados */}
               <div className="border border-gob-border rounded overflow-hidden bg-white shadow-sm">
                 <table className="w-full text-xs text-left border-collapse">
-                  <thead className="bg-[#e9ecef] text-[#611232] uppercase font-bold border-b border-gob-border">
+                  <thead className="bg-[#e9ecef] text-[#235b4e] uppercase font-bold border-b border-gob-border">
                     <tr>
                       <th className="p-3">Escolaridad</th>
                       <th className="p-3 w-32">Género</th>
@@ -1490,7 +1490,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                     type="button"
                     onClick={handleAddDiscapacidad}
                     disabled={loadingDiscapacidad || selectedDiscapacidadId === 0}
-                    className="bg-[#611232] hover:bg-[#4d0e28] text-white font-bold px-5 py-2.5 rounded text-xs transition-colors disabled:opacity-50 cursor-pointer shadow-sm min-w-[90px]"
+                    className="bg-[#235b4e] hover:bg-[#4d0e28] text-white font-bold px-5 py-2.5 rounded text-xs transition-colors disabled:opacity-50 cursor-pointer shadow-sm min-w-[90px]"
                   >
                     {loadingDiscapacidad ? 'Guardando...' : 'Agregar'}
                   </button>
@@ -1556,7 +1556,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
             {/* Cabecera Informativa */}
             <div className="bg-gradient-to-r from-slate-50 to-[#bc955c]/10 p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="bg-[#611232] text-white p-2.5 rounded-lg shadow-sm">
+                <div className="bg-[#235b4e] text-white p-2.5 rounded-lg shadow-sm">
                   <FileText className="w-5 h-5 text-amber-200" />
                 </div>
                 <div>
@@ -1571,7 +1571,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
 
               {loadingPsico && (
                 <span className="text-xs text-slate-400 font-semibold flex items-center gap-1.5">
-                  <span className="w-3.5 h-3.5 border-2 border-[#611232] border-t-transparent rounded-full animate-spin"></span>
+                  <span className="w-3.5 h-3.5 border-2 border-[#235b4e] border-t-transparent rounded-full animate-spin"></span>
                   Cargando...
                 </span>
               )}
@@ -1591,7 +1591,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                     onClick={() => setSelectedTestType(tipo)}
                     className={`px-3.5 py-2 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
                       isSelected
-                        ? 'bg-[#611232] text-white border-[#611232] shadow-sm'
+                        ? 'bg-[#235b4e] text-white border-[#235b4e] shadow-sm'
                         : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                     }`}
                   >

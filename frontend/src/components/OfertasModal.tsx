@@ -173,7 +173,7 @@ export function OfertasModal({ token, evento, onClose, onSuccess }: OfertasModal
           <button 
             onClick={handleSave}
             disabled={saving || selectedIds.length === 0}
-            className="px-4 py-2 bg-[#611232] hover:bg-[#4a0d25] text-white rounded-lg font-medium transition-colors disabled:opacity-50 flex items-center gap-2"
+            className="px-4 py-2 bg-[#235b4e] hover:bg-[#1a473d] text-white rounded-lg font-medium transition-colors disabled:opacity-50 flex items-center gap-2"
           >
             {saving ? (
               <>

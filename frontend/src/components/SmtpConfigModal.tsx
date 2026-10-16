@@ -82,7 +82,7 @@ export const SmtpConfigModal: React.FC<SmtpConfigModalProps> = ({ token, onClose
     <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded shadow-xl w-full max-w-md flex flex-col overflow-hidden">
         
-        <div className="bg-[#611232] px-4 py-3 flex justify-between items-center text-white">
+        <div className="bg-[#235b4e] px-4 py-3 flex justify-between items-center text-white">
           <h2 className="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
             <Mail className="w-4 h-4" /> Configuración SMTP
           </h2>
@@ -94,7 +94,7 @@ export const SmtpConfigModal: React.FC<SmtpConfigModalProps> = ({ token, onClose
         <div className="p-5 overflow-y-auto">
           {loading ? (
             <div className="flex justify-center p-8">
-              <RefreshCw className="w-6 h-6 animate-spin text-[#611232]" />
+              <RefreshCw className="w-6 h-6 animate-spin text-[#235b4e]" />
             </div>
           ) : (
             <form onSubmit={handleSave} className="space-y-4 text-xs font-semibold">
@@ -170,7 +170,7 @@ export const SmtpConfigModal: React.FC<SmtpConfigModalProps> = ({ token, onClose
                   id="enableSsl"
                   checked={config.enableSsl}
                   onChange={(e) => setConfig({ ...config, enableSsl: e.target.checked })}
-                  className="w-3.5 h-3.5 text-[#611232] rounded focus:ring-[#611232]"
+                  className="w-3.5 h-3.5 text-[#235b4e] rounded focus:ring-[#235b4e]"
                 />
                 <label htmlFor="enableSsl" className="text-slate-700 text-xs cursor-pointer select-none">
                   Habilitar SSL / TLS
@@ -183,7 +183,7 @@ export const SmtpConfigModal: React.FC<SmtpConfigModalProps> = ({ token, onClose
                   id="modoDemo"
                   checked={modoDemo}
                   onChange={(e) => setModoDemo(e.target.checked)}
-                  className="w-4 h-4 text-[#611232] rounded focus:ring-[#611232] mt-0.5"
+                  className="w-4 h-4 text-[#235b4e] rounded focus:ring-[#235b4e] mt-0.5"
                 />
                 <div className="flex flex-col">
                   <label htmlFor="modoDemo" className="text-slate-800 text-xs font-bold cursor-pointer select-none">
@@ -231,7 +231,7 @@ export const SmtpConfigModal: React.FC<SmtpConfigModalProps> = ({ token, onClose
                 <button
                   type="submit"
                   disabled={saving || testing}
-                  className="px-4 py-2 bg-[#611232] hover:bg-[#4d0e28] text-white rounded transition-colors uppercase text-xs font-bold flex items-center gap-2 shadow-sm disabled:opacity-50"
+                  className="px-4 py-2 bg-[#235b4e] hover:bg-[#4d0e28] text-white rounded transition-colors uppercase text-xs font-bold flex items-center gap-2 shadow-sm disabled:opacity-50"
                 >
                   {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                   Guardar Cambios

@@ -299,7 +299,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
         {/* Top Modal Controls (Oculto en Impresión) */}
         <div className="bg-slate-800/90 px-6 py-3.5 border-b border-slate-700 flex items-center justify-between no-print">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#611232]/30 border border-[#611232]/50 flex items-center justify-center text-[#d48b9f]">
+            <div className="w-8 h-8 rounded-lg bg-[#235b4e]/30 border border-[#235b4e]/50 flex items-center justify-center text-emerald-300">
               <FileText className="w-4 h-4" />
             </div>
             <div>
@@ -313,7 +313,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
               type="button"
               onClick={handleDownloadPDF}
               disabled={isExporting}
-              className="bg-[#611232] hover:bg-[#7e1741] text-white px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-md cursor-pointer disabled:opacity-50"
+              className="bg-[#235b4e] hover:bg-[#1a473d] text-white px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-md cursor-pointer disabled:opacity-50"
               title="Descargar archivo PDF oficial (1 página)"
             >
               {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
@@ -350,7 +350,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
             className="w-full max-w-[800px] shadow-2xl p-5 sm:p-6 rounded-xl border flex flex-col justify-between font-sans"
             style={{
               backgroundColor: '#ffffff',
-              color: '#0f172a',
+              color: '#545454',
               borderColor: '#e2e8f0',
               WebkitPrintColorAdjust: 'exact',
               printColorAdjust: 'exact'
@@ -360,7 +360,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
               {/* 1. Encabezado Institucional (Logos y Dependencias) */}
               <div 
                 className="flex items-center justify-between pb-3 gap-3"
-                style={{ borderBottom: '3px solid #611232' }}
+                style={{ borderBottom: '3px solid #235b4e' }}
               >
                 {/* Logo Izquierdo */}
                 <div className="w-28 sm:w-36 shrink-0 flex items-center justify-start">
@@ -379,7 +379,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                 <div className="flex-1 text-center px-1">
                   <h1 
                     className="text-xs sm:text-[13px] font-extrabold uppercase tracking-tight leading-tight"
-                    style={{ color: '#611232' }}
+                    style={{ color: '#235b4e' }}
                   >
                     {config.secretaria || 'SECRETARÍA DE ECONOMÍA Y DEL TRABAJO'}
                   </h1>
@@ -398,7 +398,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                   {data.unidadOperativa && (
                     <h4 
                       className="text-[9px] sm:text-[10px] font-black uppercase mt-0.5 leading-tight tracking-wider"
-                      style={{ color: '#611232' }}
+                      style={{ color: '#235b4e' }}
                     >
                       {formatOficinaRegional(data.unidadOperativa)}
                     </h4>
@@ -425,13 +425,13 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                   <div 
                     className="border px-3 py-0.5 rounded-full"
                     style={{
-                      backgroundColor: 'rgba(97, 18, 50, 0.08)',
-                      borderColor: 'rgba(97, 18, 50, 0.3)'
+                      backgroundColor: 'rgba(35, 91, 78, 0.08)',
+                      borderColor: 'rgba(35, 91, 78, 0.3)'
                     }}
                   >
                     <span 
                       className="text-[10px] font-mono font-bold uppercase tracking-widest"
-                      style={{ color: '#611232' }}
+                      style={{ color: '#235b4e' }}
                     >
                       NO. DE CITA: CITA-{data.cveAtencion || data.folio || '001'}
                     </span>
@@ -455,7 +455,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                 </div>
                 <h2 
                   className="text-lg sm:text-xl font-black uppercase tracking-wider font-serif"
-                  style={{ color: '#611232' }}
+                  style={{ color: '#235b4e' }}
                 >
                   FORMATO DE ATENCIÓN
                 </h2>
@@ -472,7 +472,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                 className="p-3 rounded-r-lg mb-3 text-justify"
                 style={{
                   backgroundColor: '#f8fafc',
-                  borderLeft: '4px solid #611232'
+                  borderLeft: '4px solid #235b4e'
                 }}
               >
                 <p 
@@ -491,7 +491,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                 <div 
                   className="px-3.5 py-1.5 flex items-center justify-between"
                   style={{
-                    backgroundColor: '#611232',
+                    backgroundColor: '#235b4e',
                     color: '#ffffff'
                   }}
                 >
@@ -588,7 +588,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                       </span>
                       <span 
                         className="font-semibold block mt-0.5"
-                        style={{ color: '#611232' }}
+                        style={{ color: '#235b4e' }}
                       >
                         {formatOficinaRegional(data.unidadOperativa)}
                       </span>
@@ -669,12 +669,12 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                       <div 
                         className="p-1.5 rounded-lg border"
                         style={{
-                          backgroundColor: 'rgba(97, 18, 50, 0.08)',
-                          borderColor: 'rgba(97, 18, 50, 0.2)',
-                          color: '#611232'
+                          backgroundColor: 'rgba(35, 91, 78, 0.08)',
+                          borderColor: 'rgba(35, 91, 78, 0.2)',
+                          color: '#235b4e'
                         }}
                       >
-                        <User className="w-3.5 h-3.5" style={{ color: '#611232' }} />
+                        <User className="w-3.5 h-3.5" style={{ color: '#235b4e' }} />
                       </div>
                       <div>
                         <span 
@@ -685,7 +685,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                         </span>
                         <span 
                           className="font-bold text-[11px]"
-                          style={{ color: '#611232' }}
+                          style={{ color: '#235b4e' }}
                         >
                           {data.consejero || 'Personal de Consejería Laboral SNE'}
                         </span>
@@ -768,7 +768,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
               type="button"
               onClick={handleDownloadPDF}
               disabled={isExporting}
-              className="bg-[#611232] hover:bg-[#7e1741] text-white px-4 py-2 rounded text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-sm cursor-pointer disabled:opacity-50"
+              className="bg-[#235b4e] hover:bg-[#7e1741] text-white px-4 py-2 rounded text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-sm cursor-pointer disabled:opacity-50"
             >
               {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
               Descargar PDF

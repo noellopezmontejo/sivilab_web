@@ -108,7 +108,7 @@ export const CallCenterProspectosTab = ({ token, userInfo }: { token: string; us
                           {estatus !== 7 && estatus !== 4 && estatus !== 5 && (
                             <button 
                               onClick={() => setInteraccionModal({ idProspecto: id, nombreProspecto: nombreCompleto })} 
-                              className="bg-[#611232]/10 text-[#611232] hover:bg-[#611232]/20 px-3 py-1.5 rounded font-bold text-[10px] uppercase tracking-wider transition-colors w-full text-center"
+                              className="bg-[#235b4e]/10 text-[#235b4e] hover:bg-[#235b4e]/20 px-3 py-1.5 rounded font-bold text-[10px] uppercase tracking-wider transition-colors w-full text-center"
                             >
                               Registrar Llamada
                             </button>
@@ -221,7 +221,7 @@ export const HistorialInteraccionesModal = ({ onClose, idProspecto, nombreProspe
 
   const content = (
     <div className={inline ? "bg-white rounded-xl shadow-inner w-full flex flex-col mt-4 border border-slate-200 overflow-hidden relative" : "bg-white rounded-xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"}>
-        <div className="bg-[#611232] p-4 flex justify-between items-center">
+        <div className="bg-[#235b4e] p-4 flex justify-between items-center">
           <h3 className="text-white font-bold text-lg flex items-center gap-2"><History className="w-5 h-5" /> Historial de Llamadas</h3>
           
           <div className="flex items-center gap-2">
@@ -303,7 +303,7 @@ export const HistorialInteraccionesModal = ({ onClose, idProspecto, nombreProspe
       <div id="pdf-prospecto-export" style={{ display: 'none', position: 'absolute', top: 0, left: 0, zIndex: -100 }}>
         <div style={{ padding: '40px', fontFamily: 'sans-serif', backgroundColor: '#ffffff', color: '#1f2937', width: '800px', margin: '0 auto' }}>
           {/* Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '4px solid #611232', paddingBottom: '20px', marginBottom: '30px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '4px solid #235b4e', paddingBottom: '20px', marginBottom: '30px' }}>
             <div style={{ width: '150px' }}>
               <img 
                 src={`${api.assetsUrl}/uploads/logos/logo_izq.png`} 
@@ -314,7 +314,7 @@ export const HistorialInteraccionesModal = ({ onClose, idProspecto, nombreProspe
             </div>
             
             <div style={{ flex: '1', textAlign: 'center', padding: '0 20px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              {pdfHeaders.secretaria && <h2 style={{ fontSize: '16px', fontWeight: 'bold', textTransform: 'uppercase', color: '#611232', margin: '0 0 5px 0', lineHeight: '1.2' }}>{pdfHeaders.secretaria}</h2>}
+              {pdfHeaders.secretaria && <h2 style={{ fontSize: '16px', fontWeight: 'bold', textTransform: 'uppercase', color: '#235b4e', margin: '0 0 5px 0', lineHeight: '1.2' }}>{pdfHeaders.secretaria}</h2>}
               {pdfHeaders.dependencia && <h3 style={{ fontSize: '13px', fontWeight: '600', textTransform: 'uppercase', color: '#4b5563', margin: '0 0 5px 0', lineHeight: '1.2' }}>{pdfHeaders.dependencia}</h3>}
               {pdfHeaders.direccion && <h4 style={{ fontSize: '11px', fontWeight: '600', textTransform: 'uppercase', color: '#6b7280', margin: '0 0 15px 0', lineHeight: '1.2' }}>{pdfHeaders.direccion}</h4>}
               
@@ -488,14 +488,14 @@ const RegistrarInteraccionModal = ({ onClose, onSuccess, idProspecto, nombrePros
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
       <div className="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col">
-        <div className="bg-[#611232] p-4 flex justify-between items-center">
+        <div className="bg-[#235b4e] p-4 flex justify-between items-center">
           <h3 className="text-white font-bold text-lg">Registrar Interacción / Llamada</h3>
           <button onClick={onClose} className="text-white hover:text-red-200">X</button>
         </div>
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div className="bg-slate-50 p-3 rounded border border-slate-100">
             <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Prospecto Contactado</p>
-            <p className="text-sm font-bold text-[#611232]">{nombreProspecto}</p>
+            <p className="text-sm font-bold text-[#235b4e]">{nombreProspecto}</p>
           </div>
           
           <div>
@@ -518,13 +518,13 @@ const RegistrarInteraccionModal = ({ onClose, onSuccess, idProspecto, nombrePros
               placeholder="Describa el motivo por el cual no se pudo atender, lo que le comentó si contestó, o cualquier detalle relevante del intento..."
               value={form.Observaciones} 
               onChange={e => setForm({...form, Observaciones: e.target.value})} 
-              className="w-full border p-3 rounded text-sm focus:outline-none focus:ring-1 focus:ring-[#611232]" 
+              className="w-full border p-3 rounded text-sm focus:outline-none focus:ring-1 focus:ring-[#235b4e]" 
             />
           </div>
           
           <div className="flex justify-end pt-4 gap-2 border-t mt-6">
             <button type="button" onClick={onClose} className="px-4 py-2 border border-slate-300 hover:bg-slate-50 rounded font-bold text-slate-600 text-sm transition-colors" disabled={saving}>Cancelar</button>
-            <button type="submit" className="px-5 py-2 bg-[#611232] hover:bg-[#4a0d25] text-white rounded font-bold text-sm transition-colors shadow-sm" disabled={saving}>
+            <button type="submit" className="px-5 py-2 bg-[#235b4e] hover:bg-[#1a473d] text-white rounded font-bold text-sm transition-colors shadow-sm" disabled={saving}>
               {saving ? 'Guardando...' : 'Guardar Interacción'}
             </button>
           </div>

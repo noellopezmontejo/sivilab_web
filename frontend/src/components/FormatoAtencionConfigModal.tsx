@@ -98,7 +98,7 @@ export const FormatoAtencionConfigModal: React.FC<FormatoAtencionConfigModalProp
         <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl flex flex-col overflow-hidden my-auto animate-fade-in border border-slate-200">
           
           {/* Header */}
-          <div className="bg-[#611232] text-white p-5 flex justify-between items-center">
+          <div className="bg-[#235b4e] text-white p-5 flex justify-between items-center">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white border border-white/20 shadow-inner">
                 <FileText className="w-5 h-5" />
@@ -128,7 +128,7 @@ export const FormatoAtencionConfigModal: React.FC<FormatoAtencionConfigModalProp
                 {/* 1. Textos del Encabezado */}
                 <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                    <span className="text-xs font-bold uppercase text-[#611232] flex items-center gap-1.5">
+                    <span className="text-xs font-bold uppercase text-[#235b4e] flex items-center gap-1.5">
                       <Building2 className="w-4 h-4" />
                       1. Textos del Encabezado Membretado
                     </span>
@@ -142,7 +142,7 @@ export const FormatoAtencionConfigModal: React.FC<FormatoAtencionConfigModalProp
                         type="text"
                         value={secretaria}
                         onChange={(e) => setSecretaria(e.target.value)}
-                        className="w-full border border-slate-300 rounded p-2 text-xs font-medium focus:border-[#611232] outline-none"
+                        className="w-full border border-slate-300 rounded p-2 text-xs font-medium focus:border-[#235b4e] outline-none"
                       />
                     </div>
                     <div>
@@ -151,7 +151,7 @@ export const FormatoAtencionConfigModal: React.FC<FormatoAtencionConfigModalProp
                         type="text"
                         value={dependencia}
                         onChange={(e) => setDependencia(e.target.value)}
-                        className="w-full border border-slate-300 rounded p-2 text-xs font-medium focus:border-[#611232] outline-none"
+                        className="w-full border border-slate-300 rounded p-2 text-xs font-medium focus:border-[#235b4e] outline-none"
                       />
                     </div>
                     <div>
@@ -160,7 +160,7 @@ export const FormatoAtencionConfigModal: React.FC<FormatoAtencionConfigModalProp
                         type="text"
                         value={direccion}
                         onChange={(e) => setDireccion(e.target.value)}
-                        className="w-full border border-slate-300 rounded p-2 text-xs font-medium focus:border-[#611232] outline-none"
+                        className="w-full border border-slate-300 rounded p-2 text-xs font-medium focus:border-[#235b4e] outline-none"
                       />
                     </div>
                   </div>
@@ -191,7 +191,7 @@ export const FormatoAtencionConfigModal: React.FC<FormatoAtencionConfigModalProp
                     value={parrafo}
                     onChange={(e) => setParrafo(e.target.value)}
                     placeholder="Escriba aquí el texto oficial del primer párrafo..."
-                    className="w-full border-2 border-slate-200 focus:border-[#611232] rounded-xl p-4 text-xs sm:text-sm leading-relaxed text-slate-800 outline-none transition-all shadow-inner"
+                    className="w-full border-2 border-slate-200 focus:border-[#235b4e] rounded-xl p-4 text-xs sm:text-sm leading-relaxed text-slate-800 outline-none transition-all shadow-inner"
                   />
                   
                   <div className="flex justify-between items-center text-[11px] text-slate-400">
@@ -214,7 +214,7 @@ export const FormatoAtencionConfigModal: React.FC<FormatoAtencionConfigModalProp
                   <button
                     type="button"
                     onClick={() => setShowPreviewModal(true)}
-                    className="bg-white border border-slate-300 hover:border-[#611232] hover:text-[#611232] text-slate-700 px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
+                    className="bg-white border border-slate-300 hover:border-[#235b4e] hover:text-[#235b4e] text-slate-700 px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
                   >
                     <Eye className="w-4 h-4" />
                     <span>Ver Vista Previa</span>
@@ -249,7 +249,7 @@ export const FormatoAtencionConfigModal: React.FC<FormatoAtencionConfigModalProp
                 type="button"
                 onClick={handleSave}
                 disabled={saving || loading}
-                className="bg-[#611232] hover:bg-[#7e1741] disabled:opacity-50 text-white px-6 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all shadow-md cursor-pointer"
+                className="bg-[#235b4e] hover:bg-[#7e1741] disabled:opacity-50 text-white px-6 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all shadow-md cursor-pointer"
               >
                 <Save className="w-4 h-4" />
                 <span>{saving ? 'Guardando...' : 'Guardar Cambios'}</span>

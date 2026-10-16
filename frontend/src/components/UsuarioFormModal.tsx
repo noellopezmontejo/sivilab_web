@@ -134,7 +134,7 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({ token, mode,
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans overflow-y-auto">
       <div className="bg-white rounded-lg border border-gob-border max-w-2xl w-full p-6 space-y-4 shadow-xl my-8">
         <div className="flex justify-between items-center border-b border-gob-border pb-3">
-          <h3 className="text-lg font-bold text-[#611232]">{title}</h3>
+          <h3 className="text-lg font-bold text-[#235b4e]">{title}</h3>
           <button 
             onClick={onClose}
             className="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer transition-colors"
@@ -329,7 +329,7 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({ token, mode,
               <button 
                 type="submit"
                 disabled={loading}
-                className="bg-[#6f1827] hover:bg-[#53111d] text-white font-bold text-[11px] uppercase tracking-wider px-4 py-2 rounded transition-all cursor-pointer disabled:opacity-50"
+                className="bg-[#235b4e] hover:bg-[#1a473d] text-white font-bold text-[11px] uppercase tracking-wider px-4 py-2 rounded transition-all cursor-pointer disabled:opacity-50"
               >
                 {loading ? 'Guardando...' : (mode === 'create' ? 'Registrar Usuario' : mode === 'edit' ? 'Guardar Cambios' : 'Migrar Usuario')}
               </button>

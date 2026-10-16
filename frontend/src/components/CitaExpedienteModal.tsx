@@ -286,7 +286,7 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
                     Consejero Asignado
                   </h3>
                   <div className="space-y-2 text-sm">
-                    <p><span className="text-slate-500 font-medium">Nombre:</span> <strong className="text-[#6f1827]">{cita.consejero?.nombre || '—'}</strong></p>
+                    <p><span className="text-slate-500 font-medium">Nombre:</span> <strong className="text-[#235b4e]">{cita.consejero?.nombre || '—'}</strong></p>
                     <p><span className="text-slate-500 font-medium">Email:</span> <span className="text-slate-700">{cita.consejero?.email || '—'}</span></p>
                   </div>
                 </div>
@@ -355,7 +355,7 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
                   </button>
                   <button 
                     onClick={handleAddObservacion}
-                    className="px-4 py-1.5 text-xs bg-[#611232] text-white rounded hover:bg-[#6f1827] font-bold transition-colors flex items-center gap-1 shadow-sm"
+                    className="px-4 py-1.5 text-xs bg-[#235b4e] text-white rounded hover:bg-[#235b4e] font-bold transition-colors flex items-center gap-1 shadow-sm"
                   >
                     <Send size={14} />
                     Guardar

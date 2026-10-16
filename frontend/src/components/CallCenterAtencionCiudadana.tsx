@@ -208,12 +208,12 @@ export const CallCenterAtencionCiudadana = () => {
         <div className="bg-white p-6 rounded-lg border border-gob-border shadow-sm">
           <div className="flex justify-between items-center mb-6">
             <div>
-              <h2 className="text-xl font-bold text-[#6f1827]">Memorándums de Atención Ciudadana</h2>
+              <h2 className="text-xl font-bold text-[#235b4e]">Memorándums de Atención Ciudadana</h2>
               <p className="text-sm text-slate-500">Gestión de expedientes derivados de solicitudes externas</p>
             </div>
             <button 
               onClick={() => setShowMemoModal(true)}
-              className="flex items-center gap-2 bg-[#6f1827] text-white px-4 py-2 rounded font-bold hover:bg-[#8c1c40] transition-colors"
+              className="flex items-center gap-2 bg-[#235b4e] text-white px-4 py-2 rounded font-bold hover:bg-[#10312b] transition-colors"
             >
               <Plus className="w-4 h-4" /> Nuevo Memorándum
             </button>
@@ -256,7 +256,7 @@ export const CallCenterAtencionCiudadana = () => {
                           loadAtenciones(m.id || m.Id);
                           setPendingAtencionId(null);
                         }}
-                        className="text-[#6f1827] hover:underline font-semibold"
+                        className="text-[#235b4e] hover:underline font-semibold"
                       >
                         Gestionar
                       </button>
@@ -278,7 +278,7 @@ export const CallCenterAtencionCiudadana = () => {
             <div>
               <div className="flex items-center gap-3 mb-2">
                 <button onClick={() => setSelectedMemo(null)} className="text-slate-400 hover:text-slate-600 font-bold text-sm uppercase">← Volver</button>
-                <h2 className="text-xl font-bold text-[#6f1827]">Folio: {selectedMemo.folio}</h2>
+                <h2 className="text-xl font-bold text-[#235b4e]">Folio: {selectedMemo.folio}</h2>
                 <span className={`text-xs font-semibold px-2 py-0.5 rounded ${selectedMemo.estatus === 1 ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
                   {selectedMemo.estatus === 1 ? 'ACTIVO' : 'CONCLUIDO'}
                 </span>
@@ -297,7 +297,7 @@ export const CallCenterAtencionCiudadana = () => {
                       setPendingAtencionId(null);
                     }}
                     disabled={selectedMemo.estatus === 2}
-                    className="flex items-center gap-2 bg-[#6f1827] text-white px-4 py-2 rounded font-bold hover:bg-[#52111d] transition-colors disabled:opacity-50"
+                    className="flex items-center gap-2 bg-[#235b4e] text-white px-4 py-2 rounded font-bold hover:bg-[#52111d] transition-colors disabled:opacity-50"
                   >
                     <Phone className="w-4 h-4" /> Registrar Llamada
                   </button>
@@ -398,7 +398,7 @@ export const CallCenterAtencionCiudadana = () => {
         <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4">
           <div className="bg-white rounded-lg shadow-2xl w-full max-w-lg overflow-hidden animate-scale-up">
             <div className="flex justify-between items-center p-4 border-b border-gob-border bg-[#f5f5f7]">
-              <h3 className="font-bold text-[#6f1827] flex items-center gap-2">
+              <h3 className="font-bold text-[#235b4e] flex items-center gap-2">
                 <FileText className="w-5 h-5 text-[#bc955c]" />
                 Registrar Memorándum
               </h3>
@@ -422,7 +422,7 @@ export const CallCenterAtencionCiudadana = () => {
                 <textarea required value={memoForm.asunto} onChange={e => setMemoForm({...memoForm, asunto: e.target.value})} className="w-full border p-2 rounded text-sm" rows={3}></textarea>
               </div>
               <div className="flex justify-end pt-4">
-                <button type="submit" className="bg-[#6f1827] text-white px-6 py-2 rounded font-bold hover:bg-[#8c1c40]">Guardar Registro</button>
+                <button type="submit" className="bg-[#235b4e] text-white px-6 py-2 rounded font-bold hover:bg-[#10312b]">Guardar Registro</button>
               </div>
             </form>
           </div>
@@ -434,7 +434,7 @@ export const CallCenterAtencionCiudadana = () => {
         <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4">
           <div className="bg-white rounded-lg shadow-2xl w-full max-w-lg overflow-hidden animate-scale-up">
             <div className="flex justify-between items-center p-4 border-b border-gob-border bg-[#f5f5f7]">
-              <h3 className="font-bold text-[#6f1827] flex items-center gap-2">
+              <h3 className="font-bold text-[#235b4e] flex items-center gap-2">
                 <Phone className="w-5 h-5 text-[#bc955c]" />
                 Registrar Llamada
               </h3>
@@ -460,7 +460,7 @@ export const CallCenterAtencionCiudadana = () => {
                           onClick={() => handleSelectCandidate(res)}
                           className="p-2 border-b border-gob-border hover:bg-slate-50 cursor-pointer"
                         >
-                          <div className="font-bold text-sm text-[#6f1827]">{res.nombre} {res.paterno} {res.materno}</div>
+                          <div className="font-bold text-sm text-[#235b4e]">{res.nombre} {res.paterno} {res.materno}</div>
                           <div className="text-xs text-slate-500">{res.curp}</div>
                         </div>
                       ))}
@@ -496,17 +496,17 @@ export const CallCenterAtencionCiudadana = () => {
                 </div>
                 
                 <div className="flex items-center gap-2">
-                  <input type="checkbox" id="contesto" checked={atencionForm.contesto} onChange={e => setAtencionForm({...atencionForm, contesto: e.target.checked})} className="w-4 h-4 text-[#6f1827]" />
+                  <input type="checkbox" id="contesto" checked={atencionForm.contesto} onChange={e => setAtencionForm({...atencionForm, contesto: e.target.checked})} className="w-4 h-4 text-[#235b4e]" />
                   <label htmlFor="contesto" className="text-sm font-bold text-slate-700">¿Contestó llamada?</label>
                 </div>
                 
                 <div className="flex items-center gap-2">
-                  <input type="checkbox" id="interesado" checked={atencionForm.interesado} onChange={e => setAtencionForm({...atencionForm, interesado: e.target.checked})} disabled={!atencionForm.contesto} className="w-4 h-4 text-[#6f1827] disabled:opacity-50" />
+                  <input type="checkbox" id="interesado" checked={atencionForm.interesado} onChange={e => setAtencionForm({...atencionForm, interesado: e.target.checked})} disabled={!atencionForm.contesto} className="w-4 h-4 text-[#235b4e] disabled:opacity-50" />
                   <label htmlFor="interesado" className={`text-sm font-bold ${atencionForm.contesto ? 'text-slate-700' : 'text-slate-400'}`}>¿Está Interesado?</label>
                 </div>
                 
                 <div className="flex items-center gap-2 col-span-2">
-                  <input type="checkbox" id="cita" checked={atencionForm.citaAgendada} onChange={e => setAtencionForm({...atencionForm, citaAgendada: e.target.checked})} disabled={!atencionForm.interesado} className="w-4 h-4 text-[#6f1827] disabled:opacity-50" />
+                  <input type="checkbox" id="cita" checked={atencionForm.citaAgendada} onChange={e => setAtencionForm({...atencionForm, citaAgendada: e.target.checked})} disabled={!atencionForm.interesado} className="w-4 h-4 text-[#235b4e] disabled:opacity-50" />
                   <label htmlFor="cita" className={`text-sm font-bold ${atencionForm.interesado ? 'text-slate-700' : 'text-slate-400'}`}>¿Se le Agendó Cita formal en el sistema?</label>
                 </div>
 
@@ -516,7 +516,7 @@ export const CallCenterAtencionCiudadana = () => {
                 </div>
               </div>
               <div className="flex justify-end pt-4">
-                <button type="submit" className="bg-[#6f1827] text-white px-6 py-2 rounded font-bold hover:bg-[#8c1c40]">Guardar Llamada</button>
+                <button type="submit" className="bg-[#235b4e] text-white px-6 py-2 rounded font-bold hover:bg-[#10312b]">Guardar Llamada</button>
               </div>
             </form>
           </div>
