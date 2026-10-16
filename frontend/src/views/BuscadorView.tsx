@@ -231,7 +231,7 @@ export default function BuscadorView() {
                 </div>
               </div>
               
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* 1. Editar Perfil */}
                 <button
                   type="button"
@@ -258,25 +258,7 @@ export default function BuscadorView() {
                   <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Expediente</span>
                 </button>
 
-                {/* 3. Solicitud Activa */}
-                <button
-                  type="button"
-                  onClick={() => setShowSolicitudModal(true)}
-                  className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-200 hover:shadow-md transition-all group cursor-pointer"
-                  title="Ver y gestionar la solicitud activa de empleo"
-                >
-                  <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-700 group-hover:bg-amber-600 group-hover:text-white flex items-center justify-center transition-colors relative">
-                    <FileCheck size={20} />
-                    {hasActiveSolicitud && (
-                      <span className="absolute top-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-white animate-pulse" />
-                    )}
-                  </div>
-                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">
-                    {hasActiveSolicitud ? 'Solicitud Activa' : 'Sin Solicitud'}
-                  </span>
-                </button>
-
-                {/* 4. Generar CV BT */}
+                {/* 3. Generar CV BT */}
                 <button
                   type="button"
                   onClick={handleOpenGenerarCvModal}
@@ -289,7 +271,7 @@ export default function BuscadorView() {
                   <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Generar CV BT</span>
                 </button>
                 
-                {/* 5. Agendar Cita */}
+                {/* 4. Agendar Cita */}
                 <button
                   type="button"
                   onClick={() => {
