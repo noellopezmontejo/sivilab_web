@@ -1,20 +1,21 @@
 @import "tailwindcss";
 
 @theme {
-  --color-gob-dark-wine: #005e54;     /* Verde jade oscuro contraste */
-  --color-gob-wine: #009887;          /* Verde primario oficial Chiapas */
-  --color-gob-green: #009887;         /* Verde primario oficial */
-  --color-gob-dark-green: #004d45;    /* Verde jade contraste */
-  --color-gob-primary: #009887;       /* Verde primario #009887 */
-  --color-gob-secondary: #c90166;     /* Secundario Magenta #c90166 */
+  --color-gob-dark-wine: #8f6e3c;     /* Beige oscuro contraste */
+  --color-gob-wine: #bc955c;          /* Beige primario #bc955c */
+  --color-gob-green: #009887;         /* Verde jade secundario #009887 */
+  --color-gob-dark-green: #005e54;    /* Verde jade contraste */
+  --color-gob-primary: #bc955c;       /* Beige primario #bc955c */
+  --color-gob-secondary: #009887;     /* Verde jade secundario #009887 */
+  --color-gob-pink: #c90166;          /* Rosa secundario #c90166 */
   --color-gob-red: #ae1922;           /* Rojo Cinabrio adicional #ae1922 */
-  --color-gob-gold: #d3c2b4;          /* Beige / Arena #d3c2b4 */
-  --color-gob-sand: #d3c2b4;          /* Beige / Arena #d3c2b4 */
-  --color-gob-text: #545454;          /* Negro/Gris oficial para cuerpo de texto */
+  --color-gob-gold: #bc955c;          /* Beige / Dorado #bc955c */
+  --color-gob-sand: #d3c2b4;          /* Beige arena #d3c2b4 */
+  --color-gob-text: #545454;          /* Gris oficial para cuerpo de texto */
   --color-gob-border: #d8d8d8;        /* Gris claro para bordes */
   
-  --color-gob-btn-blue: #009887;      /* Verde primario para botones */
-  --color-gob-btn-red: #c90166;       /* Magenta secundario para acciones */
+  --color-gob-btn-blue: #bc955c;      /* Beige primario para botones */
+  --color-gob-btn-red: #009887;       /* Verde jade secundario para acciones */
   
   --font-sans: "Inter", "Montserrat", system-ui, sans-serif;
 }

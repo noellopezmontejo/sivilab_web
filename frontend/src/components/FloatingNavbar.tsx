@@ -59,13 +59,13 @@ export function FloatingNavbar() {
   const getButtonClass = (isActive: boolean) =>
     `px-2.5 lg:px-3 py-1.5 rounded-lg text-[10px] sm:text-[10.5px] lg:text-[11px] font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer relative flex items-center gap-1.5 whitespace-nowrap shrink-0 select-none ${
       isActive
-        ? 'bg-white text-[#009887] shadow-[0_2px_10px_rgba(0,0,0,0.25)] font-black scale-[1.02]'
+        ? 'bg-white text-[#bc955c] shadow-[0_2px_10px_rgba(0,0,0,0.25)] font-black scale-[1.02]'
         : 'text-white/85 hover:text-white hover:bg-white/15 active:scale-95'
     }`;
 
   const renderActiveIndicator = (isActive: boolean) =>
     isActive ? (
-      <span className="absolute bottom-0 left-2 right-2 h-[2.5px] bg-gradient-to-r from-[#c90166] via-[#d3c2b4] to-[#c90166] rounded-t-sm shadow-sm" />
+      <span className="absolute bottom-0 left-2 right-2 h-[2.5px] bg-gradient-to-r from-[#009887] via-[#c90166] to-[#009887] rounded-t-sm shadow-sm" />
     ) : null;
 
   const isHomeActive = location.pathname === '/' && activeRole !== 'VISITOR';
@@ -81,12 +81,12 @@ export function FloatingNavbar() {
   const isAtencionCiudadanaActive = location.pathname.includes('/atencion-ciudadana');
 
   return (
-    <header className="sticky top-0 z-30 w-full backdrop-blur-md bg-[#009887] transition-all duration-300 shadow-[0_8px_30px_rgba(0,152,135,0.25)] border-b border-white/15">
+    <header className="sticky top-0 z-30 w-full backdrop-blur-md bg-[#bc955c] transition-all duration-300 shadow-[0_8px_30px_rgba(188,149,92,0.25)] border-b border-white/15">
       {/* 1. Nivel Superior: Identidad Institucional + Controles de Usuario y Sesión */}
       <div className="w-full px-4 sm:px-6 py-2 flex items-center justify-between gap-4 text-white">
         {/* Identidad SIVILAB */}
         <div className="flex items-center gap-2.5">
-          <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-[#c90166] to-[#e6368d] text-white flex items-center justify-center font-black shadow-md border border-white/20">
+          <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-[#009887] to-[#00b39f] text-white flex items-center justify-center font-black shadow-md border border-white/20">
             <Briefcase className="w-4 h-4 text-white" />
           </div>
           <div className="flex items-baseline gap-2">
@@ -134,7 +134,7 @@ export function FloatingNavbar() {
               <NotificacionesWidget />
 
               <div className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl bg-black/20 border border-white/10 shadow-sm backdrop-blur-sm">
-                <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-[#c90166] to-[#e6368d] text-white flex items-center justify-center font-black text-xs shadow-inner ring-1 ring-white/30 shrink-0">
+                <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-[#009887] to-[#00b39f] text-white flex items-center justify-center font-black text-xs shadow-inner ring-1 ring-white/30 shrink-0">
                   <User className="h-4 w-4 text-white" />
                 </div>
 
@@ -168,7 +168,7 @@ export function FloatingNavbar() {
       </div>
 
       {/* 2. Nivel Inferior: Barra de Menú Completa que abarca el 100% del ancho */}
-      <div className="bg-[#008577] border-t border-white/20 px-3 sm:px-6 py-1.5 shadow-inner">
+      <div className="bg-[#a6824c] border-t border-white/20 px-3 sm:px-6 py-1.5 shadow-inner">
         <nav
           onWheel={handleWheel}
           className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar scroll-smooth w-full"
@@ -397,8 +397,8 @@ export function FloatingNavbar() {
         </nav>
       </div>
 
-      {/* Franja de Acento Institucional (#C90166 / #D3C2B4) */}
-      <div className="h-[3.5px] w-full bg-gradient-to-r from-[#c90166] via-[#d3c2b4] to-[#c90166] shadow-[0_2px_8px_rgba(201,1,102,0.4)]"></div>
+      {/* Franja de Acento Institucional (#009887 / #C90166) */}
+      <div className="h-[3.5px] w-full bg-gradient-to-r from-[#009887] via-[#c90166] to-[#009887] shadow-[0_2px_8px_rgba(0,152,135,0.4)]"></div>
     </header>
   );
 }

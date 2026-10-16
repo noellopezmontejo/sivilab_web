@@ -520,8 +520,8 @@ function AppContent() {
         </div>
       </div>
 
-      {/* PIE DE PÁGINA PREMIUM (Verde Jade #009887) */}
-      <footer className="bg-[#009887] text-white py-4 px-6 border-t border-white/15">
+      {/* PIE DE PÁGINA PREMIUM (Beige Primario #bc955c) */}
+      <footer className="bg-[#bc955c] text-white py-4 px-6 border-t border-white/20 shadow-inner">
         <div className="w-full flex flex-col sm:flex-row justify-between items-center gap-4 text-xs font-semibold">
           {/* Links */}
           <div className="flex flex-wrap justify-center sm:justify-start gap-x-6 gap-y-2">
@@ -570,9 +570,9 @@ function AppContent() {
       {showPrivacyModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
           <div className="bg-[#f5f5f7] rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col relative animate-fade-in">
-            <div className="bg-gradient-to-r from-[#235b4e] to-[#10312b] p-6 flex justify-between items-center">
+            <div className="bg-gradient-to-r from-[#bc955c] to-[#9c7844] p-6 flex justify-between items-center">
               <div className="flex items-center gap-3">
-                <ShieldCheck className="w-8 h-8 text-[#bc955c]" />
+                <ShieldCheck className="w-8 h-8 text-white" />
                 <h2 className="text-2xl font-black text-white">Avisos de Privacidad</h2>
               </div>
               <button onClick={() => setShowPrivacyModal(false)} className="text-white/80 hover:text-white font-bold text-sm tracking-widest outline-none">
@@ -581,9 +581,9 @@ function AppContent() {
             </div>
             <div className="p-8 overflow-y-auto max-h-[80vh]">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div className="bg-white border-l-4 border-[#235b4e] shadow-md hover:shadow-lg transition-all p-8 rounded-r-xl flex flex-col justify-between">
+                <div className="bg-white border-l-4 border-[#009887] shadow-md hover:shadow-lg transition-all p-8 rounded-r-xl flex flex-col justify-between">
                   <div>
-                    <p className="text-[#bc955c] text-xs font-bold uppercase tracking-widest mb-3">Aviso de Privacidad</p>
+                    <p className="text-[#009887] text-xs font-bold uppercase tracking-widest mb-3">Aviso de Privacidad</p>
                     <h3 className="text-slate-800 font-extrabold text-sm mb-4 leading-relaxed">
                       PERSONAS BUSCADORAS DE TRABAJO EN EL SERVICIO NACIONAL DE EMPLEO
                     </h3>
@@ -595,15 +595,15 @@ function AppContent() {
                     href="https://www.gob.mx/stps/documentos/programa-de-apoyo-al-empleo" 
                     target="_blank" 
                     rel="noreferrer"
-                    className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#235b4e] font-bold text-xs py-3 px-6 rounded-lg transition-colors border border-slate-200 w-full uppercase tracking-wider"
+                    className="inline-flex items-center justify-center bg-slate-50 hover:bg-[#009887]/15 text-[#545454] font-bold text-xs py-3 px-6 rounded-lg transition-colors border border-[#009887] w-full uppercase tracking-wider"
                   >
                     Consultar Aviso
                   </a>
                 </div>
 
-                <div className="bg-white border-l-4 border-[#bc955c] shadow-md hover:shadow-lg transition-all p-8 rounded-r-xl flex flex-col justify-between">
+                <div className="bg-white border-l-4 border-[#c90166] shadow-md hover:shadow-lg transition-all p-8 rounded-r-xl flex flex-col justify-between">
                   <div>
-                    <p className="text-[#bc955c] text-xs font-bold uppercase tracking-widest mb-3">Aviso de Privacidad</p>
+                    <p className="text-[#c90166] text-xs font-bold uppercase tracking-widest mb-3">Aviso de Privacidad</p>
                     <h3 className="text-slate-800 font-extrabold text-sm mb-4 leading-relaxed">
                       PERSONAS EMPLEADORAS: FÍSICAS CON ACTIVIDAD EMPRESARIAL O MORALES EN EL SERVICIO NACIONAL DE EMPLEO
                     </h3>
@@ -615,7 +615,7 @@ function AppContent() {
                     href="https://www.gob.mx/stps/documentos/programa-de-apoyo-al-empleo" 
                     target="_blank" 
                     rel="noreferrer"
-                    className="inline-flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-[#235b4e] font-bold text-xs py-3 px-6 rounded-lg transition-colors border border-slate-200 w-full uppercase tracking-wider"
+                    className="inline-flex items-center justify-center bg-slate-50 hover:bg-[#c90166]/15 text-[#545454] font-bold text-xs py-3 px-6 rounded-lg transition-colors border border-[#c90166] w-full uppercase tracking-wider"
                   >
                     Consultar Aviso
                   </a>
