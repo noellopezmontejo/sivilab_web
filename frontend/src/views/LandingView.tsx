@@ -28,23 +28,26 @@ export default function LandingView() {
   return (
     <div className="space-y-16 animate-fade-in">
 
-      {/* HERO SECTION - PREMIUM */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#005e54] via-[#009887] to-[#005e54] p-10 sm:p-16 shadow-xl mb-12">
-        <div className="relative z-10 max-w-4xl mx-auto text-center space-y-6">
-          <div className="inline-flex items-center justify-center px-4 py-1.5 rounded-full bg-white/10 border border-white/20 text-white/90 text-[10px] font-bold uppercase tracking-widest mb-2 backdrop-blur-sm">
+      {/* HERO SECTION - LIMPIO SIN FONDO, SIN BORDES Y CON ACENTOS ROSA */}
+      <div className="relative py-8 sm:py-12 mb-8 bg-transparent">
+        <div className="relative z-10 max-w-4xl mx-auto text-center space-y-4">
+          <div className="inline-flex items-center justify-center px-4 py-1.5 rounded-full bg-[#c90166]/10 border border-[#c90166]/30 text-[#c90166] text-[10px] font-extrabold uppercase tracking-widest mb-1 shadow-2xs">
             Portal Oficial de Empleo
           </div>
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight text-white leading-tight">
-            Servicio Nacional de Empleo <span className="text-[#d3c2b4] block sm:inline">Chiapas</span>
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight text-[#c90166] leading-tight drop-shadow-xs">
+            Servicio Nacional de Empleo <span className="text-[#009887] block sm:inline">Chiapas</span>
           </h1>
-          <p className="text-base sm:text-lg text-white/90 leading-relaxed font-medium max-w-2xl mx-auto">
+
+          {/* Separador Rosa */}
+          <div className="flex items-center justify-center gap-3 py-2 max-w-lg mx-auto">
+            <div className="h-[2px] flex-1 bg-gradient-to-r from-transparent via-[#c90166] to-[#c90166] rounded-full"></div>
+            <div className="w-2.5 h-2.5 rounded-full bg-[#c90166] ring-4 ring-[#c90166]/20"></div>
+            <div className="h-[2px] flex-1 bg-gradient-to-l from-transparent via-[#c90166] to-[#c90166] rounded-full"></div>
+          </div>
+
+          <p className="text-base sm:text-lg text-[#545454] leading-relaxed font-medium max-w-2xl mx-auto pt-1">
             Regístrate como buscador de trabajo o como empresa empleadora para acceder de manera gratuita a los programas de vinculación, citas de consejería y colocación formal.
           </p>
-        </div>
-        {/* Decoraciones de fondo */}
-        <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none opacity-30">
-          <div className="absolute -top-[50%] -right-[10%] w-[70%] h-[200%] bg-gradient-to-l from-[#d3c2b4]/30 to-transparent transform rotate-12 blur-3xl"></div>
-          <div className="absolute -bottom-[50%] -left-[10%] w-[70%] h-[200%] bg-gradient-to-r from-white/10 to-transparent transform -rotate-12 blur-3xl"></div>
         </div>
       </div>
 
@@ -83,7 +86,11 @@ export default function LandingView() {
             <h2 className="text-3xl font-black text-[#545454] mb-5 tracking-tight">
               Trámites del Portal de Empleo
             </h2>
-            <div className="h-1.5 w-28 bg-gradient-to-r from-[#009887] via-[#d3c2b4] to-[#c90166] mx-auto rounded-full mb-6"></div>
+            <div className="flex items-center justify-center gap-3 py-1 max-w-xs mx-auto mb-6">
+              <div className="h-[2px] flex-1 bg-gradient-to-r from-transparent to-[#c90166] rounded-full"></div>
+              <div className="w-2 h-2 rounded-full bg-[#c90166]"></div>
+              <div className="h-[2px] flex-1 bg-gradient-to-l from-transparent to-[#c90166] rounded-full"></div>
+            </div>
             <p className="text-sm sm:text-base text-slate-500 max-w-xl mx-auto font-medium leading-relaxed">
               Selecciona la opción requerida para iniciar tu postulación o registro de manera ágil, segura y totalmente gratuita.
             </p>
