@@ -126,7 +126,7 @@ export const AdminGamificacionModal: React.FC<AdminGamificacionModalProps> = ({ 
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-4 items-center justify-start bg-slate-50 p-3 rounded-lg border border-slate-100">
+          <div className="flex flex-col sm:flex-row gap-4 items-center justify-start bg-slate-50 p-3 rounded-lg border border-slate-100 flex-wrap">
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Periodo de Evaluación:</span>
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500">Desde:</span>
@@ -134,7 +134,7 @@ export const AdminGamificacionModal: React.FC<AdminGamificacionModalProps> = ({ 
                 type="date" 
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="p-1.5 border border-gob-border rounded-lg focus:outline-none focus:border-[#235b4e] text-xs text-slate-800 bg-white"
+                className="p-1.5 border border-gob-border rounded-lg focus:outline-none focus:border-[#235b4e] text-xs text-slate-800 bg-white font-medium"
               />
             </div>
             <div className="flex items-center gap-2">
@@ -143,11 +143,65 @@ export const AdminGamificacionModal: React.FC<AdminGamificacionModalProps> = ({ 
                 type="date" 
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="p-1.5 border border-gob-border rounded-lg focus:outline-none focus:border-[#235b4e] text-xs text-slate-800 bg-white"
+                className="p-1.5 border border-gob-border rounded-lg focus:outline-none focus:border-[#235b4e] text-xs text-slate-800 bg-white font-medium"
               />
             </div>
+            <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  const now = new Date();
+                  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+                  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+                  setStartDate(firstDay);
+                  setEndDate(lastDay);
+                }}
+                className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-all cursor-pointer shadow-2xs"
+              >
+                Mes Actual
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const now = new Date();
+                  const startBim = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().split('T')[0];
+                  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+                  setStartDate(startBim);
+                  setEndDate(lastDay);
+                }}
+                className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-all cursor-pointer shadow-2xs"
+              >
+                Bimestre (Sept - Oct)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const now = new Date();
+                  const startYear = `${now.getFullYear()}-01-01`;
+                  const endYear = `${now.getFullYear()}-12-31`;
+                  setStartDate(startYear);
+                  setEndDate(endYear);
+                }}
+                className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-all cursor-pointer shadow-2xs"
+              >
+                Año en Curso
+              </button>
+              {(startDate || endDate) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStartDate('');
+                    setEndDate('');
+                  }}
+                  className="px-2 py-1 text-xs font-extrabold text-slate-400 hover:text-slate-600 cursor-pointer"
+                  title="Restablecer periodo por defecto"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
             {(!startDate || !endDate) && (
-               <span className="text-[10px] text-slate-400 italic">*Por defecto mes actual</span>
+              <span className="text-[10px] text-slate-400 italic w-full sm:w-auto">*Por defecto mes actual completo</span>
             )}
           </div>
         </div>

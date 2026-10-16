@@ -155,15 +155,31 @@ namespace Sivilab.WebApi.Controllers
                     {
                         cmd.CommandType = CommandType.StoredProcedure;
                         
+                        DateTime now = DateTime.Now;
+
+                        DateTime fStart;
                         if (!string.IsNullOrEmpty(startDate) && DateTime.TryParse(startDate, out DateTime parsedStart))
-                            cmd.Parameters.AddWithValue("@StartDate", parsedStart.Date);
+                        {
+                            fStart = parsedStart.Date;
+                        }
                         else
-                            cmd.Parameters.AddWithValue("@StartDate", DBNull.Value);
-                            
+                        {
+                            fStart = new DateTime(now.Year, now.Month, 1);
+                        }
+
+                        DateTime fEnd;
                         if (!string.IsNullOrEmpty(endDate) && DateTime.TryParse(endDate, out DateTime parsedEnd))
-                            cmd.Parameters.AddWithValue("@EndDate", parsedEnd.Date);
+                        {
+                            fEnd = parsedEnd.Date;
+                        }
                         else
-                            cmd.Parameters.AddWithValue("@EndDate", DBNull.Value);
+                        {
+                            // Fin de mes completo para abarcar todas las citas del mes actual (ej. día 17, 31)
+                            fEnd = new DateTime(now.Year, now.Month, DateTime.DaysInMonth(now.Year, now.Month));
+                        }
+
+                        cmd.Parameters.AddWithValue("@StartDate", fStart);
+                        cmd.Parameters.AddWithValue("@EndDate", fEnd);
                             
                         if (activo.HasValue)
                             cmd.Parameters.AddWithValue("@Activo", activo.Value);

@@ -415,6 +415,11 @@ namespace Sivilab.WebApi.Controllers
                 if (cita != null)
                 {
                     cita.CveEstatusCita = 2; // Atendido
+                    var userNameClaim = User.FindFirst(ClaimTypes.Name)?.Value;
+                    if (!string.IsNullOrEmpty(userNameClaim) && string.IsNullOrEmpty(cita.Consejera))
+                    {
+                        cita.Consejera = userNameClaim;
+                    }
                     atencion = cita;
                 }
                 else
@@ -1042,6 +1047,19 @@ namespace Sivilab.WebApi.Controllers
                 );
 
                 int nuevaCitaId = (int)pCveAtencion.Value;
+                if (request.CveUserConsejero.HasValue && request.CveUserConsejero.Value > 0)
+                {
+                    var userConsejero = await _context.Users.FindAsync(request.CveUserConsejero.Value);
+                    if (userConsejero != null && !string.IsNullOrWhiteSpace(userConsejero.UserName))
+                    {
+                        var createdCita = await _context.AtencionesSolicitante.FindAsync(nuevaCitaId);
+                        if (createdCita != null)
+                        {
+                            createdCita.Consejera = userConsejero.UserName.Trim();
+                            await _context.SaveChangesAsync();
+                        }
+                    }
+                }
 
                 return Ok(new { message = "Cita programada con éxito.", citaId = nuevaCitaId });
             }
