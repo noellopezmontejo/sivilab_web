@@ -4976,57 +4976,65 @@ export default function ConsejeroView() {
                                                 <div 
                                                   key={vacante?.id || idx} 
                                                   onClick={() => setSelectedProxyJobIndex(idx)}
-                                                  className={`p-5 rounded-2xl border transition-all duration-200 cursor-pointer relative overflow-hidden ${isSelected ? 'border-[#003B5C] shadow-lg ring-2 ring-[#003B5C]/20 bg-white scale-[1.02]' : 'border-slate-200 hover:border-slate-300 hover:shadow-md bg-white hover:bg-slate-50'}`}
+                                                  className={`p-3.5 rounded-xl border transition-all duration-200 cursor-pointer relative overflow-hidden ${isSelected ? 'border-[#003B5C] shadow-md ring-2 ring-[#003B5C]/20 bg-white' : 'border-slate-200 hover:border-slate-300 hover:shadow-sm bg-white hover:bg-slate-50'}`}
                                                 >
-                                                  {isSelected && <div className="absolute top-0 left-0 w-1.5 h-full bg-[#bc955c]"></div>}
+                                                  {isSelected && <div className="absolute top-0 left-0 w-1 h-full bg-[#bc955c]"></div>}
                                                   
-                                                  <div className="flex justify-between items-start mb-2">
+                                                  <div className="flex justify-between items-start mb-1.5">
                                                     <div className="flex gap-1.5 items-center">
-                                                      <span className={`px-2.5 py-1 text-[10px] font-extrabold uppercase rounded-lg border shadow-sm ${matchBg}`}>
+                                                      <span className={`px-2 py-0.5 text-[10px] font-extrabold uppercase rounded-md border shadow-sm ${matchBg}`}>
                                                         ⚡ {scoreTotal}% Match
                                                       </span>
                                                       {vacante?.isPremium && (
-                                                        <span className="bg-gradient-to-r from-amber-200 to-amber-100 text-amber-800 border border-amber-300 px-2 py-1 text-[9px] font-extrabold uppercase rounded-lg shadow-sm flex items-center gap-1 tracking-wider">
-                                                          <Award className="w-3 h-3" /> Premium
+                                                        <span className="bg-gradient-to-r from-amber-200 to-amber-100 text-amber-800 border border-amber-300 px-1.5 py-0.5 text-[9px] font-extrabold uppercase rounded shadow-sm flex items-center gap-1 tracking-wider">
+                                                          <Award className="w-2.5 h-2.5" /> Premium
                                                         </span>
                                                       )}
                                                     </div>
-                                                    <button className="text-slate-400 hover:text-slate-600 transition-colors">
-                                                      <MoreVertical className="w-5 h-5" />
+                                                    <button 
+                                                      type="button"
+                                                      onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleOpenVacancyDetails(vacante);
+                                                      }}
+                                                      className="text-slate-400 hover:text-slate-700 transition-colors p-0.5 rounded hover:bg-slate-100"
+                                                      title="Ver perfil de la oferta"
+                                                    >
+                                                      <MoreVertical className="w-4 h-4" />
                                                     </button>
                                                   </div>
                                                   
-                                                  <h4 className="text-lg font-black text-slate-800 leading-tight mb-1.5 tracking-tight">{vacante?.puestoOfrecido}</h4>
-                                                  <div className="flex items-center gap-1.5 text-xs text-slate-600 mb-3">
-                                                    <CheckCircle2 className="w-4 h-4 text-[#bc955c]" />
+                                                  <h4 className="text-sm font-extrabold text-slate-800 leading-snug mb-1 tracking-tight">{vacante?.puestoOfrecido}</h4>
+                                                  <div className="flex items-center gap-1 text-[11px] text-slate-600 mb-2">
+                                                    <CheckCircle2 className="w-3.5 h-3.5 text-[#bc955c] shrink-0" />
                                                     <span className="font-bold truncate uppercase tracking-wider" title={vacante?.empresa?.nombre}>{vacante?.empresa?.nombre}</span>
                                                   </div>
                                                   
-                                                  <div className="flex flex-col gap-2 text-xs text-slate-500">
+                                                  <div className="flex flex-col gap-1.5 text-[11px] text-slate-500">
                                                     <div className="flex items-center justify-between">
-                                                      <div className="flex items-center gap-1.5">
-                                                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                                                      <div className="flex items-center gap-1 min-w-0">
+                                                        <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
                                                         <span className="truncate">{vacante?.municipio?.nombre}</span>
                                                       </div>
                                                       {vacante?.distanciaKm !== undefined && (
-                                                        <span className="font-medium text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded text-[10px]">
+                                                        <span className="font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded text-[10px] shrink-0">
                                                           {vacante.distanciaKm} km
                                                         </span>
                                                       )}
                                                     </div>
-                                                    <div className="flex items-center gap-2">
-                                                      <DollarSign className="w-3.5 h-3.5 text-emerald-500" />
-                                                      <span className="font-bold text-slate-700 text-sm">${vacante?.salario?.toLocaleString()} <span className="font-normal text-slate-400 text-xs">Mensual</span></span>
+                                                    <div className="flex items-center gap-1.5">
+                                                      <DollarSign className="w-3 h-3 text-emerald-600 shrink-0" />
+                                                      <span className="font-bold text-slate-800 text-xs">${vacante?.salario?.toLocaleString()} <span className="font-normal text-slate-400 text-[10px]">Mensual</span></span>
                                                     </div>
-                                                    <div className="flex items-center gap-2">
-                                                      <Users className="w-3.5 h-3.5 text-slate-400" />
-                                                      <span className="font-medium">{vacante?.noPlazas || 1} {vacante?.noPlazas === 1 ? 'plaza disponible' : 'plazas disponibles'}</span>
+                                                    <div className="flex items-center gap-1.5">
+                                                      <Users className="w-3 h-3 text-slate-400 shrink-0" />
+                                                      <span className="font-medium text-[11px]">{vacante?.noPlazas || 1} {vacante?.noPlazas === 1 ? 'plaza' : 'plazas'}</span>
                                                     </div>
                                                   </div>
                                                   
-                                                  <div className="mt-4 flex justify-between items-center text-[10px] text-slate-400 pt-3 border-t border-slate-100">
-                                                    <span className="flex items-center gap-1 font-medium"><Clock className="w-3 h-3"/> Hace {Math.floor(Math.random() * 24) + 1} hrs</span>
-                                                    {isSelected && <span className="bg-[#003B5C]/10 text-[#003B5C] px-2.5 py-1 rounded-md font-bold uppercase">Seleccionado</span>}
+                                                  <div className="mt-2.5 flex justify-between items-center text-[10px] text-slate-400 pt-2 border-t border-slate-100">
+                                                    <span className="flex items-center gap-1 font-medium"><Clock className="w-2.5 h-2.5"/> Hace {Math.floor(Math.random() * 24) + 1} hrs</span>
+                                                    {isSelected && <span className="bg-[#003B5C]/10 text-[#003B5C] px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider">Seleccionado</span>}
                                                   </div>
                                                 </div>
                                               );
@@ -5051,74 +5059,92 @@ export default function ConsejeroView() {
                                           return (
                                             <div className="animate-fade-in relative pb-16">
                                               {/* Header Cover / Sticky Header */}
-                                              <div className="sticky top-0 bg-white/95 backdrop-blur-md border-b border-slate-200 z-20 px-8 py-5 shadow-sm">
-                                                <div className="flex justify-between items-start gap-4">
-                                                  <div>
-                                                    <h2 className="text-3xl font-black text-slate-900 tracking-tight leading-none mb-2">{vacante?.puestoOfrecido}</h2>
-                                                    <div className="flex items-center gap-3 text-sm text-slate-700 mb-1">
-                                                      <span className="font-bold text-lg uppercase tracking-wider text-[#bc955c]">{vacante?.empresa?.nombre}</span>
-                                                      <span className="bg-slate-100 text-slate-500 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border border-slate-200 flex items-center gap-1">
+                                              <div className="sticky top-0 bg-white/95 backdrop-blur-md border-b border-slate-200 z-20 px-6 py-3.5 shadow-sm">
+                                                <div className="flex justify-between items-start gap-3">
+                                                  <div className="min-w-0 flex-1">
+                                                    <h2 className="text-xl font-black text-slate-900 tracking-tight leading-snug mb-1 truncate" title={vacante?.puestoOfrecido}>
+                                                      {vacante?.puestoOfrecido}
+                                                    </h2>
+                                                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700 mb-1">
+                                                      <span className="font-bold text-sm uppercase tracking-wide text-[#bc955c]">{vacante?.empresa?.nombre}</span>
+                                                      <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border border-slate-200 flex items-center gap-1">
                                                         <CheckCircle2 className="w-3 h-3 text-[#4a90e2]" />
                                                         Verificada
                                                       </span>
                                                       {vacante?.isPremium && (
-                                                        <span className="bg-gradient-to-r from-amber-200 to-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 text-[10px] font-extrabold uppercase rounded shadow-sm flex items-center gap-1 tracking-wider">
+                                                        <span className="bg-gradient-to-r from-amber-200 to-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 text-[9px] font-extrabold uppercase rounded shadow-sm flex items-center gap-1 tracking-wider">
                                                           <Award className="w-3 h-3" /> Premium
                                                         </span>
                                                       )}
                                                     </div>
-                                                    <div className="flex items-center gap-4 text-slate-500 text-sm font-medium mt-2">
-                                                      <div className="flex items-center gap-1.5">
-                                                        <MapPin className="w-4 h-4 text-slate-400" />
+                                                    <div className="flex flex-wrap items-center gap-3 text-slate-500 text-xs font-medium mt-1">
+                                                      <div className="flex items-center gap-1">
+                                                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
                                                         <span>{vacante?.municipio?.nombre}, {vacante?.entidadFederativa?.nombre} {vacante?.distanciaKm ? <strong className="text-indigo-600 ml-1">({vacante.distanciaKm} km)</strong> : ''}</span>
                                                       </div>
-                                                      <div className="flex items-center gap-1.5">
-                                                        <Users className="w-4 h-4 text-slate-400" />
+                                                      <div className="flex items-center gap-1">
+                                                        <Users className="w-3.5 h-3.5 text-slate-400" />
                                                         <span>{vacante?.noPlazas || 1} Plazas</span>
                                                       </div>
                                                     </div>
                                                   </div>
-                                                  <div className="flex flex-col items-end gap-2">
-                                                    <span className="bg-[#003B5C] text-white px-4 py-2 rounded-xl font-black text-lg flex items-center gap-2 shadow-md">
-                                                      <Zap className="w-5 h-5 text-amber-300" />
+                                                  <div className="flex flex-col items-end gap-1 shrink-0">
+                                                    <span className="bg-[#003B5C] text-white px-3 py-1.5 rounded-lg font-black text-sm flex items-center gap-1.5 shadow-sm">
+                                                      <Zap className="w-4 h-4 text-amber-300" />
                                                       {scoreTotal}% MATCH
                                                     </span>
-                                                    <p className="text-xs text-slate-400 font-medium">Recomendación SIVILAB</p>
+                                                    <p className="text-[10px] text-slate-400 font-medium">Recomendación SIVILAB</p>
                                                   </div>
                                                 </div>
                                                 
-                                                <div className="flex flex-wrap items-center gap-3 mt-6">
+                                                <div className="flex flex-wrap items-center gap-2 mt-3">
                                                   <button 
+                                                    type="button"
                                                     onClick={() => {
                                                       api.canalizarManual(token, proxyBuscador.id, vacante?.id).then((res) => { if (res.envioId) setPrintEnvioId(res.envioId);
                                                         toast.success(`Canalización registrada para: ${vacante?.puestoOfrecido}`);
                                                       }).catch((err) => toast.error(err.message || 'Ocurrió un error al canalizar al buscador.'));
                                                     }}
-                                                    className="bg-[#235b4e] hover:bg-[#7a163e] text-white font-bold text-sm px-8 py-3 rounded-xl transition-all shadow-lg hover:shadow-xl hover:-translate-y-0.5 flex items-center gap-2"
+                                                    className="bg-[#235b4e] hover:bg-[#7a163e] text-white font-bold text-xs px-4 py-2 rounded-lg transition-all shadow-sm hover:shadow hover:-translate-y-0.5 flex items-center gap-1.5"
                                                   >
-                                                    <User className="w-4 h-4" />
+                                                    <User className="w-3.5 h-3.5" />
                                                     Canalizar Candidato
                                                   </button>
                                                   
-                                                  <button onClick={() => setViewingMatchDetails({ ...rec, buscador: proxyBuscador })} className="bg-white border-2 border-slate-200 text-[#003B5C] hover:bg-slate-50 hover:border-[#003B5C] font-bold text-sm px-6 py-3 rounded-xl transition-all flex items-center gap-2" title="Ver desglose del Match">
-                                                    <Info className="w-4 h-4" />
+                                                  <button 
+                                                    type="button"
+                                                    onClick={() => setViewingMatchDetails({ ...rec, buscador: proxyBuscador })} 
+                                                    className="bg-white border border-slate-300 text-[#003B5C] hover:bg-slate-50 hover:border-[#003B5C] font-bold text-xs px-3.5 py-2 rounded-lg transition-all flex items-center gap-1.5" 
+                                                    title="Ver desglose del Match"
+                                                  >
+                                                    <Info className="w-3.5 h-3.5" />
                                                     Ver Desglose Match
+                                                  </button>
+
+                                                  <button 
+                                                    type="button"
+                                                    onClick={() => handleOpenVacancyDetails(vacante)} 
+                                                    className="bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 hover:border-indigo-300 font-bold text-xs px-3.5 py-2 rounded-lg transition-all flex items-center gap-1.5 shadow-sm" 
+                                                    title="Ver datos completos de la vacante (Perfil de la Oferta)"
+                                                  >
+                                                    <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                                                    Ver Perfil de la Oferta
                                                   </button>
                                                   
                                                   <div className="flex-1"></div>
 
-                                                  <div className="flex gap-2">
-                                                    <button className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-3 rounded-xl transition-all" title="Guardar/Favorito">
-                                                      <Star className="w-5 h-5" />
+                                                  <div className="flex gap-1.5">
+                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-2 rounded-lg transition-all" title="Guardar/Favorito">
+                                                      <Star className="w-4 h-4" />
                                                     </button>
-                                                    <button className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-3 rounded-xl transition-all" title="Compartir">
-                                                      <Share2 className="w-5 h-5" />
+                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-2 rounded-lg transition-all" title="Compartir">
+                                                      <Share2 className="w-4 h-4" />
                                                     </button>
-                                                    <button className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-3 rounded-xl transition-all" title="Ocultar de resultados">
-                                                      <EyeOff className="w-5 h-5" />
+                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-2 rounded-lg transition-all" title="Ocultar de resultados">
+                                                      <EyeOff className="w-4 h-4" />
                                                     </button>
-                                                    <button className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-3 rounded-xl transition-all" title="Más opciones">
-                                                      <MoreHorizontal className="w-5 h-5" />
+                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-2 rounded-lg transition-all" title="Más opciones">
+                                                      <MoreHorizontal className="w-4 h-4" />
                                                     </button>
                                                   </div>
                                                 </div>
