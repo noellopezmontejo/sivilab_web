@@ -1521,7 +1521,11 @@ namespace Sivilab.WebApi.Controllers
                 // Intento 1: Stored Procedure oficial dbo.sp_BuscarVacantesParaMatch (Regla de Proyecto AGENTS.md)
                 try
                 {
-                    using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                    var conn = _context.Database.GetDbConnection();
+                    if (conn.State != System.Data.ConnectionState.Open)
+                    {
+                        await _context.Database.OpenConnectionAsync();
+                    }
                     var spRows = (await conn.QueryAsync<dynamic>(
                         "EXEC dbo.sp_BuscarVacantesParaMatch @Query = @Query",
                         new { Query = q }
@@ -1541,9 +1545,9 @@ namespace Sivilab.WebApi.Controllers
                             .ToList()!;
                     }
                 }
-                catch (Exception ex)
+                catch
                 {
-                    Console.WriteLine($"[Consejeros] sp_BuscarVacantesParaMatch fallback: {ex.Message}");
+                    // Fallback a consulta directa si el SP no está desplegado en base de datos
                 }
 
                 // Fallback directo si el SP no está disponible o no devolvió registros
@@ -1573,15 +1577,19 @@ namespace Sivilab.WebApi.Controllers
                         .ToListAsync();
                 }
 
-                var diccionarioOcupaciones = await _context.DiccionarioOcupacion
-                    .ToDictionaryAsync(d => d.CveOcupacion, d => $"{d.PuestosInclusivos} {d.DenominacionesNeutras}".Trim());
+                var diccionarioList = await _context.DiccionarioOcupacion.ToListAsync();
+                var diccionarioOcupaciones = diccionarioList
+                    .GroupBy(d => d.CveOcupacion)
+                    .ToDictionary(g => g.Key, g => $"{g.First().PuestosInclusivos} {g.First().DenominacionesNeutras}".Trim());
 
-                var allMunicipios = await _context.CatMunicipios
+                var allMunicipiosList = await _context.CatMunicipios
                     .Where(m => m.Nombre != null)
+                    .ToListAsync();
+                var allMunicipios = allMunicipiosList
                     .GroupBy(m => m.CveMunicipios)
-                    .ToDictionaryAsync(g => g.Key, g => g.First().Nombre ?? "");
+                    .ToDictionary(g => g.Key, g => g.First().Nombre ?? "");
 
-                var resultList = new List<object>();
+                var evaluatedList = new List<(decimal ScoreTotal, object Item)>();
                 foreach (var vac in matchingVacancies)
                 {
                     string? inclusiveTerms = null;
@@ -1604,46 +1612,50 @@ namespace Sivilab.WebApi.Controllers
                         vacCoords.Lat, vacCoords.Lng
                     );
 
-                    resultList.Add(new
-                    {
-                        match = new
+                    evaluatedList.Add((
+                        matchScore.ScoreTotal,
+                        new
                         {
-                            scorePuesto = matchScore.ScorePuesto,
-                            scoreOcupacion = matchScore.ScoreOcupacion,
-                            scoreExperiencia = matchScore.ScoreExperiencia,
-                            scoreActividades = matchScore.ScoreActividades,
-                            scoreCompetencias = matchScore.ScoreCompetencias,
-                            scoreEscolaridad = matchScore.ScoreEscolaridad,
-                            scoreTotal = matchScore.ScoreTotal
-                        },
-                        vacante = new
-                        {
-                            id = vac.CveVacante,
-                            noVacante = vac.NoVacante ?? $"VAC-{vac.CveVacante}",
-                            puestoOfrecido = vac.PuestoOfrecido,
-                            cveUnOperativa = vac.CveUnOpertiva,
-                            salario = vac.Salario ?? 0,
-                            noPlazas = vac.NoPlazas ?? 1,
-                            isPremium = (vac.Salario >= 15000 || matchScore.ScoreTotal >= 85),
-                            distanciaKm = distanciaKm,
-                            lat = vacCoords.Lat,
-                            lng = vacCoords.Lng,
-                            empresa = new
+                            match = new
                             {
-                                nombre = vac.Empresa?.Nombre ?? "Empresa Registrada"
+                                scorePuesto = matchScore.ScorePuesto,
+                                scoreOcupacion = matchScore.ScoreOcupacion,
+                                scoreExperiencia = matchScore.ScoreExperiencia,
+                                scoreActividades = matchScore.ScoreActividades,
+                                scoreCompetencias = matchScore.ScoreCompetencias,
+                                scoreEscolaridad = matchScore.ScoreEscolaridad,
+                                scoreTotal = matchScore.ScoreTotal
                             },
-                            municipio = new
+                            vacante = new
                             {
-                                nombre = munName
+                                id = vac.CveVacante,
+                                noVacante = vac.NoVacante ?? $"VAC-{vac.CveVacante}",
+                                puestoOfrecido = vac.PuestoOfrecido,
+                                cveUnOperativa = vac.CveUnOpertiva,
+                                salario = vac.Salario ?? 0,
+                                noPlazas = vac.NoPlazas ?? 1,
+                                isPremium = (vac.Salario >= 15000 || matchScore.ScoreTotal >= 85),
+                                distanciaKm = distanciaKm,
+                                lat = vacCoords.Lat,
+                                lng = vacCoords.Lng,
+                                empresa = new
+                                {
+                                    nombre = vac.Empresa?.Nombre ?? "Empresa Registrada"
+                                },
+                                municipio = new
+                                {
+                                    nombre = munName
+                                }
                             }
                         }
-                    });
+                    ));
                 }
 
-                return Ok(resultList.OrderByDescending(r => ((dynamic)r).match.scoreTotal).ToList());
+                return Ok(evaluatedList.OrderByDescending(r => r.ScoreTotal).Select(r => r.Item).ToList());
             }
             catch (Exception ex)
             {
+                Console.WriteLine($"[Consejeros] BuscarVacantesMatch error: {ex}");
                 return StatusCode(500, new { error = "Ocurrió un error buscando vacantes para match.", details = ex.Message });
             }
         }
