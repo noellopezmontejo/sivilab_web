@@ -510,6 +510,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [counselorAppointments, setCounselorAppointments] = useState<any[]>([]);
   const [citasFilterOffice, setCitasFilterOffice] = useState<number>(0);
   const [citasFilterConsejero, setCitasFilterConsejero] = useState<number | undefined>(undefined);
+  const [citasFilterSoloCanalizadas, setCitasFilterSoloCanalizadas] = useState<boolean>(false);
   const [citasFilterDateStart, setCitasFilterDateStart] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [citasFilterDateEnd, setCitasFilterDateEnd] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [currentSession, setCurrentSession] = useState<any>(null);
@@ -1220,6 +1221,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     setCitasFilterOffice(0);
     setCitasFilterConsejero(undefined);
+    setCitasFilterSoloCanalizadas(false);
     const today = new Date().toISOString().split('T')[0];
     setCitasFilterDateStart(today);
     setCitasFilterDateEnd(today);
@@ -1234,8 +1236,9 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     if (activeRole === 'CONSEJERO' || activeRole === 'CALL_CENTER' || activeRole === 'ADMIN') {
       filters.cveUnOperativa = citasFilterOffice !== undefined ? citasFilterOffice : 0;
       
-      const defaultConsejero = (userInfo?.idRol && userInfo?.idRol >= 2 && userInfo?.idRol <= 4) ? userInfo?.id : 0;
+      const defaultConsejero = (userInfo?.idRol && userInfo?.idRol >= 2 && userInfo?.idRol <= 6) ? userInfo?.id : 0;
       filters.cveConsejeroAsignado = citasFilterConsejero !== undefined ? citasFilterConsejero : defaultConsejero;
+      filters.soloCanalizadas = citasFilterSoloCanalizadas;
       
       if (citasFilterDateStart) filters.fechaInicio = citasFilterDateStart;
       if (citasFilterDateEnd) filters.fechaFin = citasFilterDateEnd;
@@ -1247,7 +1250,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         console.error("Error loading appointments:", e);
         setCounselorAppointments([]);
       });
-  }, [activeRole, token, citasFilterOffice, citasFilterConsejero, citasFilterDateStart, citasFilterDateEnd, userInfo]);
+  }, [activeRole, token, citasFilterOffice, citasFilterConsejero, citasFilterSoloCanalizadas, citasFilterDateStart, citasFilterDateEnd, userInfo]);
 
   // Cargar datos según el rol activo
   useEffect(() => {
@@ -1478,6 +1481,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       counselorAppointments, setCounselorAppointments,
       citasFilterOffice, setCitasFilterOffice,
       citasFilterConsejero, setCitasFilterConsejero,
+      citasFilterSoloCanalizadas, setCitasFilterSoloCanalizadas,
       citasFilterDateStart, setCitasFilterDateStart,
       citasFilterDateEnd, setCitasFilterDateEnd,
       currentSession, setCurrentSession,

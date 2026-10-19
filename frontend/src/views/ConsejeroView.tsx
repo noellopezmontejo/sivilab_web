@@ -164,6 +164,10 @@ export default function ConsejeroView() {
     counselorAppointments,
     citasFilterOffice,
     setCitasFilterOffice,
+    citasFilterConsejero,
+    setCitasFilterConsejero,
+    citasFilterSoloCanalizadas,
+    setCitasFilterSoloCanalizadas,
     citasFilterDateStart,
     setCitasFilterDateStart,
     citasFilterDateEnd,
@@ -238,6 +242,16 @@ export default function ConsejeroView() {
     if (userInfo?.idRol === 1) return true;
     return userInfo?.tareas?.includes(tarea) ?? false;
   };
+
+  const [consejerosListFilter, setConsejerosListFilter] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (token && (userInfo?.idRol === 1 || hasPermission('VER_FILTROS_OFICINA_CONSEJERO') || hasPermission('VER_FILTRO_CANALIZADAS'))) {
+      api.getConsejerosEmpleo(token, citasFilterOffice > 0 ? citasFilterOffice : undefined)
+        .then(setConsejerosListFilter)
+        .catch(() => setConsejerosListFilter([]));
+    }
+  }, [token, citasFilterOffice, userInfo]);
 
   const handleQuickFilter = (type: 'today' | 'week' | 'month' | 'all') => {
     if (type === 'today') {
@@ -2014,8 +2028,8 @@ export default function ConsejeroView() {
                   </div>
 
                   <div className="flex flex-wrap gap-3 items-end">
-                    {/* Office Filter (Only for Admin) */}
-                    {(userInfo?.idRol === 1 || userInfo?.rol?.toUpperCase() === 'ADMIN' || userInfo?.rol?.toUpperCase() === 'ADMINISTRADOR') && (
+                    {/* Office Filter */}
+                    {(userInfo?.idRol === 1 || userInfo?.rol?.toUpperCase() === 'ADMIN' || userInfo?.rol?.toUpperCase() === 'ADMINISTRADOR' || hasPermission('VER_FILTROS_OFICINA_CONSEJERO')) && (
                       <div className="flex flex-col gap-1 min-w-[180px] flex-1">
                         <label className="font-bold text-slate-600 uppercase tracking-wider text-[10px]">Filtrar por Oficina</label>
                         <select
@@ -2030,6 +2044,60 @@ export default function ConsejeroView() {
                             </option>
                           ))}
                         </select>
+                      </div>
+                    )}
+
+                    {/* Counselor Filter */}
+                    {(userInfo?.idRol === 1 || userInfo?.rol?.toUpperCase() === 'ADMIN' || hasPermission('VER_FILTROS_OFICINA_CONSEJERO') || hasPermission('VER_FILTRO_CANALIZADAS')) && (
+                      <div className="flex flex-col gap-1 min-w-[200px] flex-1">
+                        <label className="font-bold text-slate-600 uppercase tracking-wider text-[10px]">Filtrar por Consejero</label>
+                        <select
+                          value={citasFilterConsejero !== undefined ? citasFilterConsejero : (userInfo?.idRol === 1 ? 0 : userInfo?.id ?? 0)}
+                          onChange={(e) => setCitasFilterConsejero(Number(e.target.value))}
+                          className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#235b4e] focus:border-[#235b4e] text-slate-800"
+                        >
+                          {(userInfo?.idRol === 1 || hasPermission('VER_FILTROS_OFICINA_CONSEJERO')) && (
+                            <option value="0">Todos los Consejeros</option>
+                          )}
+                          {consejerosListFilter.map((c: any) => (
+                            <option key={c.id} value={c.id}>
+                              {c.nombre}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    {/* Check / Toggle Mis Canalizadas */}
+                    {(hasPermission('VER_FILTRO_CANALIZADAS') || activeRole === 'CALL_CENTER' || userInfo?.rol?.includes('CALL CENTER') || userInfo?.idRol === 1) && (
+                      <div className="flex flex-col gap-1 shrink-0">
+                        <label className="font-bold text-slate-600 uppercase tracking-wider text-[10px]">Tipo de Citas</label>
+                        <div className="flex items-center gap-1 bg-[#f5f5f7] p-1 rounded-lg border border-gob-border">
+                          <button
+                            type="button"
+                            onClick={() => setCitasFilterSoloCanalizadas(false)}
+                            className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all cursor-pointer ${
+                              !citasFilterSoloCanalizadas
+                                ? 'bg-[#009887] text-white shadow-xs'
+                                : 'text-slate-600 hover:text-slate-800'
+                            }`}
+                            title="Ver citas asignadas y generadas"
+                          >
+                            Todas
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCitasFilterSoloCanalizadas(true)}
+                            className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all cursor-pointer ${
+                              citasFilterSoloCanalizadas
+                                ? 'bg-[#c90166] text-white shadow-xs'
+                                : 'text-slate-600 hover:text-slate-800'
+                            }`}
+                            title="Ver únicamente citas canalizadas o generadas por el usuario"
+                          >
+                            Mis Canalizadas
+                          </button>
+                        </div>
                       </div>
                     )}
 
@@ -2063,6 +2131,8 @@ export default function ConsejeroView() {
                       type="button"
                       onClick={() => {
                         setCitasFilterOffice(0);
+                        setCitasFilterConsejero(undefined);
+                        setCitasFilterSoloCanalizadas(false);
                         setCitasFilterDateStart('');
                         setCitasFilterDateEnd('');
                       }}
@@ -2117,7 +2187,13 @@ export default function ConsejeroView() {
                             {app.consejero && (
                               <div className="flex flex-col">
                                 <span className="text-slate-400 uppercase font-bold text-[9px]">Asignado a</span>
-                                <span className="text-slate-700 font-medium">{app.consejero.nombre} <span className="text-slate-400">({app.consejero.email})</span></span>
+                                <span className="text-slate-700 font-medium">{app.consejero.nombre} {app.consejero.email ? <span className="text-slate-400">({app.consejero.email})</span> : null}</span>
+                              </div>
+                            )}
+                            {(app.creadoPor?.nombre || (app.consejeroEnvio && app.consejeroEnvio !== 'Sistema')) && (
+                              <div className="flex flex-col">
+                                <span className="text-amber-600 uppercase font-bold text-[9px]">Generado / Canalizado por</span>
+                                <span className="text-amber-800 font-semibold">{app.creadoPor?.nombre || app.consejeroEnvio}</span>
                               </div>
                             )}
                             <div className="flex flex-col">

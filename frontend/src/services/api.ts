@@ -893,14 +893,15 @@ export const api = {
   },
 
   // 5. Consejero
-  async getCitas(token: string, filters?: { cveUnOperativa?: number; fechaInicio?: string; fechaFin?: string; seekerId?: number; cveConsejeroAsignado?: number }) {
+  async getCitas(token: string, filters?: { cveUnOperativa?: number; fechaInicio?: string; fechaFin?: string; seekerId?: number; cveConsejeroAsignado?: number; soloCanalizadas?: boolean }) {
     const params = new URLSearchParams();
     if (filters) {
-      if (filters.cveUnOperativa !== undefined) params.append('cveUnOperativa', filters.cveUnOperativa.toString());
+      if (filters.cveUnOperativa !== undefined && filters.cveUnOperativa > 0) params.append('cveUnOperativa', filters.cveUnOperativa.toString());
       if (filters.fechaInicio) params.append('fechaInicio', filters.fechaInicio);
       if (filters.fechaFin) params.append('fechaFin', filters.fechaFin);
-      if (filters.seekerId !== undefined) params.append('seekerId', filters.seekerId.toString());
-      if (filters.cveConsejeroAsignado !== undefined) params.append('cveConsejero', filters.cveConsejeroAsignado.toString());
+      if (filters.seekerId !== undefined && filters.seekerId > 0) params.append('seekerId', filters.seekerId.toString());
+      if (filters.cveConsejeroAsignado !== undefined && filters.cveConsejeroAsignado > 0) params.append('cveConsejero', filters.cveConsejeroAsignado.toString());
+      if (filters.soloCanalizadas) params.append('soloCanalizadas', 'true');
     }
     const query = params.toString() ? `?${params.toString()}` : '';
     return fetchApi<any[]>(`/consejeros/citas${query}`, {

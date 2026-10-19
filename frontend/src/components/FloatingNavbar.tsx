@@ -266,11 +266,13 @@ export function FloatingNavbar() {
             )}
 
           {/* Empresa */}
-          {!userInfo?.rol?.includes('CALL CENTER') &&
-            (userInfo?.idRol === 1 ||
-              userInfo?.rol === 'ADMINISTRADOR' ||
-              userInfo?.rol === 'ADMIN' ||
-              userInfo?.rol === 'EMPRESA') && (
+          {(userInfo?.idRol === 1 ||
+            userInfo?.rol === 'ADMINISTRADOR' ||
+            userInfo?.rol === 'ADMIN' ||
+            userInfo?.rol === 'EMPRESA' ||
+            hasPermission('ADMIN_OFERTAS') ||
+            hasPermission('ADMIN_EMPRESAS') ||
+            (!userInfo?.rol?.includes('CALL CENTER') && (userInfo?.idRol === 1 || (userInfo?.idRol ?? 0) >= 2))) && (
               <button
                 ref={isEmpresaActive ? activeBtnRef : null}
                 onClick={() => {
@@ -293,7 +295,7 @@ export function FloatingNavbar() {
             userInfo?.rol === 'ADMINISTRADOR' ||
             userInfo?.rol === 'ADMIN' ||
             hasPermission('PANEL_ATENCION') ||
-            (userInfo?.rol?.includes('CONSEJERO') && !userInfo?.rol?.includes('CALL CENTER'))) && (
+            userInfo?.rol?.includes('CONSEJERO')) && (
             <button
               ref={isConsejeroActive ? activeBtnRef : null}
               onClick={() => {
@@ -334,14 +336,15 @@ export function FloatingNavbar() {
           )}
 
           {/* Estadística */}
-          {!userInfo?.rol?.includes('CALL CENTER') &&
-            (userInfo?.idRol === 1 ||
-              (userInfo?.idRol ?? 0) >= 2 ||
-              userInfo?.rol?.includes('CONSEJERO') ||
-              userInfo?.rol === 'OPERADOR OFICINA' ||
-              userInfo?.rol === 'ADMIN' ||
-              userInfo?.rol === 'ESTADISTICA' ||
-              userInfo?.rol === 'CONSULTOR') && (
+          {(userInfo?.idRol === 1 ||
+            hasPermission('VER_DASHBOARD') ||
+            (!userInfo?.rol?.includes('CALL CENTER') &&
+              ((userInfo?.idRol ?? 0) >= 2 ||
+                userInfo?.rol?.includes('CONSEJERO') ||
+                userInfo?.rol === 'OPERADOR OFICINA' ||
+                userInfo?.rol === 'ADMIN' ||
+                userInfo?.rol === 'ESTADISTICA' ||
+                userInfo?.rol === 'CONSULTOR'))) && (
               <button
                 ref={isEstadisticaActive ? activeBtnRef : null}
                 onClick={() => {
@@ -360,7 +363,12 @@ export function FloatingNavbar() {
             )}
 
           {/* Eventos */}
-          {!userInfo?.rol?.includes('CALL CENTER') && (
+          {(userInfo?.idRol === 1 ||
+            userInfo?.rol === 'ADMINISTRADOR' ||
+            userInfo?.rol === 'ADMIN' ||
+            hasPermission('CONSULTA_EVENTOS') ||
+            hasPermission('REGISTRO_EVENTOS') ||
+            !userInfo?.rol?.includes('CALL CENTER')) && (
             <button
               ref={isEventosActive ? activeBtnRef : null}
               onClick={() => {
@@ -377,8 +385,10 @@ export function FloatingNavbar() {
 
           {/* Reportes */}
           {token &&
-            !userInfo?.rol?.includes('CALL CENTER') &&
-            (hasPermission('VER_REPORTES') || hasPermission('REPORTE_ATENCION')) && (
+            (userInfo?.idRol === 1 ||
+              hasPermission('VER_REPORTES') ||
+              hasPermission('REPORTE_ATENCION') ||
+              (!userInfo?.rol?.includes('CALL CENTER') && (hasPermission('VER_REPORTES') || hasPermission('REPORTE_ATENCION')))) && (
               <button
                 ref={isReportesActive ? activeBtnRef : null}
                 onClick={() => {

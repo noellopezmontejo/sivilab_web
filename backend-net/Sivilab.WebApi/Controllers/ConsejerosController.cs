@@ -124,7 +124,13 @@ namespace Sivilab.WebApi.Controllers
         }
 
         [HttpGet("citas")]
-        public async Task<IActionResult> GetCitas([FromQuery] int? cveUnOperativa, [FromQuery] string? fechaInicio, [FromQuery] string? fechaFin, [FromQuery] int? seekerId)
+        public async Task<IActionResult> GetCitas(
+            [FromQuery] int? cveUnOperativa, 
+            [FromQuery] string? fechaInicio, 
+            [FromQuery] string? fechaFin, 
+            [FromQuery] int? seekerId,
+            [FromQuery] int? cveConsejero,
+            [FromQuery] bool? soloCanalizadas)
         {
             var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             var userTypeClaim = User.FindFirst("UserType")?.Value;
@@ -136,146 +142,253 @@ namespace Sivilab.WebApi.Controllers
             }
             int loggedInUserId = int.Parse(userIdClaim);
 
-            var query = _context.AtencionesSolicitante
-                .Include(c => c.Solicitante)
-                .Include(c => c.Consejero)
-                .AsQueryable();
+            var loggedInUser = await _context.Users.FirstOrDefaultAsync(u => u.CveUser == loggedInUserId);
+            int idRol = loggedInUser?.IdRol ?? 2;
+            bool isAdmin = (idRol == 1);
 
+            int? targetSeekerId = null;
             if (userTypeClaim == "BUSCADOR")
             {
-                int mySeekerId = 0;
-                if (!string.IsNullOrEmpty(asociadoIdClaim))
+                if (!string.IsNullOrEmpty(asociadoIdClaim) && int.TryParse(asociadoIdClaim, out int sId))
                 {
-                    mySeekerId = int.Parse(asociadoIdClaim);
+                    targetSeekerId = sId;
                 }
                 else
                 {
-                    mySeekerId = loggedInUserId;
+                    targetSeekerId = loggedInUserId;
                 }
-
-                query = query.Where(c => c.CveSolicitante == mySeekerId);
             }
-            else
+            else if (seekerId.HasValue && seekerId.Value > 0)
             {
-                if (seekerId.HasValue && seekerId.Value > 0)
-                {
-                    query = query.Where(c => c.CveSolicitante == seekerId.Value);
-                }
-                else
-                {
-                    var loggedInUser = await _context.Users.FirstOrDefaultAsync(u => u.CveUser == loggedInUserId);
-                    if (loggedInUser == null)
-                    {
-                        return NotFound(new { error = "Usuario no encontrado." });
-                    }
-
-                    int idRol = loggedInUser.IdRol ?? 2; // Default to Consejero
-
-                    // Role filters
-                    if (idRol == 2) // Consejero
-                    {
-                        query = query.Where(c => c.CveUser == loggedInUserId);
-                    }
-                    else if (idRol == 6) // Operador Oficina
-                    {
-                        if (loggedInUser.CveUnOperativa.HasValue)
-                        {
-                            query = query.Where(c => c.CveUnOperativa == loggedInUser.CveUnOperativa.Value);
-                        }
-                        else
-                        {
-                            query = query.Where(c => false);
-                        }
-                    }
-                    else if (idRol == 1) // Administrador
-                    {
-                        if (cveUnOperativa.HasValue && cveUnOperativa.Value > 0)
-                        {
-                            query = query.Where(c => c.CveUnOperativa == cveUnOperativa.Value);
-                        }
-                    }
-                }
+                targetSeekerId = seekerId.Value;
             }
 
-            // Date filters
-            if (!string.IsNullOrEmpty(fechaInicio))
+            int? targetConsejeroId = null;
+            if (!targetSeekerId.HasValue)
             {
-                if (DateTime.TryParse(fechaInicio, out DateTime dtInicio))
+                if (cveConsejero.HasValue && cveConsejero.Value > 0)
                 {
-                    query = query.Where(c => c.Fecha >= dtInicio);
+                    targetConsejeroId = cveConsejero.Value;
+                }
+                else if (!isAdmin)
+                {
+                    targetConsejeroId = loggedInUserId;
                 }
             }
-            if (!string.IsNullOrEmpty(fechaFin))
+
+            DateTime? dtInicio = null;
+            if (!string.IsNullOrEmpty(fechaInicio) && DateTime.TryParse(fechaInicio, out DateTime fIni))
             {
-                if (DateTime.TryParse(fechaFin, out DateTime dtFin))
-                {
-                    query = query.Where(c => c.Fecha <= dtFin);
-                }
+                dtInicio = fIni;
             }
 
-            var citas = await query
-                .OrderByDescending(c => c.Fecha)
-                .ThenByDescending(c => c.CveAtencion)
-                .ToListAsync();
+            DateTime? dtFin = null;
+            if (!string.IsNullOrEmpty(fechaFin) && DateTime.TryParse(fechaFin, out DateTime fEnd))
+            {
+                dtFin = fEnd;
+            }
 
-            var atencionIds = citas.Select(c => c.CveAtencion).ToList();
-            var observationsList = await _context.SolicitantesObservacion
-                .Where(o => atencionIds.Contains(o.CveAtencion))
-                .Select(o => new { o.CveAtencion, o.Fecha, o.CveObservacion, o.Observacion, o.CveUser })
-                .ToListAsync();
+            int? targetUnOperativa = (cveUnOperativa.HasValue && cveUnOperativa.Value > 0) ? cveUnOperativa.Value : null;
 
-            var observationsMap = observationsList
-                .GroupBy(o => o.CveAtencion)
-                .ToDictionary(
-                    g => g.Key, 
-                    g => g.OrderByDescending(o => o.Fecha).ThenByDescending(o => o.CveObservacion).Select(o => o.Observacion).FirstOrDefault() ?? ""
+            var appointmentsMap = new Dictionary<int, dynamic>();
+
+            using (var connection = new SqlConnection(_context.Database.GetConnectionString()))
+            {
+                await connection.OpenAsync();
+
+                // 1. Consultar sp_Consejeros_GetCitas
+                var spParams = new DynamicParameters();
+                spParams.Add("@CveUnOperativa", targetUnOperativa);
+                spParams.Add("@CveConsejero", targetConsejeroId);
+                spParams.Add("@CveSolicitante", targetSeekerId);
+                spParams.Add("@FechaInicio", dtInicio);
+                spParams.Add("@FechaFin", dtFin);
+
+                var asignadasRows = await connection.QueryAsync<dynamic>(
+                    "sp_Consejeros_GetCitas", 
+                    spParams, 
+                    commandType: CommandType.StoredProcedure
                 );
 
-            var observacionesListMap = observationsList
-                .GroupBy(o => o.CveAtencion)
-                .ToDictionary(
-                    g => g.Key, 
-                    g => g.OrderByDescending(o => o.Fecha).ThenByDescending(o => o.CveObservacion).Select(o => new {
-                        id = o.CveObservacion,
-                        fecha = o.Fecha?.ToString("yyyy-MM-dd"),
-                        texto = o.Observacion,
-                        cveUser = o.CveUser
-                    }).ToList()
-                );
+                foreach (var r in asignadasRows)
+                {
+                    int id = Convert.ToInt32(r.Id);
+                    
+                    var obsText = r.Observaciones != null ? r.Observaciones.ToString() : "";
+                    var obsList = new List<object>();
+                    if (!string.IsNullOrWhiteSpace(obsText))
+                    {
+                        obsList.Add(new
+                        {
+                            id = 1,
+                            fecha = r.Fecha != null ? r.Fecha.ToString() : "",
+                            texto = obsText,
+                            cveUser = r.ConsejeroId != null ? Convert.ToInt32(r.ConsejeroId) : (int?)null
+                        });
+                    }
 
-            var result = citas.Select(c => new
+                    appointmentsMap[id] = new
+                    {
+                        id = id,
+                        fecha = r.Fecha != null ? r.Fecha.ToString() : "",
+                        hora = r.Hora != null ? r.Hora.ToString() : "10:00 AM",
+                        tipoCita = r.TipoCita != null ? r.TipoCita.ToString() : "Seguimiento",
+                        estatus = r.Estatus != null ? r.Estatus.ToString() : "Pendiente",
+                        cveUnOperativa = r.CveUnOperativa != null ? Convert.ToInt32(r.CveUnOperativa) : 1,
+                        cveTipoCita = r.CveTipoCita != null ? Convert.ToInt32(r.CveTipoCita) : 1,
+                        cveOrigenAtencion = r.CveOrigenAtencion != null ? Convert.ToInt32(r.CveOrigenAtencion) : 1,
+                        cveEstatusCita = r.CveEstatusCita != null ? Convert.ToInt32(r.CveEstatusCita) : 1,
+                        chkEvento = r.ChkEvento != null ? Convert.ToInt32(r.ChkEvento) : 0,
+                        cveEvento = r.CveEvento != null ? Convert.ToInt32(r.CveEvento) : (int?)null,
+                        fechaCanalizado = r.FechaCanalizado != null ? r.FechaCanalizado.ToString() : null,
+                        cveUserCanalizo = r.CveUserCanalizo != null ? r.CveUserCanalizo.ToString()?.Trim() : null,
+                        buscador = r.BuscadorId != null ? new
+                        {
+                            id = Convert.ToInt32(r.BuscadorId),
+                            nombre = r.BuscadorNombre != null ? r.BuscadorNombre.ToString() : "",
+                            paterno = r.BuscadorPaterno != null ? r.BuscadorPaterno.ToString() : "",
+                            materno = r.BuscadorMaterno != null ? r.BuscadorMaterno.ToString() : "",
+                            curp = r.BuscadorCurp != null ? r.BuscadorCurp.ToString() : ""
+                        } : null,
+                        consejero = r.ConsejeroId != null ? new
+                        {
+                            id = Convert.ToInt32(r.ConsejeroId),
+                            nombre = r.ConsejeroNombre != null ? r.ConsejeroNombre.ToString() : "",
+                            email = r.ConsejeroEmail != null ? r.ConsejeroEmail.ToString() : ""
+                        } : null,
+                        consejeroEnvio = r.CreadoPorNombre != null ? r.CreadoPorNombre.ToString() : "Sistema",
+                        creadoPor = r.CreadoPorId != null ? new
+                        {
+                            id = Convert.ToInt32(r.CreadoPorId),
+                            nombre = r.CreadoPorNombre != null ? r.CreadoPorNombre.ToString() : "",
+                            userName = r.CreadoPorUserName != null ? r.CreadoPorUserName.ToString() : "",
+                            email = r.CreadoPorEmail != null ? r.CreadoPorEmail.ToString() : "",
+                            rol = r.CreadoPorRol != null ? r.CreadoPorRol.ToString() : ""
+                        } : null,
+                        observaciones = obsText,
+                        observacionesList = obsList
+                    };
+                }
+
+                // 2. Si se consulta un consejero específico (o el usuario conectado), consultar citas generadas/capturadas por él
+                if (targetConsejeroId.HasValue && !targetSeekerId.HasValue)
+                {
+                    try
+                    {
+                        var ccParams = new DynamicParameters();
+                        ccParams.Add("@ConsejeroCapturaId", targetConsejeroId.Value);
+                        ccParams.Add("@ConsejeroCanalizadoId", (int?)null);
+                        ccParams.Add("@FechaInicio", dtInicio);
+                        ccParams.Add("@FechaFin", dtFin);
+
+                        var generadasRows = await connection.QueryAsync<dynamic>(
+                            "SP_GetCallCenterCitasList", 
+                            ccParams, 
+                            commandType: CommandType.StoredProcedure
+                        );
+
+                        foreach (var g in generadasRows)
+                        {
+                            int id = Convert.ToInt32(g.CitaId);
+                            if (!appointmentsMap.ContainsKey(id))
+                            {
+                                int intEstatus = g.Estatus != null ? Convert.ToInt32(g.Estatus) : 1;
+                                string estatusStr = intEstatus == 2 ? "Atendido" : intEstatus == 3 ? "Cancelado" : "Pendiente";
+                                
+                                string fechaStr = "";
+                                if (g.FechaCita != null)
+                                {
+                                    if (DateTime.TryParse(g.FechaCita.ToString(), out DateTime dtCita))
+                                    {
+                                        fechaStr = dtCita.ToString("yyyy-MM-dd");
+                                    }
+                                    else
+                                    {
+                                        fechaStr = g.FechaCita.ToString();
+                                    }
+                                }
+
+                                string obsGText = g.Observaciones != null ? g.Observaciones.ToString() : "";
+                                var obsGList = new List<object>();
+                                if (!string.IsNullOrWhiteSpace(obsGText))
+                                {
+                                    obsGList.Add(new
+                                    {
+                                        id = 1,
+                                        fecha = fechaStr,
+                                        texto = obsGText,
+                                        cveUser = g.ConsejeroCapturaId != null ? Convert.ToInt32(g.ConsejeroCapturaId) : (int?)null
+                                    });
+                                }
+
+                                appointmentsMap[id] = new
+                                {
+                                    id = id,
+                                    fecha = fechaStr,
+                                    hora = g.Horario != null && !string.IsNullOrWhiteSpace(g.Horario.ToString()) ? g.Horario.ToString() : "10:00 AM",
+                                    tipoCita = "Seguimiento",
+                                    estatus = estatusStr,
+                                    cveUnOperativa = 1,
+                                    cveTipoCita = 1,
+                                    cveOrigenAtencion = 1,
+                                    cveEstatusCita = intEstatus,
+                                    chkEvento = 0,
+                                    cveEvento = (int?)null,
+                                    fechaCanalizado = fechaStr,
+                                    cveUserCanalizo = g.ConsejeroCapturaId != null ? g.ConsejeroCapturaId.ToString() : null,
+                                    buscador = g.SolicitanteId != null ? new
+                                    {
+                                        id = Convert.ToInt32(g.SolicitanteId),
+                                        nombre = g.SolicitanteNombre != null ? g.SolicitanteNombre.ToString() : "",
+                                        paterno = "",
+                                        materno = "",
+                                        curp = g.Curp != null ? g.Curp.ToString() : ""
+                                    } : null,
+                                    consejero = g.ConsejeroCanalizadoId != null ? new
+                                    {
+                                        id = Convert.ToInt32(g.ConsejeroCanalizadoId),
+                                        nombre = g.ConsejeroCanalizadoNombre != null ? g.ConsejeroCanalizadoNombre.ToString() : "",
+                                        email = ""
+                                    } : null,
+                                    consejeroEnvio = g.ConsejeroCapturaNombre != null ? g.ConsejeroCapturaNombre.ToString() : "Sistema",
+                                    creadoPor = g.ConsejeroCapturaId != null ? new
+                                    {
+                                        id = Convert.ToInt32(g.ConsejeroCapturaId),
+                                        nombre = g.ConsejeroCapturaNombre != null ? g.ConsejeroCapturaNombre.ToString() : "",
+                                        userName = "",
+                                        email = "",
+                                        rol = "Consejero"
+                                    } : null,
+                                    observaciones = obsGText,
+                                    observacionesList = obsGList
+                                };
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"Nota: Error al consultar citas generadas desde SP_GetCallCenterCitasList: {ex.Message}");
+                    }
+                }
+            }
+
+            var resultList = appointmentsMap.Values.AsEnumerable();
+
+            // Filtrar si el usuario pide exclusivamente las canalizadas/generadas por él
+            if (soloCanalizadas == true && targetConsejeroId.HasValue)
             {
-                id = c.CveAtencion,
-                fecha = c.Fecha?.ToString("yyyy-MM-dd") ?? "",
-                hora = c.Hora ?? (c.CveHorario == 1 ? "09:30 AM" : c.CveHorario == 2 ? "11:00 AM" : c.CveHorario == 3 ? "01:00 PM" : "10:00 AM"),
-                tipoCita = c.CveOrigenAtencion == 1 ? "Primera Orientación" : "Seguimiento",
-                estatus = c.CveEstatusCita == 1 ? "Pendiente" : c.CveEstatusCita == 2 ? "Atendido" : c.CveEstatusCita == 3 ? "Cancelado" : "Pendiente",
-                buscador = c.Solicitante != null ? new
-                {
-                    id = c.Solicitante.CveSolicitante,
-                    nombre = c.Solicitante.Nombre ?? "",
-                    paterno = c.Solicitante.Paterno ?? "",
-                    materno = c.Solicitante.Materno ?? "",
-                    curp = c.Solicitante.Curp ?? ""
-                } : null,
-                consejero = c.Consejero != null ? new
-                {
-                    id = c.Consejero.CveUser,
-                    nombre = c.Consejero.Nombre ?? c.Consejero.UserName,
-                    email = c.Consejero.Email ?? ""
-                } : null,
-                consejeroEnvio = !string.IsNullOrEmpty(c.Consejera) ? c.Consejera : "Sistema",
-                cveUnOperativa = c.CveUnOperativa,
-                cveTipoCita = c.CveTipoCita,
-                cveOrigenAtencion = c.CveOrigenAtencion,
-                cveEstatusCita = c.CveEstatusCita,
-                chkEvento = c.ChkEvento,
-                cveEvento = c.CveEvento,
-                observaciones = observationsMap.TryGetValue(c.CveAtencion, out var obs) ? obs : "",
-                observacionesList = observacionesListMap.TryGetValue(c.CveAtencion, out var obsList) ? obsList : null
-            });
+                resultList = resultList.Where(a => 
+                    (a.creadoPor != null && a.creadoPor.id == targetConsejeroId.Value) ||
+                    (a.cveUserCanalizo != null && a.cveUserCanalizo == targetConsejeroId.Value.ToString())
+                );
+            }
 
-            return Ok(result);
+            var sortedResult = resultList
+                .OrderByDescending(a => (string)a.fecha)
+                .ThenByDescending(a => (int)a.id)
+                .ToList();
+
+            return Ok(sortedResult);
         }
 
         [HttpPut("citas/status")]
