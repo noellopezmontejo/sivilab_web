@@ -6600,11 +6600,36 @@ export default function ConsejeroView() {
       {showNewBuscadorModal && (
         <NuevoBuscadorModal 
           onClose={() => setShowNewBuscadorModal(false)}
-          onSuccess={(nuevoId) => {
+          onSuccess={(nuevoId, candidateData) => {
              setShowNewBuscadorModal(false);
              if (nuevoId) {
-               handleNavigateToManageBuscador(nuevoId);
                toast.success('Candidato registrado exitosamente.');
+               handleNavigateToManageBuscador(nuevoId);
+
+               const candidateName = candidateData 
+                 ? `${candidateData.nombre || ''} ${candidateData.paterno || ''} ${candidateData.materno || ''}`.trim()
+                 : '';
+
+               setCitaForm(prev => ({
+                 ...prev,
+                 buscadorId: nuevoId,
+                 fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+                 cveHorario: 1,
+                 cveOrigen: 1,
+                 cveUserConsejero: userInfo?.id || prev?.cveUserConsejero || 0,
+                 cveUnOperativa: centrosAtencion?.[0]?.id || userInfo?.cveUnOperativa || 1,
+                 cveTipoCita: programasCitas?.[0]?.id || 1,
+                 chkEvento: 0,
+                 cveEvento: 0,
+                 cveEstatus: 1,
+                 observaciones: 'Cita generada tras registro del candidato'
+               }));
+
+               if (candidateName) {
+                 handleSearchBuscadores(candidateName);
+               }
+
+               setShowNewCitaModal(true);
              }
           }}
         />

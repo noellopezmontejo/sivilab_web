@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate, useNavigate, Link, useLocation } from 'react-router-dom';
+import { toast } from 'sonner';
 import {
   Briefcase,
   ChevronRight,
@@ -281,6 +282,8 @@ function AppContent() {
                         placeholder="Escriba Nombre(s), Apellidos, CURP o Folio para buscar..."
                         showRecent={true}
                         onSelect={(seeker) => {
+                          const nombre = `${seeker.nombre || ''} ${seeker.paterno || ''} ${seeker.materno || ''}`.trim();
+                          if (nombre) setBuscadorSearch(nombre);
                           setCitaForm({ ...citaForm, buscadorId: seeker.id || seeker.cveSolicitante });
                         }}
                       />
@@ -291,7 +294,7 @@ function AppContent() {
                           <svg className="w-5 h-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                           </svg>
-                          <span>Solicitante seleccionado correctamente.</span>
+                          <span>{buscadorSearch ? `Solicitante: ${buscadorSearch}` : 'Solicitante seleccionado correctamente.'}</span>
                           <button
                             type="button"
                             onClick={() => {
@@ -553,11 +556,35 @@ function AppContent() {
       {showNuevoBuscadorModal && (
         <NuevoBuscadorModal
           onClose={() => setShowNuevoBuscadorModal(false)}
-          onSuccess={(nuevoId) => {
+          onSuccess={(nuevoId, candidateData) => {
             setShowNuevoBuscadorModal(false);
-            // Optionally auto-select the new buscador for the cita form if needed:
-            if (showNewCitaModal) {
-              setCitaForm(prev => ({ ...prev, buscadorId: nuevoId }));
+            if (nuevoId) {
+              toast.success('Candidato registrado exitosamente.');
+              
+              const candidateName = candidateData 
+                ? `${candidateData.nombre || ''} ${candidateData.paterno || ''} ${candidateData.materno || ''}`.trim()
+                : '';
+
+              setCitaForm(prev => ({
+                ...prev,
+                buscadorId: nuevoId,
+                fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+                cveHorario: 1,
+                cveOrigen: 1,
+                cveUserConsejero: userInfo?.id || prev?.cveUserConsejero || 0,
+                cveUnOperativa: centrosAtencion?.[0]?.id || userInfo?.cveUnOperativa || 1,
+                cveTipoCita: programasCitas?.[0]?.id || 1,
+                chkEvento: 0,
+                cveEvento: 0,
+                cveEstatus: 1,
+                observaciones: 'Cita generada tras registro del candidato'
+              }));
+
+              if (candidateName) {
+                handleSearchBuscadores(candidateName);
+              }
+
+              setShowNewCitaModal(true);
             }
           }}
         />

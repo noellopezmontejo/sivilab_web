@@ -5,7 +5,7 @@ import { X, UserPlus, User, FileText, Globe, MapPin, Briefcase, GraduationCap, M
 
 interface NuevoBuscadorModalProps {
   onClose: () => void;
-  onSuccess: (nuevoId: number) => void;
+  onSuccess: (nuevoId: number, candidateData?: any) => void;
 }
 
 export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose, onSuccess }) => {
@@ -129,7 +129,17 @@ export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose,
       };
 
       const result = await api.createBuscadorPreRegistro(token, payload);
-      onSuccess(result.id || existingId || 0);
+      const nuevoId = result.id || existingId || 0;
+      onSuccess(nuevoId, {
+        id: nuevoId,
+        cveSolicitante: nuevoId,
+        nombre: formData.nombre,
+        paterno: formData.paterno,
+        materno: formData.materno,
+        curp: formData.curp,
+        telefono: formData.telefono,
+        email: formData.email
+      });
     } catch (err: any) {
       setError(err.message || 'Error al registrar candidato');
     } finally {
