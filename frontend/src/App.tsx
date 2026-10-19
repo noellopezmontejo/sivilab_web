@@ -216,7 +216,7 @@ function AppContent() {
             )
           } />
           <Route path="/consejero" element={token && (activeRole === 'CONSEJERO' || hasPermission('PANEL_ATENCION')) ? <ConsejeroView /> : <Navigate to="/" replace />} />
-          <Route path="/callcenter" element={token && activeRole === 'CALL_CENTER' ? <ConsejeroView /> : <Navigate to="/" replace />} />
+          <Route path="/callcenter" element={token && (activeRole === 'CALL_CENTER' || hasPermission('PANEL_CALL_CENTER') || userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN') ? <ConsejeroView /> : <Navigate to="/" replace />} />
           <Route path="/estadistica" element={token && activeRole === 'ESTADISTICA' ? <EstadisticaView /> : <Navigate to="/" replace />} />
           <Route path="/eventos" element={token ? <EventosView /> : <Navigate to="/" replace />} />
           <Route path="/reportes" element={token && (hasPermission('VER_REPORTES') || hasPermission('REPORTE_ATENCION')) ? <ReportesView /> : <Navigate to="/" replace />} />

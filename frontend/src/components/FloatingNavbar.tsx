@@ -317,7 +317,8 @@ export function FloatingNavbar() {
           {(userInfo?.idRol === 1 ||
             userInfo?.rol === 'ADMINISTRADOR' ||
             userInfo?.rol === 'ADMIN' ||
-            userInfo?.rol?.includes('CALL CENTER')) && (
+            userInfo?.rol?.includes('CALL CENTER') ||
+            hasPermission('PANEL_CALL_CENTER')) && (
             <button
               ref={isCallCenterActive ? activeBtnRef : null}
               onClick={() => {
@@ -327,7 +328,7 @@ export function FloatingNavbar() {
                 navigate('/callcenter');
               }}
               className={getButtonClass(isCallCenterActive)}
-              title="Call Center"
+              title="Panel de Call Center"
             >
               {renderActiveIndicator(isCallCenterActive)}
               <PhoneCall className="w-3.5 h-3.5 shrink-0" />

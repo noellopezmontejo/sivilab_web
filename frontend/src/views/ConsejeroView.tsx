@@ -1877,7 +1877,7 @@ export default function ConsejeroView() {
             </button>
             
 
-            {(activeRole === 'CALL_CENTER' || userInfo?.rol?.includes('CALL CENTER')) && (
+            {(activeRole === 'CALL_CENTER' || userInfo?.rol?.includes('CALL CENTER') || hasPermission('PANEL_CALL_CENTER')) && (
               <button
                 onClick={() => setConsejeroTab('prospectos')}
                 className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 ${
@@ -2569,7 +2569,7 @@ export default function ConsejeroView() {
                 </div>
               </form>
             </div>
-          ) : consejeroTab === 'prospectos' && (activeRole === 'CALL_CENTER' || userInfo?.rol?.includes('CALL CENTER')) ? (
+          ) : consejeroTab === 'prospectos' && (activeRole === 'CALL_CENTER' || userInfo?.rol?.includes('CALL CENTER') || hasPermission('PANEL_CALL_CENTER')) ? (
               <CallCenterProspectosTab token={token} userInfo={userInfo} />
             ) : consejeroTab === 'seguimiento' ? (
             /* ── SEGUIMIENTO INTEGRAL (BUSCADORES Y OFERTAS) ── */
