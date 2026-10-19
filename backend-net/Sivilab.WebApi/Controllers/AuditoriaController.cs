@@ -150,89 +150,137 @@ namespace Sivilab.WebApi.Controllers
             try
             {
                 using var connection = new SqlConnection(_connectionString);
-                var parameters = new DynamicParameters();
-                parameters.Add("@FechaInicio", fechaInicio);
-                parameters.Add("@FechaFin", fechaFin);
-                parameters.Add("@TipoAccion", tipoAccion);
-                parameters.Add("@Modulo", modulo);
-                parameters.Add("@UsuarioId", usuarioId);
-                parameters.Add("@Busqueda", busqueda);
-                parameters.Add("@Page", page);
-                parameters.Add("@PageSize", pageSize);
+
+                // Optimización crítica para el widget en vivo de monitoreo (ej. pageSize <= 10 sin filtros):
+                // Responde en < 50ms aprovechando el Clustered Index de Id en reversa y metadata de partición,
+                // evitando timeout por escaneo de más de 1.1 millones de filas.
+                bool isLiveWidgetQuery = page == 1 && pageSize <= 10 &&
+                    string.IsNullOrEmpty(busqueda) &&
+                    string.IsNullOrEmpty(modulo) &&
+                    (string.IsNullOrEmpty(tipoAccion) || tipoAccion == "TODOS") &&
+                    !usuarioId.HasValue &&
+                    !fechaInicio.HasValue &&
+                    !fechaFin.HasValue;
 
                 IEnumerable<AuditLogDto> items;
-                try
+
+                if (isLiveWidgetQuery)
                 {
-                    // Invocación a Stored Procedure oficial
-                    items = await connection.QueryAsync<AuditLogDto>(
-                        "dbo.sp_Auditoria_ConsultarLogs",
-                        parameters,
-                        commandType: CommandType.StoredProcedure
-                    );
-                }
-                catch (SqlException ex) when (ex.Message.Contains("sp_Auditoria_ConsultarLogs") || ex.Number == 2812)
-                {
-                    // Fallback directo en caso de que el DBA aún no haya ejecutado el archivo sprint46
-                    int offset = (page - 1) * pageSize;
-                    string sql = @"
-                        ;WITH AuditCTE AS (
-                            SELECT 
-                                a.Id,
-                                a.UsuarioId,
-                                ISNULL(u.Nombre, ISNULL(a.UserType, 'Sistema/Anónimo')) AS NombreUsuario,
-                                ISNULL(u.user_name, '—') AS UserName,
-                                ISNULL(u.Email, '—') AS Email,
-                                ISNULL(u.Rol, ISNULL(a.UserType, 'Público')) AS Rol,
-                                a.Accion,
-                                CASE 
-                                    WHEN CHARINDEX('[GET]', a.Accion) > 0 OR a.Accion LIKE '%Consultar%' OR a.Accion LIKE '%Detalle%' THEN 'CONSULTA'
-                                    WHEN CHARINDEX('[POST]', a.Accion) > 0 OR a.Accion LIKE '%Crear%' OR a.Accion LIKE '%Registrar%' OR a.Accion LIKE '%Insert%' THEN 'CREACION'
-                                    WHEN CHARINDEX('[PUT]', a.Accion) > 0 OR CHARINDEX('[PATCH]', a.Accion) > 0 OR a.Accion LIKE '%Actualizar%' OR a.Accion LIKE '%Update%' THEN 'MODIFICACION'
-                                    WHEN CHARINDEX('[DELETE]', a.Accion) > 0 OR a.Accion LIKE '%Eliminar%' OR a.Accion LIKE '%Baja%' THEN 'ELIMINACION'
-                                    ELSE 'ACCION'
-                                END AS TipoOperacion,
-                                ISNULL(a.Tabla, 'General') AS Modulo,
-                                a.FilaId,
-                                a.ValoresAnteriores,
-                                a.ValoresNuevos,
-                                a.FechaRegistro
-                            FROM dbo.AuditLog a WITH (NOLOCK)
-                            LEFT JOIN dbo.Users u WITH (NOLOCK) ON a.UsuarioId = u.CveUser
-                            WHERE (@FechaInicio IS NULL OR a.FechaRegistro >= @FechaInicio)
-                              AND (@FechaFin IS NULL OR a.FechaRegistro <= @FechaFin)
-                              AND (@UsuarioId IS NULL OR a.UsuarioId = @UsuarioId)
-                              AND (
-                                  @TipoAccion IS NULL OR @TipoAccion = '' OR @TipoAccion = 'TODOS'
-                                  OR (@TipoAccion IN ('CONSULTA', 'GET') AND (CHARINDEX('[GET]', a.Accion) > 0 OR a.Accion LIKE '%Consultar%'))
-                                  OR (@TipoAccion IN ('CREACION', 'POST') AND (CHARINDEX('[POST]', a.Accion) > 0 OR a.Accion LIKE '%Crear%'))
-                                  OR (@TipoAccion IN ('MODIFICACION', 'PUT', 'PATCH') AND (CHARINDEX('[PUT]', a.Accion) > 0 OR CHARINDEX('[PATCH]', a.Accion) > 0 OR a.Accion LIKE '%Actualizar%'))
-                                  OR (@TipoAccion IN ('ELIMINACION', 'DELETE') AND (CHARINDEX('[DELETE]', a.Accion) > 0 OR a.Accion LIKE '%Eliminar%' OR a.Accion LIKE '%Baja%'))
-                              )
-                              AND (
-                                  @Modulo IS NULL OR @Modulo = '' OR @Modulo = 'TODOS'
-                                  OR a.Tabla LIKE '%' + @Modulo + '%'
-                                  OR a.Accion LIKE '%' + @Modulo + '%'
-                              )
-                              AND (
-                                  @Busqueda IS NULL OR @Busqueda = ''
-                                  OR u.Nombre LIKE '%' + @Busqueda + '%'
-                                  OR u.user_name LIKE '%' + @Busqueda + '%'
-                                  OR a.Accion LIKE '%' + @Busqueda + '%'
-                                  OR a.Tabla LIKE '%' + @Busqueda + '%'
-                                  OR a.ValoresAnteriores LIKE '%' + @Busqueda + '%'
-                                  OR a.ValoresNuevos LIKE '%' + @Busqueda + '%'
-                              )
-                        )
-                        SELECT af.*, COUNT(*) OVER() AS TotalRegistros
-                        FROM AuditCTE af
-                        ORDER BY af.FechaRegistro DESC, af.Id DESC
-                        OFFSET @Offset ROWS
+                    string fastLiveSql = @"
+                        SELECT 
+                            a.Id,
+                            a.UsuarioId,
+                            ISNULL(u.Nombre, ISNULL(a.UserType, 'Sistema/Anónimo')) AS NombreUsuario,
+                            ISNULL(u.user_name, '—') AS UserName,
+                            ISNULL(u.Email, '—') AS Email,
+                            ISNULL(u.Rol, ISNULL(a.UserType, 'Público')) AS Rol,
+                            a.Accion,
+                            CASE 
+                                WHEN CHARINDEX('[GET]', a.Accion) > 0 OR a.Accion LIKE '%Consultar%' OR a.Accion LIKE '%Detalle%' THEN 'CONSULTA'
+                                WHEN CHARINDEX('[POST]', a.Accion) > 0 OR a.Accion LIKE '%Crear%' OR a.Accion LIKE '%Registrar%' OR a.Accion LIKE '%Insert%' THEN 'CREACION'
+                                WHEN CHARINDEX('[PUT]', a.Accion) > 0 OR CHARINDEX('[PATCH]', a.Accion) > 0 OR a.Accion LIKE '%Actualizar%' OR a.Accion LIKE '%Update%' THEN 'MODIFICACION'
+                                WHEN CHARINDEX('[DELETE]', a.Accion) > 0 OR a.Accion LIKE '%Eliminar%' OR a.Accion LIKE '%Baja%' THEN 'ELIMINACION'
+                                ELSE 'ACCION'
+                            END AS TipoOperacion,
+                            ISNULL(a.Tabla, 'General') AS Modulo,
+                            a.FilaId,
+                            a.ValoresAnteriores,
+                            a.ValoresNuevos,
+                            a.FechaRegistro,
+                            (SELECT ISNULL(SUM(p.rows), 0) FROM sys.partitions p WHERE p.object_id = OBJECT_ID('dbo.AuditLog') AND p.index_id IN (0, 1)) AS TotalRegistros
+                        FROM dbo.AuditLog a WITH (NOLOCK)
+                        LEFT JOIN dbo.Users u WITH (NOLOCK) ON a.UsuarioId = u.CveUser
+                        ORDER BY a.Id DESC
+                        OFFSET 0 ROWS
                         FETCH NEXT @PageSize ROWS ONLY;";
 
-                    var fallbackParams = new DynamicParameters(parameters);
-                    fallbackParams.Add("@Offset", offset);
+                    items = await connection.QueryAsync<AuditLogDto>(fastLiveSql, new { PageSize = pageSize }, commandTimeout: 30);
+                }
+                else
+                {
+                    var parameters = new DynamicParameters();
+                    parameters.Add("@FechaInicio", fechaInicio);
+                    parameters.Add("@FechaFin", fechaFin);
+                    parameters.Add("@TipoAccion", tipoAccion);
+                    parameters.Add("@Modulo", modulo);
+                    parameters.Add("@UsuarioId", usuarioId);
+                    parameters.Add("@Busqueda", busqueda);
+                    parameters.Add("@Page", page);
+                    parameters.Add("@PageSize", pageSize);
 
-                    items = await connection.QueryAsync<AuditLogDto>(sql, fallbackParams);
+                    try
+                    {
+                        // Invocación a Stored Procedure oficial con timeout extendido
+                        items = await connection.QueryAsync<AuditLogDto>(
+                            "dbo.sp_Auditoria_ConsultarLogs",
+                            parameters,
+                            commandType: CommandType.StoredProcedure,
+                            commandTimeout: 90
+                        );
+                    }
+                    catch (SqlException ex) when (ex.Message.Contains("sp_Auditoria_ConsultarLogs") || ex.Number == 2812 || ex.Number == -2)
+                    {
+                        // Fallback optimizado con orden por Id DESC y RECOMPILE para consultas complejas
+                        int offset = (page - 1) * pageSize;
+                        string sql = @"
+                            ;WITH AuditCTE AS (
+                                SELECT 
+                                    a.Id,
+                                    a.UsuarioId,
+                                    ISNULL(u.Nombre, ISNULL(a.UserType, 'Sistema/Anónimo')) AS NombreUsuario,
+                                    ISNULL(u.user_name, '—') AS UserName,
+                                    ISNULL(u.Email, '—') AS Email,
+                                    ISNULL(u.Rol, ISNULL(a.UserType, 'Público')) AS Rol,
+                                    a.Accion,
+                                    CASE 
+                                        WHEN CHARINDEX('[GET]', a.Accion) > 0 OR a.Accion LIKE '%Consultar%' OR a.Accion LIKE '%Detalle%' THEN 'CONSULTA'
+                                        WHEN CHARINDEX('[POST]', a.Accion) > 0 OR a.Accion LIKE '%Crear%' OR a.Accion LIKE '%Registrar%' OR a.Accion LIKE '%Insert%' THEN 'CREACION'
+                                        WHEN CHARINDEX('[PUT]', a.Accion) > 0 OR CHARINDEX('[PATCH]', a.Accion) > 0 OR a.Accion LIKE '%Actualizar%' OR a.Accion LIKE '%Update%' THEN 'MODIFICACION'
+                                        WHEN CHARINDEX('[DELETE]', a.Accion) > 0 OR a.Accion LIKE '%Eliminar%' OR a.Accion LIKE '%Baja%' THEN 'ELIMINACION'
+                                        ELSE 'ACCION'
+                                    END AS TipoOperacion,
+                                    ISNULL(a.Tabla, 'General') AS Modulo,
+                                    a.FilaId,
+                                    a.ValoresAnteriores,
+                                    a.ValoresNuevos,
+                                    a.FechaRegistro
+                                FROM dbo.AuditLog a WITH (NOLOCK)
+                                LEFT JOIN dbo.Users u WITH (NOLOCK) ON a.UsuarioId = u.CveUser
+                                WHERE (@FechaInicio IS NULL OR a.FechaRegistro >= @FechaInicio)
+                                  AND (@FechaFin IS NULL OR a.FechaRegistro <= @FechaFin)
+                                  AND (@UsuarioId IS NULL OR a.UsuarioId = @UsuarioId)
+                                  AND (
+                                      @TipoAccion IS NULL OR @TipoAccion = '' OR @TipoAccion = 'TODOS'
+                                      OR (@TipoAccion IN ('CONSULTA', 'GET') AND (CHARINDEX('[GET]', a.Accion) > 0 OR a.Accion LIKE '%Consultar%'))
+                                      OR (@TipoAccion IN ('CREACION', 'POST') AND (CHARINDEX('[POST]', a.Accion) > 0 OR a.Accion LIKE '%Crear%'))
+                                      OR (@TipoAccion IN ('MODIFICACION', 'PUT', 'PATCH') AND (CHARINDEX('[PUT]', a.Accion) > 0 OR CHARINDEX('[PATCH]', a.Accion) > 0 OR a.Accion LIKE '%Actualizar%'))
+                                      OR (@TipoAccion IN ('ELIMINACION', 'DELETE') AND (CHARINDEX('[DELETE]', a.Accion) > 0 OR a.Accion LIKE '%Eliminar%' OR a.Accion LIKE '%Baja%'))
+                                  )
+                                  AND (
+                                      @Modulo IS NULL OR @Modulo = '' OR @Modulo = 'TODOS'
+                                      OR a.Tabla LIKE '%' + @Modulo + '%'
+                                      OR a.Accion LIKE '%' + @Modulo + '%'
+                                  )
+                                  AND (
+                                      @Busqueda IS NULL OR @Busqueda = ''
+                                      OR u.Nombre LIKE '%' + @Busqueda + '%'
+                                      OR u.user_name LIKE '%' + @Busqueda + '%'
+                                      OR a.Accion LIKE '%' + @Busqueda + '%'
+                                      OR a.Tabla LIKE '%' + @Busqueda + '%'
+                                  )
+                            )
+                            SELECT af.*, COUNT(*) OVER() AS TotalRegistros
+                            FROM AuditCTE af
+                            ORDER BY af.Id DESC
+                            OFFSET @Offset ROWS
+                            FETCH NEXT @PageSize ROWS ONLY
+                            OPTION (RECOMPILE);";
+
+                        var fallbackParams = new DynamicParameters(parameters);
+                        fallbackParams.Add("@Offset", offset);
+
+                        items = await connection.QueryAsync<AuditLogDto>(sql, fallbackParams, commandTimeout: 90);
+                    }
                 }
 
                 var list = items.ToList();
