@@ -66,10 +66,17 @@ namespace Sivilab.Infrastructure.Data
         public DbSet<SolicitanteExperiencia> SolicitantesExperiencia { get; set; } = null!;
         public DbSet<ReporteConfiguracion> ReporteConfiguraciones { get; set; } = null!;
         public DbSet<NotificacionConsejero> NotificacionesConsejeros { get; set; } = null!;
+        public DbSet<MensajeInterno> MensajesInternos { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<MensajeInterno>(entity =>
+            {
+                entity.ToTable("MensajeInterno");
+                entity.HasKey(e => e.Id);
+            });
 
             modelBuilder.Entity<NotificacionConsejero>(entity =>
             {

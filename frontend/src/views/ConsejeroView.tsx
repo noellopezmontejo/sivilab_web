@@ -21,6 +21,7 @@ import { ConsejeroDashboard } from '../components/ConsejeroDashboard';
 import CitaExpedienteModal from '../components/CitaExpedienteModal';
 import { CallCenterProspectosTab } from '../components/CallCenterProspectosTab';
 import { FormatoAtencionModal, type FormatoAtencionData } from '../components/FormatoAtencionModal';
+import { ChatInternoConsejeros } from '../components/ChatInternoConsejeros';
 
 
 import { parseVacancyToForm } from '../utils/vacancyUtils';
@@ -227,8 +228,11 @@ export default function ConsejeroView() {
     editingVacancyId,
     setEditingVacancyId,
     handleCancelVacante,
-    handleReactivarVacante
+    handleReactivarVacante,
+    palette
   } = useAppContext();
+
+  const isJade = palette === 'jade';
 
   const hasPermission = (tarea: string) => {
     if (userInfo?.idRol === 1) return true;
@@ -421,6 +425,7 @@ export default function ConsejeroView() {
   const [notifFechaFin, setNotifFechaFin] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [notifConsejeroId, setNotifConsejeroId] = useState<string | number>('ALL');
   const [notifInfoBandeja, setNotifInfoBandeja] = useState<{ esAdmin?: boolean; consejeroId?: number | null }>({});
+  const [notifSubTab, setNotifSubTab] = useState<'alertas' | 'chat'>('alertas');
 
   const [guiaEmailModal, setGuiaEmailModal] = useState<{
     open: boolean;
@@ -513,6 +518,30 @@ export default function ConsejeroView() {
       isFetchingNotifsRef.current = false;
     }
   };
+
+  useEffect(() => {
+    const handleOpenNotifTab = () => {
+      setConsejeroTab('seguimiento');
+      setSeguimientoMainTab('notificaciones');
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('subtab') === 'chat') {
+        setNotifSubTab('chat');
+      }
+      loadNotificacionesResumen();
+      loadNotificacionesList('ALL');
+    };
+
+    window.addEventListener('sivilab_open_notificaciones_tab', handleOpenNotifTab);
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('tab') === 'notificaciones') {
+      handleOpenNotifTab();
+    }
+
+    return () => {
+      window.removeEventListener('sivilab_open_notificaciones_tab', handleOpenNotifTab);
+    };
+  }, []);
 
   const handleApplyNotifFilters = (override?: {
     periodo?: 'MES' | 'HOY' | 'RANGO' | 'HISTORICO';
@@ -3526,6 +3555,49 @@ export default function ConsejeroView() {
                     </div>
                   </div>
 
+                  {/* ─── SELECTOR DE SUB-PESTAÑAS: ALERTAS DEL SISTEMA VS CHAT INTERNO ─── */}
+                  <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 pb-2">
+                    <button
+                      type="button"
+                      onClick={() => setNotifSubTab('alertas')}
+                      className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
+                        notifSubTab === 'alertas'
+                          ? isJade ? 'bg-[#009887] text-white shadow-md scale-[1.02]' : 'bg-[#bc955c] text-white shadow-md scale-[1.02]'
+                          : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 shadow-2xs'
+                      }`}
+                    >
+                      <Bell className="w-4 h-4" />
+                      <span>Alertas y Tareas del Sistema</span>
+                      {notifResumen.totalAlertas > 0 && (
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                          notifSubTab === 'alertas' ? 'bg-white text-rose-600' : 'bg-rose-500 text-white animate-pulse'
+                        }`}>
+                          {notifResumen.totalAlertas > 99 ? '99+' : notifResumen.totalAlertas}
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setNotifSubTab('chat')}
+                      className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
+                        notifSubTab === 'chat'
+                          ? isJade ? 'bg-[#009887] text-white shadow-md scale-[1.02]' : 'bg-[#bc955c] text-white shadow-md scale-[1.02]'
+                          : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 shadow-2xs'
+                      }`}
+                    >
+                      <MessageSquare className="w-4 h-4" />
+                      <span>Chat y Retroalimentación de Consejeros</span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-white animate-pulse">
+                        En Vivo
+                      </span>
+                    </button>
+                  </div>
+
+                  {notifSubTab === 'chat' ? (
+                    <ChatInternoConsejeros />
+                  ) : (
+                    <>
                   {/* ─── BARRA DE CONTEXTO Y FILTROS TEMPORALES / CONSEJERO ─── */}
                   <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5 space-y-4">
                     {/* Fila 1: Indicador de Contexto (Admin vs Consejero) */}
@@ -4167,6 +4239,8 @@ export default function ConsejeroView() {
                   );
                 })()}
                 </div>
+                    </>
+                  )}
               </div>
               )}
             </div>

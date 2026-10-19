@@ -64,14 +64,21 @@ namespace Sivilab.WebApi.Controllers
         [HttpGet("consejeros")]
         public async Task<IActionResult> GetNotificacionesConsejero()
         {
+            var (targetCveUser, _, _) = ResolveTargetUser(null);
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
+            int? effectiveUserId = targetCveUser;
+            if (!effectiveUserId.HasValue && !string.IsNullOrEmpty(userIdClaim) && int.TryParse(userIdClaim, out int uid))
+            {
+                effectiveUserId = uid;
+            }
+
+            if (!effectiveUserId.HasValue)
             {
                 return Unauthorized(new { error = "Usuario no autorizado." });
             }
 
             var notifs = await _context.NotificacionesConsejeros
-                .Where(n => n.CveUser == userId)
+                .Where(n => n.CveUser == effectiveUserId.Value)
                 .OrderByDescending(n => n.Fecha)
                 .Take(50)
                 .ToListAsync();
@@ -82,14 +89,21 @@ namespace Sivilab.WebApi.Controllers
         [HttpPut("consejeros/{id}/leer")]
         public async Task<IActionResult> MarcarLeida(int id)
         {
+            var (targetCveUser, _, _) = ResolveTargetUser(null);
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
+            int? effectiveUserId = targetCveUser;
+            if (!effectiveUserId.HasValue && !string.IsNullOrEmpty(userIdClaim) && int.TryParse(userIdClaim, out int uid))
+            {
+                effectiveUserId = uid;
+            }
+
+            if (!effectiveUserId.HasValue)
             {
                 return Unauthorized(new { error = "Usuario no autorizado." });
             }
 
             var notif = await _context.NotificacionesConsejeros
-                .FirstOrDefaultAsync(n => n.Id == id && n.CveUser == userId);
+                .FirstOrDefaultAsync(n => n.Id == id && (n.CveUser == effectiveUserId.Value || targetCveUser == null));
 
             if (notif == null)
             {
@@ -200,6 +214,13 @@ namespace Sivilab.WebApi.Controllers
                         realPsico = (int)spResumen.PsicometriaCount;
                     }
 
+                    int unreadNotifCount = 0;
+                    if (targetCveUser.HasValue)
+                    {
+                        unreadNotifCount = await _context.NotificacionesConsejeros
+                            .CountAsync(n => n.CveUser == targetCveUser.Value && !n.Leida);
+                    }
+
                     int total = (int)spResumen.CitasVencidas + (int)spResumen.PostulacionesSinSeg + (int)spResumen.OfertasSinPostulantes + realPsico;
 
                     return Ok(new
@@ -208,7 +229,8 @@ namespace Sivilab.WebApi.Controllers
                         postulacionesSinSeg = (int)spResumen.PostulacionesSinSeg,
                         ofertasSinPostulantes = (int)spResumen.OfertasSinPostulantes,
                         psicometriaCount = realPsico,
-                        totalAlertas = total,
+                        notificacionesNoLeidas = unreadNotifCount,
+                        totalAlertas = total + unreadNotifCount,
                         esAdmin = isAdmin,
                         consejeroId = targetCveUser,
                         fechaInicio = fInicio.ToString("yyyy-MM-dd"),

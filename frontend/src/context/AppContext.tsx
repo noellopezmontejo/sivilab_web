@@ -69,6 +69,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
           nombre: res.user.nombre,
           email: res.user.email,
           cveUnOperativa: res.user.cveUnOperativa,
+          userType: res.user.userType || (rawRole === 'BUSCADOR' ? 'BUSCADOR' : rawRole === 'EMPRESA' ? 'EMPRESA' : 'INTERNAL'),
           tareas: res.user.tareas || []
         };
 
@@ -77,6 +78,9 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
 
         setActiveRole(mappedRole);
         localStorage.setItem('sivilab_role', mappedRole);
+
+        // Resetear bandera de recordatorio de notificaciones para nueva sesión
+        sessionStorage.removeItem('sivilab_notif_reminder_dismissed');
 
         setShowLoginModal(false);
         setLoginForm({ username: '', password: '', type: '' });
@@ -115,6 +119,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       nombre: data.user.nombre,
       email: data.user.email,
       responsableId: data.user.responsableId,
+      userType: 'INTERNAL',
       tareas: data.user.tareas || []
     };
 
@@ -123,6 +128,9 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
 
     setActiveRole(mappedRole);
     localStorage.setItem('sivilab_role', mappedRole);
+
+    // Resetear bandera de recordatorio de notificaciones para nueva sesión
+    sessionStorage.removeItem('sivilab_notif_reminder_dismissed');
 
     setShowLoginModal(false);
     setLoginForm({ username: '', password: '', type: '' });
@@ -1441,10 +1449,13 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       });
   }, [token, activeRole, citaForm.cveUnOperativa]);
 
+  const calculatedUserType = userInfo?.userType || (activeRole === 'BUSCADOR' ? 'BUSCADOR' : activeRole === 'EMPRESA' ? 'EMPRESA' : (activeRole !== 'VISITOR' ? 'INTERNAL' : 'VISITOR'));
+
   return (
     <AppContext.Provider value={{
       token, setToken,
       userInfo, setUserInfo,
+      userType: calculatedUserType,
       activeRole, setActiveRole,
       showLoginModal, setShowLoginModal,
       loginForm, setLoginForm,

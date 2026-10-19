@@ -244,7 +244,16 @@ namespace Sivilab.WebApi.Controllers
                     }
                 }
 
-                var newAccessToken = _tokenService.GenerateAccessToken(usuario, roles, cveUnOperativa);
+                var sessionId = principal.FindFirst("SessionId")?.Value 
+                    ?? Sivilab.WebApi.Services.SessionManager.GetSession(usuario.Id.ToString());
+
+                if (string.IsNullOrEmpty(sessionId))
+                {
+                    sessionId = Guid.NewGuid().ToString();
+                    Sivilab.WebApi.Services.SessionManager.SetSession(usuario.Id.ToString(), sessionId);
+                }
+
+                var newAccessToken = _tokenService.GenerateAccessToken(usuario, roles, cveUnOperativa, sessionId);
                 var newRefreshTokenString = _tokenService.GenerateRefreshToken();
 
                 var newRefreshTokenEntity = new RefreshToken

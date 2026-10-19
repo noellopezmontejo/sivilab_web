@@ -88,6 +88,11 @@ async function fetchApi<T>(
 
           if (newToken) {
             return fetchApi<T>(endpoint, options, true);
+          } else {
+            // El refresh token tampoco es válido o la sesión fue invalidada en otro dispositivo
+            localStorage.removeItem('sivilab_token');
+            localStorage.removeItem('sivilab_refresh_token');
+            window.dispatchEvent(new Event('auth_unauthorized'));
           }
         } else {
           return new Promise<T>((resolve, reject) => {
@@ -100,9 +105,11 @@ async function fetchApi<T>(
             });
           });
         }
+      } else {
+        localStorage.removeItem('sivilab_token');
+        localStorage.removeItem('sivilab_refresh_token');
+        window.dispatchEvent(new Event('auth_unauthorized'));
       }
-
-      window.dispatchEvent(new Event('auth_unauthorized'));
     }
 
     const errText = await response.text();
@@ -196,6 +203,7 @@ export const api = {
       postulacionesSinSeg: number;
       ofertasSinPostulantes: number;
       psicometriaCount: number;
+      notificacionesNoLeidas?: number;
       totalAlertas: number;
       esAdmin?: boolean;
       consejeroId?: number | null;
@@ -247,6 +255,58 @@ export const api = {
         Authorization: `Bearer ${token}`
       },
       body: JSON.stringify(payload)
+    });
+  },
+
+  // 1.4 Chat Interno y Retroalimentación entre Consejeros
+  async getChatMensajes(token: string, filters?: { destinatarioId?: number; canal?: string; top?: number }) {
+    const params = new URLSearchParams();
+    if (filters?.destinatarioId !== undefined && filters.destinatarioId !== null) {
+      params.append('destinatarioId', filters.destinatarioId.toString());
+    }
+    if (filters?.canal) params.append('canal', filters.canal);
+    if (filters?.top) params.append('top', filters.top.toString());
+    const query = params.toString() ? `?${params.toString()}` : '';
+
+    return fetchApi<any[]>(`/chat/mensajes${query}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async sendChatMensaje(token: string, data: { destinatarioId?: number; asunto?: string; mensaje: string }) {
+    return fetchApi<any>('/chat/mensajes', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+  },
+
+  async markChatMensajeLeido(token: string, id: number) {
+    return fetchApi<any>(`/chat/mensajes/${id}/leer`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async markChatConversacionLeida(token: string, remitenteId: number) {
+    return fetchApi<any>(`/chat/conversacion/${remitenteId}/leer`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getChatConsejeros(token: string) {
+    return fetchApi<any[]>('/chat/consejeros', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getChatResumenNoLeidos(token: string) {
+    return fetchApi<{ totalNoLeidos: number; ultimosMensajes: any[] }>('/chat/resumen-no-leidos', {
+      headers: { Authorization: `Bearer ${token}` }
     });
   },
 
@@ -2380,6 +2440,90 @@ export const api = {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify(asignaciones)
+    });
+  },
+
+  // 17. Chat Interno y Retroalimentación entre Consejeros
+  async getChatMensajes(token: string, params: { destinatarioId?: number; canal?: string; top?: number } = {}) {
+    const q = new URLSearchParams();
+    if (params.destinatarioId !== undefined && params.destinatarioId !== null) q.append('destinatarioId', params.destinatarioId.toString());
+    if (params.canal) q.append('canal', params.canal);
+    if (params.top) q.append('top', params.top.toString());
+
+    const res = await fetchApi<any[]>(`/chat/mensajes?${q.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    // Normalizar a camelCase por si Dapper o SP devuelve PascalCase
+    return (res || []).map((m: any) => ({
+      id: m.id ?? m.Id,
+      remitenteId: m.remitenteId ?? m.RemitenteId,
+      remitenteNombre: m.remitenteNombre ?? m.RemitenteNombre,
+      remitenteUserName: m.remitenteUserName ?? m.RemitenteUserName,
+      remitenteRol: m.remitenteRol ?? m.RemitenteRol,
+      destinatarioId: m.destinatarioId ?? m.DestinatarioId,
+      destinatarioNombre: m.destinatarioNombre ?? m.DestinatarioNombre,
+      asunto: m.asunto ?? m.Asunto ?? 'GENERAL',
+      mensaje: m.mensaje ?? m.Mensaje ?? '',
+      leido: m.leido ?? m.Leido ?? false,
+      fechaRegistro: m.fechaRegistro ?? m.FechaRegistro,
+      esMio: Boolean(m.esMio ?? m.EsMio)
+    }));
+  },
+
+  async sendChatMensaje(token: string, payload: { destinatarioId?: number | null; asunto?: string; mensaje: string }) {
+    const m = await fetchApi<any>('/chat/mensajes', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload)
+    });
+    return {
+      id: m.id ?? m.Id,
+      remitenteId: m.remitenteId ?? m.RemitenteId,
+      remitenteNombre: m.remitenteNombre ?? m.RemitenteNombre,
+      remitenteUserName: m.remitenteUserName ?? m.RemitenteUserName,
+      remitenteRol: m.remitenteRol ?? m.RemitenteRol,
+      destinatarioId: m.destinatarioId ?? m.DestinatarioId,
+      destinatarioNombre: m.destinatarioNombre ?? m.DestinatarioNombre,
+      asunto: m.asunto ?? m.Asunto ?? 'GENERAL',
+      mensaje: m.mensaje ?? m.Mensaje ?? '',
+      leido: m.leido ?? m.Leido ?? false,
+      fechaRegistro: m.fechaRegistro ?? m.FechaRegistro,
+      esMio: Boolean(m.esMio ?? m.EsMio ?? true)
+    };
+  },
+
+  async markChatMensajeLeido(token: string, id: number) {
+    return fetchApi<any>(`/chat/mensajes/${id}/leer`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async markChatConversacionLeida(token: string, remitenteId: number) {
+    return fetchApi<any>(`/chat/conversacion/${remitenteId}/leer`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async getChatConsejeros(token: string) {
+    const list = await fetchApi<any[]>('/chat/consejeros', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    return (list || []).map((c: any) => ({
+      cveUser: c.cveUser ?? c.CveUser,
+      nombre: c.nombre ?? c.Nombre,
+      userName: c.userName ?? c.UserName,
+      email: c.email ?? c.Email ?? '',
+      rol: c.rol ?? c.Rol ?? 'Consejero',
+      cveUnOperativa: c.cveUnOperativa ?? c.CveUnOperativa,
+      mensajesNoLeidos: c.mensajesNoLeidos ?? c.MensajesNoLeidos ?? 0
+    }));
+  },
+
+  async getChatResumenNoLeidos(token: string) {
+    return fetchApi<{ totalNoLeidos: number; ultimosMensajes: any[] }>('/chat/resumen-no-leidos', {
+      headers: { Authorization: `Bearer ${token}` }
     });
   }
 };

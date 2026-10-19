@@ -45,6 +45,7 @@ import 'react-quill-new/dist/quill.snow.css';
 import { NuevoBuscadorModal } from './components/NuevoBuscadorModal';
 import { AyudaModal } from './components/AyudaModal';
 import { PoliticasModal } from './components/PoliticasModal';
+import { NotificacionesReminderModal } from './components/NotificacionesReminderModal';
 
 function AppContent() {
   const {
@@ -632,6 +633,9 @@ function AppContent() {
           </div>
         </div>
       )}
+
+      {/* RECORDATORIO AUTOMÁTICO DE NOTIFICACIONES PENDIENTES AL CONECTARSE */}
+      <NotificacionesReminderModal />
 
     </div>
   );
