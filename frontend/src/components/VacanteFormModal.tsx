@@ -393,7 +393,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           ))}
                         </select>
                       </div>
-                      <div className="flex flex-col gap-1">
+                      <div className="flex flex-col gap-1 md:col-span-2">
                         <label className="text-slate-500 uppercase text-[9px] font-bold">Causa de Origen</label>
                         <select
                           className="border border-gob-border p-2.5 rounded text-slate-800 bg-white"
@@ -413,6 +413,21 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           value={newVacancyForm.vigencia}
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, vigencia: e.target.value })}
                         />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="text-slate-500 uppercase text-[9px] font-bold">Estatus Inicial</label>
+                        <select
+                          className="border border-gob-border p-2.5 rounded text-slate-800 bg-white"
+                          value={newVacancyForm.estatus}
+                          onChange={e => setNewVacancyForm({ ...newVacancyForm, estatus: parseInt(e.target.value) || 1 })}
+                        >
+                          <option value="1">Vigente / Activa</option>
+                          <option value="2">Cerrada</option>
+                          <option value="3">Cancelada</option>
+                          <option value="4">Vencida</option>
+                          <option value="5">Colocada</option>
+                          <option value="6">Privada</option>
+                        </select>
                       </div>
                     </div>
                   </div>
@@ -1156,24 +1171,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                     </div>
                   </div>
 
-                  {/* Estatus */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-semibold">
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-500 uppercase text-[9px] font-bold">Estatus Inicial</label>
-                      <select
-                        className="border border-gob-border p-2.5 rounded text-slate-800 bg-white"
-                        value={newVacancyForm.estatus}
-                        onChange={e => setNewVacancyForm({ ...newVacancyForm, estatus: parseInt(e.target.value) || 1 })}
-                      >
-                        <option value="1">Vigente / Activa</option>
-                        <option value="2">Cerrada</option>
-                        <option value="3">Cancelada</option>
-                        <option value="4">Vencida</option>
-                        <option value="5">Colocada</option>
-                        <option value="6">Privada</option>
-                      </select>
-                    </div>
-                  </div>
+
                 </div>
               )}
 
