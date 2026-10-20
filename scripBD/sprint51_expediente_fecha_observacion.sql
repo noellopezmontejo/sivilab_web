@@ -24,8 +24,24 @@ BEGIN
         CAST(NULL AS DECIMAL(18,2)) AS Sueldo,
         NULL AS EmpresaNombre,
         NULL AS EmpresaRFC,
-        ISNULL(LTRIM(RTRIM(ISNULL(awCita.Nombre, '') + ' ' + ISNULL(awCita.Paterrno, '') + ' ' + ISNULL(awCita.Materno, ''))), ISNULL(uCita.Nombre, uCita.user_name)) AS ConsejeroCita,
-        ISNULL(LTRIM(RTRIM(ISNULL(awObs.Nombre, '') + ' ' + ISNULL(awObs.Paterrno, '') + ' ' + ISNULL(awObs.Materno, ''))), ISNULL(uObs.Nombre, uObs.user_name)) AS ConsejeroObservacion,
+        COALESCE(
+            NULLIF(LTRIM(RTRIM(ISNULL(awCita.Nombre, '') + ' ' + ISNULL(awCita.Paterrno, '') + ' ' + ISNULL(awCita.Materno, ''))), ''),
+            NULLIF(LTRIM(RTRIM(uCita.Nombre)), ''),
+            NULLIF(LTRIM(RTRIM(uCita.user_name)), ''),
+            'Personal SIVILAB'
+        ) AS ConsejeroCita,
+        COALESCE(
+            NULLIF(LTRIM(RTRIM(ISNULL(awObs.Nombre, '') + ' ' + ISNULL(awObs.Paterrno, '') + ' ' + ISNULL(awObs.Materno, ''))), ''),
+            NULLIF(LTRIM(RTRIM(uObs.Nombre)), ''),
+            NULLIF(LTRIM(RTRIM(uObs.user_name)), ''),
+            NULLIF(LTRIM(RTRIM(ISNULL(awUlt.Nombre, '') + ' ' + ISNULL(awUlt.Paterrno, '') + ' ' + ISNULL(awUlt.Materno, ''))), ''),
+            NULLIF(LTRIM(RTRIM(uUlt.Nombre)), ''),
+            NULLIF(LTRIM(RTRIM(uUlt.user_name)), ''),
+            NULLIF(LTRIM(RTRIM(ISNULL(awCita.Nombre, '') + ' ' + ISNULL(awCita.Paterrno, '') + ' ' + ISNULL(awCita.Materno, ''))), ''),
+            NULLIF(LTRIM(RTRIM(uCita.Nombre)), ''),
+            NULLIF(LTRIM(RTRIM(uCita.user_name)), ''),
+            'Personal SIVILAB'
+        ) AS ConsejeroObservacion,
         a.CveAtencion AS CveAtencion,
         CAST(NULL AS INT) AS CveVacante,
         CAST(o.Fecha AS DATETIME) AS FechaObservacion,
@@ -37,6 +53,8 @@ BEGIN
     LEFT JOIN Acceso_Web awCita ON uCita.user_name = awCita.UserName
     LEFT JOIN Users uObs ON o.CveUser = uObs.CveUser
     LEFT JOIN Acceso_Web awObs ON uObs.user_name = awObs.UserName
+    LEFT JOIN Users uUlt ON o.CveUserUltimo = uUlt.CveUser
+    LEFT JOIN Acceso_Web awUlt ON uUlt.user_name = awUlt.UserName
     WHERE a.CveSolicitante = @CveSolicitante
 
     UNION ALL

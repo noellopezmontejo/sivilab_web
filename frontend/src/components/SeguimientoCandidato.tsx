@@ -204,12 +204,12 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
               <span className="text-sm font-medium text-slate-800 mt-1">{item.consejeroCita}</span>
             </div>
           )}
-          {item.consejeroObservacion && (
-            <div className="flex flex-col">
-              <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Observación por</span>
-              <span className="text-sm font-medium text-slate-800 mt-1">{item.consejeroObservacion}</span>
-            </div>
-          )}
+          <div className="flex flex-col">
+            <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Observación por</span>
+            <span className="text-sm font-medium text-slate-800 mt-1">
+              {item.consejeroObservacion || item.consejeroCita || 'Personal SIVILAB'}
+            </span>
+          </div>
           {obsDateFormatted && (
             <div className="flex flex-col">
               <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold flex items-center gap-1">
@@ -330,12 +330,12 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
               <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>{item.consejeroCita}</span>
             </div>
           )}
-          {item.consejeroObservacion && (
-            <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(33.33% - 0.75rem)' }}>
-              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Observación por</span>
-              <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>{item.consejeroObservacion}</span>
-            </div>
-          )}
+          <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(33.33% - 0.75rem)' }}>
+            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Observación por</span>
+            <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>
+              {item.consejeroObservacion || item.consejeroCita || 'Personal SIVILAB'}
+            </span>
+          </div>
           {obsDateFormatted && (
             <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(33.33% - 0.75rem)' }}>
               <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Fecha de Observación</span>
