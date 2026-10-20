@@ -24,6 +24,8 @@ interface ExpedienteItemData {
   consejeroObservacion: string | null;
   cveAtencion?: number;
   cveVacante?: number;
+  fechaObservacion?: string | null;
+  horaObservacion?: string | null;
 }
 
 interface SeguimientoCandidatoProps {
@@ -184,8 +186,18 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
 
   const renderOfferDetails = (item: ExpedienteItemData) => {
     if (item.tipo.toUpperCase() === 'CITA') {
+      const formatObsDate = () => {
+        if (!item.fechaObservacion) return null;
+        const d = new Date(item.fechaObservacion);
+        const formatted = !isNaN(d.getTime()) 
+          ? d.toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' })
+          : item.fechaObservacion;
+        return item.horaObservacion ? `${formatted} a las ${item.horaObservacion}` : formatted;
+      };
+      const obsDateFormatted = formatObsDate();
+
       return (
-        <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {item.consejeroCita && (
             <div className="flex flex-col">
               <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Atendió (Cita)</span>
@@ -196,6 +208,16 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
             <div className="flex flex-col">
               <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Observación por</span>
               <span className="text-sm font-medium text-slate-800 mt-1">{item.consejeroObservacion}</span>
+            </div>
+          )}
+          {obsDateFormatted && (
+            <div className="flex flex-col">
+              <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-[#bc955c]" /> Fecha de Observación
+              </span>
+              <span className="text-sm font-semibold text-slate-800 mt-1 bg-amber-50/70 border border-amber-200/70 px-2.5 py-1 rounded-md inline-block w-fit text-[#8c6b38]">
+                {obsDateFormatted}
+              </span>
             </div>
           )}
         </div>
@@ -290,18 +312,34 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
 
   const renderPdfOfferDetails = (item: ExpedienteItemData) => {
     if (item.tipo.toUpperCase() === 'CITA') {
+      const formatObsDate = () => {
+        if (!item.fechaObservacion) return null;
+        const d = new Date(item.fechaObservacion);
+        const formatted = !isNaN(d.getTime()) 
+          ? d.toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' })
+          : item.fechaObservacion;
+        return item.horaObservacion ? `${formatted} a las ${item.horaObservacion}` : formatted;
+      };
+      const obsDateFormatted = formatObsDate();
+
       return (
         <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
           {item.consejeroCita && (
-            <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(33.33% - 0.75rem)' }}>
               <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Atendió (Cita)</span>
               <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>{item.consejeroCita}</span>
             </div>
           )}
           {item.consejeroObservacion && (
-            <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(50% - 0.5rem)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(33.33% - 0.75rem)' }}>
               <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Observación por</span>
               <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>{item.consejeroObservacion}</span>
+            </div>
+          )}
+          {obsDateFormatted && (
+            <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(33.33% - 0.75rem)' }}>
+              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Fecha de Observación</span>
+              <span style={{ fontSize: '0.875rem', fontWeight: '600', marginTop: '0.25rem', color: '#8c6b38' }}>{obsDateFormatted}</span>
             </div>
           )}
         </div>
@@ -579,7 +617,7 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
                       {item.tipo}
                     </span>
                     <span className="text-sm font-semibold text-slate-500">
-                      {formatDate(item.fecha)}
+                      {item.tipo.toUpperCase() === 'CITA' ? 'Fecha de la cita: ' : ''}{formatDate(item.fecha)}
                     </span>
                   </div>
                   

@@ -8319,10 +8319,20 @@ export default function ConsejeroView() {
                                   </div>
                                 )}
 
-                                {(item.consejeroCita || item.consejeroObservacion) && (
-                                  <div className="mt-2 pt-2 border-t border-slate-100 flex items-center gap-1 text-[10px] text-slate-400">
-                                    <User className="w-3 h-3" />
-                                    <span>Atendido por: {item.consejeroCita || item.consejeroObservacion}</span>
+                                {(item.consejeroCita || item.consejeroObservacion || item.fechaObservacion) && (
+                                  <div className="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+                                    {(item.consejeroCita || item.consejeroObservacion) && (
+                                      <div className="flex items-center gap-1">
+                                        <User className="w-3 h-3" />
+                                        <span>Atendido por: {item.consejeroCita || item.consejeroObservacion}</span>
+                                      </div>
+                                    )}
+                                    {item.fechaObservacion && (
+                                      <div className="flex items-center gap-1 text-slate-600 font-medium">
+                                        <Clock className="w-3 h-3 text-[#bc955c]" />
+                                        <span>Obs: {new Date(item.fechaObservacion).toLocaleDateString('es-MX', { year: 'numeric', month: 'short', day: 'numeric' })} {item.horaObservacion ? `(${item.horaObservacion})` : ''}</span>
+                                      </div>
+                                    )}
                                   </div>
                                 )}
                               </div>

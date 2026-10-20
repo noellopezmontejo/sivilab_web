@@ -1643,7 +1643,9 @@ namespace Sivilab.WebApi.Controllers
                         ISNULL(LTRIM(RTRIM(ISNULL(awCita.Nombre, '') + ' ' + ISNULL(awCita.Paterrno, '') + ' ' + ISNULL(awCita.Materno, ''))), ISNULL(uCita.Nombre, uCita.user_name)) AS ConsejeroCita,
                         ISNULL(LTRIM(RTRIM(ISNULL(awObs.Nombre, '') + ' ' + ISNULL(awObs.Paterrno, '') + ' ' + ISNULL(awObs.Materno, ''))), ISNULL(uObs.Nombre, uObs.user_name)) AS ConsejeroObservacion,
                         a.CveAtencion AS CveAtencion,
-                        CAST(NULL AS INT) AS CveVacante
+                        CAST(NULL AS INT) AS CveVacante,
+                        CAST(o.Fecha AS DATETIME) AS FechaObservacion,
+                        CAST(o.Hora AS VARCHAR(50)) AS HoraObservacion
                     FROM AtencionSolicitante a
                     LEFT JOIN SolicitanteObservacion o ON a.CveAtencion = o.CveAtencion
                     LEFT JOIN CatEstatusCita c ON a.CveEstatusCita = c.CveEstatusCita
@@ -1676,7 +1678,9 @@ namespace Sivilab.WebApi.Controllers
                         ISNULL(LTRIM(RTRIM(ISNULL(awEnv.Nombre, '') + ' ' + ISNULL(awEnv.Paterrno, '') + ' ' + ISNULL(awEnv.Materno, ''))), ISNULL(uEnv.Nombre, uEnv.user_name)) AS ConsejeroCita,
                         NULL AS ConsejeroObservacion,
                         es.CveEnvio AS CveAtencion,
-                        es.CveVacante AS CveVacante
+                        es.CveVacante AS CveVacante,
+                        CAST(NULL AS DATETIME) AS FechaObservacion,
+                        CAST(NULL AS VARCHAR(50)) AS HoraObservacion
                     FROM EnvioSeguimiento es
                     LEFT JOIN Vacantes v ON es.CveVacante = v.CveVacante
                     LEFT JOIN CatEmpresa e ON v.CveEmpresa = e.CveEmpresa
@@ -1686,7 +1690,7 @@ namespace Sivilab.WebApi.Controllers
 
                     UNION ALL
 
-                    SELECT
+                    SELECT 
                         'EVENTO' AS Tipo,
                         eds.Fecha AS Fecha,
                         ISNULL(ev.Descripcion, 'Evento de reclutamiento') AS Descripcion,
@@ -1701,14 +1705,16 @@ namespace Sivilab.WebApi.Controllers
                         NULL AS ConsejeroCita,
                         NULL AS ConsejeroObservacion,
                         CAST(NULL AS INT) AS CveAtencion,
-                        CAST(NULL AS INT) AS CveVacante
+                        CAST(NULL AS INT) AS CveVacante,
+                        CAST(NULL AS DATETIME) AS FechaObservacion,
+                        CAST(NULL AS VARCHAR(50)) AS HoraObservacion
                     FROM EventoDetalleSolicitante eds
                     LEFT JOIN Eventos ev ON eds.CveEvento = ev.CveEvento
                     WHERE eds.CveSolicitante = @p0
 
                     UNION ALL
                     
-                    SELECT
+                    SELECT 
                         'PERFILAMIENTO_PSIC' AS Tipo,
                         bp.FechaAplicacion AS Fecha,
                         'Prueba ' + bp.TipoPrueba + ' aplicada.' AS Descripcion,
@@ -1723,11 +1729,13 @@ namespace Sivilab.WebApi.Controllers
                         ISNULL(bp.EvaluadorUser, 'Bolsa Digital') AS ConsejeroCita,
                         NULL AS ConsejeroObservacion,
                         CAST(NULL AS INT) AS CveAtencion,
-                        CAST(NULL AS INT) AS CveVacante
+                        CAST(NULL AS INT) AS CveVacante,
+                        CAST(NULL AS DATETIME) AS FechaObservacion,
+                        CAST(NULL AS VARCHAR(50)) AS HoraObservacion
                     FROM BuscadorPsicometria bp
                     WHERE bp.CveSolicitante = @p0
                     
-                    ORDER BY Fecha DESC;
+                    ORDER BY Fecha DESC, FechaObservacion DESC;
                 ";
                 var items = await _context.Database.SqlQueryRaw<ExpedienteItem>(sql, id).ToListAsync();
                 return Ok(items);
@@ -1771,5 +1779,7 @@ namespace Sivilab.WebApi.Controllers
         public string? ConsejeroObservacion { get; set; }
         public int? CveAtencion { get; set; }
         public int? CveVacante { get; set; }
+        public DateTime? FechaObservacion { get; set; }
+        public string? HoraObservacion { get; set; }
     }
 }
