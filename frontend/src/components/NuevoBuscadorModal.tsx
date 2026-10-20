@@ -6,24 +6,57 @@ import { X, UserPlus, User, FileText, Globe, MapPin, Briefcase, GraduationCap, M
 interface NuevoBuscadorModalProps {
   onClose: () => void;
   onSuccess: (nuevoId: number, candidateData?: any) => void;
+  initialData?: {
+    curp?: string;
+    paterno?: string;
+    materno?: string;
+    nombre?: string;
+    cveNacionalidad?: string;
+    cvePaisOrigen?: string;
+    cveSituacionMigratoria?: string;
+    fechanac?: string;
+    rfc?: string;
+    cveSexo?: string;
+    cveEscolaridad?: string;
+    email?: string;
+    correo?: string;
+    telefono?: string;
+    [key: string]: any;
+  };
+  title?: string;
+  subtitle?: string;
 }
 
-export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose, onSuccess }) => {
+export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose, onSuccess, initialData, title, subtitle }) => {
   const [formData, setFormData] = useState({
-    curp: '',
-    paterno: '',
-    materno: '',
-    nombre: '',
-    cveNacionalidad: '1',
-    cvePaisOrigen: '',
-    cveSituacionMigratoria: '',
-    fechanac: '',
-    rfc: '',
-    cveSexo: '',
-    cveEscolaridad: '',
-    email: '',
-    telefono: ''
+    curp: initialData?.curp || '',
+    paterno: initialData?.paterno || '',
+    materno: initialData?.materno || '',
+    nombre: initialData?.nombre || '',
+    cveNacionalidad: initialData?.cveNacionalidad || '1',
+    cvePaisOrigen: initialData?.cvePaisOrigen || '',
+    cveSituacionMigratoria: initialData?.cveSituacionMigratoria || '',
+    fechanac: initialData?.fechanac || '',
+    rfc: initialData?.rfc || '',
+    cveSexo: initialData?.cveSexo || '',
+    cveEscolaridad: initialData?.cveEscolaridad || '',
+    email: initialData?.email || initialData?.correo || '',
+    telefono: initialData?.telefono || ''
   });
+
+  useEffect(() => {
+    if (initialData) {
+      setFormData(prev => ({
+        ...prev,
+        curp: initialData.curp ?? prev.curp,
+        paterno: initialData.paterno ?? prev.paterno,
+        materno: initialData.materno ?? prev.materno,
+        nombre: initialData.nombre ?? prev.nombre,
+        email: initialData.email ?? initialData.correo ?? prev.email,
+        telefono: initialData.telefono ?? prev.telefono
+      }));
+    }
+  }, [initialData]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -178,8 +211,13 @@ export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose,
                 <UserPlus size={28} className="text-[#235b4e]" strokeWidth={1.5} />
               </div>
               <div>
-                <h3 className="text-2xl font-black text-white tracking-tight">Registrar Nuevo Candidato</h3>
-                <p className="text-rose-100 text-sm mt-1 font-medium">Pre-registro en Sistema SIVILAB.</p>
+                <h3 className="text-2xl font-black text-white tracking-tight">{title || 'Registrar Nuevo Candidato'}</h3>
+                <p className="text-rose-100 text-sm mt-1 font-medium">{subtitle || 'Pre-registro en Sistema SIVILAB.'}</p>
+                {initialData && (
+                  <span className="inline-block mt-1 text-[11px] font-semibold text-emerald-200 bg-emerald-900/50 px-2.5 py-0.5 rounded-full border border-emerald-400/30">
+                    ✓ Datos precargados del prospecto
+                  </span>
+                )}
               </div>
             </div>
             

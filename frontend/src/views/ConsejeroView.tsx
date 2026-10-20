@@ -2570,7 +2570,34 @@ export default function ConsejeroView() {
               </form>
             </div>
           ) : consejeroTab === 'prospectos' && (activeRole === 'CALL_CENTER' || userInfo?.rol?.includes('CALL CENTER') || hasPermission('PANEL_CALL_CENTER')) ? (
-              <CallCenterProspectosTab token={token} userInfo={userInfo} />
+              <CallCenterProspectosTab 
+                token={token} 
+                userInfo={userInfo} 
+                onNavigateToCandidate={(id) => handleNavigateToManageBuscador(id)}
+                onScheduleCita={(nuevoId, candidateData) => {
+                  const candidateName = candidateData 
+                    ? `${candidateData.nombre || ''} ${candidateData.paterno || ''} ${candidateData.materno || ''}`.trim()
+                    : '';
+                  setCitaForm(prev => ({
+                    ...prev,
+                    buscadorId: nuevoId,
+                    fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+                    cveHorario: 1,
+                    cveOrigen: 1,
+                    cveUserConsejero: userInfo?.id || prev?.cveUserConsejero || 0,
+                    cveUnOperativa: centrosAtencion?.[0]?.id || userInfo?.cveUnOperativa || 1,
+                    cveTipoCita: programasCitas?.[0]?.id || 1,
+                    chkEvento: 0,
+                    cveEvento: 0,
+                    cveEstatus: 1,
+                    observaciones: 'Cita generada tras conversión de prospecto'
+                  }));
+                  if (candidateName) {
+                    handleSearchBuscadores(candidateName);
+                  }
+                  setConsejeroTab('asignar');
+                }}
+              />
             ) : consejeroTab === 'seguimiento' ? (
             /* ── SEGUIMIENTO INTEGRAL (BUSCADORES Y OFERTAS) ── */
             <div className="animate-fade-in space-y-6 text-slate-800">
