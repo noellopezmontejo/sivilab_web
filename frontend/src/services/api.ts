@@ -380,7 +380,11 @@ export const api = {
     if (!response.ok) {
       const errText = await response.text();
       let errMsg = 'Código incorrecto.';
-      try { const p = JSON.parse(errText); if (p.error) errMsg = p.error; } catch {}
+      try {
+        const p = JSON.parse(errText);
+        if (p.message) errMsg = p.message;
+        else if (p.error) errMsg = p.error;
+      } catch {}
       throw new Error(errMsg);
     }
     return response.json();
