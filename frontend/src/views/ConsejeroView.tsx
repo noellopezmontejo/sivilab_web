@@ -4847,11 +4847,11 @@ export default function ConsejeroView() {
                             return (
                               <>
                                        {/* Lista de Empleos (Master) */}
-                                       <div className="w-[350px] border-r border-slate-200 bg-[#f8fafc] flex flex-col overflow-y-auto shrink-0 shadow-[inset_-2px_0_10px_rgba(0,0,0,0.02)] relative z-0">
+                                       <div className="w-[395px] border-r border-slate-200 bg-[#f8fafc] flex flex-col overflow-y-auto shrink-0 shadow-[inset_-2px_0_10px_rgba(0,0,0,0.02)] relative z-0">
                                          
-                                         <div className="p-2.5 border-b border-slate-200 bg-white sticky top-0 z-10 shadow-xs space-y-2">
+                                         <div className="p-3 border-b border-slate-200 bg-white sticky top-0 z-10 shadow-xs space-y-2.5">
                                            {/* Apartado de Búsqueda de Ofertas Fuera del Match */}
-                                           <div className="bg-slate-50 p-2 rounded-lg border border-slate-200 shadow-2xs space-y-1.5">
+                                           <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 shadow-2xs space-y-2">
                                              <div className="flex items-center justify-between">
                                                <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                                                  <Search className="w-3.5 h-3.5 text-[#bc955c]" />
@@ -4965,7 +4965,7 @@ export default function ConsejeroView() {
                                                                                   </div>
 
 {filteredProxyJobs.length > 0 ? (
-                                           <div className="flex flex-col gap-2 p-2">
+                                           <div className="flex flex-col gap-2.5 p-2.5">
                                              {filteredProxyJobs.map((rec: any, idx: number) => {
                                                const vacante = rec.vacante;
                                                const scoreTotal = rec.match?.scoreTotal ?? rec.score ?? 0;
@@ -4976,17 +4976,17 @@ export default function ConsejeroView() {
                                                  <div 
                                                    key={vacante?.id || idx} 
                                                    onClick={() => setSelectedProxyJobIndex(idx)}
-                                                   className={`p-2.5 rounded-lg border transition-all duration-200 cursor-pointer relative overflow-hidden ${isSelected ? 'border-[#003B5C] shadow-sm ring-1 ring-[#003B5C] bg-white' : 'border-slate-200 hover:border-slate-300 hover:shadow-xs bg-white hover:bg-slate-50'}`}
+                                                   className={`p-3 rounded-xl border transition-all duration-200 cursor-pointer relative overflow-hidden ${isSelected ? 'border-[#003B5C] shadow-sm ring-1 ring-[#003B5C] bg-white' : 'border-slate-200 hover:border-slate-300 hover:shadow-xs bg-white hover:bg-slate-50'}`}
                                                  >
                                                    {isSelected && <div className="absolute top-0 left-0 w-1 h-full bg-[#bc955c]"></div>}
                                                    
-                                                   <div className="flex justify-between items-center mb-1">
-                                                     <div className="flex gap-1 items-center">
-                                                       <span className={`px-1.5 py-0.5 text-[9px] font-black uppercase rounded border shadow-2xs ${matchBg}`}>
+                                                   <div className="flex justify-between items-center mb-1.5">
+                                                     <div className="flex gap-1.5 items-center">
+                                                       <span className={`px-2 py-0.5 text-[10px] font-black uppercase rounded-md border shadow-2xs ${matchBg}`}>
                                                          ⚡ {scoreTotal}% Match
                                                        </span>
                                                        {vacante?.isPremium && (
-                                                         <span className="bg-gradient-to-r from-amber-200 to-amber-100 text-amber-800 border border-amber-300 px-1 py-0.5 text-[8px] font-extrabold uppercase rounded shadow-2xs flex items-center gap-0.5 tracking-wider">
+                                                         <span className="bg-gradient-to-r from-amber-200 to-amber-100 text-amber-800 border border-amber-300 px-1.5 py-0.5 text-[8px] font-extrabold uppercase rounded shadow-2xs flex items-center gap-0.5 tracking-wider">
                                                            <Award className="w-2.5 h-2.5" /> Premium
                                                          </span>
                                                        )}
@@ -5000,43 +5000,43 @@ export default function ConsejeroView() {
                                                        className="text-slate-400 hover:text-slate-700 transition-colors p-0.5 rounded hover:bg-slate-100"
                                                        title="Ver perfil de la oferta"
                                                      >
-                                                       <MoreVertical className="w-3.5 h-3.5" />
+                                                       <MoreVertical className="w-4 h-4" />
                                                      </button>
                                                    </div>
                                                    
-                                                   <h4 className="text-xs font-black text-slate-800 leading-snug mb-0.5 tracking-tight truncate" title={vacante?.puestoOfrecido}>{vacante?.puestoOfrecido}</h4>
-                                                   <div className="flex items-center gap-1 text-[10px] text-slate-600 mb-1.5">
-                                                     <CheckCircle2 className="w-3 h-3 text-[#bc955c] shrink-0" />
+                                                   <h4 className="text-sm font-extrabold text-slate-800 leading-snug mb-1 tracking-tight truncate" title={vacante?.puestoOfrecido}>{vacante?.puestoOfrecido}</h4>
+                                                   <div className="flex items-center gap-1 text-[11px] text-slate-600 mb-2">
+                                                     <CheckCircle2 className="w-3.5 h-3.5 text-[#bc955c] shrink-0" />
                                                      <span className="font-bold truncate uppercase tracking-wider" title={vacante?.empresa?.nombre}>{vacante?.empresa?.nombre}</span>
                                                    </div>
                                                    
-                                                   <div className="flex flex-col gap-1 text-[10px] text-slate-500">
+                                                   <div className="flex flex-col gap-1.5 text-[11px] text-slate-500">
                                                      <div className="flex items-center justify-between">
                                                        <div className="flex items-center gap-1 min-w-0">
-                                                         <MapPin className="w-2.5 h-2.5 text-slate-400 shrink-0" />
+                                                         <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
                                                          <span className="truncate">{vacante?.municipio?.nombre}</span>
                                                        </div>
                                                        {vacante?.distanciaKm !== undefined && (
-                                                         <span className="font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded text-[9px] shrink-0">
+                                                         <span className="font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded text-[10px] shrink-0">
                                                            {vacante.distanciaKm} km
                                                          </span>
                                                        )}
                                                      </div>
                                                      <div className="flex items-center justify-between">
                                                        <div className="flex items-center gap-1">
-                                                         <DollarSign className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
-                                                         <span className="font-bold text-slate-800 text-[11px]">${vacante?.salario?.toLocaleString()}</span>
+                                                         <DollarSign className="w-3 h-3 text-emerald-600 shrink-0" />
+                                                         <span className="font-bold text-slate-800 text-xs">${vacante?.salario?.toLocaleString()}</span>
                                                        </div>
                                                        <div className="flex items-center gap-1">
-                                                         <Users className="w-2.5 h-2.5 text-slate-400 shrink-0" />
-                                                         <span className="font-medium text-[10px]">{vacante?.noPlazas || 1} {vacante?.noPlazas === 1 ? 'plaza' : 'plazas'}</span>
+                                                         <Users className="w-3 h-3 text-slate-400 shrink-0" />
+                                                         <span className="font-medium text-[11px]">{vacante?.noPlazas || 1} {vacante?.noPlazas === 1 ? 'plaza' : 'plazas'}</span>
                                                        </div>
                                                      </div>
                                                    </div>
                                                    
-                                                   <div className="mt-1.5 flex justify-between items-center text-[9px] text-slate-400 pt-1 border-t border-slate-100">
-                                                     <span className="flex items-center gap-0.5 font-medium"><Clock className="w-2.5 h-2.5"/> Hace {Math.floor(Math.random() * 24) + 1} hrs</span>
-                                                     {isSelected && <span className="bg-[#003B5C]/10 text-[#003B5C] px-1.5 py-0.2 rounded text-[8px] font-bold uppercase tracking-wider">Seleccionado</span>}
+                                                   <div className="mt-2 flex justify-between items-center text-[10px] text-slate-400 pt-1.5 border-t border-slate-100">
+                                                     <span className="flex items-center gap-1 font-medium"><Clock className="w-2.5 h-2.5"/> Hace {Math.floor(Math.random() * 24) + 1} hrs</span>
+                                                     {isSelected && <span className="bg-[#003B5C]/10 text-[#003B5C] px-2 py-0.5 rounded text-[8px] font-bold uppercase tracking-wider">Seleccionado</span>}
                                                    </div>
                                                  </div>
                                                );
@@ -5061,45 +5061,45 @@ export default function ConsejeroView() {
                                           return (
                                             <div className="animate-fade-in relative pb-16">
                                               {/* Header Cover / Sticky Header */}
-                                              <div className="sticky top-0 bg-white/95 backdrop-blur-md border-b border-slate-200 z-20 px-4 py-2.5 shadow-xs">
-                                                <div className="flex justify-between items-start gap-2.5">
+                                              <div className="sticky top-0 bg-white/95 backdrop-blur-md border-b border-slate-200 z-20 px-5 py-3 shadow-xs">
+                                                <div className="flex justify-between items-start gap-3">
                                                   <div className="min-w-0 flex-1">
-                                                    <h2 className="text-base font-black text-slate-900 tracking-tight leading-snug mb-0.5 truncate" title={vacante?.puestoOfrecido}>
+                                                    <h2 className="text-lg font-black text-slate-900 tracking-tight leading-snug mb-1 truncate" title={vacante?.puestoOfrecido}>
                                                       {vacante?.puestoOfrecido}
                                                     </h2>
-                                                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-700 mb-0.5">
-                                                      <span className="font-bold text-xs uppercase tracking-wide text-[#bc955c]">{vacante?.empresa?.nombre}</span>
-                                                      <span className="bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider border border-slate-200 flex items-center gap-0.5">
-                                                        <CheckCircle2 className="w-2.5 h-2.5 text-[#4a90e2]" />
+                                                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700 mb-1">
+                                                      <span className="font-bold text-sm uppercase tracking-wide text-[#bc955c]">{vacante?.empresa?.nombre}</span>
+                                                      <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border border-slate-200 flex items-center gap-1">
+                                                        <CheckCircle2 className="w-3 h-3 text-[#4a90e2]" />
                                                         Verificada
                                                       </span>
                                                       {vacante?.isPremium && (
-                                                        <span className="bg-gradient-to-r from-amber-200 to-amber-100 text-amber-800 border border-amber-300 px-1.5 py-0.2 text-[8px] font-extrabold uppercase rounded shadow-2xs flex items-center gap-0.5 tracking-wider">
-                                                          <Award className="w-2.5 h-2.5" /> Premium
+                                                        <span className="bg-gradient-to-r from-amber-200 to-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 text-[9px] font-extrabold uppercase rounded shadow-2xs flex items-center gap-1 tracking-wider">
+                                                          <Award className="w-3 h-3" /> Premium
                                                         </span>
                                                       )}
                                                     </div>
-                                                    <div className="flex flex-wrap items-center gap-2.5 text-slate-500 text-[11px] font-medium mt-0.5">
+                                                    <div className="flex flex-wrap items-center gap-3 text-slate-500 text-xs font-medium mt-1">
                                                       <div className="flex items-center gap-1">
-                                                        <MapPin className="w-3 h-3 text-slate-400" />
+                                                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
                                                         <span>{vacante?.municipio?.nombre}, {vacante?.entidadFederativa?.nombre} {vacante?.distanciaKm ? <strong className="text-indigo-600 ml-0.5">({vacante.distanciaKm} km)</strong> : ''}</span>
                                                       </div>
                                                       <div className="flex items-center gap-1">
-                                                        <Users className="w-3 h-3 text-slate-400" />
+                                                        <Users className="w-3.5 h-3.5 text-slate-400" />
                                                         <span>{vacante?.noPlazas || 1} Plazas</span>
                                                       </div>
                                                     </div>
                                                   </div>
-                                                  <div className="flex flex-col items-end gap-0.5 shrink-0">
-                                                    <span className="bg-[#003B5C] text-white px-2.5 py-1 rounded-md font-black text-xs flex items-center gap-1 shadow-2xs">
-                                                      <Zap className="w-3.5 h-3.5 text-amber-300" />
+                                                  <div className="flex flex-col items-end gap-1 shrink-0">
+                                                    <span className="bg-[#003B5C] text-white px-3 py-1.5 rounded-lg font-black text-xs flex items-center gap-1.5 shadow-sm">
+                                                      <Zap className="w-4 h-4 text-amber-300" />
                                                       {scoreTotal}% MATCH
                                                     </span>
                                                     <p className="text-[9px] text-slate-400 font-medium">Recomendación SIVILAB</p>
                                                   </div>
                                                 </div>
                                                 
-                                                <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                                                <div className="flex flex-wrap items-center gap-2 mt-2.5">
                                                   <button 
                                                     type="button"
                                                     onClick={() => {
@@ -5107,46 +5107,46 @@ export default function ConsejeroView() {
                                                         toast.success(`Canalización registrada para: ${vacante?.puestoOfrecido}`);
                                                       }).catch((err) => toast.error(err.message || 'Ocurrió un error al canalizar al buscador.'));
                                                     }}
-                                                    className="bg-[#235b4e] hover:bg-[#7a163e] text-white font-bold text-[11px] px-3 py-1.5 rounded-md transition-all shadow-xs hover:shadow-sm hover:-translate-y-0.5 flex items-center gap-1"
+                                                    className="bg-[#235b4e] hover:bg-[#7a163e] text-white font-bold text-xs px-3.5 py-1.5 rounded-lg transition-all shadow-xs hover:shadow-sm hover:-translate-y-0.5 flex items-center gap-1.5"
                                                   >
-                                                    <User className="w-3 h-3" />
+                                                    <User className="w-3.5 h-3.5" />
                                                     Canalizar Candidato
                                                   </button>
                                                   
                                                   <button 
                                                     type="button"
                                                     onClick={() => setViewingMatchDetails({ ...rec, buscador: proxyBuscador })} 
-                                                    className="bg-white border border-slate-300 text-[#003B5C] hover:bg-slate-50 hover:border-[#003B5C] font-bold text-[11px] px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1" 
+                                                    className="bg-white border border-slate-300 text-[#003B5C] hover:bg-slate-50 hover:border-[#003B5C] font-bold text-xs px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5" 
                                                     title="Ver desglose del Match"
                                                   >
-                                                    <Info className="w-3 h-3" />
+                                                    <Info className="w-3.5 h-3.5" />
                                                     Ver Desglose Match
                                                   </button>
 
                                                   <button 
                                                     type="button"
                                                     onClick={() => handleOpenVacancyDetails(vacante)} 
-                                                    className="bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 hover:border-indigo-300 font-bold text-[11px] px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 shadow-2xs" 
+                                                    className="bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 hover:border-indigo-300 font-bold text-xs px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shadow-2xs" 
                                                     title="Ver datos completos de la vacante (Perfil de la Oferta)"
                                                   >
-                                                    <FileText className="w-3 h-3 text-indigo-600" />
+                                                    <FileText className="w-3.5 h-3.5 text-indigo-600" />
                                                     Ver Perfil de la Oferta
                                                   </button>
                                                   
                                                   <div className="flex-1"></div>
 
-                                                  <div className="flex gap-1">
-                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-1.5 rounded-md transition-all" title="Guardar/Favorito">
-                                                      <Star className="w-3.5 h-3.5" />
+                                                  <div className="flex gap-1.5">
+                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-1.5 rounded-lg transition-all" title="Guardar/Favorito">
+                                                      <Star className="w-4 h-4" />
                                                     </button>
-                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-1.5 rounded-md transition-all" title="Compartir">
-                                                      <Share2 className="w-3.5 h-3.5" />
+                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-1.5 rounded-lg transition-all" title="Compartir">
+                                                      <Share2 className="w-4 h-4" />
                                                     </button>
-                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-1.5 rounded-md transition-all" title="Ocultar de resultados">
-                                                      <EyeOff className="w-3.5 h-3.5" />
+                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-1.5 rounded-lg transition-all" title="Ocultar de resultados">
+                                                      <EyeOff className="w-4 h-4" />
                                                     </button>
-                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-1.5 rounded-md transition-all" title="Más opciones">
-                                                      <MoreHorizontal className="w-3.5 h-3.5" />
+                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-1.5 rounded-lg transition-all" title="Más opciones">
+                                                      <MoreHorizontal className="w-4 h-4" />
                                                     </button>
                                                   </div>
                                                 </div>
@@ -5154,7 +5154,7 @@ export default function ConsejeroView() {
 
                                               {/* Ubicación Geográfica en Mapa */}
                                               {vacante?.lat && vacante?.lng && (
-                                                <div className="w-full h-[160px] border-b border-slate-200 relative z-0">
+                                                <div className="w-full h-[195px] border-b border-slate-200 relative z-0">
                                                   {/* Badge informativo flotante */}
                                                   <div className="absolute top-3 left-3 z-[1000] bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-slate-200 flex items-center gap-2 pointer-events-auto">
                                                     <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
