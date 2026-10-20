@@ -235,18 +235,26 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
             
             {/* Modal Header */}
             <div className="bg-[#98989a] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
-              <div>
-                <h3 className="text-base font-bold uppercase tracking-wider flex items-center gap-2">
-                  <Briefcase className="w-5 h-5 text-[#bc955c]" />
-                  {isReadOnly ? 'Consulta de Oferta de Empleo' : (editingVacancyId ? 'Edición de Vacante del Sistema Federal (SNE)' : 'Registro de Vacante al Sistema Federal (SNE)')}
-                </h3>
+              <div className="flex-1 mr-4">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <h3 className="text-base font-bold uppercase tracking-wider flex items-center gap-2">
+                    <Briefcase className="w-5 h-5 text-[#bc955c]" />
+                    {isReadOnly ? 'Consulta de Oferta de Empleo' : (editingVacancyId ? 'Edición de Vacante del Sistema Federal (SNE)' : 'Registro de Vacante al Sistema Federal (SNE)')}
+                  </h3>
+                  {(newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id) && (
+                    <span className="bg-[#bc955c] text-white text-xs font-black px-3 py-1 rounded shadow uppercase tracking-wider flex items-center gap-1.5 border border-white/20">
+                      <span>Folio de Oferta:</span>
+                      <span className="text-white font-mono text-sm underline decoration-white/40">#{newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id}</span>
+                    </span>
+                  )}
+                </div>
                 <p className="text-[10px] text-white/70 font-semibold uppercase mt-0.5">
                   Establezca los requisitos, prestaciones e información complementaria
                 </p>
               </div>
               <button 
                 onClick={() => setShowNewVacancyModal(false)}
-                className="text-white/80 hover:text-white text-2xl font-bold cursor-pointer transition-colors"
+                className="text-white/80 hover:text-white text-2xl font-bold cursor-pointer transition-colors ml-4"
               >
                 &times;
               </button>
@@ -328,9 +336,19 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                   
                   {/* Datos Personales */}
                   <div className="space-y-4">
-                    <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b border-gob-border pb-1.5">
-                      Datos Personales y del Puesto
-                    </h4>
+                    <div className="flex items-center justify-between border-b border-gob-border pb-1.5 flex-wrap gap-2">
+                      <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">
+                        Datos Personales y del Puesto
+                      </h4>
+                      {(newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id) && (
+                        <div className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+                          <span className="text-[10px] uppercase text-slate-400 font-extrabold">Folio de Oferta (CveVacante):</span>
+                          <span className="bg-emerald-50 text-emerald-800 border border-emerald-300 font-mono font-black px-2 py-0.5 rounded text-xs">
+                            #{newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id}
+                          </span>
+                        </div>
+                      )}
+                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-semibold font-sans">
                       <div className="flex flex-col gap-1">
                         <label className="text-slate-500 uppercase text-[9px] font-bold">Fecha de Registro</label>
@@ -386,6 +404,15 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                             <option key={o.id} value={o.descripcion}>{o.descripcion}</option>
                           ))}
                         </select>
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="text-slate-500 uppercase text-[9px] font-bold">Vigencia de Oferta</label>
+                        <input
+                          type="date"
+                          className="border border-gob-border p-2.5 rounded text-slate-800"
+                          value={newVacancyForm.vigencia}
+                          onChange={e => setNewVacancyForm({ ...newVacancyForm, vigencia: e.target.value })}
+                        />
                       </div>
                     </div>
                   </div>
@@ -1129,17 +1156,8 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                     </div>
                   </div>
 
-                  {/* Vigencia y Estatus */}
+                  {/* Estatus */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-semibold">
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-500 uppercase text-[9px] font-bold">Vigencia de Oferta</label>
-                      <input
-                        type="date"
-                        className="border border-gob-border p-2.5 rounded text-slate-800"
-                        value={newVacancyForm.vigencia}
-                        onChange={e => setNewVacancyForm({ ...newVacancyForm, vigencia: e.target.value })}
-                      />
-                    </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-slate-500 uppercase text-[9px] font-bold">Estatus Inicial</label>
                       <select
