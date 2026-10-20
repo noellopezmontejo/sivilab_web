@@ -1,3 +1,4 @@
+import React, { useState, useEffect } from 'react';
 import { XCircle, Edit2, CheckCircle2, FileText, Calendar, Clock, User, Building, Send, Printer } from 'lucide-react';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
@@ -40,7 +41,7 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
     cveSolicitante: cita.cveSolicitante || cita.buscador?.id || null
   });
 
-  React.useEffect(() => {
+  useEffect(() => {
     setEditCitaForm({
       fecha: cita.fecha ? cita.fecha.split('T')[0] : '',
       cveTipoCita: cita.cveTipoCita || 1,
@@ -54,7 +55,7 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
     setCandidateName("");
   }, [cita]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (editCitaForm.cveUnOperativa && token) {
       api.getConsejerosEmpleo(token, editCitaForm.cveUnOperativa).then(data => {
         setConsejeros(data);
