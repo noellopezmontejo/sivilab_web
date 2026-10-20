@@ -247,7 +247,12 @@ namespace Sivilab.WebApi.Controllers
                 var endTime = new System.TimeSpan(16, 0, 0);  // 16:00
                 if (currentTime < startTime || currentTime >= endTime)
                 {
-                    return StatusCode(403, new { message = "Acceso denegado: Su rol solo permite inicio de sesión de 08:00 a 16:00 horas." });
+                    return Ok(new 
+                    { 
+                        success = false, 
+                        isScheduleRestriction = true, 
+                        message = "Acceso fuera de horario: Su rol solo permite acceso de 08:00 a 16:00 horas." 
+                    });
                 }
             }
 

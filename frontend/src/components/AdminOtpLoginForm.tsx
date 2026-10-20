@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { api } from '../services/api';
-import { Mail, ArrowRight, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
+import { Mail, ArrowRight, CheckCircle2, AlertCircle, RefreshCw, Clock } from 'lucide-react';
 
 interface AdminOtpLoginFormProps {
   onSuccess: (data: { accessToken: string; user: any }) => void;
@@ -13,6 +13,7 @@ export const AdminOtpLoginForm: React.FC<AdminOtpLoginFormProps> = ({ onSuccess,
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [scheduleMessage, setScheduleMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [codeDemo, setCodeDemo] = useState<string | null>(null);
 
@@ -24,6 +25,7 @@ export const AdminOtpLoginForm: React.FC<AdminOtpLoginFormProps> = ({ onSuccess,
     }
     setLoading(true);
     setError(null);
+    setScheduleMessage(null);
     setInfoMessage(null);
     try {
       const res = await api.requestAdminCode(email.trim());
@@ -47,11 +49,20 @@ export const AdminOtpLoginForm: React.FC<AdminOtpLoginFormProps> = ({ onSuccess,
     }
     setLoading(true);
     setError(null);
+    setScheduleMessage(null);
     try {
       const res = await api.verifyAdminCode(email.trim(), code.trim());
+      if (res && (res.success === false || res.isScheduleRestriction)) {
+        setScheduleMessage(res.message || 'Se encuentra fuera del horario permitido para su rol (08:00 a 16:00 horas).');
+        return;
+      }
       onSuccess(res);
     } catch (err: any) {
-      setError(err.message || 'Código de verificación incorrecto.');
+      if (err.isScheduleRestriction || (err.message && err.message.toLowerCase().includes('horario'))) {
+        setScheduleMessage(err.message || 'Se encuentra fuera del horario permitido para su rol (08:00 a 16:00 horas).');
+      } else {
+        setError(err.message || 'Código de verificación incorrecto.');
+      }
     } finally {
       setLoading(false);
     }
@@ -59,7 +70,17 @@ export const AdminOtpLoginForm: React.FC<AdminOtpLoginFormProps> = ({ onSuccess,
 
   return (
     <div className="flex flex-col gap-4 text-xs font-semibold">
-      {error && (
+      {scheduleMessage && (
+        <div className="bg-amber-50 border border-amber-300 text-amber-900 p-3.5 rounded-lg text-xs flex items-start gap-2.5 shadow-sm">
+          <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="font-bold text-amber-950 uppercase tracking-wide text-[11px] mb-0.5">Acceso fuera de horario</p>
+            <p className="leading-relaxed font-normal">{scheduleMessage}</p>
+          </div>
+        </div>
+      )}
+
+      {error && !scheduleMessage && (
         <div className="bg-rose-50 text-rose-700 p-3 rounded border border-rose-200 text-xs font-medium flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           {error}
@@ -138,7 +159,11 @@ export const AdminOtpLoginForm: React.FC<AdminOtpLoginFormProps> = ({ onSuccess,
             <input
               type="text"
               value={code}
-              onChange={(e) => setCode(e.target.value.trim())}
+              onChange={(e) => {
+                setCode(e.target.value.trim());
+                if (error) setError(null);
+                if (scheduleMessage) setScheduleMessage(null);
+              }}
               maxLength={6}
               className="p-3 border-2 border-[#235b4e] rounded focus:outline-none text-slate-800 text-center font-mono font-black text-xl tracking-widest bg-white"
               placeholder="123456"
@@ -150,7 +175,7 @@ export const AdminOtpLoginForm: React.FC<AdminOtpLoginFormProps> = ({ onSuccess,
           <div className="flex justify-between items-center pt-3 border-t border-slate-200">
             <button
               type="button"
-              onClick={() => { setStep('request'); setError(null); }}
+              onClick={() => { setStep('request'); setError(null); setScheduleMessage(null); }}
               className="text-slate-500 hover:text-slate-700 font-bold text-xs cursor-pointer underline"
             >
               ← Volver e intentar de nuevo

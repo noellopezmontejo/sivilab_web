@@ -377,17 +377,21 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, code })
     });
+    const data = await response.json().catch(() => null);
     if (!response.ok) {
-      const errText = await response.text();
-      let errMsg = 'Código incorrecto.';
-      try {
-        const p = JSON.parse(errText);
-        if (p.message) errMsg = p.message;
-        else if (p.error) errMsg = p.error;
-      } catch {}
-      throw new Error(errMsg);
+      const errMsg = data?.message || data?.error || 'Código incorrecto.';
+      const err: any = new Error(errMsg);
+      if (response.status === 403 || errMsg.toLowerCase().includes('horario')) {
+        err.isScheduleRestriction = true;
+      }
+      throw err;
     }
-    return response.json();
+    if (data && data.success === false) {
+      const err: any = new Error(data.message || 'Acceso fuera de horario.');
+      err.isScheduleRestriction = data.isScheduleRestriction ?? true;
+      throw err;
+    }
+    return data;
   },
 
   async login(usernameOrEmail: string, password: string, type: 'internal' | 'buscador' | 'empresa') {
