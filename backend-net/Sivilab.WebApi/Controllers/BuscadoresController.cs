@@ -967,9 +967,10 @@ namespace Sivilab.WebApi.Controllers
                 .FirstOrDefaultAsync();
 
             // Evaluamos en tiempo real ya que MatchingScores no existe en DB y causa 500
+            var today = DateTime.Today;
             var activeVacancies = await _context.Vacantes
                 .Include(v => v.Empresa)
-                .Where(v => v.Estatus == 1)
+                .Where(v => v.Estatus == 1 && (v.Vigencia == null || v.Vigencia >= today))
                 .OrderByDescending(v => v.CveVacante)
                 .Take(50) // Evaluamos 50 vacantes
                 .ToListAsync();
@@ -1033,6 +1034,7 @@ namespace Sivilab.WebApi.Controllers
                     vacante = new
                     {
                         id = vac.CveVacante,
+                        cveVacante = vac.CveVacante,
                         noVacante = vac.NoVacante ?? $"VAC-{vac.CveVacante}",
                         puestoOfrecido = vac.PuestoOfrecido,
                         cveUnOperativa = vac.CveUnOpertiva,
@@ -1042,6 +1044,24 @@ namespace Sivilab.WebApi.Controllers
                         distanciaKm = distanciaKm,
                         lat = vacCoords.Lat,
                         lng = vacCoords.Lng,
+                        vigencia = vac.Vigencia,
+                        estatus = vac.Estatus,
+                        isVencida = (vac.Vigencia.HasValue && vac.Vigencia.Value.Date < today) || vac.Estatus == 4,
+                        cveEscolaridadMin = vac.CveEscolaridadMin,
+                        cveEscolaridadMax = vac.CveEscolaridadMax,
+                        escolaridad = new
+                        {
+                            cveEscolaridad = vac.CveEscolaridadMin ?? 2,
+                            descripcion = ConsejerosController.GetEscolaridadNombre(vac.CveEscolaridadMin)
+                        },
+                        edadMinima = (vac.Edad1.HasValue && vac.Edad1.Value > 0) ? vac.Edad1.Value : 18,
+                        edadMaxima = (vac.Edad2.HasValue && vac.Edad2.Value > 0) ? vac.Edad2.Value : 60,
+                        edad1 = vac.Edad1,
+                        edad2 = vac.Edad2,
+                        descripcion = !string.IsNullOrWhiteSpace(vac.ResumenOferta) ? vac.ResumenOferta : (!string.IsNullOrWhiteSpace(vac.Actividades) ? vac.Actividades : "Puesto operativo en área correspondiente con prestaciones conforme a la ley."),
+                        modalidad = "Presencial",
+                        tipoContrato = new { descripcion = "Indeterminado" },
+                        tipoEmpleo = new { descripcion = "Tiempo Completo" },
                         empresa = new
                         {
                             nombre = vac.Empresa?.Nombre ?? "Empresa Confidencial"

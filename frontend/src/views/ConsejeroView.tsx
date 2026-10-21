@@ -4,7 +4,7 @@ import 'react-quill-new/dist/quill.snow.css';
 import { api } from '../services/api';
 import { toast } from 'sonner';
 import { useAppContext } from '../context/AppContext';
-import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X, Bell, Send, AlertTriangle, Check, MessageSquare, RotateCcw, Loader2 } from 'lucide-react';
+import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X, Bell, Send, AlertTriangle, Check, MessageSquare, RotateCcw, Loader2, Filter } from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
 import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
@@ -846,6 +846,9 @@ export default function ConsejeroView() {
     const [selectedProxyJobIndex, setSelectedProxyJobIndex] = useState<number>(0);
     const [matchUnidadFilter, setMatchUnidadFilter] = useState<string>((userInfo as any)?.cveUnOperativa ? String((userInfo as any)?.cveUnOperativa) : '');
     const [matchMunicipioFilter, setMatchMunicipioFilter] = useState<string>('');
+    const [matchEscolaridadFilter, setMatchEscolaridadFilter] = useState<string>('');
+    const [matchEdadFilter, setMatchEdadFilter] = useState<string>('');
+    const [activeMapJobId, setActiveMapJobId] = useState<number | null>(null);
   const [matchingCandidatesList, setMatchingCandidatesList] = useState<any[]>([]);
   const [isLoadingMatchingCandidates, setIsLoadingMatchingCandidates] = useState(false);
   const [linkingCandidateId, setLinkingCandidateId] = useState<number | null>(null);
@@ -4860,554 +4863,610 @@ export default function ConsejeroView() {
 
                         <div className="flex-1 flex overflow-hidden">
                           {(() => {
+                            const getEscolaridadName = (v: any) => {
+                              if (v?.escolaridad?.descripcion) return v.escolaridad.descripcion;
+                              if (typeof v?.escolaridad === 'string') return v.escolaridad;
+                              if (v?.cveEscolaridadMin) {
+                                const map: Record<number, string> = {
+                                  1: 'Sabe Leer y Escribir',
+                                  2: 'Primaria',
+                                  3: 'Secundaria',
+                                  4: 'Preparatoria / Bachillerato',
+                                  5: 'Carrera Técnica',
+                                  6: 'Licenciatura / Profesional',
+                                  7: 'Maestría',
+                                  8: 'Doctorado'
+                                };
+                                return map[v.cveEscolaridadMin] || 'Secundaria';
+                              }
+                              return 'Primaria / Secundaria';
+                            };
+
                             const uniqueMunicipios = Array.from(new Set(proxyBuscadorJobs?.map((r: any) => r.vacante?.municipio?.nombre).filter(Boolean))) as string[];
+                            const uniqueEscolaridades = Array.from(new Set(proxyBuscadorJobs?.map((r: any) => getEscolaridadName(r.vacante)).filter(Boolean))) as string[];
+                            const isSearchActive = !!matchSearchResultsFeedback;
                             
+                            const matchEdadRanges = [
+                              { label: 'Cualquier Rango de Edad', value: '', min: 0, max: 999 },
+                              { label: '18 a 25 años', value: '18-25', min: 18, max: 25 },
+                              { label: '26 a 35 años', value: '26-35', min: 26, max: 35 },
+                              { label: '36 a 45 años', value: '36-45', min: 36, max: 45 },
+                              { label: '46 a 55 años', value: '46-55', min: 46, max: 55 },
+                              { label: '56 años o más', value: '56+', min: 56, max: 99 },
+                            ];
+
                             const filteredProxyJobs = proxyBuscadorJobs?.filter((rec: any) => {
                               const v = rec.vacante;
                               const mUnidad = matchUnidadFilter ? 
                                 (String(v?.cveUnOperativa) === matchUnidadFilter || 
                                  String(v?.empresa?.cveUnOperativa) === matchUnidadFilter) : true;
                               const mMunicipio = matchMunicipioFilter ? v?.municipio?.nombre === matchMunicipioFilter : true;
-                              return mUnidad && mMunicipio;
+                              
+                              const mEscolaridad = matchEscolaridadFilter ? (
+                                getEscolaridadName(v).toLowerCase().includes(matchEscolaridadFilter.toLowerCase())
+                              ) : true;
+
+                              const mEdad = (() => {
+                                if (!matchEdadFilter) return true;
+                                const range = matchEdadRanges.find(r => r.value === matchEdadFilter);
+                                if (!range || !range.value) return true;
+                                const minV = v?.edadMinima ?? v?.edadMin ?? v?.edad1 ?? 18;
+                                const maxV = v?.edadMaxima ?? v?.edadMax ?? v?.edad2 ?? 60;
+                                return Number(minV) <= range.max && Number(maxV) >= range.min;
+                              })();
+
+                              // Si no es búsqueda directa por folio/término, asegurar que no aparezcan ofertas vencidas en el Match inicial
+                              const isExpired = v?.isVencida ?? (
+                                v?.estatus === 4 || 
+                                (v?.vigencia && new Date(v.vigencia).setHours(0,0,0,0) < new Date().setHours(0,0,0,0))
+                              );
+                              if (!isSearchActive && isExpired) return false;
+
+                              return mUnidad && mMunicipio && mEscolaridad && mEdad;
                             }) || [];
+
+                            const hasActiveFilters = Boolean(
+                              matchUnidadFilter || 
+                              matchMunicipioFilter || 
+                              matchEscolaridadFilter || 
+                              matchEdadFilter || 
+                              vacancyMatchSearchQuery ||
+                              matchSearchResultsFeedback
+                            );
+
+                            const handleClearAllFilters = () => {
+                              setMatchUnidadFilter('');
+                              setMatchMunicipioFilter('');
+                              setMatchEscolaridadFilter('');
+                              setMatchEdadFilter('');
+                              if (initialMatchJobsBackup) {
+                                handleResetMatchVacanciesSearch();
+                              } else {
+                                setVacancyMatchSearchQuery('');
+                              }
+                            };
 
                             return (
                               <>
-                                       {/* Lista de Empleos (Master) */}
-                                       <div className="w-[395px] border-r border-slate-200 bg-[#f8fafc] flex flex-col overflow-y-auto shrink-0 shadow-[inset_-2px_0_10px_rgba(0,0,0,0.02)] relative z-0">
-                                         
-                                         <div className="p-3 border-b border-slate-200 bg-white sticky top-0 z-10 shadow-xs space-y-2.5">
-                                           {/* Apartado de Búsqueda de Ofertas Fuera del Match */}
-                                           <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 shadow-2xs space-y-2">
-                                             <div className="flex items-center justify-between">
-                                               <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                                                 <Search className="w-3.5 h-3.5 text-[#bc955c]" />
-                                                 Buscar Oferta (Puesto / Folio)
-                                               </span>
-                                               {initialMatchJobsBackup && (
-                                                 <button
-                                                   type="button"
-                                                   onClick={handleResetMatchVacanciesSearch}
-                                                   className="text-[10px] font-bold text-[#bc955c] hover:underline flex items-center gap-1 uppercase tracking-wider"
-                                                   title="Restaurar recomendaciones iniciales"
-                                                 >
-                                                   <RotateCcw className="w-3 h-3" />
-                                                   Restablecer
-                                                 </button>
-                                               )}
-                                             </div>
+                                {/* LADO IZQUIERDO: PANEL DE FILTROS */}
+                                <div className="w-[310px] lg:w-[330px] border-r border-slate-200 bg-white flex flex-col overflow-y-auto shrink-0 shadow-[2px_0_10px_rgba(0,0,0,0.02)] relative z-10">
+                                  
+                                  {/* Encabezado de Filtros */}
+                                  <div className="p-4 border-b border-slate-200 bg-slate-50/70 sticky top-0 z-10 shadow-2xs flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                      <Filter className="w-4 h-4 text-[#bc955c]" />
+                                      <h5 className="text-xs font-black uppercase tracking-wider text-slate-800">
+                                        Filtros de Búsqueda
+                                      </h5>
+                                    </div>
+                                    {hasActiveFilters && (
+                                      <button
+                                        type="button"
+                                        onClick={handleClearAllFilters}
+                                        className="text-[10px] font-bold text-[#7a163e] hover:underline uppercase tracking-wider flex items-center gap-1 cursor-pointer"
+                                        title="Limpiar todos los filtros"
+                                      >
+                                        <RotateCcw className="w-3 h-3" />
+                                        Limpiar
+                                      </button>
+                                    )}
+                                  </div>
 
-                                             <form onSubmit={handleSearchMatchVacancies} className="flex gap-1.5">
-                                               <div className="relative flex-1">
-                                                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                                                 <input
-                                                   type="text"
-                                                   value={vacancyMatchSearchQuery}
-                                                   onChange={(e) => setVacancyMatchSearchQuery(e.target.value)}
-                                                   placeholder="Puesto, folio (VAC-...) o empresa..."
-                                                   className="w-full pl-8 pr-5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#bc955c] focus:border-transparent transition-all"
-                                                 />
-                                                 {vacancyMatchSearchQuery && (
-                                                   <button
-                                                     type="button"
-                                                     onClick={() => setVacancyMatchSearchQuery('')}
-                                                     className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-300 hover:text-slate-500 text-xs"
-                                                   >
-                                                     ✕
-                                                   </button>
-                                                 )}
-                                               </div>
-                                               <button
-                                                 type="submit"
-                                                 disabled={isSearchingMatchVacancies || !vacancyMatchSearchQuery.trim()}
-                                                 className="bg-[#235b4e] hover:bg-[#1a443a] disabled:opacity-50 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1 shrink-0"
-                                                 title="Buscar vacantes y calcular regla de match con el candidato"
-                                               >
-                                                 {isSearchingMatchVacancies ? (
-                                                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                                 ) : (
-                                                   <>
-                                                     <Sparkles className="w-3 h-3" />
-                                                     <span>Evaluar</span>
-                                                   </>
-                                                 )}
-                                               </button>
-                                             </form>
+                                  <div className="p-4 space-y-4">
+                                    {/* Búsqueda por Puesto / Folio / Empresa */}
+                                    <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 shadow-2xs space-y-2">
+                                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                                        <Search className="w-3.5 h-3.5 text-[#bc955c]" />
+                                        Buscar Oferta (Puesto / Folio)
+                                      </span>
 
-                                             {matchSearchResultsFeedback && (
-                                               <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-2 py-1 rounded-md text-[10px] font-semibold flex items-center justify-between">
-                                                 <span className="truncate">
-                                                   Resultados: <strong>{matchSearchResultsFeedback.count}</strong> para "{matchSearchResultsFeedback.query}"
-                                                 </span>
-                                                 <button
-                                                   type="button"
-                                                   onClick={handleResetMatchVacanciesSearch}
-                                                   className="text-emerald-700 hover:text-emerald-900 font-bold ml-1.5 uppercase text-[9px]"
-                                                 >
-                                                   ✕ Cerrar
-                                                 </button>
-                                               </div>
-                                             )}
-                                           </div>
+                                      <form onSubmit={handleSearchMatchVacancies} className="flex flex-col gap-2">
+                                        <div className="relative">
+                                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                                          <input
+                                            type="text"
+                                            value={vacancyMatchSearchQuery}
+                                            onChange={(e) => setVacancyMatchSearchQuery(e.target.value)}
+                                            placeholder="Puesto, folio (VAC-...) o empresa..."
+                                            className="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#bc955c] focus:border-transparent transition-all"
+                                          />
+                                          {vacancyMatchSearchQuery && (
+                                            <button
+                                              type="button"
+                                              onClick={() => setVacancyMatchSearchQuery('')}
+                                              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 text-xs font-bold cursor-pointer"
+                                            >
+                                              ✕
+                                            </button>
+                                          )}
+                                        </div>
 
-                                           {/* Filtros de Unidad y Municipio */}
-                                           <div className="relative">
-                                             <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                                             <select 
-                                               value={matchUnidadFilter}
-                                               onChange={(e) => { setMatchUnidadFilter(e.target.value); setSelectedProxyJobIndex(0); }}
-                                               className="w-full pl-8 pr-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-[#003B5C] focus:border-[#003B5C] transition-all font-medium"
-                                             >
-                                               <option value="">Todas las Unidades Operativas</option>
-                                               {centrosAtencion?.filter((c: any) => [1,2,3,4,5,7].includes(c.id)).map((c: any) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-                                             </select>
-                                           </div>
-                                           <div className="relative">
-                                             <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                                             <select 
-                                               value={matchMunicipioFilter}
-                                               onChange={(e) => { setMatchMunicipioFilter(e.target.value); setSelectedProxyJobIndex(0); }}
-                                               className="w-full pl-8 pr-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-[#003B5C] focus:border-[#003B5C] transition-all font-medium"
-                                             >
-                                               <option value="">Todos los Municipios</option>
-                                               {uniqueMunicipios.map((m, i) => <option key={i} value={m}>{m}</option>)}
-                                             </select>
-                                           </div>
-                                           
-                                           {(matchUnidadFilter || matchMunicipioFilter) && (
-                                             <div className="flex justify-between items-center pt-1">
-                                               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                                                 {filteredProxyJobs.length} resultados
-                                               </span>
-                                               <button 
-                                                 onClick={() => { setMatchUnidadFilter(''); setMatchMunicipioFilter(''); }}
-                                                 className="text-[10px] font-bold text-[#235b4e] hover:underline uppercase tracking-wider"
-                                               >
-                                                 Limpiar
-                                               </button>
-                                             </div>
-                                           )}
-                                         
+                                        <button
+                                          type="submit"
+                                          disabled={isSearchingMatchVacancies}
+                                          className="w-full bg-[#003B5C] hover:bg-[#00263d] text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                                        >
+                                          {isSearchingMatchVacancies ? (
+                                            <span className="flex items-center gap-1">
+                                              <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin"></span> Evaluando...
+                                            </span>
+                                          ) : (
+                                            <>
+                                              <Zap className="w-3.5 h-3.5 text-amber-300" />
+                                              Evaluar Compatibilidad
+                                            </>
+                                          )}
+                                        </button>
+                                      </form>
 
-                                                                                  </div>
+                                      {matchSearchResultsFeedback && (
+                                        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-2 rounded-lg text-[10px] flex items-center justify-between font-medium">
+                                          <span>
+                                            Búsqueda: <strong>{matchSearchResultsFeedback.count}</strong> oferta(s)
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={handleResetMatchVacanciesSearch}
+                                            className="text-emerald-700 hover:text-emerald-900 font-bold ml-1.5 uppercase text-[9px] cursor-pointer"
+                                          >
+                                            ✕ Cerrar
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
 
-{filteredProxyJobs.length > 0 ? (
-                                           <div className="flex flex-col gap-2.5 p-2.5">
-                                             {filteredProxyJobs.map((rec: any, idx: number) => {
-                                               const vacante = rec.vacante;
-                                               const scoreTotal = rec.match?.scoreTotal ?? rec.score ?? 0;
-                                               const isSelected = selectedProxyJobIndex === idx;
-                                               const matchBg = scoreTotal >= 85 ? 'bg-gradient-to-r from-emerald-500 to-emerald-400 text-white border-emerald-600' : scoreTotal >= 70 ? 'bg-gradient-to-r from-blue-500 to-blue-400 text-white border-blue-600' : 'bg-gradient-to-r from-amber-500 to-amber-400 text-white border-amber-600';
-                                               
-                                               return (
-                                                 <div 
-                                                   key={vacante?.id || idx} 
-                                                   onClick={() => setSelectedProxyJobIndex(idx)}
-                                                   className={`p-3 rounded-xl border transition-all duration-200 cursor-pointer relative overflow-hidden ${isSelected ? 'border-[#003B5C] shadow-sm ring-1 ring-[#003B5C] bg-white' : 'border-slate-200 hover:border-slate-300 hover:shadow-xs bg-white hover:bg-slate-50'}`}
-                                                 >
-                                                   {isSelected && <div className="absolute top-0 left-0 w-1 h-full bg-[#bc955c]"></div>}
-                                                   
-                                                   <div className="flex justify-between items-center mb-1.5">
-                                                     <div className="flex gap-1.5 items-center">
-                                                       <span className={`px-2 py-0.5 text-[10px] font-black uppercase rounded-md border shadow-2xs ${matchBg}`}>
-                                                         ⚡ {scoreTotal}% Match
-                                                       </span>
-                                                       {vacante?.isPremium && (
-                                                         <span className="bg-gradient-to-r from-amber-200 to-amber-100 text-amber-800 border border-amber-300 px-1.5 py-0.5 text-[8px] font-extrabold uppercase rounded shadow-2xs flex items-center gap-0.5 tracking-wider">
-                                                           <Award className="w-2.5 h-2.5" /> Premium
-                                                         </span>
-                                                       )}
-                                                     </div>
-                                                     <button 
-                                                       type="button"
-                                                       onClick={(e) => {
-                                                         e.stopPropagation();
-                                                         handleOpenVacancyDetails(vacante);
-                                                       }}
-                                                       className="text-slate-400 hover:text-slate-700 transition-colors p-0.5 rounded hover:bg-slate-100"
-                                                       title="Ver perfil de la oferta"
-                                                     >
-                                                       <MoreVertical className="w-4 h-4" />
-                                                     </button>
-                                                   </div>
-                                                   
-                                                   <h4 className="text-sm font-extrabold text-slate-800 leading-snug mb-1 tracking-tight truncate" title={vacante?.puestoOfrecido}>{vacante?.puestoOfrecido}</h4>
-                                                   <div className="flex items-center gap-1 text-[11px] text-slate-600 mb-2">
-                                                     <CheckCircle2 className="w-3.5 h-3.5 text-[#bc955c] shrink-0" />
-                                                     <span className="font-bold truncate uppercase tracking-wider" title={vacante?.empresa?.nombre}>{vacante?.empresa?.nombre}</span>
-                                                   </div>
-                                                   
-                                                   <div className="flex flex-col gap-1.5 text-[11px] text-slate-500">
-                                                     <div className="flex items-center justify-between">
-                                                       <div className="flex items-center gap-1 min-w-0">
-                                                         <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-                                                         <span className="truncate">{vacante?.municipio?.nombre}</span>
-                                                       </div>
-                                                       {vacante?.distanciaKm !== undefined && (
-                                                         <span className="font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded text-[10px] shrink-0">
-                                                           {vacante.distanciaKm} km
-                                                         </span>
-                                                       )}
-                                                     </div>
-                                                     <div className="flex items-center justify-between">
-                                                       <div className="flex items-center gap-1">
-                                                         <DollarSign className="w-3 h-3 text-emerald-600 shrink-0" />
-                                                         <span className="font-bold text-slate-800 text-xs">${vacante?.salario?.toLocaleString()}</span>
-                                                       </div>
-                                                       <div className="flex items-center gap-1">
-                                                         <Users className="w-3 h-3 text-slate-400 shrink-0" />
-                                                         <span className="font-medium text-[11px]">{vacante?.noPlazas || 1} {vacante?.noPlazas === 1 ? 'plaza' : 'plazas'}</span>
-                                                       </div>
-                                                     </div>
-                                                   </div>
-                                                   
-                                                   <div className="mt-2 flex justify-between items-center text-[10px] text-slate-400 pt-1.5 border-t border-slate-100">
-                                                     <span className="flex items-center gap-1 font-medium"><Clock className="w-2.5 h-2.5"/> Hace {Math.floor(Math.random() * 24) + 1} hrs</span>
-                                                     {isSelected && <span className="bg-[#003B5C]/10 text-[#003B5C] px-2 py-0.5 rounded text-[8px] font-bold uppercase tracking-wider">Seleccionado</span>}
-                                                   </div>
-                                                 </div>
-                                               );
-                                             })}
-                                           </div>
-                                         ) : (
-                                          <div className="flex flex-col items-center justify-center h-full text-center p-8 text-slate-500">
-                                            <Zap className="w-16 h-16 text-slate-200 mb-4" />
-                                            <p className="text-sm font-bold uppercase tracking-wider mb-2">Sin resultados</p>
-                                            <p className="text-xs">Ajusta los filtros para ver más opciones.</p>
-                                          </div>
+                                    {/* Filtro: Unidad Operativa */}
+                                    <div className="space-y-1.5">
+                                      <label className="text-[10px] font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                                        <Building2 className="w-3.5 h-3.5 text-slate-500" />
+                                        Unidad Operativa
+                                      </label>
+                                      <select 
+                                        value={matchUnidadFilter}
+                                        onChange={(e) => setMatchUnidadFilter(e.target.value)}
+                                        className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-[#003B5C] focus:border-[#003B5C] transition-all font-medium cursor-pointer"
+                                      >
+                                        <option value="">Todas las Unidades Operativas</option>
+                                        {centrosAtencion?.filter((c: any) => [1,2,3,4,5,7].includes(c.id)).map((c: any) => (
+                                          <option key={c.id} value={c.id}>{c.nombre}</option>
+                                        ))}
+                                      </select>
+                                    </div>
+
+                                    {/* Filtro: Municipio */}
+                                    <div className="space-y-1.5">
+                                      <label className="text-[10px] font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                                        <MapPin className="w-3.5 h-3.5 text-slate-500" />
+                                        Municipio
+                                      </label>
+                                      <select 
+                                        value={matchMunicipioFilter}
+                                        onChange={(e) => setMatchMunicipioFilter(e.target.value)}
+                                        className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-[#003B5C] focus:border-[#003B5C] transition-all font-medium cursor-pointer"
+                                      >
+                                        <option value="">Todos los Municipios</option>
+                                        {uniqueMunicipios.map((m, i) => (
+                                          <option key={i} value={m}>{m}</option>
+                                        ))}
+                                      </select>
+                                    </div>
+
+                                    {/* Filtro: Escolaridad */}
+                                    <div className="space-y-1.5">
+                                      <label className="text-[10px] font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                                        <GraduationCap className="w-3.5 h-3.5 text-slate-500" />
+                                        Nivel de Escolaridad
+                                      </label>
+                                      <select 
+                                        value={matchEscolaridadFilter}
+                                        onChange={(e) => setMatchEscolaridadFilter(e.target.value)}
+                                        className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-[#003B5C] focus:border-[#003B5C] transition-all font-medium cursor-pointer"
+                                      >
+                                        <option value="">Todas las Escolaridades</option>
+                                        {uniqueEscolaridades.length > 0 ? (
+                                          uniqueEscolaridades.map((esc, i) => (
+                                            <option key={i} value={esc}>{esc}</option>
+                                          ))
+                                        ) : (
+                                          <>
+                                            <option value="Primaria">Primaria</option>
+                                            <option value="Secundaria">Secundaria</option>
+                                            <option value="Preparatoria">Preparatoria / Bachillerato</option>
+                                            <option value="Técnico">Técnico Superior</option>
+                                            <option value="Licenciatura">Licenciatura / Profesional</option>
+                                            <option value="Maestría">Maestría / Posgrado</option>
+                                          </>
                                         )}
-                                      </div>
+                                      </select>
+                                    </div>
 
-                                      {/* Detalle de Oferta (Detail) */}
-                                      <div className="flex-1 bg-white overflow-y-auto relative z-10 scroll-smooth">
-                                        {filteredProxyJobs.length > 0 && filteredProxyJobs[selectedProxyJobIndex] ? (() => {
-                                          const rec = filteredProxyJobs[selectedProxyJobIndex];
-                                          const vacante = rec.vacante;
-                                          const scoreTotal = rec.match?.scoreTotal ?? rec.score ?? 0;
-                                          
-                                          return (
-                                            <div className="animate-fade-in relative pb-16">
-                                              {/* Header Cover / Sticky Header */}
-                                              <div className="sticky top-0 bg-white/95 backdrop-blur-md border-b border-slate-200 z-20 px-5 py-3 shadow-xs">
-                                                <div className="flex justify-between items-start gap-3">
-                                                  <div className="min-w-0 flex-1">
-                                                    <h2 className="text-lg font-black text-slate-900 tracking-tight leading-snug mb-1 truncate" title={vacante?.puestoOfrecido}>
-                                                      {vacante?.puestoOfrecido}
-                                                    </h2>
-                                                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700 mb-1">
-                                                      <span className="font-bold text-sm uppercase tracking-wide text-[#bc955c]">{vacante?.empresa?.nombre}</span>
-                                                      <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border border-slate-200 flex items-center gap-1">
-                                                        <CheckCircle2 className="w-3 h-3 text-[#4a90e2]" />
-                                                        Verificada
-                                                      </span>
-                                                      {vacante?.isPremium && (
-                                                        <span className="bg-gradient-to-r from-amber-200 to-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 text-[9px] font-extrabold uppercase rounded shadow-2xs flex items-center gap-1 tracking-wider">
-                                                          <Award className="w-3 h-3" /> Premium
-                                                        </span>
-                                                      )}
-                                                    </div>
-                                                    <div className="flex flex-wrap items-center gap-3 text-slate-500 text-xs font-medium mt-1">
-                                                      <div className="flex items-center gap-1">
-                                                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                                                        <span>{vacante?.municipio?.nombre}, {vacante?.entidadFederativa?.nombre} {vacante?.distanciaKm ? <strong className="text-indigo-600 ml-0.5">({vacante.distanciaKm} km)</strong> : ''}</span>
-                                                      </div>
-                                                      <div className="flex items-center gap-1">
-                                                        <Users className="w-3.5 h-3.5 text-slate-400" />
-                                                        <span>{vacante?.noPlazas || 1} Plazas</span>
-                                                      </div>
-                                                    </div>
-                                                  </div>
-                                                  <div className="flex flex-col items-end gap-1 shrink-0">
-                                                    <span className="bg-[#003B5C] text-white px-3 py-1.5 rounded-lg font-black text-xs flex items-center gap-1.5 shadow-sm">
-                                                      <Zap className="w-4 h-4 text-amber-300" />
-                                                      {scoreTotal}% MATCH
-                                                    </span>
-                                                    <p className="text-[9px] text-slate-400 font-medium">Recomendación SIVILAB</p>
-                                                  </div>
-                                                </div>
-                                                
-                                                <div className="flex flex-wrap items-center gap-2 mt-2.5">
-                                                  <button 
-                                                    type="button"
-                                                    onClick={() => {
-                                                      api.canalizarManual(token, proxyBuscador.id, vacante?.id).then((res) => { if (res.envioId) setPrintEnvioId(res.envioId);
-                                                        toast.success(`Canalización registrada para: ${vacante?.puestoOfrecido}`);
-                                                      }).catch((err) => toast.error(err.message || 'Ocurrió un error al canalizar al buscador.'));
-                                                    }}
-                                                    className="bg-[#235b4e] hover:bg-[#7a163e] text-white font-bold text-xs px-3.5 py-1.5 rounded-lg transition-all shadow-xs hover:shadow-sm hover:-translate-y-0.5 flex items-center gap-1.5"
-                                                  >
-                                                    <User className="w-3.5 h-3.5" />
-                                                    Canalizar Candidato
-                                                  </button>
-                                                  
-                                                  <button 
-                                                    type="button"
-                                                    onClick={() => setViewingMatchDetails({ ...rec, buscador: proxyBuscador })} 
-                                                    className="bg-white border border-slate-300 text-[#003B5C] hover:bg-slate-50 hover:border-[#003B5C] font-bold text-xs px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5" 
-                                                    title="Ver desglose del Match"
-                                                  >
-                                                    <Info className="w-3.5 h-3.5" />
-                                                    Ver Desglose Match
-                                                  </button>
+                                    {/* Filtro: Rango de Edad */}
+                                    <div className="space-y-1.5">
+                                      <label className="text-[10px] font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                                        <Users className="w-3.5 h-3.5 text-slate-500" />
+                                        Rango de Edad
+                                      </label>
+                                      <select 
+                                        value={matchEdadFilter}
+                                        onChange={(e) => setMatchEdadFilter(e.target.value)}
+                                        className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-[#003B5C] focus:border-[#003B5C] transition-all font-medium cursor-pointer"
+                                      >
+                                        {matchEdadRanges.map((r, i) => (
+                                          <option key={i} value={r.value}>{r.label}</option>
+                                        ))}
+                                      </select>
+                                    </div>
 
-                                                  <button 
-                                                    type="button"
-                                                    onClick={() => handleOpenVacancyDetails(vacante)} 
-                                                    className="bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 hover:border-indigo-300 font-bold text-xs px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shadow-2xs" 
-                                                    title="Ver datos completos de la vacante (Perfil de la Oferta)"
-                                                  >
-                                                    <FileText className="w-3.5 h-3.5 text-indigo-600" />
-                                                    Ver Perfil de la Oferta
-                                                  </button>
-                                                  
-                                                  <div className="flex-1"></div>
+                                    {/* Resumen de Filtros */}
+                                    <div className="pt-3 border-t border-slate-200 text-center">
+                                      <span className="text-[11px] font-bold text-slate-500 block">
+                                        {filteredProxyJobs.length} {filteredProxyJobs.length === 1 ? 'oferta compatible' : 'ofertas compatibles'}
+                                      </span>
+                                      {hasActiveFilters && (
+                                        <p className="text-[10px] text-emerald-700 font-semibold mt-0.5">
+                                          Filtros aplicados activamente
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
 
-                                                  <div className="flex gap-1.5">
-                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-1.5 rounded-lg transition-all" title="Guardar/Favorito">
-                                                      <Star className="w-4 h-4" />
-                                                    </button>
-                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-1.5 rounded-lg transition-all" title="Compartir">
-                                                      <Share2 className="w-4 h-4" />
-                                                    </button>
-                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-1.5 rounded-lg transition-all" title="Ocultar de resultados">
-                                                      <EyeOff className="w-4 h-4" />
-                                                    </button>
-                                                    <button type="button" className="bg-slate-50 border border-slate-200 text-slate-500 hover:text-[#003B5C] hover:border-[#003B5C] p-1.5 rounded-lg transition-all" title="Más opciones">
-                                                      <MoreHorizontal className="w-4 h-4" />
-                                                    </button>
-                                                  </div>
-                                                </div>
+                                {/* LADO DERECHO: VACANTES U OFERTAS */}
+                                <div className="flex-1 bg-slate-100/70 overflow-y-auto p-4 space-y-4 relative z-0">
+                                  {filteredProxyJobs.length > 0 ? (
+                                    filteredProxyJobs.map((rec: any, idx: number) => {
+                                      const vacante = rec.vacante;
+                                      const scoreTotal = rec.match?.scoreTotal ?? rec.score ?? 0;
+                                      const isVencida = vacante?.isVencida ?? (
+                                        vacante?.estatus === 4 ||
+                                        (vacante?.vigencia && new Date(vacante.vigencia).setHours(0,0,0,0) < new Date().setHours(0,0,0,0))
+                                      );
+                                      const isMapOpen = activeMapJobId === (vacante?.id || vacante?.cveVacante);
+                                      const matchBg = scoreTotal >= 85 
+                                        ? 'bg-gradient-to-r from-emerald-500 to-emerald-400 text-white border-emerald-600' 
+                                        : scoreTotal >= 70 
+                                          ? 'bg-gradient-to-r from-blue-500 to-blue-400 text-white border-blue-600' 
+                                          : 'bg-gradient-to-r from-amber-500 to-amber-400 text-white border-amber-600';
+
+                                      return (
+                                        <div 
+                                          key={vacante?.id || vacante?.cveVacante || idx}
+                                          className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-all relative overflow-hidden flex flex-col gap-3.5 group"
+                                        >
+                                          {/* Acento lateral */}
+                                          <div className={`absolute top-0 left-0 w-1.5 h-full ${scoreTotal >= 85 ? 'bg-emerald-500' : scoreTotal >= 70 ? 'bg-blue-500' : 'bg-amber-500'}`}></div>
+
+                                          {/* Cabecera de la Tarjeta */}
+                                          <div className="flex justify-between items-start gap-3 pl-1">
+                                            <div className="min-w-0 flex-1">
+                                              <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                                                <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-mono font-extrabold uppercase tracking-wider border border-slate-300 flex items-center gap-1 shadow-2xs">
+                                                  Folio: #{vacante?.cveVacante || vacante?.id}
+                                                </span>
+                                                <span className={`px-2 py-0.5 text-[10px] font-black uppercase rounded-md border shadow-2xs ${matchBg}`}>
+                                                  ⚡ {scoreTotal}% Match
+                                                </span>
+                                                {vacante?.isPremium && (
+                                                  <span className="bg-gradient-to-r from-amber-200 to-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 text-[9px] font-extrabold uppercase rounded shadow-2xs flex items-center gap-1 tracking-wider">
+                                                    <Award className="w-3 h-3" /> Premium
+                                                  </span>
+                                                )}
+                                                <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border border-slate-200 flex items-center gap-1">
+                                                  <CheckCircle2 className="w-3 h-3 text-[#4a90e2]" /> Verificada
+                                                </span>
+                                                {isVencida && (
+                                                  <span className="bg-rose-100 text-rose-800 border border-rose-300 px-2 py-0.5 text-[9px] font-extrabold uppercase rounded shadow-2xs flex items-center gap-1 tracking-wider animate-pulse">
+                                                    ⚠️ Oferta Vencida
+                                                  </span>
+                                                )}
                                               </div>
 
-                                              {/* Ubicación Geográfica en Mapa */}
-                                              {vacante?.lat && vacante?.lng && (
-                                                <div className="w-full h-[195px] border-b border-slate-200 relative z-0">
-                                                  {/* Badge informativo flotante */}
-                                                  <div className="absolute top-3 left-3 z-[1000] bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-slate-200 flex items-center gap-2 pointer-events-auto">
-                                                    <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
-                                                    <span className="text-xs font-black text-slate-800 tracking-tight">{vacante?.municipio?.nombre}</span>
-                                                    {vacante?.distanciaKm !== undefined && (
-                                                      <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-100">
-                                                        📍 {vacante.distanciaKm} km del candidato
-                                                      </span>
-                                                    )}
-                                                  </div>
-
-                                                  <MapContainer 
-                                                    key={`map-${vacante.id}`} 
-                                                    center={[vacante.lat, vacante.lng]} 
-                                                    zoom={13} 
-                                                    style={{ height: '100%', width: '100%', zIndex: 0 }}
-                                                  >
-                                                    <TileLayer
-                                                      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                                                      attribution='&copy; OpenStreetMap contributors'
-                                                    />
-                                                    <MapController center={[vacante.lat, vacante.lng]} />
-                                                    <MapQuickActions 
-                                                       vacantePos={[vacante.lat, vacante.lng]} 
-                                                       candidatePos={proxyBuscador?.lat && proxyBuscador?.lng ? [proxyBuscador.lat, proxyBuscador.lng] : null} 
-                                                    />
-                                                    {proxyBuscador?.lat && proxyBuscador?.lng && (
-                                                      <Marker position={[proxyBuscador.lat, proxyBuscador.lng]} icon={candidateMarkerIcon}>
-                                                        <Popup>
-                                                          <div className="p-1 min-w-[150px]">
-                                                            <p className="font-bold text-[10px] text-blue-700 uppercase tracking-wider mb-0.5">👤 Candidato</p>
-                                                            <p className="text-sm font-black text-slate-800 leading-tight">{proxyBuscador.nombre}</p>
-                                                            <p className="text-xs text-slate-500 mt-1">{proxyBuscador.municipio?.nombre || 'Ubicación Registrada'}</p>
-                                                          </div>
-                                                        </Popup>
-                                                      </Marker>
-                                                    )}
-                                                    <Marker position={[vacante.lat, vacante.lng]} icon={vacancyMarkerIcon}>
-                                                      <Popup>
-                                                        <div className="p-1 min-w-[180px]">
-                                                          <p className="font-bold text-[10px] text-red-600 uppercase tracking-wider mb-0.5">🏢 Oferta Laboral</p>
-                                                          <p className="text-sm font-black text-slate-900 leading-tight">{vacante.puestoOfrecido}</p>
-                                                          <p className="text-xs font-bold text-[#bc955c] mt-0.5">{vacante.empresa?.nombre}</p>
-                                                          <p className="text-xs text-slate-500">{vacante.municipio?.nombre}</p>
-                                                          {vacante.distanciaKm !== undefined && (
-                                                            <p className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded mt-1.5 inline-block border border-indigo-100">
-                                                              {vacante.distanciaKm} km de distancia
-                                                            </p>
-                                                          )}
-                                                        </div>
-                                                      </Popup>
-                                                    </Marker>
-                                                  </MapContainer>
-                                                </div>
-                                              )}
-
-                                              <div className="p-4 max-w-4xl mx-auto space-y-5">
-                                                
-                                                {/* Resumen Block */}
-                                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex flex-col gap-2 shadow-sm">
-                                                    <div className="bg-emerald-100 w-10 h-10 rounded-full flex items-center justify-center text-emerald-600">
-                                                      <DollarSign className="w-5 h-5" />
-                                                    </div>
-                                                    <div>
-                                                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Sueldo Ofrecido</p>
-                                                      <p className="text-sm font-black text-slate-800">${vacante?.salario?.toLocaleString()}</p>
-                                                    </div>
-                                                  </div>
-                                                  
-                                                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex flex-col gap-2 shadow-sm">
-                                                    <div className="bg-blue-100 w-10 h-10 rounded-full flex items-center justify-center text-blue-600">
-                                                      <Briefcase className="w-5 h-5" />
-                                                    </div>
-                                                    <div>
-                                                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Tipo de Contrato</p>
-                                                      <p className="text-sm font-bold text-slate-800 leading-tight">{vacante?.tipoContrato?.descripcion || 'Tiempo indeterminado'}</p>
-                                                    </div>
-                                                  </div>
-
-                                                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex flex-col gap-2 shadow-sm">
-                                                    <div className="bg-purple-100 w-10 h-10 rounded-full flex items-center justify-center text-purple-600">
-                                                      <Clock className="w-5 h-5" />
-                                                    </div>
-                                                    <div>
-                                                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Jornada</p>
-                                                      <p className="text-sm font-bold text-slate-800 leading-tight">{vacante?.tipoEmpleo?.descripcion || 'Tiempo Completo'}</p>
-                                                    </div>
-                                                  </div>
-
-                                                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex flex-col gap-2 shadow-sm">
-                                                    <div className="bg-amber-100 w-10 h-10 rounded-full flex items-center justify-center text-amber-600">
-                                                      <Building className="w-5 h-5" />
-                                                    </div>
-                                                    <div>
-                                                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Modalidad</p>
-                                                      <p className="text-sm font-bold text-slate-800 leading-tight">{vacante?.modalidad?.descripcion || 'Presencial'}</p>
-                                                    </div>
-                                                  </div>
-                                                </div>
-
-                                                {/* Descripción */}
-                                                <div className="bg-white">
-                                                  <h3 className="text-xl font-black text-slate-900 mb-5 flex items-center gap-2">
-                                                    <FileText className="w-6 h-6 text-[#bc955c]" />
-                                                    Descripción de la Oferta
-                                                  </h3>
-                                                  <div className="text-base text-slate-600 whitespace-pre-line leading-relaxed font-medium bg-slate-50 p-6 rounded-2xl border border-slate-100">
-                                                    {vacante?.descripcion || 'No se proporcionó descripción.'}
-                                                  </div>
-                                                </div>
-                                                
-                                                <div className="grid md:grid-cols-2 gap-8">
-                                                  {/* Requisitos */}
-                                                  <div>
-                                                    <h3 className="text-xl font-black text-slate-900 mb-5 flex items-center gap-2">
-                                                      <CheckCircle className="w-6 h-6 text-[#bc955c]" />
-                                                      Requisitos del Puesto
-                                                    </h3>
-                                                    <div className="bg-white border-2 border-slate-100 p-6 rounded-2xl shadow-sm">
-                                                      <ul className="space-y-4 text-sm text-slate-700 font-medium">
-                                                        <li className="flex items-start gap-3">
-                                                          <div className="bg-slate-100 p-1 rounded-full text-[#003B5C] mt-0.5 shrink-0"><CheckCircle2 className="w-4 h-4" /></div>
-                                                          <div>
-                                                            <span className="block text-xs text-slate-400 font-bold uppercase tracking-wider mb-0.5">Escolaridad Mínima</span>
-                                                            {vacante?.escolaridad?.descripcion || 'No especificada'}
-                                                          </div>
-                                                        </li>
-                                                        <li className="flex items-start gap-3">
-                                                          <div className="bg-slate-100 p-1 rounded-full text-[#003B5C] mt-0.5 shrink-0"><CheckCircle2 className="w-4 h-4" /></div>
-                                                          <div>
-                                                            <span className="block text-xs text-slate-400 font-bold uppercase tracking-wider mb-0.5">Rango de Edad</span>
-                                                            {vacante?.edadMinima} a {vacante?.edadMaxima} años
-                                                          </div>
-                                                        </li>
-                                                        {vacante?.idiomas?.map((i: any, idx: number) => (
-                                                          <li key={idx} className="flex items-start gap-3">
-                                                            <div className="bg-slate-100 p-1 rounded-full text-[#003B5C] mt-0.5 shrink-0"><CheckCircle2 className="w-4 h-4" /></div>
-                                                            <div>
-                                                              <span className="block text-xs text-slate-400 font-bold uppercase tracking-wider mb-0.5">Idioma requerido</span>
-                                                              {i.idioma?.descripcion} (Nivel {i.nivel?.descripcion})
-                                                            </div>
-                                                          </li>
-                                                        ))}
-                                                        {vacante?.disponibilidadRadicarFuera && (
-                                                          <li className="flex items-start gap-3">
-                                                            <div className="bg-slate-100 p-1 rounded-full text-[#003B5C] mt-0.5 shrink-0"><CheckCircle2 className="w-4 h-4" /></div>
-                                                            <span>Disponibilidad de cambio de residencia indispensable</span>
-                                                          </li>
-                                                        )}
-                                                        {vacante?.disponibilidadViajar && (
-                                                          <li className="flex items-start gap-3">
-                                                            <div className="bg-slate-100 p-1 rounded-full text-[#003B5C] mt-0.5 shrink-0"><CheckCircle2 className="w-4 h-4" /></div>
-                                                            <span>Disponibilidad para viajar indispensable</span>
-                                                          </li>
-                                                        )}
-                                                      </ul>
-                                                      
-                                                      {vacante?.conocimientosGenerales && (
-                                                        <div className="mt-6 pt-5 border-t border-slate-100">
-                                                          <span className="block text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">Conocimientos / Competencias</span>
-                                                          <p className="text-sm whitespace-pre-line text-slate-600 leading-relaxed">{vacante?.conocimientosGenerales}</p>
-                                                        </div>
-                                                      )}
-                                                    </div>
-                                                  </div>
-
-                                                  {/* Ofrecemos */}
-                                                  <div>
-                                                    <h3 className="text-xl font-black text-slate-900 mb-5 flex items-center gap-2">
-                                                      <Award className="w-6 h-6 text-[#bc955c]" />
-                                                      Lo que Ofrecemos
-                                                    </h3>
-                                                    <div className="bg-white border-2 border-[#bc955c]/20 p-6 rounded-2xl shadow-sm bg-gradient-to-br from-white to-[#bc955c]/5">
-                                                      <ul className="space-y-4 text-sm text-slate-700 font-medium">
-                                                        <li className="flex items-start gap-3">
-                                                          <div className="bg-[#bc955c]/10 p-1 rounded-full text-[#bc955c] mt-0.5 shrink-0"><CheckCircle2 className="w-4 h-4" /></div>
-                                                          <div>
-                                                            <span className="block text-xs text-[#bc955c] font-bold uppercase tracking-wider mb-0.5">Sueldo Base Mensual</span>
-                                                            ${vacante?.salario?.toLocaleString()} MXN
-                                                          </div>
-                                                        </li>
-                                                        {vacante?.prestaciones?.map((p: any, idx: number) => (
-                                                          <li key={idx} className="flex items-start gap-3">
-                                                            <div className="bg-[#bc955c]/10 p-1 rounded-full text-[#bc955c] mt-0.5 shrink-0"><CheckCircle2 className="w-4 h-4" /></div>
-                                                            <span>{p?.descripcion}</span>
-                                                          </li>
-                                                        ))}
-                                                        {(!vacante?.prestaciones || vacante.prestaciones.length === 0) && (
-                                                          <li className="flex items-start gap-3 text-slate-500 italic">
-                                                            <div className="bg-slate-100 p-1 rounded-full text-slate-400 mt-0.5 shrink-0"><Info className="w-4 h-4" /></div>
-                                                            Prestaciones conforme a la ley
-                                                          </li>
-                                                        )}
-                                                      </ul>
-                                                    </div>
-                                                    
-                                                    <div className="mt-8 bg-[#003B5C]/5 p-6 rounded-2xl border border-[#003B5C]/10 text-center">
-                                                      <Sparkles className="w-8 h-8 text-[#003B5C] mx-auto mb-3" />
-                                                      <h4 className="font-bold text-[#003B5C] mb-2">Match Destacado</h4>
-                                                      <p className="text-xs text-slate-600 leading-relaxed">
-                                                        Esta vacante presenta un nivel de compatibilidad del <strong>{scoreTotal}%</strong> de acuerdo a las habilidades, ubicación e intereses registrados en el perfil del candidato.
-                                                      </p>
-                                                    </div>
-                                                  </div>
-                                                </div>
-
+                                              <h3 className="text-base font-extrabold text-slate-900 tracking-tight leading-snug">
+                                                {vacante?.puestoOfrecido}
+                                              </h3>
+                                              <div className="flex items-center gap-1.5 text-xs text-slate-600 font-bold uppercase tracking-wider mt-0.5">
+                                                <CheckCircle2 className="w-3.5 h-3.5 text-[#bc955c] shrink-0" />
+                                                <span className="text-[#bc955c] font-black">{vacante?.empresa?.nombre}</span>
                                               </div>
                                             </div>
-                                          );
-                                        })() : (
-                                          <div className="h-full flex flex-col items-center justify-center p-8 bg-slate-50/50">
-                                            <div className="bg-white p-6 rounded-full shadow-sm mb-6 border border-slate-100">
-                                              <Search className="w-12 h-12 text-slate-300" />
+
+                                            {/* Acciones de Cabecera */}
+                                            <div className="flex items-center gap-1 shrink-0">
+                                              <button type="button" className="p-1.5 rounded-lg text-slate-400 hover:text-amber-500 hover:bg-slate-50 transition-colors" title="Guardar favorito">
+                                                <Star className="w-4 h-4" />
+                                              </button>
+                                              <button type="button" className="p-1.5 rounded-lg text-slate-400 hover:text-[#003B5C] hover:bg-slate-50 transition-colors" title="Compartir">
+                                                <Share2 className="w-4 h-4" />
+                                              </button>
                                             </div>
-                                            <h3 className="text-xl font-bold text-slate-700 mb-2">Selecciona una vacante</h3>
-                                            <p className="text-slate-500 text-center max-w-sm">
-                                              Haz clic en alguna de las vacantes compatibles de la lista izquierda para visualizar y analizar sus detalles completos.
-                                            </p>
                                           </div>
-                                        )}
+
+                                          {/* Alerta de Oferta Vencida */}
+                                          {isVencida && (
+                                            <div className="bg-amber-50 border-l-4 border-amber-500 p-2.5 rounded-r flex items-center gap-2 text-amber-900 text-xs font-medium pl-3">
+                                              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                                              <span>
+                                                <strong>Atención:</strong> Esta oferta se encuentra <strong>vencida</strong> {vacante?.vigencia ? `(fecha límite: ${new Date(vacante.vigencia).toLocaleDateString('es-MX')})` : ''}. Se muestra debido a búsqueda directa por folio.
+                                              </span>
+                                            </div>
+                                          )}
+
+                                          {/* Atributos / Datos Clave en Grid de Pills */}
+                                          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 text-xs pl-1">
+                                            {/* Sueldo */}
+                                            <div className="bg-emerald-50/70 border border-emerald-100 p-2 rounded-lg flex items-center gap-2">
+                                              <DollarSign className="w-4 h-4 text-emerald-600 shrink-0" />
+                                              <div className="min-w-0">
+                                                <span className="block text-[9px] uppercase font-bold text-emerald-700">Sueldo Ofrecido</span>
+                                                <span className="font-black text-slate-800 text-xs truncate block">${vacante?.salario?.toLocaleString() || 'No especificado'}</span>
+                                              </div>
+                                            </div>
+
+                                            {/* Municipio / Distancia */}
+                                            <div className="bg-indigo-50/70 border border-indigo-100 p-2 rounded-lg flex items-center gap-2">
+                                              <MapPin className="w-4 h-4 text-indigo-600 shrink-0" />
+                                              <div className="min-w-0">
+                                                <span className="block text-[9px] uppercase font-bold text-indigo-700">Ubicación</span>
+                                                <span className="font-bold text-slate-800 text-xs truncate block" title={vacante?.municipio?.nombre}>
+                                                  {vacante?.municipio?.nombre || 'Chiapas'} {vacante?.distanciaKm !== undefined ? `(${vacante.distanciaKm} km)` : ''}
+                                                </span>
+                                              </div>
+                                            </div>
+
+                                            {/* Escolaridad */}
+                                            <div className="bg-slate-50 border border-slate-200 p-2 rounded-lg flex items-center gap-2">
+                                              <GraduationCap className="w-4 h-4 text-slate-600 shrink-0" />
+                                              <div className="min-w-0">
+                                                <span className="block text-[9px] uppercase font-bold text-slate-500">Escolaridad</span>
+                                                <span className="font-bold text-slate-800 text-xs truncate block" title={vacante?.escolaridad?.descripcion || (typeof vacante?.escolaridad === 'string' ? vacante?.escolaridad : '')}>
+                                                  {vacante?.escolaridad?.descripcion || 
+                                                   (typeof vacante?.escolaridad === 'string' ? vacante?.escolaridad : '') || 
+                                                   (vacante?.cveEscolaridadMin ? (
+                                                     vacante.cveEscolaridadMin === 1 ? 'Sabe Leer y Escribir' :
+                                                     vacante.cveEscolaridadMin === 2 ? 'Primaria' :
+                                                     vacante.cveEscolaridadMin === 3 ? 'Secundaria' :
+                                                     vacante.cveEscolaridadMin === 4 ? 'Preparatoria / Bachillerato' :
+                                                     vacante.cveEscolaridadMin === 5 ? 'Carrera Técnica' :
+                                                     vacante.cveEscolaridadMin === 6 ? 'Licenciatura / Profesional' :
+                                                     vacante.cveEscolaridadMin === 7 ? 'Maestría' :
+                                                     vacante.cveEscolaridadMin === 8 ? 'Doctorado' : 'Secundaria'
+                                                   ) : 'Primaria / Secundaria')}
+                                                </span>
+                                              </div>
+                                            </div>
+
+                                            {/* Rango de Edad */}
+                                            <div className="bg-slate-50 border border-slate-200 p-2 rounded-lg flex items-center gap-2">
+                                              <Users className="w-4 h-4 text-slate-600 shrink-0" />
+                                              <div className="min-w-0">
+                                                <span className="block text-[9px] uppercase font-bold text-slate-500">Edad Requerida</span>
+                                                <span className="font-bold text-slate-800 text-xs truncate block">
+                                                  {(() => {
+                                                    const eMin = vacante?.edadMinima ?? vacante?.edadMin ?? vacante?.edad1;
+                                                    const eMax = vacante?.edadMaxima ?? vacante?.edadMax ?? vacante?.edad2;
+                                                    if (eMin && eMax) return `${eMin} a ${eMax} años`;
+                                                    if (eMin) return `Desde ${eMin} años`;
+                                                    if (eMax) return `Hasta ${eMax} años`;
+                                                    return '18 a 60 años';
+                                                  })()}
+                                                </span>
+                                              </div>
+                                            </div>
+
+                                            {/* Plazas */}
+                                            <div className="bg-slate-50 border border-slate-200 p-2 rounded-lg flex items-center gap-2">
+                                              <Users className="w-4 h-4 text-blue-600 shrink-0" />
+                                              <div className="min-w-0">
+                                                <span className="block text-[9px] uppercase font-bold text-slate-500">Plazas</span>
+                                                <span className="font-bold text-slate-800 text-xs truncate block">{vacante?.noPlazas || 1} {vacante?.noPlazas === 1 ? 'plaza' : 'plazas'}</span>
+                                              </div>
+                                            </div>
+
+                                            {/* Vigencia */}
+                                            <div className="bg-slate-50 border border-slate-200 p-2 rounded-lg flex items-center gap-2">
+                                              <Calendar className="w-4 h-4 text-slate-600 shrink-0" />
+                                              <div className="min-w-0">
+                                                <span className="block text-[9px] uppercase font-bold text-slate-500">Vigencia</span>
+                                                <span className={`font-bold text-xs truncate block ${isVencida ? 'text-rose-600' : 'text-slate-800'}`}>
+                                                  {vacante?.vigencia ? new Date(vacante.vigencia).toLocaleDateString('es-MX') : 'No especificada'}
+                                                </span>
+                                              </div>
+                                            </div>
+
+                                            {/* Modalidad y Jornada */}
+                                            <div className="bg-slate-50 border border-slate-200 p-2 rounded-lg flex items-center gap-2 col-span-2">
+                                              <Briefcase className="w-4 h-4 text-amber-600 shrink-0" />
+                                              <div className="min-w-0">
+                                                <span className="block text-[9px] uppercase font-bold text-slate-500">Modalidad / Jornada</span>
+                                                <span className="font-bold text-slate-800 text-xs truncate block">
+                                                  {vacante?.modalidad || 'Presencial'} • {vacante?.tipoEmpleo?.descripcion || 'Tiempo Completo'} • {vacante?.tipoContrato?.descripcion || 'Indeterminado'}
+                                                </span>
+                                              </div>
+                                            </div>
+                                          </div>
+
+                                          {/* Descripción Breve de la Oferta */}
+                                          {vacante?.descripcion && (
+                                            <div className="text-xs text-slate-600 bg-slate-50/70 p-3 rounded-xl border border-slate-100 pl-3">
+                                              <p className="line-clamp-2 leading-relaxed">
+                                                {vacante.descripcion}
+                                              </p>
+                                            </div>
+                                          )}
+
+                                          {/* Barra de Acciones de la Tarjeta */}
+                                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 pl-1">
+                                            {/* Botón 1: Canalizar Candidato */}
+                                            <button 
+                                              type="button"
+                                              disabled={isVencida}
+                                              onClick={() => {
+                                                if (isVencida) return;
+                                                api.canalizarManual(token, proxyBuscador.id, vacante?.id).then((res) => { 
+                                                  if (res.envioId) setPrintEnvioId(res.envioId);
+                                                  toast.success(`Canalización registrada para: ${vacante?.puestoOfrecido}`);
+                                                }).catch((err) => toast.error(err.message || 'Ocurrió un error al canalizar al buscador.'));
+                                              }}
+                                              className={isVencida
+                                                ? "bg-slate-200 text-slate-400 font-bold text-xs px-3.5 py-2 rounded-lg cursor-not-allowed flex items-center gap-1.5 border border-slate-300 shadow-none select-none opacity-80"
+                                                : "bg-[#235b4e] hover:bg-[#7a163e] text-white font-bold text-xs px-3.5 py-2 rounded-lg transition-all shadow-xs hover:shadow-sm hover:-translate-y-0.5 flex items-center gap-1.5 cursor-pointer"}
+                                              title={isVencida ? "Oferta vencida: no es posible canalizar candidatos" : "Canalizar candidato a esta vacante"}
+                                            >
+                                              <User className="w-3.5 h-3.5" />
+                                              Canalizar Candidato
+                                            </button>
+
+                                            {/* Botón 2: Ubicación / Ver Mapa (NUEVO) */}
+                                            <button 
+                                              type="button"
+                                              onClick={() => setActiveMapJobId(isMapOpen ? null : (vacante?.id || vacante?.cveVacante))}
+                                              className={isMapOpen
+                                                ? "bg-indigo-600 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                                                : "bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 font-bold text-xs px-3.5 py-2 rounded-lg transition-all flex items-center gap-1.5 shadow-2xs hover:-translate-y-0.5 cursor-pointer"}
+                                              title="Visualizar mapa de ubicación de la oferta y cercanía con el candidato"
+                                            >
+                                              <MapPin className="w-3.5 h-3.5" />
+                                              {isMapOpen ? 'Ocultar Mapa' : 'Ver Ubicación (Mapa)'}
+                                            </button>
+
+                                            {/* Botón 3: Ver Desglose Match */}
+                                            <button 
+                                              type="button"
+                                              onClick={() => setViewingMatchDetails({ ...rec, buscador: proxyBuscador })} 
+                                              className="bg-white border border-slate-300 text-[#003B5C] hover:bg-slate-50 hover:border-[#003B5C] font-bold text-xs px-3 py-2 rounded-lg transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer" 
+                                              title="Ver desglose del Match"
+                                            >
+                                              <Info className="w-3.5 h-3.5" />
+                                              Ver Desglose Match
+                                            </button>
+
+                                            {/* Botón 4: Ver Perfil de la Oferta */}
+                                            <button 
+                                              type="button"
+                                              onClick={() => handleOpenVacancyDetails(vacante)} 
+                                              className="bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-bold text-xs px-3 py-2 rounded-lg transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer" 
+                                              title="Ver datos completos de la vacante (Perfil de la Oferta)"
+                                            >
+                                              <FileText className="w-3.5 h-3.5 text-slate-600" />
+                                              Ver Perfil de la Oferta
+                                            </button>
+                                          </div>
+
+                                          {/* Mapa Interactivo Desplegable (SOLO si isMapOpen es true) */}
+                                          {isMapOpen && vacante?.lat && vacante?.lng && (
+                                            <div className="w-full h-[260px] rounded-xl overflow-hidden border border-slate-200 relative z-0 mt-2 animate-fade-in shadow-inner">
+                                              <div className="absolute top-3 left-3 z-[1000] bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-slate-200 flex items-center gap-2 pointer-events-auto">
+                                                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
+                                                <span className="text-xs font-black text-slate-800 tracking-tight">{vacante?.municipio?.nombre}</span>
+                                                {vacante?.distanciaKm !== undefined && (
+                                                  <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-100">
+                                                    📍 {vacante.distanciaKm} km del candidato
+                                                  </span>
+                                                )}
+                                              </div>
+
+                                              <MapContainer 
+                                                key={`map-${vacante.id || vacante.cveVacante}`} 
+                                                center={[vacante.lat, vacante.lng]} 
+                                                zoom={13} 
+                                                style={{ height: '100%', width: '100%', zIndex: 0 }}
+                                              >
+                                                <TileLayer
+                                                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                                                  attribution='&copy; OpenStreetMap contributors'
+                                                />
+                                                <MapController center={[vacante.lat, vacante.lng]} />
+                                                <MapQuickActions 
+                                                  vacantePos={[vacante.lat, vacante.lng]} 
+                                                  candidatePos={proxyBuscador?.lat && proxyBuscador?.lng ? [proxyBuscador.lat, proxyBuscador.lng] : null} 
+                                                />
+                                                {proxyBuscador?.lat && proxyBuscador?.lng && (
+                                                  <Marker position={[proxyBuscador.lat, proxyBuscador.lng]} icon={candidateMarkerIcon}>
+                                                    <Popup>
+                                                      <div className="p-1 min-w-[150px]">
+                                                        <p className="font-bold text-[10px] text-blue-700 uppercase tracking-wider mb-0.5">👤 Candidato</p>
+                                                        <p className="text-sm font-black text-slate-800 leading-tight">{proxyBuscador.nombre}</p>
+                                                        <p className="text-xs text-slate-500 mt-1">{proxyBuscador.municipio?.nombre || 'Ubicación Registrada'}</p>
+                                                      </div>
+                                                    </Popup>
+                                                  </Marker>
+                                                )}
+                                                <Marker position={[vacante.lat, vacante.lng]} icon={vacancyMarkerIcon}>
+                                                  <Popup>
+                                                    <div className="p-1 min-w-[180px]">
+                                                      <p className="font-bold text-[10px] text-red-600 uppercase tracking-wider mb-0.5">🏢 Oferta Laboral</p>
+                                                      <p className="text-sm font-black text-slate-900 leading-tight">{vacante.puestoOfrecido}</p>
+                                                      <p className="text-xs font-bold text-[#bc955c] mt-0.5">{vacante.empresa?.nombre}</p>
+                                                      <p className="text-xs text-slate-500">{vacante.municipio?.nombre}</p>
+                                                      {vacante.distanciaKm !== undefined && (
+                                                        <p className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded mt-1.5 inline-block border border-indigo-100">
+                                                          {vacante.distanciaKm} km de distancia
+                                                        </p>
+                                                      )}
+                                                    </div>
+                                                  </Popup>
+                                                </Marker>
+                                              </MapContainer>
+                                            </div>
+                                          )}
+
+                                          {isMapOpen && (!vacante?.lat || !vacante?.lng) && (
+                                            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-500 flex items-center gap-2 mt-2">
+                                              <MapPin className="w-4 h-4 text-slate-400" />
+                                              <span>Esta oferta no cuenta con coordenadas geográficas registradas para mostrar el mapa ({vacante?.municipio?.nombre || 'Municipio no especificado'}).</span>
+                                            </div>
+                                          )}
+                                        </div>
+                                      );
+                                    })
+                                  ) : (
+                                    <div className="flex flex-col items-center justify-center h-full min-h-[350px] text-center p-8 bg-white rounded-2xl border border-slate-200 shadow-xs">
+                                      <div className="bg-slate-50 p-5 rounded-full shadow-inner mb-4 border border-slate-100">
+                                        <Filter className="w-10 h-10 text-slate-300" />
                                       </div>
-                                    </>
-                                  );
-                                })()}
-                              </div>
+                                      <h3 className="text-base font-extrabold text-slate-800 uppercase tracking-wider mb-1.5">
+                                        No se encontraron ofertas con estos filtros
+                                      </h3>
+                                      <p className="text-xs text-slate-500 max-w-md mb-4 leading-relaxed">
+                                        Prueba seleccionando otra unidad operativa, municipio, escolaridad o ampliando el rango de edad para descubrir más oportunidades compatibles.
+                                      </p>
+                                      {hasActiveFilters && (
+                                        <button
+                                          type="button"
+                                          onClick={handleClearAllFilters}
+                                          className="text-xs bg-[#003B5C] hover:bg-[#00263d] text-white px-4 py-2 rounded-lg font-bold uppercase tracking-wider transition-all shadow-xs flex items-center gap-2 cursor-pointer"
+                                        >
+                                          <RotateCcw className="w-3.5 h-3.5" />
+                                          Limpiar todos los filtros
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              </>
+                            );
+                          })()}
+                        </div>
                             </div>
                       )}
 

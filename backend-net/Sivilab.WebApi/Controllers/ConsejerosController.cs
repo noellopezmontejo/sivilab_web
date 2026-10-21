@@ -748,9 +748,19 @@ namespace Sivilab.WebApi.Controllers
                 }
             }
 
-            // Asegurar que la vacante tenga al menos 1 plaza registrada para pasar la validación del SP
+            // Asegurar que la vacante exista, esté vigente y tenga al menos 1 plaza registrada
             var vacanteTarget = await _context.Vacantes.FirstOrDefaultAsync(v => v.CveVacante == request.VacanteId);
-            if (vacanteTarget != null && (vacanteTarget.NoPlazas == null || vacanteTarget.NoPlazas <= 0))
+            if (vacanteTarget == null)
+            {
+                return NotFound(new { error = "La vacante no existe." });
+            }
+
+            if ((vacanteTarget.Vigencia != null && vacanteTarget.Vigencia.Value.Date < hoy.Date) || vacanteTarget.Estatus == 4)
+            {
+                return BadRequest(new { error = "No es posible canalizar candidatos a una vacante cuya vigencia ha expirado." });
+            }
+
+            if (vacanteTarget.NoPlazas == null || vacanteTarget.NoPlazas <= 0)
             {
                 vacanteTarget.NoPlazas = 1;
                 await _context.SaveChangesAsync();
@@ -1293,15 +1303,19 @@ namespace Sivilab.WebApi.Controllers
                 }
                 var seekerCoords = GeoLocationService.GetCoordinates((int?)seeker.CveMunicipio, seekerMunName);
 
+                var today = DateTime.Today;
                 var activeVacancies = await _context.Vacantes
                     .Include(v => v.Empresa)
-                    .Where(v => v.Estatus == 1)
+                    .Where(v => v.Estatus == 1 && (v.Vigencia == null || v.Vigencia >= today))
                     .OrderByDescending(v => v.CveVacante)
                     .Take(50)
                     .ToListAsync();
 
                 var diccionarioOcupaciones = await _context.DiccionarioOcupacion
                     .ToDictionaryAsync(d => d.CveOcupacion, d => $"{d.PuestosInclusivos} {d.DenominacionesNeutras}".Trim());
+
+                var allEscolaridades = await _context.CatEscolaridades
+                    .ToDictionaryAsync(e => (int)e.CveEscolaridad, e => e.Descripcion ?? "");
 
                 var resultList = new List<object>();
                 foreach (var vac in activeVacancies)
@@ -1346,6 +1360,7 @@ namespace Sivilab.WebApi.Controllers
                         vacante = new
                         {
                             id = vac.CveVacante,
+                            cveVacante = vac.CveVacante,
                             noVacante = vac.NoVacante ?? $"VAC-{vac.CveVacante}",
                             puestoOfrecido = vac.PuestoOfrecido,
                             cveUnOperativa = vac.CveUnOpertiva,
@@ -1355,6 +1370,21 @@ namespace Sivilab.WebApi.Controllers
                             distanciaKm = distanciaKm,
                             lat = vacCoords.Lat,
                             lng = vacCoords.Lng,
+                            vigencia = vac.Vigencia,
+                            estatus = vac.Estatus,
+                            isVencida = (vac.Vigencia.HasValue && vac.Vigencia.Value.Date < today) || vac.Estatus == 4,
+                            escolaridad = new
+                            {
+                                cveEscolaridad = vac.CveEscolaridadMin,
+                                descripcion = GetEscolaridadNombre(vac.CveEscolaridadMin, allEscolaridades)
+                            },
+                            cveEscolaridadMin = vac.CveEscolaridadMin,
+                            cveEscolaridadMax = vac.CveEscolaridadMax,
+                            edadMinima = vac.Edad1,
+                            edadMaxima = vac.Edad2,
+                            edad1 = vac.Edad1,
+                            edad2 = vac.Edad2,
+                            descripcion = vac.ResumenOferta ?? vac.PuestoOfrecido,
                             empresa = new
                             {
                                 nombre = vac.Empresa?.Nombre ?? "Empresa Registrada"
@@ -1400,6 +1430,9 @@ namespace Sivilab.WebApi.Controllers
 
                 var diccionarioOcupaciones = await _context.DiccionarioOcupacion
                     .ToDictionaryAsync(d => d.CveOcupacion, d => $"{d.PuestosInclusivos} {d.DenominacionesNeutras}".Trim());
+
+                var allEscolaridades = await _context.CatEscolaridades
+                    .ToDictionaryAsync(e => (int)e.CveEscolaridad, e => e.Descripcion ?? "");
 
                 string? inclusiveTerms = null;
                 if (vac.CveOcupacion.HasValue && diccionarioOcupaciones.TryGetValue(vac.CveOcupacion.Value, out var terms))
@@ -1451,6 +1484,7 @@ namespace Sivilab.WebApi.Controllers
                     vacante = new
                     {
                         id = vac.CveVacante,
+                        cveVacante = vac.CveVacante,
                         noVacante = vac.NoVacante ?? $"VAC-{vac.CveVacante}",
                         puestoOfrecido = vac.PuestoOfrecido,
                         cveUnOperativa = vac.CveUnOpertiva,
@@ -1460,6 +1494,21 @@ namespace Sivilab.WebApi.Controllers
                         distanciaKm = distanciaKm,
                         lat = vacCoords.Lat,
                         lng = vacCoords.Lng,
+                        vigencia = vac.Vigencia,
+                        estatus = vac.Estatus,
+                        isVencida = (vac.Vigencia.HasValue && vac.Vigencia.Value.Date < DateTime.Today) || vac.Estatus == 4,
+                        escolaridad = new
+                        {
+                            cveEscolaridad = vac.CveEscolaridadMin,
+                            descripcion = GetEscolaridadNombre(vac.CveEscolaridadMin, allEscolaridades)
+                        },
+                        cveEscolaridadMin = vac.CveEscolaridadMin,
+                        cveEscolaridadMax = vac.CveEscolaridadMax,
+                        edadMinima = vac.Edad1,
+                        edadMaxima = vac.Edad2,
+                        edad1 = vac.Edad1,
+                        edad2 = vac.Edad2,
+                        descripcion = vac.ResumenOferta ?? vac.PuestoOfrecido,
                         empresa = new
                         {
                             nombre = vac.Empresa?.Nombre ?? "Empresa Registrada"
@@ -1553,22 +1602,27 @@ namespace Sivilab.WebApi.Controllers
                 // Fallback directo si el SP no está disponible o no devolvió registros
                 if (matchingVacancies.Count == 0)
                 {
+                    var today = DateTime.Today;
                     var query = _context.Vacantes
                         .Include(v => v.Empresa)
-                        .Where(v => v.Estatus == 1);
+                        .AsQueryable();
 
                     if (folioAsInt > 0)
                     {
+                        // Si busca por folio numérico directo, permitir encontrarla aunque esté vencida
                         query = query.Where(v => v.CveVacante == folioAsInt 
                                               || (v.NoVacante != null && v.NoVacante.Contains(q))
-                                              || (v.PuestoOfrecido != null && v.PuestoOfrecido.Contains(q))
-                                              || (v.Empresa != null && v.Empresa.Nombre != null && v.Empresa.Nombre.Contains(q)));
+                                              || ((v.Estatus == 1 && (v.Vigencia == null || v.Vigencia >= today))
+                                                  && ((v.PuestoOfrecido != null && v.PuestoOfrecido.Contains(q))
+                                                  || (v.Empresa != null && v.Empresa.Nombre != null && v.Empresa.Nombre.Contains(q)))));
                     }
                     else
                     {
-                        query = query.Where(v => (v.NoVacante != null && v.NoVacante.Contains(q))
+                        // Búsqueda por texto (puesto o empresa): sólo vigentes y activas
+                        query = query.Where(v => (v.Estatus == 1 && (v.Vigencia == null || v.Vigencia >= today))
+                                              && ((v.NoVacante != null && v.NoVacante.Contains(q))
                                               || (v.PuestoOfrecido != null && v.PuestoOfrecido.Contains(q))
-                                              || (v.Empresa != null && v.Empresa.Nombre != null && v.Empresa.Nombre.Contains(q)));
+                                              || (v.Empresa != null && v.Empresa.Nombre != null && v.Empresa.Nombre.Contains(q))));
                     }
 
                     matchingVacancies = await query
@@ -1588,6 +1642,11 @@ namespace Sivilab.WebApi.Controllers
                 var allMunicipios = allMunicipiosList
                     .GroupBy(m => m.CveMunicipios)
                     .ToDictionary(g => g.Key, g => g.First().Nombre ?? "");
+
+                var allEscolaridadesList = await _context.CatEscolaridades.ToListAsync();
+                var allEscolaridades = allEscolaridadesList
+                    .GroupBy(e => e.CveEscolaridad)
+                    .ToDictionary(g => (int)g.Key, g => g.First().Descripcion ?? "");
 
                 var evaluatedList = new List<(decimal ScoreTotal, object Item)>();
                 foreach (var vac in matchingVacancies)
@@ -1629,6 +1688,7 @@ namespace Sivilab.WebApi.Controllers
                             vacante = new
                             {
                                 id = vac.CveVacante,
+                                cveVacante = vac.CveVacante,
                                 noVacante = vac.NoVacante ?? $"VAC-{vac.CveVacante}",
                                 puestoOfrecido = vac.PuestoOfrecido,
                                 cveUnOperativa = vac.CveUnOpertiva,
@@ -1638,6 +1698,21 @@ namespace Sivilab.WebApi.Controllers
                                 distanciaKm = distanciaKm,
                                 lat = vacCoords.Lat,
                                 lng = vacCoords.Lng,
+                                vigencia = vac.Vigencia,
+                                estatus = vac.Estatus,
+                                isVencida = (vac.Vigencia.HasValue && vac.Vigencia.Value.Date < DateTime.Today) || vac.Estatus == 4,
+                                escolaridad = new
+                                {
+                                    cveEscolaridad = vac.CveEscolaridadMin,
+                                    descripcion = GetEscolaridadNombre(vac.CveEscolaridadMin, allEscolaridades)
+                                },
+                                cveEscolaridadMin = vac.CveEscolaridadMin,
+                                cveEscolaridadMax = vac.CveEscolaridadMax,
+                                edadMinima = vac.Edad1,
+                                edadMaxima = vac.Edad2,
+                                edad1 = vac.Edad1,
+                                edad2 = vac.Edad2,
+                                descripcion = vac.ResumenOferta ?? vac.PuestoOfrecido,
                                 empresa = new
                                 {
                                     nombre = vac.Empresa?.Nombre ?? "Empresa Registrada"
@@ -2996,6 +3071,27 @@ namespace Sivilab.WebApi.Controllers
                 await _context.SaveChangesAsync();
                 return Ok(new { success = true, message = "Acción procesada correctamente." });
             }
+        }
+
+        public static string GetEscolaridadNombre(int? cveEscolaridad, Dictionary<int, string>? map = null)
+        {
+            if (cveEscolaridad.HasValue && map != null && map.TryGetValue(cveEscolaridad.Value, out var val) && !string.IsNullOrWhiteSpace(val))
+            {
+                return val;
+            }
+
+            return cveEscolaridad switch
+            {
+                1 => "Sabe Leer y Escribir",
+                2 => "Primaria",
+                3 => "Secundaria",
+                4 => "Preparatoria / Bachillerato",
+                5 => "Carrera Técnica",
+                6 => "Licenciatura / Profesional",
+                7 => "Maestría",
+                8 => "Doctorado",
+                _ => "Primaria / Secundaria"
+            };
         }
 
         public class UpdateCitaRequest
