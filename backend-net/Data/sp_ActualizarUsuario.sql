@@ -43,13 +43,16 @@ BEGIN
                 SET @LegacyRole = 'Consejero';
             END
 
+            DECLARE @NombreCompleto NVARCHAR(100);
+            SET @NombreCompleto = LTRIM(RTRIM(@Nombre + ' ' + ISNULL(@Paterno, '') + ' ' + ISNULL(@Materno, '')));
+
             -- Update Users
             UPDATE Users 
             SET Email = @Email, 
                 Rol = @LegacyRole, 
                 CveConsejero = @SupervisorId,
                 CveUnOperativa = @CveUnOperativa,
-                Nombre = @Nombre
+                Nombre = @NombreCompleto
             WHERE CveUser = @Id;
 
             -- Update Acceso_Web

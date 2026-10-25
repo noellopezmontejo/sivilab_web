@@ -4,7 +4,7 @@ import 'react-quill-new/dist/quill.snow.css';
 import { api } from '../services/api';
 import { toast } from 'sonner';
 import { useAppContext } from '../context/AppContext';
-import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X, Bell, Send, AlertTriangle, Check, MessageSquare, RotateCcw, Loader2, Filter } from 'lucide-react';
+import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X, Bell, Send, AlertTriangle, Check, MessageSquare, RotateCcw, Loader2, Filter, Copy, MessageCircle, CheckSquare, Square } from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
 import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
@@ -22,6 +22,7 @@ import CitaExpedienteModal from '../components/CitaExpedienteModal';
 import { CallCenterProspectosTab } from '../components/CallCenterProspectosTab';
 import { FormatoAtencionModal, type FormatoAtencionData } from '../components/FormatoAtencionModal';
 import { ChatInternoConsejeros } from '../components/ChatInternoConsejeros';
+import { CarteraCompartidaModal } from '../components/CarteraCompartidaModal';
 
 
 import { parseVacancyToForm } from '../utils/vacancyUtils';
@@ -130,6 +131,22 @@ const LISTA_COMPETENCIAS = [
   'Comunicación'
 ];
 
+export interface CarteraCompartidaHistorialItem {
+  id: string;
+  vacanteId: number;
+  noVacante: string;
+  puestoOfrecido: string;
+  empresaNombre: string;
+  salario?: number;
+  municipio?: string;
+  fecha: string;
+  hora: string;
+  timestamp: number;
+  consejeroNombre?: string;
+  vacante: any;
+  candidatos: any[];
+}
+
 const cleanTextSnippet = (raw: string): string => {
   if (!raw) return '';
   return raw
@@ -194,6 +211,7 @@ export default function ConsejeroView() {
     consejeroSubView,
     setConsejeroSubView,
     proxyBuscador,
+    setProxyBuscador,
     proxyBuscadorJobs,
     setProxyBuscadorJobs,
     proxyBuscadorApplications,
@@ -201,6 +219,7 @@ export default function ConsejeroView() {
     proxyEmpresa,
     proxyEmpresaVacancies,
     proxyEmpresaApplicants,
+    setProxyEmpresaApplicants,
     handleSearchBuscadores,
     handleSearchEmpresas,
     handleSelectProxyBuscador,
@@ -248,7 +267,7 @@ export default function ConsejeroView() {
   useEffect(() => {
     if (token && (userInfo?.idRol === 1 || hasPermission('VER_FILTROS_OFICINA_CONSEJERO') || hasPermission('VER_FILTRO_CANALIZADAS'))) {
       api.getConsejerosEmpleo(token, citasFilterOffice > 0 ? citasFilterOffice : undefined)
-        .then(setConsejerosListFilter)
+        .then(data => setConsejerosListFilter(Array.isArray(data) ? data.filter(Boolean) : []))
         .catch(() => setConsejerosListFilter([]));
     }
   }, [token, citasFilterOffice, userInfo]);
@@ -315,6 +334,90 @@ export default function ConsejeroView() {
   const [initialMatchJobsBackup, setInitialMatchJobsBackup] = useState<any[] | null>(null);
   const [matchSearchResultsFeedback, setMatchSearchResultsFeedback] = useState<{ count: number; query: string } | null>(null);
   const [isVacancyReadOnly, setIsVacancyReadOnly] = useState(false);
+
+  // Estados y funciones para Guardar Favoritos y Compartir Ofertas
+  const [favoriteJobIds, setFavoriteJobIds] = useState<Set<number | string>>(() => {
+    try {
+      const saved = localStorage.getItem('sivilab_consejero_favoritos');
+      return saved ? new Set(JSON.parse(saved)) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+  const [filterOnlyFavorites, setFilterOnlyFavorites] = useState(false);
+  const [sharingVacancy, setSharingVacancy] = useState<any | null>(null);
+  const [copiedShare, setCopiedShare] = useState(false);
+
+  const toggleFavoriteJob = (vacante: any) => {
+    const id = vacante?.cveVacante || vacante?.id;
+    if (!id) return;
+    setFavoriteJobIds(prev => {
+      const next = new Set(prev);
+      const isFav = next.has(id);
+      if (isFav) {
+        next.delete(id);
+        toast.info(`Oferta #${id} retirada de favoritos.`);
+      } else {
+        next.add(id);
+        toast.success(`⭐ ¡Oferta #${id} guardada en favoritos!`);
+      }
+      try {
+        localStorage.setItem('sivilab_consejero_favoritos', JSON.stringify(Array.from(next)));
+      } catch {}
+      return next;
+    });
+  };
+
+  const getVacancyShareSummary = (vacante: any) => {
+    if (!vacante) return '';
+    const folio = vacante.cveVacante || vacante.id || '';
+    const puesto = vacante.puestoOfrecido || 'Vacante';
+    const empresa = vacante.empresa?.nombre || 'Empresa Registrada';
+    const sueldo = vacante.salario ? `$${vacante.salario.toLocaleString()}` : 'No especificado';
+    const ubicacion = vacante.municipio?.nombre || 'Chiapas';
+    const escolaridad = vacante.escolaridad?.descripcion || (typeof vacante.escolaridad === 'string' ? vacante.escolaridad : '') || 'No especificada';
+    const eMin = vacante.edadMinima ?? vacante.edadMin ?? vacante.edad1;
+    const eMax = vacante.edadMaxima ?? vacante.edadMax ?? vacante.edad2;
+    const edad = eMin && eMax ? `${eMin} a ${eMax} años` : eMin ? `Desde ${eMin} años` : eMax ? `Hasta ${eMax} años` : '18 a 60 años';
+
+    return `💼 *OPORTUNIDAD LABORAL - SIVILAB*\n` +
+           `📌 *Puesto:* ${puesto}\n` +
+           `🏢 *Empresa:* ${empresa}\n` +
+           `🔢 *Folio de Oferta:* #${folio}\n` +
+           `💰 *Sueldo Ofrecido:* ${sueldo}\n` +
+           `📍 *Ubicación:* ${ubicacion}\n` +
+           `🎓 *Escolaridad requerida:* ${escolaridad}\n` +
+           `👥 *Edad requerida:* ${edad}\n\n` +
+           `Consulta y postúlate a través de la Bolsa Digital de Empleo del SNE Chiapas.`;
+  };
+
+  const handleShareWhatsApp = (vacante: any) => {
+    const text = encodeURIComponent(getVacancyShareSummary(vacante));
+    window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
+  };
+
+  const handleCopyVacancyShare = (vacante: any) => {
+    const text = getVacancyShareSummary(vacante);
+    navigator.clipboard.writeText(text);
+    setCopiedShare(true);
+    toast.success('¡Ficha de la oferta copiada al portapapeles!');
+    setTimeout(() => setCopiedShare(false), 2500);
+  };
+
+  const handleNativeShare = async (vacante: any) => {
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `Oferta SIVILAB: ${vacante.puestoOfrecido}`,
+          text: getVacancyShareSummary(vacante)
+        });
+      } catch {
+        // Cancelado por el usuario
+      }
+    } else {
+      handleCopyVacancyShare(vacante);
+    }
+  };
 
   const handleOpenVacancyDetails = async (vacancyStub: any) => {
     try {
@@ -853,14 +956,189 @@ export default function ConsejeroView() {
   const [isLoadingMatchingCandidates, setIsLoadingMatchingCandidates] = useState(false);
   const [linkingCandidateId, setLinkingCandidateId] = useState<number | null>(null);
   const [viewingMatchDetails, setViewingMatchDetails] = useState<any>(null);
+  const [selectedCandidateForProfile, setSelectedCandidateForProfile] = useState<any | null>(null);
+  const [selectedCandidateForSolicitud, setSelectedCandidateForSolicitud] = useState<any | null>(null);
+
+  // Estados e Historial para Cartera Compartida
+  const [selectedCandidateIdsForCartera, setSelectedCandidateIdsForCartera] = useState<number[]>([]);
+  const [isSharingCartera, setIsSharingCartera] = useState(false);
+  const [showCarteraConfirmModal, setShowCarteraConfirmModal] = useState(false);
+  const [carterasHistory, setCarterasHistory] = useState<CarteraCompartidaHistorialItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('sivilab_carteras_compartidas_history');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [showHistorialCarterasModal, setShowHistorialCarterasModal] = useState(false);
+  const [searchCarterasHistory, setSearchCarterasHistory] = useState('');
+  const [matchingModalTab, setMatchingModalTab] = useState<'match' | 'carteras'>('match');
+
+  const [carteraModalData, setCarteraModalData] = useState<{
+    isOpen: boolean;
+    vacante: any;
+    candidatos: any[];
+  }>({
+    isOpen: false,
+    vacante: null,
+    candidatos: []
+  });
+
+  const toggleCandidateForCartera = (candidateId: number) => {
+    setSelectedCandidateIdsForCartera(prev =>
+      prev.includes(candidateId) ? prev.filter(id => id !== candidateId) : [...prev, candidateId]
+    );
+  };
+
+  const handleToggleSelectAllCandidates = () => {
+    if (!matchingCandidatesList || matchingCandidatesList.length === 0) return;
+    const allIds = matchingCandidatesList
+      .map((c: any) => Number(c.seekerId || c.id || c.cveSolicitante))
+      .filter(id => id > 0);
+
+    if (selectedCandidateIdsForCartera.length === allIds.length) {
+      setSelectedCandidateIdsForCartera([]);
+    } else {
+      setSelectedCandidateIdsForCartera(allIds);
+    }
+  };
+
+  const handleOpenCarteraConfirm = () => {
+    if (!matchingVacancyModal) return;
+    if (selectedCandidateIdsForCartera.length === 0) {
+      toast.error('Por favor, seleccione al menos un candidato para compartir en la cartera.');
+      return;
+    }
+    setShowCarteraConfirmModal(true);
+  };
+
+  const handleRegenerarCartera = (item: CarteraCompartidaHistorialItem) => {
+    setCarteraModalData({
+      isOpen: true,
+      vacante: item.vacante,
+      candidatos: item.candidatos
+    });
+  };
+
+  const handleDeleteCarteraHistorial = (id: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (!window.confirm('¿Desea retirar esta cartera compartida de su historial?')) return;
+    setCarterasHistory(prev => {
+      const updated = prev.filter(item => item.id !== id);
+      try {
+        localStorage.setItem('sivilab_carteras_compartidas_history', JSON.stringify(updated));
+      } catch (err) {
+        console.warn(err);
+      }
+      return updated;
+    });
+    toast.success('Cartera retirada del historial.');
+  };
+
+  const executeCompartirCartera = async () => {
+    if (!matchingVacancyModal) return;
+    if (selectedCandidateIdsForCartera.length === 0) return;
+
+    const candidatosSeleccionados = matchingCandidatesList.filter(c => {
+      const id = Number(c.seekerId || c.id || c.cveSolicitante);
+      return selectedCandidateIdsForCartera.includes(id);
+    });
+
+    setIsSharingCartera(true);
+    try {
+      const vacancyId = matchingVacancyModal.id || matchingVacancyModal.cveVacante;
+      try {
+        await api.vincularCandidatosBatch(token, vacancyId, selectedCandidateIdsForCartera);
+      } catch (batchErr) {
+        console.warn('Fallback a vinculación individual:', batchErr);
+        for (const seekerId of selectedCandidateIdsForCartera) {
+          try {
+            await api.vincularCandidatoToVacante(token, vacancyId, seekerId);
+          } catch (e) {
+            console.warn(`Candidato ${seekerId} ya estaba vinculado o error:`, e);
+          }
+        }
+      }
+
+      // Refrescar listado de postulantes/canalizados y vacantes de la empresa en memoria
+      const targetEmpId = proxyEmpresa?.id || proxyEmpresa?.cveEmpresa || matchingVacancyModal?.cveEmpresa || matchingVacancyModal?.empresa?.id || matchingVacancyModal?.empresa?.cveEmpresa;
+      if (targetEmpId) {
+        try {
+          const [freshApplicantsRes, freshVacanciesRes] = await Promise.allSettled([
+            api.getEmpresaPostulantesById(token, targetEmpId),
+            api.getEmpresaVacantesById(token, targetEmpId)
+          ]);
+          if (freshApplicantsRes.status === 'fulfilled' && Array.isArray(freshApplicantsRes.value)) {
+            setProxyEmpresaApplicants(freshApplicantsRes.value);
+          }
+          if (freshVacanciesRes.status === 'fulfilled' && Array.isArray(freshVacanciesRes.value)) {
+            setProxyEmpresaVacancies(freshVacanciesRes.value);
+          }
+        } catch (reloadErr) {
+          console.warn('Error refrescando postulantes/vacantes tras vincular:', reloadErr);
+        }
+      }
+
+      // Guardar en el historial de carteras compartidas
+      const nuevaCartera: CarteraCompartidaHistorialItem = {
+        id: `cartera_${vacancyId}_${Date.now()}`,
+        vacanteId: Number(vacancyId),
+        noVacante: matchingVacancyModal.noVacante || `VAC-${vacancyId}`,
+        puestoOfrecido: matchingVacancyModal.puestoOfrecido || matchingVacancyModal.nombrePuesto || 'Puesto no especificado',
+        empresaNombre: matchingVacancyModal.empresa?.nombre || matchingVacancyModal.empresa?.razonSocial || matchingVacancyModal.nombreEmpresa || matchingVacancyModal.empresa || 'Empresa Registrada',
+        salario: matchingVacancyModal.salario,
+        municipio: matchingVacancyModal.municipio?.nombre || matchingVacancyModal.municipio,
+        fecha: new Date().toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' }),
+        hora: new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
+        timestamp: Date.now(),
+        consejeroNombre: userInfo ? `${userInfo.nombre || ''} ${userInfo.paterno || ''}`.trim() : undefined,
+        vacante: matchingVacancyModal,
+        candidatos: candidatosSeleccionados
+      };
+
+      setCarterasHistory(prev => {
+        const updated = [nuevaCartera, ...prev.filter(item => item.id !== nuevaCartera.id)];
+        try {
+          localStorage.setItem('sivilab_carteras_compartidas_history', JSON.stringify(updated));
+        } catch (storageErr) {
+          console.warn('Error al persistir historial de cartera:', storageErr);
+        }
+        return updated;
+      });
+
+      toast.success(`Se vincularon ${selectedCandidateIdsForCartera.length} candidato(s) exitosamente a la oferta.`);
+      setShowCarteraConfirmModal(false);
+
+      // Abrir modal oficial de Cartera Compartida con generación y descarga de PDF
+      setCarteraModalData({
+        isOpen: true,
+        vacante: matchingVacancyModal,
+        candidatos: candidatosSeleccionados
+      });
+    } catch (err: any) {
+      console.error('Error al compartir cartera:', err);
+      toast.error('Ocurrió un error al vincular y compartir la cartera: ' + (err.message || 'Error desconocido'));
+    } finally {
+      setIsSharingCartera(false);
+    }
+  };
 
   const handleOpenMatchingCandidatesModal = async (vacante: any) => {
     setMatchingVacancyModal(vacante);
+    setMatchingModalTab('match');
     setIsLoadingMatchingCandidates(true);
     setMatchingCandidatesList([]);
+    setSelectedCandidateIdsForCartera([]);
     try {
       const candidates = await api.getVacancyMatchingCandidates(token, vacante.id || vacante.cveVacante);
       setMatchingCandidatesList(candidates);
+      if (Array.isArray(candidates)) {
+        const ids = candidates
+          .map((c: any) => Number(c.seekerId || c.id || c.cveSolicitante))
+          .filter(id => id > 0);
+        setSelectedCandidateIdsForCartera(ids);
+      }
     } catch (err) {
       console.error('Error al cargar candidatos compatibles:', err);
     } finally {
@@ -881,6 +1159,32 @@ export default function ConsejeroView() {
     } finally {
       setLinkingCandidateId(null);
     }
+  };
+
+  const handleOpenCandidateProfileFromMatch = async (seeker: any) => {
+    const seekerId = Number(seeker.id || seeker.cveSolicitante || seeker.seekerId);
+    if (!seekerId) return;
+    const initialData = { ...seeker, id: seekerId, cveSolicitante: seekerId };
+    setSelectedCandidateForProfile(initialData);
+    try {
+      const fullProfile = await api.getBuscadorProfileById(token, seekerId);
+      if (fullProfile) {
+        setSelectedCandidateForProfile((prev: any) => ({
+          ...prev,
+          ...fullProfile,
+          id: seekerId,
+          cveSolicitante: seekerId
+        }));
+      }
+    } catch (e) {
+      console.warn("No se pudo cargar perfil extendido, usando datos disponibles:", e);
+    }
+  };
+
+  const handleOpenCandidateSolicitudFromMatch = (seeker: any) => {
+    const seekerId = Number(seeker.id || seeker.cveSolicitante || seeker.seekerId);
+    if (!seekerId) return;
+    setSelectedCandidateForSolicitud({ ...seeker, id: seekerId, cveSolicitante: seekerId });
   };
 
   const [habilidadInput, setHabilidadInput] = useState<string>('');
@@ -1733,9 +2037,10 @@ export default function ConsejeroView() {
     if (v.estatus === 3) return { bg: 'bg-red-100', text: 'text-red-700', label: 'Cancelada' };
     if (v.estatus === 2) return { bg: 'bg-slate-100', text: 'text-slate-500', label: 'Cerrada' };
     if (v.estatus !== 1) return { bg: 'bg-slate-100', text: 'text-slate-500', label: 'Inactiva' };
-    
-    const placedCount = proxyEmpresaApplicants.filter((a: any) => a.vacante?.id === v.id && (a.colocado === 'S' || a.status === 4)).length;
-    const applicantCount = v.postuladosCount !== undefined ? v.postuladosCount : proxyEmpresaApplicants.filter((a: any) => a.vacante?.id === v.id).length;
+    const targetVacId = Number(v.id || v.cveVacante);
+    const placedCount = proxyEmpresaApplicants.filter((a: any) => Number(a.vacante?.id || a.vacante?.cveVacante || a.cveVacante) === targetVacId && (a.colocado === 'S' || a.status === 4)).length;
+    const matchedApplicantsCount = proxyEmpresaApplicants.filter((a: any) => Number(a.vacante?.id || a.vacante?.cveVacante || a.cveVacante) === targetVacId).length;
+    const applicantCount = matchedApplicantsCount > 0 ? matchedApplicantsCount : (v.postuladosCount ?? 0);
     
     if (placedCount >= (v.noPlazas || 1)) return { bg: 'bg-green-100', text: 'text-green-700', label: 'Colocada' };
     
@@ -1935,6 +2240,21 @@ export default function ConsejeroView() {
                 </span>
               )}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setShowHistorialCarterasModal(true)}
+              className="relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer bg-transparent text-slate-700 hover:bg-slate-100 hover:text-[#17463b] border border-slate-200 shadow-2xs"
+              title="Consultar historial de carteras compartidas con empresas, regenerar PDF o imprimir"
+            >
+              <Share2 className="w-4 h-4 text-[#17463b]" />
+              <span>Carteras Compartidas</span>
+              {carterasHistory.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#17463b] text-white shadow-xs">
+                  {carterasHistory.length}
+                </span>
+              )}
+            </button>
           </div>
 
 
@@ -2041,9 +2361,9 @@ export default function ConsejeroView() {
                           className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#235b4e] focus:border-[#235b4e] text-slate-800"
                         >
                           <option value="0">Todas las oficinas</option>
-                          {centrosAtencion.map((centro: any) => (
-                            <option key={centro.id} value={centro.id}>
-                              {centro.nombre}
+                          {centrosAtencion?.map((centro: any) => (
+                            <option key={centro?.id} value={centro?.id}>
+                              {centro?.nombre || `Oficina #${centro?.id}`}
                             </option>
                           ))}
                         </select>
@@ -2062,9 +2382,9 @@ export default function ConsejeroView() {
                           {(userInfo?.idRol === 1 || hasPermission('VER_FILTROS_OFICINA_CONSEJERO')) && (
                             <option value="0">Todos los Consejeros</option>
                           )}
-                          {consejerosListFilter.map((c: any) => (
-                            <option key={c.id} value={c.id}>
-                              {c.nombre}
+                          {consejerosListFilter?.map((c: any) => (
+                            <option key={c?.id} value={c?.id}>
+                              {c?.nombre || `Consejero #${c?.id}`}
                             </option>
                           ))}
                         </select>
@@ -2363,17 +2683,17 @@ export default function ConsejeroView() {
                       <div className="absolute left-0 right-0 mt-1 bg-white border border-gob-border rounded shadow-lg max-h-48 overflow-y-auto z-50">
                         {buscadorSearchResults.map((seeker: any) => (
                           <button
-                            key={seeker.id}
+                            key={seeker?.id}
                             type="button"
                             onClick={() => {
-                              setCitaForm({ ...citaForm, buscadorId: seeker.id });
-                              handleSearchBuscadores(`${seeker.nombre} ${seeker.paterno} ${seeker.materno} (${seeker.curp})`);
+                              setCitaForm({ ...citaForm, buscadorId: seeker?.id });
+                              handleSearchBuscadores(`${seeker?.nombre || ''} ${seeker?.paterno || ''} ${seeker?.materno || ''} (${seeker?.curp || ''})`.trim());
                               setBuscadorSearchResults([]);
                             }}
                             className="w-full text-left p-2.5 hover:bg-slate-50 border-b border-slate-100 last:border-0 text-slate-700 transition-colors text-xs flex flex-col gap-0.5 cursor-pointer"
                           >
-                            <span className="font-bold">{seeker.nombre} {seeker.paterno} {seeker.materno}</span>
-                            <span className="text-[10px] text-slate-500 font-mono">CURP: {seeker.curp} | Folio: {seeker.folio || seeker.cveSolicitante || seeker.id}</span>
+                            <span className="font-bold">{seeker?.nombre || 'Buscador'} {seeker?.paterno || ''} {seeker?.materno || ''}</span>
+                            <span className="text-[10px] text-slate-500 font-mono">CURP: {seeker?.curp} | Folio: {seeker?.folio || seeker?.cveSolicitante || seeker?.id}</span>
                           </button>
                         ))}
                       </div>
@@ -2414,8 +2734,8 @@ export default function ConsejeroView() {
                     className="p-2.5 border border-gob-border rounded focus:outline-none focus:border-[#4a90e2] bg-white text-slate-800 font-medium"
                     required
                   >
-                    {centrosAtencion.map((c: any) => (
-                      <option key={c.id} value={c.id}>{c.nombre}</option>
+                    {centrosAtencion?.map((c: any) => (
+                      <option key={c?.id} value={c?.id}>{c?.nombre}</option>
                     ))}
                   </select>
                 </div>
@@ -2459,8 +2779,8 @@ export default function ConsejeroView() {
                     {availableCounselors.length > 0 ? (
                       <>
                         <option value="0">-- Seleccione Consejero --</option>
-                        {availableCounselors.map((c: any) => (
-                          <option key={c.id} value={c.id}>{c.nombre}</option>
+                        {availableCounselors?.map((c: any) => (
+                          <option key={c?.id} value={c?.id}>{c?.nombre}</option>
                         ))}
                       </>
                     ) : (
@@ -2644,9 +2964,9 @@ export default function ConsejeroView() {
                         className="bg-[#f5f5f7] border border-gob-border rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#235b4e] focus:border-[#235b4e] text-slate-800 cursor-pointer"
                       >
                         <option value="0">Todas las oficinas</option>
-                        {centrosAtencion.map((centro: any) => (
-                          <option key={centro.id} value={centro.id}>
-                            {centro.nombre}
+                        {centrosAtencion?.map((centro: any) => (
+                          <option key={centro?.id} value={centro?.id}>
+                            {centro?.nombre}
                           </option>
                         ))}
                       </select>
@@ -2916,8 +3236,8 @@ export default function ConsejeroView() {
                               {seguimientoBuscadoresList.map((item: any) => (
                                 <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                                   <td className="p-3">
-                                    <span className="font-bold text-slate-800 block">{item.nombre} {item.paterno} {item.materno}</span>
-                                    <span className="text-[10px] text-slate-400 font-mono block mt-0.5">Folio: {item.folio || '—'}</span>
+                                    <span className="font-bold text-slate-800 block">{item?.nombre || item?.buscador?.nombre || 'Buscador'} {item?.paterno || item?.buscador?.paterno || ''} {item?.materno || item?.buscador?.materno || ''}</span>
+                                    <span className="text-[10px] text-slate-400 font-mono block mt-0.5">Folio: {item?.folio || '—'}</span>
                                   </td>
                                   <td className="p-3 font-mono text-[10px] text-slate-700">{item.curp}</td>
                                   <td className="p-3">
@@ -4646,6 +4966,7 @@ export default function ConsejeroView() {
                               <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Expediente</span>
                             </button>
 
+
                             <button
                               type="button"
                               onClick={() => setShowSolicitudModal(true)}
@@ -4922,7 +5243,9 @@ export default function ConsejeroView() {
                               );
                               if (!isSearchActive && isExpired) return false;
 
-                              return mUnidad && mMunicipio && mEscolaridad && mEdad;
+                              const mFavorite = filterOnlyFavorites ? favoriteJobIds.has(v?.cveVacante || v?.id) : true;
+
+                              return mUnidad && mMunicipio && mEscolaridad && mEdad && mFavorite;
                             }) || [];
 
                             const hasActiveFilters = Boolean(
@@ -4930,6 +5253,7 @@ export default function ConsejeroView() {
                               matchMunicipioFilter || 
                               matchEscolaridadFilter || 
                               matchEdadFilter || 
+                              filterOnlyFavorites ||
                               vacancyMatchSearchQuery ||
                               matchSearchResultsFeedback
                             );
@@ -4939,6 +5263,7 @@ export default function ConsejeroView() {
                               setMatchMunicipioFilter('');
                               setMatchEscolaridadFilter('');
                               setMatchEdadFilter('');
+                              setFilterOnlyFavorites(false);
                               if (initialMatchJobsBackup) {
                                 handleResetMatchVacanciesSearch();
                               } else {
@@ -5033,6 +5358,37 @@ export default function ConsejeroView() {
                                           </button>
                                         </div>
                                       )}
+                                    </div>
+
+                                    {/* Filtro: Ofertas Favoritas */}
+                                    <div className={`p-2.5 rounded-xl border transition-all flex items-center justify-between ${
+                                      filterOnlyFavorites 
+                                        ? 'bg-amber-50/80 border-amber-300 ring-1 ring-amber-300/60 shadow-2xs' 
+                                        : 'bg-slate-50 border-slate-200'
+                                    }`}>
+                                      <div className="flex items-center gap-2 select-none cursor-pointer" onClick={() => setFilterOnlyFavorites(!filterOnlyFavorites)}>
+                                        <Star className={`w-4 h-4 transition-colors ${filterOnlyFavorites || favoriteJobIds.size > 0 ? 'text-amber-500 fill-amber-400' : 'text-slate-400'}`} />
+                                        <div>
+                                          <span className="text-xs font-bold text-slate-800 block">Sólo Favoritas</span>
+                                          <span className="text-[10px] text-slate-500 font-medium block">
+                                            {favoriteJobIds.size} {favoriteJobIds.size === 1 ? 'guardada' : 'guardadas'}
+                                          </span>
+                                        </div>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => setFilterOnlyFavorites(!filterOnlyFavorites)}
+                                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                                          filterOnlyFavorites ? 'bg-amber-500' : 'bg-slate-300'
+                                        }`}
+                                        title={filterOnlyFavorites ? "Mostrar todas" : "Mostrar sólo favoritas"}
+                                      >
+                                        <span
+                                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                                            filterOnlyFavorites ? 'translate-x-4' : 'translate-x-0'
+                                          }`}
+                                        />
+                                      </button>
                                     </div>
 
                                     {/* Filtro: Unidad Operativa */}
@@ -5192,10 +5548,24 @@ export default function ConsejeroView() {
 
                                             {/* Acciones de Cabecera */}
                                             <div className="flex items-center gap-1 shrink-0">
-                                              <button type="button" className="p-1.5 rounded-lg text-slate-400 hover:text-amber-500 hover:bg-slate-50 transition-colors" title="Guardar favorito">
-                                                <Star className="w-4 h-4" />
+                                              <button 
+                                                type="button" 
+                                                onClick={() => toggleFavoriteJob(vacante)}
+                                                className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                                                  favoriteJobIds.has(vacante?.cveVacante || vacante?.id)
+                                                    ? 'text-amber-500 bg-amber-50 hover:bg-amber-100 ring-1 ring-amber-300 shadow-2xs'
+                                                    : 'text-slate-400 hover:text-amber-500 hover:bg-slate-50'
+                                                }`}
+                                                title={favoriteJobIds.has(vacante?.cveVacante || vacante?.id) ? "Quitar de favoritos" : "Guardar en favoritos"}
+                                              >
+                                                <Star className={`w-4 h-4 transition-transform ${favoriteJobIds.has(vacante?.cveVacante || vacante?.id) ? 'fill-amber-400 text-amber-500 scale-110' : ''}`} />
                                               </button>
-                                              <button type="button" className="p-1.5 rounded-lg text-slate-400 hover:text-[#003B5C] hover:bg-slate-50 transition-colors" title="Compartir">
+                                              <button 
+                                                type="button" 
+                                                onClick={() => setSharingVacancy(vacante)}
+                                                className="p-1.5 rounded-lg text-slate-400 hover:text-[#003B5C] hover:bg-slate-100 transition-colors cursor-pointer" 
+                                                title="Compartir oferta (WhatsApp, Copiar ficha)"
+                                              >
                                                 <Share2 className="w-4 h-4" />
                                               </button>
                                             </div>
@@ -5470,6 +5840,8 @@ export default function ConsejeroView() {
                             </div>
                       )}
 
+
+
                       {/* TAB 3: EVENTOS */}
                       {buscadorProxyTab === 'eventos' && (
                         <div className="animate-fade-in w-full">
@@ -5480,7 +5852,6 @@ export default function ConsejeroView() {
                           />
                         </div>
                       )}
-
 
                     {/* TAB 5: EVALUACIONES PSICOMÉTRICAS */}
                     {buscadorProxyTab === 'evaluaciones' && (
@@ -6034,7 +6405,11 @@ export default function ConsejeroView() {
                         return d >= 0 && (v.estatus === 1 || (!v.estatus && v.estatus !== 2 && v.estatus !== 3));
                       }).length;
                       const countSinPostulaciones = baseVacancies.filter((v: any) => {
-                        const cands = proxyEmpresaApplicants.filter((ap: any) => ap.vacante?.id == v.id);
+                        const targetVacId = Number(v.id || v.cveVacante);
+                        const cands = proxyEmpresaApplicants.filter((ap: any) => {
+                          const apVacId = Number(ap.vacante?.id || ap.vacante?.cveVacante || ap.cveVacante);
+                          return apVacId === targetVacId;
+                        });
                         return (v.postuladosCount ?? 0) === 0 && cands.length === 0;
                       }).length;
 
@@ -6062,7 +6437,11 @@ export default function ConsejeroView() {
                           return d >= 0 && (v.estatus === 1 || (!v.estatus && v.estatus !== 2 && v.estatus !== 3));
                         }
                         if (empresaVacancyFilter === 'sin_postulaciones') {
-                          const cands = proxyEmpresaApplicants.filter((ap: any) => ap.vacante?.id == v.id);
+                          const targetVacId = Number(v.id || v.cveVacante);
+                          const cands = proxyEmpresaApplicants.filter((ap: any) => {
+                            const apVacId = Number(ap.vacante?.id || ap.vacante?.cveVacante || ap.cveVacante);
+                            return apVacId === targetVacId;
+                          });
                           return (v.postuladosCount ?? 0) === 0 && cands.length === 0;
                         }
                         if (empresaVacancyFilter === 'salario_alto') {
@@ -6210,7 +6589,11 @@ export default function ConsejeroView() {
                                   {vacanciesList.map((v: any) => {
                                     const status = getVacancyStatusColor(v);
                                     const isExpanded = selectedVacancyForCandidates === v.id;
-                                    const candidates = proxyEmpresaApplicants.filter((ap: any) => ap.vacante?.id == v.id);
+                                    const targetVacId = Number(v.id || v.cveVacante);
+                                    const candidates = proxyEmpresaApplicants.filter((ap: any) => {
+                                      const apVacId = Number(ap.vacante?.id || ap.vacante?.cveVacante || ap.cveVacante);
+                                      return apVacId === targetVacId;
+                                    });
                                     const vigenciaText = getVigenciaText(v.vigencia);
                                     const isVencida = vigenciaText.toLowerCase().includes('vencid') || v.estatus === 2;
 
@@ -6328,7 +6711,7 @@ export default function ConsejeroView() {
                                                     ? 'bg-[#235b4e] text-white' 
                                                     : 'bg-slate-200 text-slate-600'
                                                 }`}>
-                                                  {v.postuladosCount ?? candidates.length}
+                                                  {candidates.length > 0 ? candidates.length : (v.postuladosCount ?? 0)}
                                                 </span>
                                               </div>
                                               <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-500">
@@ -6419,6 +6802,20 @@ export default function ConsejeroView() {
                                                 Match SNE
                                               </button>
                                             )}
+                                            {carterasHistory.some(c => c.vacanteId === Number(v.id || v.cveVacante)) && (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  handleOpenMatchingCandidatesModal(v);
+                                                  setMatchingModalTab('carteras');
+                                                }}
+                                                className="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[10px] uppercase tracking-wider px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
+                                                title="Consultar o regenerar carteras compartidas de esta vacante"
+                                              >
+                                                <Share2 className="w-3.5 h-3.5 text-amber-700" />
+                                                <span>Cartera</span>
+                                              </button>
+                                            )}
                                             <button
                                               type="button"
                                               onClick={() => handleEditVacancyClick(v)}
@@ -6489,7 +6886,11 @@ export default function ConsejeroView() {
                                       {vacanciesList.map((v: any) => {
                                         const status = getVacancyStatusColor(v);
                                         const isExpanded = selectedVacancyForCandidates === v.id;
-                                        const candidates = proxyEmpresaApplicants.filter((ap:any) => ap.vacante?.id == v.id);
+                                        const targetVacId = Number(v.id || v.cveVacante);
+                                        const candidates = proxyEmpresaApplicants.filter((ap: any) => {
+                                          const apVacId = Number(ap.vacante?.id || ap.vacante?.cveVacante || ap.cveVacante);
+                                          return apVacId === targetVacId;
+                                        });
 
                                         return (
                                         <Fragment key={v.id}>
@@ -6499,7 +6900,7 @@ export default function ConsejeroView() {
                                         >
                                           <td className="p-3 font-mono text-[10px] text-slate-500">{v.noVacante}</td>
                                           <td className="p-3 font-bold text-slate-800">{v.puestoOfrecido}</td>
-                                          <td className="p-3 font-medium text-slate-700">Plazas: {v.noPlazas || 1} <br/> <span className="text-[10px] text-slate-500">Postulados: {v.postuladosCount ?? candidates.length}</span></td>
+                                          <td className="p-3 font-medium text-slate-700">Plazas: {v.noPlazas || 1} <br/> <span className="text-[10px] text-slate-500">Postulados: {candidates.length > 0 ? candidates.length : (v.postuladosCount ?? 0)}</span></td>
                                           <td className="p-3 font-mono text-slate-700">${(v.salario || 0).toLocaleString()}</td>
                                           <td className="p-3 font-mono text-[10px] text-slate-500 whitespace-nowrap">{getVigenciaText(v.vigencia)}</td>
                                           <td className="p-3">
@@ -6529,6 +6930,20 @@ export default function ConsejeroView() {
                                               >
                                                 <Zap className="w-2.5 h-2.5" />
                                                 Match
+                                              </button>
+                                            )}
+                                            {carterasHistory.some(c => c.vacanteId === Number(v.id || v.cveVacante)) && (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  handleOpenMatchingCandidatesModal(v);
+                                                  setMatchingModalTab('carteras');
+                                                }}
+                                                className="bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-amber-300 cursor-pointer inline-flex items-center gap-1 shadow-2xs"
+                                                title="Consultar o regenerar carteras compartidas de esta vacante"
+                                              >
+                                                <Share2 className="w-2.5 h-2.5 text-amber-700" />
+                                                Cartera
                                               </button>
                                             )}
                                             <button
@@ -6763,22 +7178,37 @@ export default function ConsejeroView() {
       )}
 
       {showEditBuscadorModal && proxyBuscador && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-2 md:p-4 animate-fade-in text-slate-800 text-left">
-          <div className="bg-white rounded-lg border border-gob-border w-[95vw] max-w-5xl flex flex-col p-4 md:p-6 space-y-4 shadow-xl h-[95vh] md:h-[85vh]">
-            <div className="flex justify-between items-center border-b border-gob-border pb-3 shrink-0">
-              <h3 className="text-lg font-bold text-[#235b4e] uppercase tracking-wider flex items-center gap-2">
-                <User className="w-5 h-5 text-[#bc955c]" />
-                Perfil del Candidato: {proxyBuscador.nombre}
-              </h3>
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 md:p-4 animate-fade-in text-slate-800 text-left font-sans">
+          <div className="bg-white rounded-lg border border-gob-border w-[95vw] max-w-5xl flex flex-col shadow-2xl overflow-hidden h-[95vh] md:h-[88vh]">
+            {/* Modal Header con alto contraste institucional */}
+            <div className="bg-gradient-to-r from-[#17463b] via-[#235b4e] to-[#17463b] text-white p-4.5 flex justify-between items-center border-b-2 border-[#bc955c] shadow-md shrink-0">
+              <div className="flex-1 mr-4">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <h3 className="text-base font-black uppercase tracking-wider flex items-center gap-2.5 text-white drop-shadow-sm">
+                    <User className="w-5 h-5 text-[#f5d085]" />
+                    Perfil del Candidato: {proxyBuscador.nombre} {proxyBuscador.paterno || ''}
+                  </h3>
+                  {(proxyBuscador.id || proxyBuscador.cveSolicitante) && (
+                    <span className="bg-[#bc955c] text-white text-xs font-black px-3 py-1 rounded-md shadow-sm uppercase tracking-wider flex items-center gap-1.5 border border-white/40">
+                      <span className="opacity-90">ID Buscador:</span>
+                      <span className="text-white font-mono text-sm underline decoration-white/60 font-black">#{proxyBuscador.id || proxyBuscador.cveSolicitante}</span>
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-emerald-100 font-medium uppercase mt-1 tracking-wide">
+                  Edición integral de datos personales, estudios, entorno socioeconómico y perfilamiento
+                </p>
+              </div>
               <button 
                 onClick={() => setShowEditBuscadorModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer"
+                className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-1.5 text-2xl font-bold cursor-pointer transition-colors ml-4 leading-none"
+                title="Cerrar modal"
               >
                 &times;
               </button>
             </div>
 
-            <div className="flex-1 overflow-hidden flex flex-col">
+            <div className="flex-1 overflow-hidden flex flex-col p-4 md:p-6 pt-2">
               <BuscadorProfileForm 
                 formData={editBuscadorForm} 
                 setFormData={setEditBuscadorForm} 
@@ -6798,6 +7228,15 @@ export default function ConsejeroView() {
               <button 
                 disabled={isSavingProxyBuscador}
                 onClick={async () => {
+                  const scrollEl = document.getElementById('buscador-profile-scroll-container');
+                  if (scrollEl && scrollEl.scrollHeight > scrollEl.clientHeight + 40) {
+                    const isAtBottom = scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 60;
+                    if (!isAtBottom) {
+                      scrollEl.scrollTo({ top: scrollEl.scrollHeight, behavior: 'smooth' });
+                      showToast('Atención: Campos Inferiores', 'Por favor revisa y valida los campos de la parte inferior antes de guardar.');
+                      return;
+                    }
+                  }
                   await handleUpdateProxyBuscador();
                   if (editBuscadorForm.solPuestoSol) {
                     try {
@@ -6854,76 +7293,77 @@ export default function ConsejeroView() {
           <div className="bg-white rounded-lg border border-gob-border max-w-4xl w-full flex flex-col shadow-2xl overflow-hidden h-[90vh]">
             
             {/* Modal Header */}
-            <div className="bg-[#235b4e] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
+            <div className="bg-gradient-to-r from-[#17463b] via-[#235b4e] to-[#17463b] text-white p-4.5 flex justify-between items-center border-b-2 border-[#bc955c] shadow-md shrink-0">
               <div className="flex-1 mr-4">
                 <div className="flex items-center gap-3 flex-wrap">
-                  <h3 className="text-base font-bold uppercase tracking-wider flex items-center gap-2">
-                    <Briefcase className="w-5 h-5 text-[#bc955c]" />
+                  <h3 className="text-base font-black uppercase tracking-wider flex items-center gap-2.5 text-white drop-shadow-sm">
+                    <Briefcase className="w-5 h-5 text-[#f5d085]" />
                     {editingVacancyId ? 'Edición de Vacante' : 'Registro de Vacante'} (Consejero Proxy — {proxyEmpresa.nombre || proxyEmpresa.razonSocial})
                   </h3>
                   {(newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id) && (
-                    <span className="bg-[#bc955c] text-white text-xs font-black px-3 py-1 rounded shadow uppercase tracking-wider flex items-center gap-1.5 border border-white/20">
-                      <span>Folio de Oferta:</span>
-                      <span className="text-white font-mono text-sm underline decoration-white/40">#{newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id}</span>
+                    <span className="bg-[#bc955c] text-white text-xs font-black px-3 py-1 rounded-md shadow-sm uppercase tracking-wider flex items-center gap-1.5 border border-white/40">
+                      <span className="opacity-90">Folio de Oferta:</span>
+                      <span className="text-white font-mono text-sm underline decoration-white/60 font-black">#{newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id}</span>
                     </span>
                   )}
                 </div>
-                <p className="text-[10px] text-white/70 font-semibold uppercase mt-0.5">
+                <p className="text-xs text-emerald-100 font-medium uppercase mt-1 tracking-wide">
                   Registre ofertas de empleo vinculadas directamente a esta empresa
                 </p>
               </div>
               <button 
                 onClick={() => setShowNewVacancyModal(false)}
-                className="text-white/80 hover:text-white text-2xl font-bold cursor-pointer transition-colors ml-4"
+                className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-1.5 text-2xl font-bold cursor-pointer transition-colors ml-4 leading-none"
+                title="Cerrar modal"
               >
                 &times;
               </button>
             </div>
 
             {/* Sub-navigation Tabs */}
-            <div className="flex border-b border-gob-border bg-[#f5f5f7] p-2 gap-1.5 text-xs font-bold uppercase tracking-wider">
+            <div className="flex border-b border-slate-300 bg-slate-100 p-2.5 gap-2 text-xs font-bold uppercase tracking-wider shrink-0 overflow-x-auto shadow-inner">
               <button
                 onClick={() => setVacancyModalTab('generales')}
-                className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
                   vacancyModalTab === 'generales' 
-                    ? 'bg-[#bc955c] text-white' 
-                    : 'text-slate-600 hover:bg-slate-200'
+                    ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
+                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
                 }`}
               >
-                <FileText className="w-4 h-4" />
+                <FileText className={`w-4 h-4 ${vacancyModalTab === 'generales' ? 'text-[#f5d085]' : 'text-slate-500'}`} />
                 Datos Generales
               </button>
               <button
                 onClick={() => setVacancyModalTab('prestaciones')}
-                className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
                   vacancyModalTab === 'prestaciones' 
-                    ? 'bg-[#bc955c] text-white' 
-                    : 'text-slate-600 hover:bg-slate-200'
+                    ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
+                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
                 }`}
               >
-                <Clock className="w-4 h-4" />
+                <Clock className={`w-4 h-4 ${vacancyModalTab === 'prestaciones' ? 'text-[#f5d085]' : 'text-slate-500'}`} />
                 Requisitos y Actividades
               </button>
               <button
                 onClick={() => setVacancyModalTab('empresa')}
-                className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
                   vacancyModalTab === 'empresa' 
-                    ? 'bg-[#bc955c] text-white' 
-                    : 'text-slate-600 hover:bg-slate-200'
+                    ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
+                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
                 }`}
               >
-                <Building2 className="w-4 h-4" />
+                <Building2 className={`w-4 h-4 ${vacancyModalTab === 'empresa' ? 'text-[#f5d085]' : 'text-slate-500'}`} />
                 Empresa / Sucursal
               </button>
               <button
                 onClick={() => setVacancyModalTab('complementaria')}
-                className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
                   vacancyModalTab === 'complementaria' 
-                    ? 'bg-[#bc955c] text-white' 
-                    : 'text-slate-600 hover:bg-slate-200'
+                    ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
+                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
                 }`}
               >
-                <Info className="w-4 h-4" />
+                <Info className={`w-4 h-4 ${vacancyModalTab === 'complementaria' ? 'text-[#f5d085]' : 'text-slate-500'}`} />
                 Inf. Complementaria
               </button>
             </div>
@@ -6943,7 +7383,7 @@ export default function ConsejeroView() {
             )}
 
             {/* Scrollable Tab Content */}
-            <div className="flex-1 overflow-y-auto p-6">
+            <div id="proxy-vacante-scroll-container" className="flex-1 overflow-y-auto p-6 form-scroll-container">
               <div className={`space-y-6 ${newVacancyForm.estatus !== 1 ? 'pointer-events-none opacity-80' : ''}`}>
               
               {/* TAB 1: DATOS GENERALES */}
@@ -8182,7 +8622,22 @@ export default function ConsejeroView() {
                 Cancelar
               </button>
               <button 
-                onClick={handleCreateVacante}
+                onClick={() => {
+                  const el = document.getElementById('proxy-vacante-scroll-container');
+                  if (el) {
+                    const { scrollTop, scrollHeight, clientHeight } = el;
+                    if (scrollHeight > clientHeight + 40 && scrollTop + clientHeight < scrollHeight - 60) {
+                      el.scrollTo({ top: scrollHeight, behavior: 'smooth' });
+                      setToastMessage({
+                        title: 'Campos pendientes por revisar',
+                        text: 'Por favor revisa y valida todos los campos inferiores de esta sección antes de guardar.'
+                      });
+                      setTimeout(() => setToastMessage(null), 5000);
+                      return;
+                    }
+                  }
+                  handleCreateVacante();
+                }}
                 disabled={newVacancyForm.estatus !== 1}
                 className={`${newVacancyForm.estatus !== 1 ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-[#235b4e] hover:bg-[#1a473d] text-white cursor-pointer shadow-sm'} font-bold text-xs uppercase tracking-wider px-5 py-2.5 rounded transition-all flex items-center gap-1.5`}
               >
@@ -9602,82 +10057,367 @@ export default function ConsejeroView() {
               </button>
             </div>
 
+            {/* Sub-pestañas: Motor de Match vs Carteras Compartidas de esta Oferta */}
+            {(() => {
+              const currentVacanteId = Number(matchingVacancyModal.id || matchingVacancyModal.cveVacante);
+              const carterasDeEstaOferta = carterasHistory.filter(c => c.vacanteId === currentVacanteId);
+              return (
+                <div className="bg-[#1b4339] px-6 py-2.5 flex items-center justify-between border-b border-[#2d5f52] shrink-0">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setMatchingModalTab('match')}
+                      className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                        matchingModalTab === 'match'
+                          ? 'bg-white text-[#13322b] shadow-xs'
+                          : 'text-white/80 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      <Zap className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Motor de Compatibilidad ({matchingCandidatesList.length})</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setMatchingModalTab('carteras')}
+                      className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                        matchingModalTab === 'carteras'
+                          ? 'bg-white text-[#13322b] shadow-xs'
+                          : 'text-white/80 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      <Share2 className="w-3.5 h-3.5 text-amber-300" />
+                      <span>Carteras Compartidas</span>
+                      {carterasDeEstaOferta.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-amber-950">
+                          {carterasDeEstaOferta.length}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+
+                  {matchingModalTab === 'carteras' && carterasDeEstaOferta.length > 0 && (
+                    <span className="text-[11px] text-emerald-200 font-medium hidden sm:inline">
+                      Haga clic en Generar o Imprimir para volver a obtener el PDF oficial
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
+
             <div className="p-6 overflow-y-auto flex-1 bg-slate-50">
-              {isLoadingMatchingCandidates ? (
+              {matchingModalTab === 'carteras' ? (
+                /* Vista del apartado de Carteras Compartidas para esta oferta específica */
+                (() => {
+                  const currentVacanteId = Number(matchingVacancyModal.id || matchingVacancyModal.cveVacante);
+                  const carterasDeEstaOferta = carterasHistory.filter(c => c.vacanteId === currentVacanteId);
+
+                  if (carterasDeEstaOferta.length === 0) {
+                    return (
+                      <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center space-y-3">
+                        <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-200">
+                          <Share2 className="w-7 h-7" />
+                        </div>
+                        <h4 className="text-sm font-bold text-slate-800 uppercase tracking-wide">
+                          No se han compartido carteras para esta oferta aún
+                        </h4>
+                        <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                          Seleccione los candidatos compatibles en la pestaña <strong>Motor de Compatibilidad</strong> y haga clic en <strong>Compartir Cartera</strong> para vincularlos y generar el expediente PDF oficial.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setMatchingModalTab('match')}
+                          className="mt-2 px-4 py-2 bg-[#235b4e] hover:bg-[#1a473d] text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-xs inline-flex items-center gap-2"
+                        >
+                          <Zap className="w-4 h-4 text-emerald-300" />
+                          Ir al Motor de Compatibilidad
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="space-y-4">
+                      <div className="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3 flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-xs text-emerald-900 font-bold">
+                          <CheckCircle className="w-4 h-4 text-emerald-700" />
+                          <span>Expedientes compartidos y vinculados con la empresa para esta vacante ({carterasDeEstaOferta.length})</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setMatchingModalTab('match')}
+                          className="text-xs font-bold text-emerald-700 hover:text-emerald-900 underline cursor-pointer"
+                        >
+                          + Compartir nueva cartera
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-4">
+                        {carterasDeEstaOferta.map((item, idx) => (
+                          <div key={item.id || idx} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4.5 hover:shadow-md transition-all space-y-3">
+                            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <span className="bg-[#17463b] text-white font-bold text-[10px] uppercase px-2.5 py-0.5 rounded">
+                                    Cartera #{carterasDeEstaOferta.length - idx}
+                                  </span>
+                                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                                    <Clock className="w-3.5 h-3.5 text-slate-400" />
+                                    {item.fecha} a las {item.hora} hrs
+                                  </span>
+                                </div>
+                                <p className="text-xs text-slate-600 mt-1">
+                                  Candidatos vinculados: <strong className="text-emerald-700 font-bold">{item.candidatos?.length || 0} postulantes</strong>
+                                  {item.consejeroNombre && (
+                                    <span className="text-slate-400 text-[11px] ml-2">por {item.consejeroNombre}</span>
+                                  )}
+                                </p>
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRegenerarCartera(item)}
+                                  className="px-3.5 py-2 bg-gradient-to-r from-[#17463b] to-[#235b4e] hover:from-[#133a31] hover:to-[#1c493f] text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-xs cursor-pointer flex items-center gap-1.5 border border-[#bc955c]/40"
+                                  title="Volver a generar y descargar el PDF oficial"
+                                >
+                                  <FileText className="w-3.5 h-3.5 text-amber-300" />
+                                  <span>Generar / Ver PDF</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleRegenerarCartera(item)}
+                                  className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-2xs cursor-pointer flex items-center gap-1.5"
+                                  title="Imprimir cartera"
+                                >
+                                  <Printer className="w-3.5 h-3.5 text-slate-600" />
+                                  <span>Imprimir</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleDeleteCarteraHistorial(item.id, e)}
+                                  className="p-2 text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer border border-transparent hover:border-rose-200"
+                                  title="Eliminar de este historial"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Candidatos incluidos en esta entrega */}
+                            <div>
+                              <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Candidatos incluidos en esta entrega:</span>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 mt-2">
+                                {item.candidatos?.map((cand: any, cIdx: number) => {
+                                  const seeker = cand?.buscador || cand;
+                                  const nombre = `${seeker?.nombre || ''} ${seeker?.paterno || ''}`.trim() || 'Candidato';
+                                  const seekerId = seeker?.id || seeker?.cveSolicitante || seeker?.seekerId;
+                                  const score = cand?.match?.scoreTotal ?? cand?.score ?? 0;
+                                  const escolaridad = seeker?.escolaridad || cand?.escolaridad || 'Escolaridad registrada';
+                                  return (
+                                    <div
+                                      key={cIdx}
+                                      className="bg-slate-50 rounded-lg p-2.5 border border-slate-200 flex flex-col justify-between"
+                                    >
+                                      <div className="flex items-start justify-between gap-1">
+                                        <span className="font-bold text-xs text-slate-800 uppercase truncate">
+                                          {nombre}
+                                        </span>
+                                        <span className="text-[10px] font-black font-mono text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200 shrink-0">
+                                          {score}%
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1">
+                                        <span className="font-mono">#{seekerId}</span>
+                                        <span className="truncate max-w-[120px]">{escolaridad}</span>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()
+              ) : isLoadingMatchingCandidates ? (
                 <div className="flex flex-col items-center justify-center h-48 space-y-4">
                   <div className="w-12 h-12 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin"></div>
                   <p className="text-sm font-bold text-slate-500 uppercase tracking-wider">Ejecutando motor de emparejamiento...</p>
                 </div>
               ) : matchingCandidatesList && matchingCandidatesList.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {matchingCandidatesList.map((matchInfo, idx) => {
-                    const seeker = matchInfo.buscador;
-                    const scoreTotal = matchInfo.match?.scoreTotal ?? matchInfo.score ?? 0;
-                    const matchBg = scoreTotal >= 85 ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : scoreTotal >= 70 ? 'bg-blue-100 text-blue-800 border-blue-300' : scoreTotal >= 50 ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-slate-100 text-slate-700 border-slate-300';
+                <div className="space-y-4">
+                  {/* Barra de herramientas para selección de Cartera Compartida */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-lg border border-slate-200 shadow-xs">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={handleToggleSelectAllCandidates}
+                        className="text-xs font-bold text-emerald-800 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-md border border-emerald-300 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                      >
+                        {selectedCandidateIdsForCartera.length === matchingCandidatesList.length ? (
+                          <>
+                            <CheckSquare className="w-4 h-4 text-emerald-600" />
+                            <span>Deseleccionar Todos</span>
+                          </>
+                        ) : (
+                          <>
+                            <Square className="w-4 h-4 text-emerald-600" />
+                            <span>Seleccionar Todos ({matchingCandidatesList.length})</span>
+                          </>
+                        )}
+                      </button>
 
-                    return (
-                      <div key={seeker.id || seeker.cveSolicitante || idx} className="bg-white p-4 rounded-lg border border-gob-border hover:border-emerald-500 hover:shadow-md transition-all flex flex-col relative group">
-                        
-                        <div className="flex justify-between items-start mb-3 border-b border-slate-100 pb-3">
-                          <div>
-                            <h4 className="text-sm font-bold text-slate-800 uppercase">{seeker.nombre} {seeker.paterno} {seeker.materno}</h4>
-                            <p className="text-[10px] text-slate-500 font-mono mt-0.5">{seeker.curp}</p>
-                          </div>
-                          <span className={`px-2.5 py-1 text-[11px] font-extrabold font-mono rounded border shadow-sm ${matchBg}`}>
-                            ⚡ {scoreTotal}% MATCH
-                          </span>
-                        </div>
+                      <span className="text-xs text-slate-700 font-medium">
+                        <strong className="text-emerald-700 font-black">{selectedCandidateIdsForCartera.length}</strong> de {matchingCandidatesList.length} seleccionados para <strong>Cartera Compartida</strong>
+                      </span>
+                    </div>
 
-                        <div className="space-y-2 mb-4 flex-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="text-slate-500 font-medium">Ocupación:</span>
-                            <span className="font-bold text-slate-700 max-w-[180px] truncate" title={seeker.ocupacionPrincipal?.descripcion}>
-                              {seeker.ocupacionPrincipal?.descripcion || 'No especificada'}
+                    <div className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                      <span>Al compartir se vincularán a la vacante y se generará el PDF oficial</span>
+                    </div>
+                  </div>
+
+                  {/* Tarjetas de Candidatos */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {matchingCandidatesList.map((matchInfo, idx) => {
+                      const seeker = matchInfo.buscador || matchInfo || {};
+                      const seekerId = seeker.id || seeker.cveSolicitante || seeker.seekerId || idx;
+                      const scoreTotal = matchInfo.match?.scoreTotal ?? matchInfo.score ?? 0;
+                      const isSelected = selectedCandidateIdsForCartera.includes(Number(seekerId));
+                      const matchBg = scoreTotal >= 85 ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : scoreTotal >= 70 ? 'bg-blue-100 text-blue-800 border-blue-300' : scoreTotal >= 50 ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-slate-100 text-slate-700 border-slate-300';
+                      const expAnos = matchInfo.solicitud?.experienciaAnos || seeker.solicitud?.experienciaAnos || seeker.experiencia || 'No especificada';
+
+                      return (
+                        <div 
+                          key={seekerId} 
+                          className={`p-4 rounded-lg border transition-all flex flex-col relative group ${
+                            isSelected 
+                              ? 'bg-emerald-50/40 border-emerald-500 shadow-sm ring-1 ring-emerald-400' 
+                              : 'bg-white border-gob-border hover:border-slate-300'
+                          }`}
+                        >
+                          {/* Encabezado con Checkbox de Cartera */}
+                          <div className="flex justify-between items-start mb-3 border-b border-slate-100 pb-3 gap-2">
+                            <div className="flex items-start gap-2.5">
+                              <label className="flex items-center pt-0.5 cursor-pointer" title="Seleccionar para Cartera Compartida">
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() => toggleCandidateForCartera(Number(seekerId))}
+                                  className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer"
+                                />
+                              </label>
+                              <div>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <h4 className="text-sm font-bold text-slate-800 uppercase">{seeker.nombre || 'Candidato'} {seeker.paterno || ''} {seeker.materno || ''}</h4>
+                                  <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-mono font-bold">Folio: #{seekerId}</span>
+                                </div>
+                                <p className="text-[10px] text-slate-500 font-mono mt-0.5">{seeker.curp || 'NO REGISTRADA'}</p>
+                              </div>
+                            </div>
+                            <span className={`px-2.5 py-1 text-[11px] font-extrabold font-mono rounded border shadow-sm shrink-0 ${matchBg}`}>
+                              ⚡ {scoreTotal}% MATCH
                             </span>
                           </div>
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="text-slate-500 font-medium">Escolaridad:</span>
-                            <span className="font-bold text-slate-700 max-w-[180px] truncate" title={seeker.escolaridad?.descripcion}>
-                              {seeker.escolaridad?.descripcion || 'No especificada'}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="text-slate-500 font-medium">Municipio:</span>
-                            <span className="font-bold text-slate-700">
-                              {seeker.municipio?.nombre || 'Desconocido'}
-                            </span>
-                          </div>
-                        </div>
 
-                        <div className="flex gap-2 mt-auto pt-3 border-t border-slate-100">
-                          <button
-                            onClick={() => setViewingMatchDetails({ ...matchInfo, vacante: matchingVacancyModal })}
-                            className="flex-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px] uppercase tracking-wider py-2 rounded transition-all cursor-pointer border border-indigo-200 inline-flex justify-center items-center gap-1"
-                            title="Ver desglose completo de compatibilidad"
-                          >
-                            <Info className="w-3.5 h-3.5" />
-                            Ver Desglose
-                          </button>
-                          
-                          <button
-                            onClick={() => handleVincularCandidateToVacante(seeker.id || seeker.cveSolicitante)}
-                            disabled={linkingCandidateId === (seeker.id || seeker.cveSolicitante)}
-                            className={`flex-1 font-bold text-[10px] uppercase tracking-wider py-2 rounded transition-all cursor-pointer border shadow-sm inline-flex justify-center items-center gap-1
-                              ${linkingCandidateId === (seeker.id || seeker.cveSolicitante) 
-                                ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' 
-                                : 'bg-[#175247] hover:bg-[#0f3830] text-white border-emerald-800'}`}
-                            title="Canalizar / Vincular directamente al candidato a esta vacante"
-                          >
-                            {linkingCandidateId === (seeker.id || seeker.cveSolicitante) ? (
-                              <span className="flex items-center gap-1"><span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin"></span> Vinculando...</span>
-                            ) : (
-                              <><CheckCircle className="w-3.5 h-3.5 text-emerald-300" /> Vincular Candidato</>
-                            )}
-                          </button>
+                          {/* Datos para compartir con la empresa */}
+                          <div className="space-y-1.5 mb-3 flex-1 text-xs">
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-500 font-medium">Ocupación/Puesto:</span>
+                              <span className="font-bold text-slate-700 max-w-[190px] truncate" title={seeker.ocupacionPrincipal?.descripcion || seeker.ocupacion || matchInfo.solicitud?.puestoSol}>
+                                {seeker.ocupacionPrincipal?.descripcion || seeker.ocupacion || matchInfo.solicitud?.puestoSol || 'No especificada'}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-500 font-medium">Experiencia:</span>
+                              <span className="font-bold text-slate-800">
+                                {expAnos}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-500 font-medium">Escolaridad:</span>
+                              <span className="font-bold text-slate-700 max-w-[190px] truncate" title={seeker.escolaridad?.descripcion || seeker.escolaridad}>
+                                {seeker.escolaridad?.descripcion || seeker.escolaridad || 'No especificada'}
+                              </span>
+                            </div>
+
+                            {/* Contacto directo a compartir */}
+                            <div className="bg-slate-50 p-2 rounded border border-slate-200 mt-2 space-y-1">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="text-slate-500 flex items-center gap-1"><Phone className="w-3 h-3 text-emerald-600" /> Teléfono:</span>
+                                <span className="font-bold text-slate-800 font-mono">{seeker.telefono || 'Sin teléfono'}</span>
+                              </div>
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="text-slate-500 flex items-center gap-1"><Mail className="w-3 h-3 text-blue-600" /> Email:</span>
+                                <span className="font-medium text-slate-700 max-w-[170px] truncate" title={seeker.email || 'Sin correo'}>{seeker.email || 'Sin correo'}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="mt-auto pt-3 border-t border-slate-100 flex flex-col gap-2">
+                            {/* Botones de Consulta y Análisis */}
+                            <div className="grid grid-cols-3 gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenCandidateProfileFromMatch(seeker)}
+                                className="bg-white hover:bg-slate-100 text-slate-700 font-bold text-[10px] uppercase tracking-wider py-1.5 px-1 rounded transition-all cursor-pointer border border-slate-300 flex items-center justify-center gap-1 shadow-xs"
+                                title="Ver y editar perfil completo del candidato"
+                              >
+                                <User className="w-3.5 h-3.5 text-[#bc955c]" />
+                                <span>Perfil</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleOpenCandidateSolicitudFromMatch(seeker)}
+                                className="bg-white hover:bg-amber-50 text-amber-800 font-bold text-[10px] uppercase tracking-wider py-1.5 px-1 rounded transition-all cursor-pointer border border-amber-300 flex items-center justify-center gap-1 shadow-xs"
+                                title="Ver solicitud de empleo del candidato"
+                              >
+                                <FileText className="w-3.5 h-3.5 text-amber-600" />
+                                <span>Solicitud</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setViewingMatchDetails({ ...matchInfo, vacante: matchingVacancyModal })}
+                                className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px] uppercase tracking-wider py-1.5 px-1 rounded transition-all cursor-pointer border border-indigo-200 flex items-center justify-center gap-1 shadow-xs"
+                                title="Ver desglose completo de compatibilidad"
+                              >
+                                <Info className="w-3.5 h-3.5 text-indigo-500" />
+                                <span>Desglose</span>
+                              </button>
+                            </div>
+
+                            {/* Botón de vinculación directa individual */}
+                            <button
+                              type="button"
+                              onClick={() => handleVincularCandidateToVacante(Number(seekerId))}
+                              disabled={linkingCandidateId === Number(seekerId)}
+                              className={`w-full font-bold text-xs uppercase tracking-wider py-2 rounded-md transition-all cursor-pointer border shadow-sm flex justify-center items-center gap-1.5
+                                ${linkingCandidateId === Number(seekerId)
+                                  ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' 
+                                  : 'bg-[#175247] hover:bg-[#0f3830] text-white border-emerald-800'}`}
+                              title="Canalizar / Vincular directamente al candidato a esta vacante"
+                            >
+                              {linkingCandidateId === Number(seekerId) ? (
+                                <span className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span> Vinculando...</span>
+                              ) : (
+                                <><CheckCircle className="w-4 h-4 text-emerald-300" /> Vincular Candidato</>
+                              )}
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center h-48 text-center px-4 bg-white rounded-lg border border-dashed border-slate-300">
@@ -9688,16 +10428,78 @@ export default function ConsejeroView() {
               )}
             </div>
 
-            <div className="bg-[#f5f5f7] p-4 flex justify-between items-center border-t border-gob-border shrink-0">
-              <span className="text-[10px] text-slate-400 font-mono uppercase font-bold">
-                Mostrando {matchingCandidatesList.length} resultados del SNE Match Engine
-              </span>
-              <button 
-                onClick={() => setMatchingVacancyModal(null)}
-                className="bg-slate-700 hover:bg-slate-800 text-white font-bold text-[11px] uppercase tracking-wider px-6 py-2 rounded transition-all cursor-pointer"
-              >
-                Cerrar Panel
-              </button>
+            <div className="bg-[#f5f5f7] p-4 flex flex-wrap justify-between items-center gap-3 border-t border-gob-border shrink-0">
+              {matchingModalTab === 'carteras' ? (
+                <div className="flex items-center justify-between w-full">
+                  <span className="text-xs text-slate-500 font-medium">
+                    Historial guardado localmente de carteras compartidas para esta oferta.
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button 
+                      type="button"
+                      onClick={() => setMatchingVacancyModal(null)}
+                      className="bg-slate-700 hover:bg-slate-800 text-white font-bold text-[11px] uppercase tracking-wider px-5 py-2.5 rounded transition-all cursor-pointer shadow-xs"
+                    >
+                      Cerrar Panel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMatchingModalTab('match')}
+                      className="bg-[#235b4e] hover:bg-[#1a473d] text-white font-bold text-[11px] uppercase tracking-wider px-5 py-2.5 rounded transition-all cursor-pointer flex items-center gap-1.5 shadow-md"
+                    >
+                      <Zap className="w-4 h-4 text-emerald-300" />
+                      <span>Ir al Motor de Compatibilidad</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-slate-400 font-mono uppercase font-bold">
+                      Mostrando {matchingCandidatesList.length} resultados del SNE Match Engine
+                    </span>
+                    {selectedCandidateIdsForCartera.length > 0 && (
+                      <span className="text-[11px] bg-emerald-100 text-emerald-800 font-bold px-2.5 py-0.5 rounded-full border border-emerald-200">
+                        {selectedCandidateIdsForCartera.length} seleccionados
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <button 
+                      type="button"
+                      onClick={() => setMatchingVacancyModal(null)}
+                      className="bg-slate-700 hover:bg-slate-800 text-white font-bold text-[11px] uppercase tracking-wider px-5 py-2.5 rounded transition-all cursor-pointer shadow-xs"
+                    >
+                      Cerrar Panel
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleOpenCarteraConfirm}
+                      disabled={isSharingCartera || selectedCandidateIdsForCartera.length === 0}
+                      className={`font-bold text-[11px] uppercase tracking-wider px-5 py-2.5 rounded transition-all cursor-pointer flex items-center gap-2 shadow-sm ${
+                        selectedCandidateIdsForCartera.length === 0
+                          ? 'bg-slate-300 text-slate-500 cursor-not-allowed border border-slate-300'
+                          : 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white border border-emerald-700 shadow-md'
+                      }`}
+                      title="Compartir cartera con el empresario, vincular candidatos y generar PDF oficial"
+                    >
+                      {isSharingCartera ? (
+                        <>
+                          <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                          <span>Vinculando y Generando Cartera...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Share2 className="w-4 h-4 text-emerald-100" />
+                          <span>Compartir Cartera para esta Oferta ({selectedCandidateIdsForCartera.length})</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -9714,7 +10516,7 @@ export default function ConsejeroView() {
                   Desglose de Compatibilidad
                 </h3>
                 <p className="text-[10px] text-white/70 font-semibold uppercase mt-0.5">
-                  Candidato: {viewingMatchDetails.buscador?.nombre} {viewingMatchDetails.buscador?.paterno}
+                  Candidato: {viewingMatchDetails.buscador?.nombre || viewingMatchDetails.nombre || 'Candidato'} {viewingMatchDetails.buscador?.paterno || viewingMatchDetails.paterno || ''}
                 </p>
               </div>
               <button 
@@ -9767,6 +10569,73 @@ export default function ConsejeroView() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Modal Perfil del Candidato desde Match Engine */}
+      {selectedCandidateForProfile && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 backdrop-blur-sm p-2 md:p-4 animate-fade-in text-slate-800 text-left font-sans">
+          <div className="bg-white rounded-lg border border-gob-border w-[95vw] max-w-5xl flex flex-col shadow-2xl overflow-hidden h-[95vh] md:h-[88vh]">
+            <div className="bg-gradient-to-r from-[#17463b] via-[#235b4e] to-[#17463b] text-white p-4.5 flex justify-between items-center border-b-2 border-[#bc955c] shadow-md shrink-0">
+              <div className="flex-1 mr-4">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <h3 className="text-base font-black uppercase tracking-wider flex items-center gap-2.5 text-white drop-shadow-sm">
+                    <User className="w-5 h-5 text-[#f5d085]" />
+                    Perfil del Candidato: {selectedCandidateForProfile.nombre} {selectedCandidateForProfile.paterno || ''}
+                  </h3>
+                  <span className="bg-[#bc955c] text-white text-xs font-black px-3 py-1 rounded-md shadow-sm uppercase tracking-wider flex items-center gap-1.5 border border-white/40">
+                    <span className="opacity-90">ID Buscador:</span>
+                    <span className="text-white font-mono text-sm underline decoration-white/60 font-black">
+                      #{selectedCandidateForProfile.seekerId || selectedCandidateForProfile.id || selectedCandidateForProfile.cveSolicitante}
+                    </span>
+                  </span>
+                </div>
+                <p className="text-xs text-emerald-100 font-medium uppercase mt-1 tracking-wide">
+                  Consulta de datos personales, formación académica, experiencia y perfilamiento
+                </p>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setSelectedCandidateForProfile(null)}
+                className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-1.5 text-2xl font-bold cursor-pointer transition-colors ml-4 leading-none"
+                title="Cerrar modal"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-hidden flex flex-col p-4 md:p-6 pt-2">
+              <BuscadorProfileForm 
+                formData={selectedCandidateForProfile} 
+                setFormData={setSelectedCandidateForProfile} 
+                token={token}
+                isBuscadorView={false} 
+              />
+            </div>
+
+            <div className="flex justify-end gap-3 pt-3 border-t border-gob-border shrink-0 px-4 md:px-6 pb-3 bg-slate-50">
+              <button 
+                type="button"
+                onClick={() => setSelectedCandidateForProfile(null)}
+                className="px-5 py-2 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded transition-colors uppercase cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Solicitud del Candidato desde Match Engine */}
+      {selectedCandidateForSolicitud && (
+        <BuscadorSolicitudModal
+          isOpen={true}
+          isInline={false}
+          onClose={() => setSelectedCandidateForSolicitud(null)}
+          token={token || ''}
+          seekerId={Number(selectedCandidateForSolicitud.seekerId || selectedCandidateForSolicitud.id || selectedCandidateForSolicitud.cveSolicitante)}
+          seekerName={`${selectedCandidateForSolicitud.nombre || ''} ${selectedCandidateForSolicitud.paterno || ''} ${selectedCandidateForSolicitud.materno || ''}`.trim()}
+          onSolicitudUpdated={() => {}}
+        />
       )}
       {showNewVacancyModal && <VacanteFormModal isReadOnly={isVacancyReadOnly} />}
       
@@ -10034,6 +10903,541 @@ export default function ConsejeroView() {
           data={formatoAtencionSessionData}
         />
       )}
+      {/* Modal para Compartir Oferta */}
+      {sharingVacancy && (
+        <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden flex flex-col animate-scale-up">
+            {/* Cabecera del Modal */}
+            <div className="p-4 bg-gradient-to-r from-[#003B5C] to-[#00273d] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-amber-300">
+                  <Share2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-black tracking-wide">Compartir Oferta de Empleo</h4>
+                  <p className="text-[11px] text-slate-300">Folio: #{sharingVacancy.cveVacante || sharingVacancy.id}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSharingVacancy(null)}
+                className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+                title="Cerrar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Cuerpo del Modal */}
+            <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+              {/* Tarjeta Resumen */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                <h5 className="text-base font-extrabold text-slate-900">{sharingVacancy.puestoOfrecido}</h5>
+                <p className="text-xs font-bold text-[#bc955c] mt-0.5">{sharingVacancy.empresa?.nombre || 'Empresa Registrada'}</p>
+                <div className="flex flex-wrap gap-2 mt-3 text-xs">
+                  <span className="bg-emerald-50 text-emerald-800 font-bold px-2 py-0.5 rounded-md border border-emerald-200">
+                    Sueldo: ${sharingVacancy.salario?.toLocaleString() || 'No especificado'}
+                  </span>
+                  <span className="bg-indigo-50 text-indigo-800 font-bold px-2 py-0.5 rounded-md border border-indigo-200">
+                    📍 {sharingVacancy.municipio?.nombre || 'Chiapas'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Botones de Acción Rápida */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleShareWhatsApp(sharingVacancy)}
+                  className="bg-[#25D366] hover:bg-[#20ba59] text-white p-3 rounded-xl font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  Enviar por WhatsApp
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleCopyVacancyShare(sharingVacancy)}
+                  className="bg-[#003B5C] hover:bg-[#00273d] text-white p-3 rounded-xl font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+                >
+                  {copiedShare ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-300" />
+                      ¡Copiado al Portapapeles!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4" />
+                      Copiar Ficha de Oferta
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {/* Opción Nativa si disponible */}
+              {typeof navigator !== 'undefined' && !!navigator.share && (
+                <button
+                  type="button"
+                  onClick={() => handleNativeShare(sharingVacancy)}
+                  className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 p-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer border border-slate-300"
+                >
+                  <Share2 className="w-4 h-4 text-slate-600" />
+                  Compartir en otras aplicaciones del sistema
+                </button>
+              )}
+
+              {/* Vista Previa del Texto a Compartir */}
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
+                  Texto que se compartirá:
+                </span>
+                <pre className="bg-slate-900 text-emerald-300 p-3 rounded-xl text-[11px] font-mono whitespace-pre-wrap leading-relaxed select-all border border-slate-800">
+                  {getVacancyShareSummary(sharingVacancy)}
+                </pre>
+              </div>
+            </div>
+
+            {/* Pie del Modal */}
+            <div className="p-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setSharingVacancy(null)}
+                className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Profesional de Confirmación de Cartera Compartida */}
+      {showCarteraConfirmModal && matchingVacancyModal && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-xl w-full flex flex-col shadow-2xl overflow-hidden">
+            {/* Header con degradado institucional y detalles dorados */}
+            <div className="bg-gradient-to-r from-[#17463b] via-[#235b4e] to-[#17463b] text-white p-5 border-b-2 border-[#bc955c] flex items-start justify-between relative overflow-hidden">
+              <div className="absolute right-0 top-0 translate-x-4 -translate-y-4 w-32 h-32 bg-emerald-400/10 rounded-full blur-2xl pointer-events-none" />
+              
+              <div className="flex items-center gap-3.5 relative z-10">
+                <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400/20 to-emerald-400/10 border border-amber-300/30 flex items-center justify-center text-amber-300 shadow-inner">
+                  <Share2 className="w-5 h-5 text-[#f5d085]" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black uppercase tracking-wide text-white drop-shadow-xs">
+                    Compartir Cartera de Candidatos
+                  </h3>
+                  <p className="text-xs text-emerald-100 font-medium tracking-normal mt-0.5">
+                    Vinculación formal y generación de expediente PDF para la empresa
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => !isSharingCartera && setShowCarteraConfirmModal(false)}
+                disabled={isSharingCartera}
+                className="text-white/70 hover:text-white hover:bg-white/10 rounded-lg p-1.5 transition-colors cursor-pointer leading-none relative z-10"
+                title="Cerrar ventana"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Contenido / Cuerpo del Modal */}
+            <div className="p-6 space-y-4 bg-slate-50/60">
+              {/* Tarjeta de la Vacante Destino */}
+              <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200/70 inline-flex items-center gap-1.5">
+                    <Briefcase className="w-3.5 h-3.5 text-emerald-700" />
+                    Oferta de Empleo
+                  </span>
+                  <span className="font-mono font-bold text-slate-500 text-[11px]">
+                    {matchingVacancyModal.noVacante || `VAC-${matchingVacancyModal.cveVacante || matchingVacancyModal.id}`}
+                  </span>
+                </div>
+                <div>
+                  <h4 className="text-base font-black text-slate-900 uppercase">
+                    {matchingVacancyModal.puestoOfrecido}
+                  </h4>
+                  <p className="text-xs font-semibold text-slate-600 flex items-center gap-1.5 mt-0.5">
+                    <Building className="w-3.5 h-3.5 text-slate-400" />
+                    {matchingVacancyModal.empresa?.nombreComercial || matchingVacancyModal.empresa?.razonSocial || matchingVacancyModal.nombreEmpresa || 'Empresa Registrada'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Lista compacta de candidatos seleccionados */}
+              <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <Users className="w-4 h-4 text-emerald-700" />
+                    Candidatos Seleccionados para Compartir:
+                  </span>
+                  <span className="text-xs font-black bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full border border-emerald-300">
+                    {selectedCandidateIdsForCartera.length} de {matchingCandidatesList.length}
+                  </span>
+                </div>
+
+                <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1 divide-y divide-slate-100">
+                  {matchingCandidatesList
+                    .filter(c => c && selectedCandidateIdsForCartera.includes(Number(c.seekerId || c.id || c.cveSolicitante)))
+                    .map((c, i) => {
+                      const seeker = c?.buscador || c;
+                      if (!seeker) return null;
+                      const seekerId = seeker?.id || seeker?.cveSolicitante || seeker?.seekerId;
+                      const score = c?.match?.scoreTotal ?? c?.score ?? 0;
+                      return (
+                        <div key={seekerId || i} className="pt-1.5 first:pt-0 flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-2 truncate mr-2">
+                            <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-600 font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
+                              {i + 1}
+                            </span>
+                            <span className="font-bold text-slate-800 uppercase truncate">
+                              {seeker?.nombre || 'Candidato'} {seeker?.paterno || ''}
+                            </span>
+                            <span className="text-[10px] text-slate-400 font-mono">
+                              #{seekerId}
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-black font-mono px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                            ⚡ {score}% Match
+                          </span>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+
+              {/* Consecuencias y puntos clave */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="bg-emerald-50/80 rounded-xl p-3 border border-emerald-200/80 flex items-start gap-2.5">
+                  <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+                    <CheckCircle className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h5 className="text-xs font-black text-emerald-950 uppercase tracking-tight">
+                      Vinculación Oficial
+                    </h5>
+                    <p className="text-[11px] text-emerald-800 leading-tight mt-0.5">
+                      Los candidatos quedarán postulados y vinculados formalmente a esta vacante.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-amber-50/80 rounded-xl p-3 border border-amber-200/80 flex items-start gap-2.5">
+                  <div className="w-7 h-7 rounded-lg bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+                    <FileText className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h5 className="text-xs font-black text-amber-950 uppercase tracking-tight">
+                      Expediente PDF
+                    </h5>
+                    <p className="text-[11px] text-amber-800 leading-tight mt-0.5">
+                      Se generará la "Cartera Compartida" oficial lista para descargar o imprimir.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer con botones de decisión claros y amigables */}
+            <div className="p-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowCarteraConfirmModal(false)}
+                disabled={isSharingCartera}
+                className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-xs uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50"
+              >
+                Cancelar y Regresar
+              </button>
+
+              <button
+                type="button"
+                onClick={executeCompartirCartera}
+                disabled={isSharingCartera}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#17463b] via-[#235b4e] to-[#17463b] hover:from-[#133a31] hover:to-[#1c493f] text-white font-extrabold text-xs uppercase tracking-wider transition-all cursor-pointer shadow-md flex items-center gap-2 border border-[#bc955c]/50 disabled:opacity-50"
+              >
+                {isSharingCartera ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
+                    <span>Vinculando y Generando...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4 text-amber-300" />
+                    <span>Sí, Compartir y Vincular ({selectedCandidateIdsForCartera.length})</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Historial Global de Carteras Compartidas */}
+      {showHistorialCarterasModal && (
+        <div className="fixed inset-0 z-[65] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            {/* Header Institucional */}
+            <div className="bg-gradient-to-r from-[#17463b] via-[#235b4e] to-[#17463b] text-white p-5 border-b-2 border-[#bc955c] flex items-start justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-amber-300 border border-white/20 shrink-0">
+                  <Share2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black uppercase tracking-wider text-white">
+                    Historial de Carteras Compartidas
+                  </h3>
+                  <p className="text-xs text-white/80 font-medium mt-0.5">
+                    Expedientes oficiales de candidatos compartidos con empresas. Puede volver a generarlos o imprimirlos en cualquier momento.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHistorialCarterasModal(false)}
+                className="text-white/80 hover:text-white text-2xl font-bold cursor-pointer transition-colors p-1"
+                title="Cerrar ventana"
+              >
+                &times;
+              </button>
+            </div>
+
+            {/* Barra de Búsqueda y Métricas */}
+            <div className="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="relative flex-1 min-w-[240px]">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchCarterasHistory}
+                  onChange={(e) => setSearchCarterasHistory(e.target.value)}
+                  placeholder="Buscar por vacante, empresa, puesto o candidato..."
+                  className="w-full pl-9 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#235b4e]"
+                />
+                {searchCarterasHistory && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchCarterasHistory('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+                  >
+                    &times;
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 text-xs">
+                <span className="bg-white border border-slate-200 px-3 py-1.5 rounded-lg font-bold text-slate-700 shadow-2xs">
+                  📁 Total: <strong className="text-emerald-700">{carterasHistory.length}</strong> cartera(s)
+                </span>
+                {carterasHistory.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm('¿Está seguro de que desea limpiar todo el historial de carteras compartidas?')) {
+                        setCarterasHistory([]);
+                        localStorage.removeItem('sivilab_carteras_compartidas_history');
+                        toast.success('Historial de carteras vaciado.');
+                      }
+                    }}
+                    className="px-2.5 py-1.5 text-xs text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer border border-rose-200 font-bold"
+                    title="Vaciar todo el historial"
+                  >
+                    Vaciar Historial
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Contenido Principal con Scroll */}
+            <div className="p-5 overflow-y-auto flex-1 bg-slate-100/60 space-y-3.5">
+              {(() => {
+                const query = searchCarterasHistory.trim().toLowerCase();
+                const filtered = carterasHistory.filter(item => {
+                  if (!query) return true;
+                  const matchPuesto = (item.puestoOfrecido || '').toLowerCase().includes(query);
+                  const matchEmpresa = (item.empresaNombre || '').toLowerCase().includes(query);
+                  const matchNoVacante = (item.noVacante || '').toLowerCase().includes(query);
+                  const matchCandidatos = item.candidatos?.some((c: any) => {
+                    const seeker = c.buscador || c;
+                    const full = `${seeker.nombre || ''} ${seeker.paterno || ''} ${seeker.materno || ''}`.toLowerCase();
+                    return full.includes(query);
+                  });
+                  return matchPuesto || matchEmpresa || matchNoVacante || matchCandidatos;
+                });
+
+                if (carterasHistory.length === 0) {
+                  return (
+                    <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center space-y-3">
+                      <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto border border-emerald-200">
+                        <Share2 className="w-8 h-8" />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-800 uppercase tracking-wide">
+                        No hay carteras compartidas registradas
+                      </h4>
+                      <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                        Cuando utilice el botón <strong>"Compartir Cartera para esta Oferta"</strong> dentro del motor de compatibilidad de una vacante, el expediente generado se guardará aquí automáticamente.
+                      </p>
+                    </div>
+                  );
+                }
+
+                if (filtered.length === 0) {
+                  return (
+                    <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+                      No se encontraron carteras compartidas que coincidan con "<strong>{searchCarterasHistory}</strong>".
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="space-y-3.5">
+                    {filtered.map((item, idx) => {
+                      const totalCands = item.candidatos?.length || 0;
+                      return (
+                        <div
+                          key={item.id || idx}
+                          className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all p-4.5 space-y-3"
+                        >
+                          {/* Fila Superior */}
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-[11px] font-black uppercase px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                  {item.noVacante}
+                                </span>
+                                <h4 className="text-sm font-extrabold text-slate-900 uppercase">
+                                  {item.puestoOfrecido}
+                                </h4>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 mt-1">
+                                <span className="font-bold text-[#bc955c] flex items-center gap-1">
+                                  <Building2 className="w-3.5 h-3.5" />
+                                  {item.empresaNombre}
+                                </span>
+                                <span>&bull;</span>
+                                <span className="text-slate-500 flex items-center gap-1">
+                                  <Clock className="w-3.5 h-3.5 text-slate-400" />
+                                  {item.fecha} a las {item.hora} hrs
+                                </span>
+                                {item.consejeroNombre && (
+                                  <>
+                                    <span>&bull;</span>
+                                    <span className="text-slate-400">Por {item.consejeroNombre}</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Botones de Acción */}
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowHistorialCarterasModal(false);
+                                  handleRegenerarCartera(item);
+                                }}
+                                className="px-4 py-2 bg-gradient-to-r from-[#17463b] to-[#235b4e] hover:from-[#133a31] hover:to-[#1c493f] text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-xs cursor-pointer flex items-center gap-1.5 border border-[#bc955c]/40"
+                                title="Volver a generar y descargar el PDF oficial"
+                              >
+                                <FileText className="w-4 h-4 text-amber-300" />
+                                <span>Generar / Ver PDF</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowHistorialCarterasModal(false);
+                                  handleRegenerarCartera(item);
+                                }}
+                                className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-2xs cursor-pointer flex items-center gap-1.5"
+                                title="Imprimir cartera oficial"
+                              >
+                                <Printer className="w-4 h-4 text-slate-600" />
+                                <span>Imprimir</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={(e) => handleDeleteCarteraHistorial(item.id, e)}
+                                className="p-2 text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer border border-transparent hover:border-rose-200"
+                                title="Quitar de este historial"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Chips de Candidatos Compartidos */}
+                          <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/80">
+                            <div className="flex items-center justify-between text-xs mb-2">
+                              <span className="font-bold text-slate-700 flex items-center gap-1.5">
+                                <Users className="w-3.5 h-3.5 text-emerald-700" />
+                                {totalCands} Candidato(s) Compartido(s) y Vinculados:
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                              {item.candidatos?.map((cand: any, cIdx: number) => {
+                                const seeker = cand?.buscador || cand;
+                                const nombre = `${seeker?.nombre || ''} ${seeker?.paterno || ''}`.trim() || 'Candidato';
+                                const seekerId = seeker?.id || seeker?.cveSolicitante || seeker?.seekerId;
+                                const score = cand?.match?.scoreTotal ?? cand?.score ?? 0;
+                                const escolaridad = seeker?.escolaridad || cand?.escolaridad || 'Escolaridad registrada';
+                                return (
+                                  <div
+                                    key={cIdx}
+                                    className="bg-white rounded-lg p-2.5 border border-slate-200 shadow-2xs flex flex-col justify-between"
+                                  >
+                                    <div className="flex items-start justify-between gap-1">
+                                      <span className="font-bold text-xs text-slate-800 uppercase truncate">
+                                        {nombre}
+                                      </span>
+                                      <span className="text-[10px] font-black font-mono text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200 shrink-0">
+                                        {score}%
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1">
+                                      <span className="font-mono">#{seekerId}</span>
+                                      <span className="truncate max-w-[120px]">{escolaridad}</span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Footer */}
+            <div className="p-3 bg-white border-t border-slate-200 flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowHistorialCarterasModal(false)}
+                className="px-5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+              >
+                Cerrar Ventana
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Oficial de Cartera Compartida con Generación de PDF */}
+      <CarteraCompartidaModal
+        isOpen={carteraModalData.isOpen}
+        onClose={() => setCarteraModalData({ isOpen: false, vacante: null, candidatos: [] })}
+        vacante={carteraModalData.vacante}
+        candidatos={carteraModalData.candidatos}
+        consejeroInfo={userInfo}
+      />
     </div>
   );
 }

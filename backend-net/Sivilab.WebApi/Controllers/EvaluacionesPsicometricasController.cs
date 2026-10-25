@@ -208,5 +208,81 @@ namespace Sivilab.WebApi.Controllers
                 return StatusCode(500, new { message = "Error al eliminar prueba: " + ex.Message });
             }
         }
+
+        [HttpDelete("{tipo}/documento")]
+        public async Task<IActionResult> DeleteDocumento(int seekerId, string tipo)
+        {
+            try
+            {
+                var cleanTipo = tipo.ToUpper();
+
+                // Consultar registro actual mediante Stored Procedure
+                var getSql = "EXEC sp_Psicometria_ConsultarPorTipo @CveSolicitante = @p0, @TipoPrueba = @p1";
+                var items = await _context.Database.SqlQueryRaw<EvaluacionPsicometricaDto>(getSql, seekerId, cleanTipo).ToListAsync();
+                var existing = items.FirstOrDefault();
+
+                if (existing == null)
+                {
+                    return NotFound(new { message = "No se encontró registro para la prueba especificada." });
+                }
+
+                // Si existe el archivo físico en el servidor, eliminarlo
+                if (!string.IsNullOrEmpty(existing.DocumentoUrl))
+                {
+                    try
+                    {
+                        var uploadsDir = GetValparUploadsDir();
+                        var fileName = Path.GetFileName(existing.DocumentoUrl);
+                        var fullPath = Path.Combine(uploadsDir, fileName);
+                        if (System.IO.File.Exists(fullPath))
+                        {
+                            System.IO.File.Delete(fullPath);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[Psicometria] Advertencia al borrar archivo físico: {ex.Message}");
+                    }
+                }
+
+                // Si es VALPAR y no contiene interpretación textual, se elimina el registro por completo
+                if (cleanTipo == "VALPAR" && string.IsNullOrWhiteSpace(existing.InterpretacionProfesional))
+                {
+                    var delSql = "EXEC sp_Psicometria_Eliminar @CveSolicitante = @p0, @TipoPrueba = @p1";
+                    await _context.Database.ExecuteSqlRawAsync(delSql, seekerId, cleanTipo);
+                }
+                else
+                {
+                    // Si contiene datos de la prueba o interpretación, limpiar únicamente el documento mediante SP
+                    var saveSql = @"EXEC sp_Psicometria_Guardar 
+                        @CveSolicitante = @CveSolicitante, 
+                        @TipoPrueba = @TipoPrueba, 
+                        @InterpretacionProfesional = @InterpretacionProfesional, 
+                        @DocumentoUrl = @DocumentoUrl, 
+                        @DocumentoNombre = @DocumentoNombre,
+                        @EvaluadorUser = @EvaluadorUser,
+                        @PuntajesJson = @PuntajesJson";
+
+                    var parameters = new[]
+                    {
+                        new SqlParameter("@CveSolicitante", seekerId),
+                        new SqlParameter("@TipoPrueba", cleanTipo),
+                        new SqlParameter("@InterpretacionProfesional", (object?)existing.InterpretacionProfesional ?? DBNull.Value),
+                        new SqlParameter("@DocumentoUrl", ""),
+                        new SqlParameter("@DocumentoNombre", ""),
+                        new SqlParameter("@EvaluadorUser", (object?)User.Identity?.Name ?? (object?)existing.EvaluadorUser ?? DBNull.Value),
+                        new SqlParameter("@PuntajesJson", (object?)existing.PuntajesJsonRaw ?? DBNull.Value)
+                    };
+
+                    await _context.Database.ExecuteSqlRawAsync(saveSql, parameters);
+                }
+
+                return Ok(new { message = $"Documento de la prueba {tipo} eliminado exitosamente." });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "Error al eliminar documento: " + ex.Message });
+            }
+        }
     }
 }

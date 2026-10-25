@@ -126,3 +126,25 @@
   z-index: 999 !important;
 }
 
+/* Scrollbar claramente visible y estilizado para formularios y modales extensos */
+.form-scroll-container {
+  scrollbar-gutter: stable;
+}
+.form-scroll-container::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+.form-scroll-container::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 6px;
+}
+.form-scroll-container::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 6px;
+  border: 2px solid #f1f5f9;
+}
+.form-scroll-container::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+

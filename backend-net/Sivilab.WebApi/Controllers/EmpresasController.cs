@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
+using Dapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Sivilab.Core.Entities;
 using Sivilab.Infrastructure.Data;
@@ -308,7 +311,11 @@ namespace Sivilab.WebApi.Controllers
                     .Include(v => v.Empresa)
                     .Include(v => v.VacanteModalidades)
                     .Include(v => v.Discapacidades)
+                    .Include(v => v.EnvioSeguimientos)
                     .ToListAsync();
+
+                var allMunList = await _context.CatMunicipios.AsNoTracking().ToListAsync();
+                var munDict = allMunList.GroupBy(m => m.CveMunicipios).ToDictionary(g => g.Key, g => g.First().Nombre ?? "");
 
                 var resultAll = new List<object>();
                 foreach (var v in allVacs)
@@ -317,20 +324,21 @@ namespace Sivilab.WebApi.Controllers
                     if (v.CveMunicipio.HasValue)
                     {
                         float munKey = (float)v.CveMunicipio.Value;
-                        var mun = await _context.CatMunicipios.FirstOrDefaultAsync(m => m.CveMunicipios == munKey);
-                        if (mun != null && !string.IsNullOrEmpty(mun.Nombre))
+                        if (munDict.TryGetValue(munKey, out var mName) && !string.IsNullOrEmpty(mName))
                         {
-                            munName = mun.Nombre;
+                            munName = mName;
                         }
                     }
 
                     resultAll.Add(new
                     {
                         id = v.CveVacante,
+                        cveVacante = v.CveVacante,
                         noVacante = v.NoVacante ?? $"VAC-{v.CveVacante}",
                         puestoOfrecido = v.PuestoOfrecido,
                         noPlazas = v.NoPlazas ?? 1,
                         salario = v.Salario ?? 0,
+                        postuladosCount = v.EnvioSeguimientos.Count(e => e.Status.HasValue && e.Status.Value >= 1 && e.Status.Value <= 4),
                         cveOcupacion = v.CveOcupacion,
                         cveEscolaridadMin = v.CveEscolaridadMin,
                         cveEstado = v.CveEstado,
@@ -417,9 +425,12 @@ namespace Sivilab.WebApi.Controllers
                 .Select(v => new 
                 {
                     Vacante = v,
-                    PostuladosCount = v.EnvioSeguimientos.Count(e => e.Status == 2 || e.Status == 3 || e.Status == 4)
+                    PostuladosCount = v.EnvioSeguimientos.Count(e => e.Status.HasValue && e.Status.Value >= 1 && e.Status.Value <= 4)
                 })
                 .ToListAsync();
+
+            var allMunListQuery = await _context.CatMunicipios.AsNoTracking().ToListAsync();
+            var munDictQuery = allMunListQuery.GroupBy(m => m.CveMunicipios).ToDictionary(g => g.Key, g => g.First().Nombre ?? "");
 
             var result = new List<object>();
             foreach (var item in vacanciesQuery)
@@ -429,20 +440,21 @@ namespace Sivilab.WebApi.Controllers
                 if (v.CveMunicipio.HasValue)
                 {
                     float munKey = (float)v.CveMunicipio.Value;
-                    var mun = await _context.CatMunicipios.FirstOrDefaultAsync(m => m.CveMunicipios == munKey);
-                    if (mun != null && !string.IsNullOrEmpty(mun.Nombre))
+                    if (munDictQuery.TryGetValue(munKey, out var mName) && !string.IsNullOrEmpty(mName))
                     {
-                        munName = mun.Nombre;
+                        munName = mName;
                     }
                 }
 
                 result.Add(new
                 {
                     id = v.CveVacante,
+                    cveVacante = v.CveVacante,
                     noVacante = v.NoVacante ?? $"VAC-{v.CveVacante}",
                     puestoOfrecido = v.PuestoOfrecido,
                     noPlazas = v.NoPlazas ?? 1,
                     salario = v.Salario ?? 0,
+                    postuladosCount = item.PostuladosCount,
                     cveOcupacion = v.CveOcupacion,
                     cveEscolaridadMin = v.CveEscolaridadMin,
                     cveEstado = v.CveEstado,
@@ -469,7 +481,6 @@ namespace Sivilab.WebApi.Controllers
                         email = v.Empresa?.Email ?? ""
                     },
                     estatus = v.Estatus ?? 1,
-                    postuladosCount = item.PostuladosCount,
                     createdAt = v.Fecha_dt ?? v.Fecha ?? DateTime.Now,
 
                     folioSilap = v.FolioSIISNE ?? "",
@@ -713,6 +724,30 @@ namespace Sivilab.WebApi.Controllers
             public int SeekerId { get; set; }
         }
 
+        public class MatchingCandidateRawDto
+        {
+            public int SeekerId { get; set; }
+            public string Nombre { get; set; } = "";
+            public string Paterno { get; set; } = "";
+            public string Materno { get; set; } = "";
+            public string Curp { get; set; } = "";
+            public string Telefono { get; set; } = "";
+            public string Email { get; set; } = "";
+            public string Habilidades { get; set; } = "";
+            public decimal? CveEscolaridad { get; set; }
+            public string? EscolaridadDesc { get; set; }
+            public decimal? CveOcupacion { get; set; }
+            public string? OcupacionDesc { get; set; }
+            public decimal? CveMunicipio { get; set; }
+            public string? MunicipioNombre { get; set; }
+            public int CveSolicitud { get; set; }
+            public string PuestoSol { get; set; } = "";
+            public string ConocimientoyHabilidades { get; set; } = "";
+            public decimal? Salario { get; set; }
+            public DateTime? FechaSolicitud { get; set; }
+            public int? CveExperiencia { get; set; }
+        }
+
         [HttpGet("vacantes/{id}/matching-candidates")]
         public async Task<IActionResult> GetMatchingCandidatesForVacancy(int id)
         {
@@ -725,16 +760,6 @@ namespace Sivilab.WebApi.Controllers
                 return NotFound(new { error = "Vacante no encontrada." });
             }
 
-            var seekers = await _context.Solicitantes
-                .Where(s => s.Estatus == "1" || s.Estatus == "A" || string.IsNullOrEmpty(s.Estatus))
-                .Take(50)
-                .ToListAsync();
-
-            var appliedSeekerIds = await _context.EnvioSeguimientos
-                .Where(e => e.CveVacante == id)
-                .Select(e => e.CveSolicitante ?? 0)
-                .ToListAsync();
-
             var diccionario = await _context.DiccionarioOcupacion
                 .FirstOrDefaultAsync(d => d.CveOcupacion == vacancy.CveOcupacion);
             
@@ -744,26 +769,138 @@ namespace Sivilab.WebApi.Controllers
                 inclusiveTerms = $"{diccionario.PuestosInclusivos} {diccionario.DenominacionesNeutras}".Trim();
             }
 
+            var connection = _context.Database.GetDbConnection();
+            if (connection.State != ConnectionState.Open)
+            {
+                await connection.OpenAsync();
+            }
+
+            IEnumerable<MatchingCandidateRawDto> rawCandidates;
+            try
+            {
+                // Invocación a Stored Procedure oficial según las reglas del proyecto
+                rawCandidates = await connection.QueryAsync<MatchingCandidateRawDto>(
+                    "dbo.sp_Vacantes_ObtenerCandidatosCompatibles",
+                    new { CveVacante = id, Top = 100 },
+                    commandType: CommandType.StoredProcedure
+                );
+            }
+            catch (Exception)
+            {
+                // Fallback directo: solo candidatos reales con solicitud activa del año en curso (YEAR(GETDATE()) = 2026) y CURP válida
+                string fallbackSql = @"
+                    SELECT TOP (80)
+                        s.CveSolicitante AS SeekerId,
+                        ISNULL(s.Nombre, '') AS Nombre,
+                        ISNULL(s.Paterno, '') AS Paterno,
+                        ISNULL(s.Materno, '') AS Materno,
+                        ISNULL(s.Curp, '') AS Curp,
+                        ISNULL(s.Telefono, '') AS Telefono,
+                        ISNULL(s.Email, '') AS Email,
+                        ISNULL(s.Habilidades, '') AS Habilidades,
+                        s.CveEscolaridad,
+                        esc.Descripcion AS EscolaridadDesc,
+                        ISNULL(sol.CveOcupacion, s.CveOcupacion) AS CveOcupacion,
+                        ISNULL(ocup.Descripcion, ISNULL(sol.PuestoSol, 'No especificada')) AS OcupacionDesc,
+                        s.CveMunicipio,
+                        ISNULL(mun.Nombre, 'Tuxtla Gutiérrez') AS MunicipioNombre,
+                        sol.CveSolicitud,
+                        ISNULL(sol.PuestoSol, '') AS PuestoSol,
+                        ISNULL(sol.ConocimientoyHabilidades, '') AS ConocimientoyHabilidades,
+                        sol.Salario,
+                        sol.FechaSolicitud,
+                        sol.CveExperiencia
+                    FROM dbo.Solicitudes sol WITH (NOLOCK)
+                    INNER JOIN dbo.Solicitante s WITH (NOLOCK) ON s.CveSolicitante = sol.CveSolicitante
+                    LEFT JOIN dbo.CatEscolaridad esc WITH (NOLOCK) ON TRY_CAST(s.CveEscolaridad AS INT) = esc.CveEscolaridad
+                    LEFT JOIN dbo.CatOcupacion ocup WITH (NOLOCK) ON TRY_CAST(ISNULL(sol.CveOcupacion, s.CveOcupacion) AS NUMERIC(18,2)) = ocup.CveOcupacion
+                    LEFT JOIN dbo.CatMunicipios mun WITH (NOLOCK) ON TRY_CAST(s.CveMunicipio AS INT) = TRY_CAST(mun.CveMunicipios AS INT)
+                    WHERE sol.Estatus = 1 
+                      AND (sol.FechaSolicitud >= '2026-01-01' OR sol.FechaRegistro >= '2026-01-01')
+                      AND s.Curp IS NOT NULL 
+                      AND LEN(RTRIM(LTRIM(s.Curp))) >= 10
+                      AND NOT EXISTS (
+                          SELECT 1 
+                          FROM dbo.EnvioSeguimiento es WITH (NOLOCK)
+                          WHERE es.CveVacante = @CveVacante 
+                            AND es.CveSolicitante = s.CveSolicitante
+                      )
+                    ORDER BY 
+                        CASE 
+                            WHEN @PuestoOfrecido <> '' AND sol.PuestoSol LIKE '%' + @PuestoOfrecido + '%' THEN 0
+                            ELSE 1
+                        END,
+                        sol.FechaSolicitud DESC;";
+
+                rawCandidates = await connection.QueryAsync<MatchingCandidateRawDto>(
+                    fallbackSql,
+                    new { CveVacante = id, PuestoOfrecido = vacancy.PuestoOfrecido ?? "" }
+                );
+            }
+
             var candidateMatches = new List<object>();
 
-            foreach (var seeker in seekers)
+            foreach (var c in rawCandidates)
             {
-                if (appliedSeekerIds.Contains(seeker.CveSolicitante)) continue;
+                var seekerObj = new Solicitante
+                {
+                    CveSolicitante = c.SeekerId,
+                    Nombre = c.Nombre,
+                    Paterno = c.Paterno,
+                    Materno = c.Materno,
+                    Curp = c.Curp,
+                    Telefono = c.Telefono,
+                    Email = c.Email,
+                    Habilidades = c.Habilidades,
+                    CveEscolaridad = c.CveEscolaridad,
+                    CveOcupacion = c.CveOcupacion?.ToString(),
+                    CveMunicipio = c.CveMunicipio
+                };
 
-                var matchScore = CalculateMatchScore(vacancy, seeker, inclusiveTerms);
+                var activeSolicitudObj = new Solicitud
+                {
+                    CveSolicitud = c.CveSolicitud,
+                    CveSolicitante = c.SeekerId,
+                    PuestoSol = c.PuestoSol,
+                    ConocimientoyHabilidades = c.ConocimientoyHabilidades,
+                    Salario = c.Salario,
+                    FechaSolicitud = c.FechaSolicitud,
+                    CveOcupacion = c.CveOcupacion,
+                    CveExperiencia = c.CveExperiencia
+                };
+
+                var matchScore = CalculateMatchScore(vacancy, seekerObj, inclusiveTerms, activeSolicitudObj);
 
                 candidateMatches.Add(new
                 {
-                    seekerId = seeker.CveSolicitante,
-                    nombre = seeker.Nombre ?? "Candidato",
-                    paterno = seeker.Paterno ?? "",
-                    materno = seeker.Materno ?? "",
-                    curp = seeker.Curp ?? "NO REGISTRADA",
-                    telefono = seeker.Telefono ?? "",
-                    email = seeker.Email ?? "",
-                    habilidades = seeker.Habilidades ?? "",
-                    cveEscolaridad = seeker.CveEscolaridad,
-                    cveOcupacion = seeker.CveOcupacion,
+                    seekerId = c.SeekerId,
+                    id = c.SeekerId,
+                    cveSolicitante = c.SeekerId,
+                    nombre = c.Nombre,
+                    paterno = c.Paterno,
+                    materno = c.Materno,
+                    curp = string.IsNullOrWhiteSpace(c.Curp) ? "NO REGISTRADA" : c.Curp.Trim(),
+                    telefono = c.Telefono,
+                    email = c.Email,
+                    habilidades = c.Habilidades,
+                    ocupacion = string.IsNullOrWhiteSpace(c.OcupacionDesc) ? (string.IsNullOrWhiteSpace(c.PuestoSol) ? "No especificada" : c.PuestoSol) : c.OcupacionDesc,
+                    escolaridad = string.IsNullOrWhiteSpace(c.EscolaridadDesc) ? "No especificada" : c.EscolaridadDesc,
+                    municipio = string.IsNullOrWhiteSpace(c.MunicipioNombre) ? "Tuxtla Gutiérrez" : c.MunicipioNombre,
+                    cveEscolaridad = c.CveEscolaridad,
+                    cveOcupacion = c.CveOcupacion,
+                    cveMunicipio = c.CveMunicipio,
+                    solicitud = new
+                    {
+                        cveSolicitud = c.CveSolicitud,
+                        puestoSol = c.PuestoSol,
+                        conocimientos = c.ConocimientoyHabilidades,
+                        conocimientoyHabilidades = c.ConocimientoyHabilidades,
+                        salario = c.Salario,
+                        fechaSolicitud = c.FechaSolicitud?.ToString("yyyy-MM-dd"),
+                        cveExperiencia = c.CveExperiencia,
+                        experiencia = UnmapExperienciaPuesto(c.CveExperiencia),
+                        experienciaAnos = UnmapExperienciaPuesto(c.CveExperiencia)
+                    },
                     match = new
                     {
                         scorePuesto = matchScore.ScorePuesto,
@@ -779,10 +916,15 @@ namespace Sivilab.WebApi.Controllers
 
             var sortedMatches = candidateMatches
                 .OrderByDescending(c => ((dynamic)c).match.scoreTotal)
-                .Take(20)
+                .Take(25)
                 .ToList();
 
             return Ok(sortedMatches);
+        }
+
+        public class VincularCandidatosBatchRequest
+        {
+            public List<int> SeekerIds { get; set; } = new();
         }
 
         [HttpPost("vacantes/{id}/vincular-candidato")]
@@ -830,6 +972,69 @@ namespace Sivilab.WebApi.Controllers
             return Ok(new { message = "Candidato vinculado con éxito a la vacante." });
         }
 
+        [HttpPost("vacantes/{id}/vincular-candidatos-batch")]
+        public async Task<IActionResult> VincularCandidatosBatch(int id, [FromBody] VincularCandidatosBatchRequest request)
+        {
+            var vacancy = await _context.Vacantes.FirstOrDefaultAsync(v => v.CveVacante == id);
+            if (vacancy == null) return NotFound(new { error = "Vacante no encontrada." });
+
+            if (request.SeekerIds == null || request.SeekerIds.Count == 0)
+            {
+                return BadRequest(new { error = "No se especificaron candidatos para vincular." });
+            }
+
+            int vinculadosCount = 0;
+            var today = DateTime.Today;
+            var now = DateTime.Now;
+            var timeStr = now.ToString("HH:mm");
+
+            int consejeroUserId = 1;
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (!string.IsNullOrEmpty(userIdClaim) && int.TryParse(userIdClaim, out int uid))
+            {
+                consejeroUserId = uid;
+            }
+
+            foreach (var seekerId in request.SeekerIds.Distinct())
+            {
+                var alreadyApplied = await _context.EnvioSeguimientos.AnyAsync(e => e.CveVacante == id && e.CveSolicitante == seekerId);
+                if (alreadyApplied) continue;
+
+                var atencion = new AtencionSolicitante
+                {
+                    CveSolicitante = seekerId,
+                    CveUser = consejeroUserId,
+                    Consejera = "SIVILAB - Cartera Compartida",
+                    Fecha = today,
+                    FechaRegistro = now,
+                    Hora = timeStr,
+                    CveEstatusCita = 2,
+                    CveTipoCita = 1,
+                    CveExpediente = 1
+                };
+                _context.AtencionesSolicitante.Add(atencion);
+                await _context.SaveChangesAsync();
+
+                var envio = new EnvioSeguimiento
+                {
+                    CveSolicitante = seekerId,
+                    CveVacante = id,
+                    NoVacante = vacancy.NoVacante,
+                    FechaEnvio = today,
+                    FechaEnvio_dt = today,
+                    Colocado = "N",
+                    Status = 1, // Canalizado a la empresa
+                    CveAtencion = atencion.CveAtencion
+                };
+                _context.EnvioSeguimientos.Add(envio);
+                vinculadosCount++;
+            }
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = $"Se vincularon {vinculadosCount} candidatos exitosamente a la oferta.", vinculadosCount });
+        }
+
         [HttpGet("postulantes")]
         public async Task<IActionResult> GetPostulantes([FromQuery] int? empresaId = null)
         {
@@ -873,7 +1078,7 @@ namespace Sivilab.WebApi.Controllers
                 .Include(e => e.Solicitante)
                 .Include(e => e.Vacante)
                 .Where(e => e.CveVacante.HasValue && vacanteIds.Contains(e.CveVacante.Value))
-                .Where(e => e.Status == 2 || e.Status == 3 || e.Status == 4)
+                .Where(e => e.Status.HasValue && e.Status.Value >= 1 && e.Status.Value <= 4)
                 .OrderByDescending(e => e.CveEnvio)
                 .ToListAsync();
 

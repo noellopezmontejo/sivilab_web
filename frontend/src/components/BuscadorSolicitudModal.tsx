@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { FileText as FileIcon, PlusCircle as PlusIcon, CheckCircle as CheckIcon, Clock as ClockIcon, AlertTriangle as AlertIcon, X as XIcon, Lock as LockIcon, RefreshCw as RefreshIcon, Eye as EyeIcon, Briefcase as BriefcaseIcon, Trash2 as TrashIcon, Check, ChevronDown, ChevronUp } from 'lucide-react';
+import { FileText as FileIcon, PlusCircle as PlusIcon, CheckCircle as CheckIcon, Clock as ClockIcon, AlertTriangle as AlertIcon, X as XIcon, Lock as LockIcon, RefreshCw as RefreshIcon, Eye as EyeIcon, Briefcase as BriefcaseIcon, Trash2 as TrashIcon, Check, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { api } from '../services/api';
 import { InclusiveJobTitleInput } from './InclusiveJobTitleInput';
 
@@ -148,6 +148,18 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
     }, 3500);
   };
 
+  // Estados para validación de datos sugeridos por el Diccionario de Ocupaciones
+  const [validacionSugeridosPendiente, setValidacionSugeridosPendiente] = useState<boolean>(false);
+  const [puestoValidado, setPuestoValidado] = useState<boolean>(true);
+  const [conocimientosValidados, setConocimientosValidados] = useState<boolean>(true);
+  const [sugerenciaActividades, setSugerenciaActividades] = useState<string>('');
+
+  useEffect(() => {
+    if (puestoValidado && conocimientosValidados) {
+      setValidacionSugeridosPendiente(false);
+    }
+  }, [puestoValidado, conocimientosValidados]);
+
   const activeSolicitud = solicitudes.find(s => s.estatus === 1 || s.Estatus === 1);
 
   // Fetch Solicitudes list, Occupation Catalogs, and Experiencias when opened
@@ -266,6 +278,11 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
       cveClasificacionOcupacion: clasifId,
       cveOcupacion: ocupId
     });
+
+    setValidacionSugeridosPendiente(false);
+    setPuestoValidado(true);
+    setConocimientosValidados(true);
+    setSugerenciaActividades('');
   };
 
   const prepareNewSolicitudForm = () => {
@@ -275,6 +292,10 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
     setSelectedCompetencias([]);
     setCustomHabilidades([]);
     setHabilidadInput('');
+    setValidacionSugeridosPendiente(false);
+    setPuestoValidado(false);
+    setConocimientosValidados(false);
+    setSugerenciaActividades('');
     setFormState({
       puestoSol: '',
       conocimientoyHabilidades: '',
@@ -462,7 +483,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
   const isSelectedClosed = selectedSol && (selectedSol.estatus !== 1 && selectedSol.Estatus !== 1);
 
   return (
-    <div className={isInline ? "animate-fade-in text-slate-800 w-full" : "fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 md:p-5 animate-fade-in text-slate-800"}>
+    <div className={isInline ? "animate-fade-in text-slate-800 w-full" : "fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 md:p-5 animate-fade-in text-slate-800"}>
       
       {/* Floating Toast Notification */}
       {toast && (
@@ -762,6 +783,9 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                       if (!formState.puestoSol || formState.puestoSol.trim() === '') {
                         handleInputChange('puestoSol', found.descripcion);
                       }
+                      setValidacionSugeridosPendiente(true);
+                      setPuestoValidado(false);
+                      setConocimientosValidados(false);
                     }
                   }}
                   disabled={!formState.cveClasificacionOcupacion}
@@ -776,12 +800,63 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                 </select>
               </div>
 
+              {/* Notificación de Validación de Datos Sugeridos */}
+              {validacionSugeridosPendiente && (
+                <div className="md:col-span-2 p-3.5 bg-amber-50/90 border-2 border-amber-400 rounded-xl shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fadeIn">
+                  <div className="flex items-start gap-2.5">
+                    <div className="p-2 bg-amber-200/80 text-amber-900 rounded-lg shrink-0 mt-0.5">
+                      <Sparkles className="w-4 h-4 text-amber-800" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-xs font-black text-amber-950 uppercase tracking-wide">
+                          Datos sugeridos por el Diccionario de Ocupaciones
+                        </p>
+                        <span className="text-[9.5px] bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full font-extrabold uppercase border border-amber-300">
+                          Requiere Validación
+                        </span>
+                      </div>
+                      <p className="text-xs text-amber-800 leading-snug mt-1">
+                        Se han asignado sugerencias automáticas en <strong>Puesto de Interés</strong> y <strong>Conocimientos Relevantes</strong>. Por favor revisa, ajusta según el perfil del candidato o valida los datos asignados para no pasarlos por alto.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setValidacionSugeridosPendiente(false);
+                        setPuestoValidado(true);
+                        setConocimientosValidados(true);
+                      }}
+                      className="px-3.5 py-1.5 bg-[#235b4e] hover:bg-[#1a443a] text-white rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-xs"
+                      title="Confirmar que has revisado y validado los datos sugeridos"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      Validar y Aceptar Datos
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Puesto Solicitado */}
               <div className="flex flex-col gap-1 md:col-span-2">
                 <div className="flex justify-between items-center">
-                  <label className="text-slate-700 font-bold uppercase text-[10px]">
-                    Puesto de Interés / Solicitado <span className="text-rose-600">*</span>
-                  </label>
+                  <div className="flex items-center gap-2">
+                    <label className="text-slate-700 font-bold uppercase text-[10px]">
+                      Puesto de Interés / Solicitado <span className="text-rose-600">*</span>
+                    </label>
+                    {validacionSugeridosPendiente && !puestoValidado && (
+                      <span className="text-[9px] px-1.5 py-0.5 rounded-md font-extrabold bg-amber-100 text-amber-900 border border-amber-300 inline-flex items-center gap-1 animate-pulse">
+                        <AlertIcon className="w-2.5 h-2.5 text-amber-600" /> Requiere validar
+                      </span>
+                    )}
+                    {puestoValidado && formState.puestoSol && (
+                      <span className="text-[9px] px-1.5 py-0.5 rounded-md font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1">
+                        <CheckIcon className="w-2.5 h-2.5 text-emerald-600" /> Validado
+                      </span>
+                    )}
+                  </div>
                   {!isBuscadorView && (
                     <button
                       type="button"
@@ -795,14 +870,30 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                 </div>
                 <InclusiveJobTitleInput
                   value={formState.puestoSol}
-                  onChange={(val) => handleInputChange('puestoSol', val)}
+                  onChange={(val) => {
+                    handleInputChange('puestoSol', val);
+                    setPuestoValidado(true);
+                  }}
+                  onSuggestionApplied={(sug) => {
+                    handleInputChange('puestoSol', sug);
+                    setPuestoValidado(true);
+                  }}
                   token={token}
                   placeholder="Ej. Auxiliar Administrativo, Contador, Técnico en Sistemas..."
-                  className="p-2.5 border border-slate-300 rounded bg-white w-full focus:outline-none focus:border-[#4a90e2] font-semibold"
+                  className={`p-2.5 border rounded bg-white w-full focus:outline-none font-semibold transition-all ${
+                    validacionSugeridosPendiente && !puestoValidado
+                      ? 'border-amber-400 ring-2 ring-amber-200/50 bg-amber-50/15'
+                      : 'border-slate-300 focus:border-[#4a90e2]'
+                  }`}
                   idOcupacion={formState.cveOcupacion}
+                  isInline={true}
+                  subtext="Mejora la redacción del puesto con el catálogo del diccionario de ocupaciones:"
                   onActividadesSuggestion={(actividades) => {
-                    if (!formState.conocimientoyHabilidades) {
+                    setSugerenciaActividades(actividades);
+                    if (!formState.conocimientoyHabilidades || formState.conocimientoyHabilidades.trim() === '') {
                       handleInputChange('conocimientoyHabilidades', actividades);
+                      setValidacionSugeridosPendiente(true);
+                      setConocimientosValidados(false);
                     }
                   }}
                 />
@@ -818,6 +909,9 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                         onClick={() => {
                           handleInputChange('puestoSol', op.descripcion);
                           handleInputChange('cveOcupacion', op.id);
+                          setValidacionSugeridosPendiente(true);
+                          setPuestoValidado(false);
+                          setConocimientosValidados(false);
                         }}
                         className="px-2 py-0.5 text-[10px] font-bold bg-white hover:bg-[#235b4e] text-[#235b4e] hover:text-white rounded transition-colors cursor-pointer border border-[#235b4e]/30 shadow-2xs"
                       >
@@ -830,13 +924,49 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
 
               {/* Conocimientos Relevantes */}
               <div className="flex flex-col gap-1 md:col-span-2">
-                <label className="text-slate-700 font-bold uppercase text-[10px]">
-                  Conocimientos Relevantes
-                </label>
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <label className="text-slate-700 font-bold uppercase text-[10px]">
+                      Conocimientos Relevantes
+                    </label>
+                    {validacionSugeridosPendiente && !conocimientosValidados && (
+                      <span className="text-[9px] px-1.5 py-0.5 rounded-md font-extrabold bg-amber-100 text-amber-900 border border-amber-300 inline-flex items-center gap-1 animate-pulse">
+                        <AlertIcon className="w-2.5 h-2.5 text-amber-600" /> Requiere validar
+                      </span>
+                    )}
+                    {conocimientosValidados && formState.conocimientoyHabilidades && (
+                      <span className="text-[9px] px-1.5 py-0.5 rounded-md font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1">
+                        <CheckIcon className="w-2.5 h-2.5 text-emerald-600" /> Validado
+                      </span>
+                    )}
+                  </div>
+                  {sugerenciaActividades && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleInputChange('conocimientoyHabilidades', sugerenciaActividades);
+                        setConocimientosValidados(false);
+                        setValidacionSugeridosPendiente(true);
+                      }}
+                      className="text-[10px] text-[#235b4e] hover:underline font-bold flex items-center gap-1 cursor-pointer"
+                      title="Cargar o reponer el texto descriptivo sugerido por el catálogo"
+                    >
+                      <RefreshIcon className="w-3 h-3" />
+                      Recargar sugerencia del catálogo
+                    </button>
+                  )}
+                </div>
                 <textarea
                   value={formState.conocimientoyHabilidades}
-                  onChange={(e) => handleInputChange('conocimientoyHabilidades', e.target.value)}
-                  className="p-2.5 border border-slate-300 rounded bg-white min-h-[70px] focus:outline-none focus:border-[#4a90e2] leading-relaxed"
+                  onChange={(e) => {
+                    handleInputChange('conocimientoyHabilidades', e.target.value);
+                    setConocimientosValidados(true);
+                  }}
+                  className={`p-2.5 border rounded bg-white min-h-[75px] focus:outline-none leading-relaxed transition-all ${
+                    validacionSugeridosPendiente && !conocimientosValidados
+                      ? 'border-amber-400 ring-2 ring-amber-200/50 bg-amber-50/15'
+                      : 'border-slate-300 focus:border-[#4a90e2]'
+                  }`}
                   placeholder="Describa los conocimientos técnicos, manejo de herramientas o habilidades principales del candidato para esta solicitud..."
                 />
               </div>

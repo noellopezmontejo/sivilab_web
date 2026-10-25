@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { api } from '../services/api';
 
 const AppContext = createContext<any>(null);
@@ -871,6 +871,16 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     newPassword: ''
   });
 
+  const fetchUsers = useCallback(async () => {
+    if (!token) return;
+    try {
+      const data = await api.getUsuarios(token);
+      setUsersList(data || []);
+    } catch (err) {
+      console.error('Error al recargar usuarios:', err);
+    }
+  }, [token]);
+
   const handleCreateUser = () => {
     if (!createUserForm.username.trim() || !createUserForm.password.trim() || !createUserForm.nombre.trim() || !createUserForm.email.trim()) {
       alert('Por favor complete todos los campos obligatorios.');
@@ -880,27 +890,40 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       alert('Usuario registrado exitosamente.');
       setShowCreateUserModal(false);
       setCreateUserForm({ username: '', password: '', nombre: '', paterno: '', materno: '', email: '', userType: 'INTERNAL', role: 'Consejero' });
-      api.getUsuarios(token).then(setUsersList);
+      fetchUsers();
     });
   };
 
-  const handleToggleUserStatus = (userType: string, id: number, currentActive: boolean) => {
-    api.toggleUsuarioStatus(token, userType, id, !currentActive).then(() => {
-      alert('Estatus de usuario modificado.');
-      api.getUsuarios(token).then(setUsersList);
-    });
+  const handleToggleUserStatus = async (userType: string, id: number, currentActive: boolean) => {
+    // Actualización optimista inmediata en la UI sin esperar
+    setUsersList(prev => prev.map(u => (u.userType === userType && u.id === id) ? { ...u, activo: !currentActive } : u));
+    try {
+      await api.toggleUsuarioStatus(token, userType, id, !currentActive);
+      const updated = await api.getUsuarios(token);
+      setUsersList(updated || []);
+    } catch (err: any) {
+      console.error('Error al cambiar estatus del usuario:', err);
+      // Revertir optimismo en caso de error
+      setUsersList(prev => prev.map(u => (u.userType === userType && u.id === id) ? { ...u, activo: currentActive } : u));
+      alert(err?.message || 'Error al cambiar estatus del usuario');
+    }
   };
 
-  const handleResetPassword = () => {
+  const handleResetPassword = async () => {
     if (!resetPasswordForm.newPassword.trim()) {
       alert('Por favor ingrese la nueva contraseña.');
       return;
     }
-    api.resetUsuarioPassword(token, resetPasswordForm.userType, resetPasswordForm.id, resetPasswordForm.newPassword).then(() => {
+    try {
+      await api.resetUsuarioPassword(token, resetPasswordForm.userType, resetPasswordForm.id, resetPasswordForm.newPassword);
       alert('Contraseña restablecida correctamente.');
       setShowResetPasswordModal(false);
       setResetPasswordForm({ id: 0, userType: '', username: '', newPassword: '' });
-    });
+      fetchUsers();
+    } catch (err: any) {
+      console.error('Error al restablecer contraseña:', err);
+      alert(err?.message || 'Error al restablecer la contraseña.');
+    }
   };
 
   // Acciones de la Empresa
@@ -1271,11 +1294,19 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       return;
     }
 
-    // Cargar catálogos para el agendamiento de citas
-    api.getCentrosAtencion(token).then(setCentrosAtencion).catch(e => console.error("Error loading centers", e));
-    api.getProgramasCitas(token).then(setProgramasCitas).catch(e => console.error("Error loading programs", e));
-    api.getOrigenesCitas(token).then(setOrigenesCitas).catch(e => console.error("Error loading origins", e));
-    api.getEstatusCitas(token).then(setEstatusCitas).catch(e => console.error("Error loading status", e));
+    // Cargar catálogos para el agendamiento de citas con validación de arreglos
+    api.getCentrosAtencion(token)
+      .then(data => setCentrosAtencion(Array.isArray(data) ? data.filter(Boolean) : []))
+      .catch(e => { console.error("Error loading centers", e); setCentrosAtencion([]); });
+    api.getProgramasCitas(token)
+      .then(data => setProgramasCitas(Array.isArray(data) ? data.filter(Boolean) : []))
+      .catch(e => { console.error("Error loading programs", e); setProgramasCitas([]); });
+    api.getOrigenesCitas(token)
+      .then(data => setOrigenesCitas(Array.isArray(data) ? data.filter(Boolean) : []))
+      .catch(e => { console.error("Error loading origins", e); setOrigenesCitas([]); });
+    api.getEstatusCitas(token)
+      .then(data => setEstatusCitas(Array.isArray(data) ? data.filter(Boolean) : []))
+      .catch(e => { console.error("Error loading status", e); setEstatusCitas([]); });
 
     if (activeRole === 'BUSCADOR') {
       api.getBuscadorProfile(token).then(setSeekerProfile);
@@ -1529,7 +1560,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       handleUpdateProfile,
       isSavingProfile,
       appToastMessage,
-      usersList, setUsersList,
+      usersList, setUsersList, fetchUsers,
       userSearchQuery, setUserSearchQuery,
       userTypeFilter, setUserTypeFilter,
       showCreateUserModal, setShowCreateUserModal,

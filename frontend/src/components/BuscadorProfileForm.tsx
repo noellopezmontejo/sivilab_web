@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { User, GraduationCap, Users, Briefcase, FileText, Download, Upload, Trash2, Sparkles, CheckCircle, AlertCircle, Save } from 'lucide-react';
+import { User, GraduationCap, Users, Briefcase, FileText, Download, Upload, Trash2, Sparkles, CheckCircle, AlertCircle, Save, ArrowDown, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { api } from '../services/api';
 import { InclusiveJobTitleInput } from './InclusiveJobTitleInput';
 import { useAppContext } from '../context/AppContext';
@@ -155,6 +155,40 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
   const [isSavingSol, setIsSavingSol] = useState(false);
   const [solMessage, setSolMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
 
+  // Scroll Detection & Enforcement State
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [hasMoreBelow, setHasMoreBelow] = useState<boolean>(false);
+  const [scrolledTabs, setScrolledTabs] = useState<Record<string, boolean>>({});
+
+  const checkScroll = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const { scrollTop, scrollHeight, clientHeight } = el;
+    const hasOverflow = scrollHeight > clientHeight + 25;
+    const atBottom = scrollTop + clientHeight >= scrollHeight - 45;
+    setHasMoreBelow(hasOverflow && !atBottom);
+    if (atBottom) {
+      setScrolledTabs(prev => ({ ...prev, [activeTab]: true }));
+    }
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      checkScroll();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [activeTab, formData]);
+
+  const handleScrollToBottom = () => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({
+        top: scrollContainerRef.current.scrollHeight,
+        behavior: 'smooth'
+      });
+      setScrolledTabs(prev => ({ ...prev, [activeTab]: true }));
+    }
+  };
+
   // Perfilamiento State: Consulta y Descarga de Documentos PDF
   const [psicometriaList, setPsicometriaList] = useState<any[]>([]);
   const [selectedTestType, setSelectedTestType] = useState<string>('TERMAN');
@@ -162,7 +196,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
   const [loadingPsico, setLoadingPsico] = useState<boolean>(false);
 
   const loadPsicometria = async () => {
-    const sId = formData.cveSolicitante || formData.id;
+    const sId = formData?.cveSolicitante || formData?.id;
     if (!token || !sId) return;
     try {
       setLoadingPsico(true);
@@ -187,12 +221,12 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
 
   useEffect(() => {
     loadPsicometria();
-  }, [token, formData.cveSolicitante, formData.id]);
+  }, [token, formData?.cveSolicitante, formData?.id]);
 
   useEffect(() => {
     const current = psicometriaList.find(p => p.tipoPrueba?.toUpperCase() === selectedTestType.toUpperCase());
-    setDictamenText(current?.interpretacionProfesional || formData.dictamenPerfilamiento || '');
-  }, [selectedTestType, psicometriaList]);
+    setDictamenText(current?.interpretacionProfesional || formData?.dictamenPerfilamiento || '');
+  }, [selectedTestType, psicometriaList, formData?.dictamenPerfilamiento]);
   const [catClasificacionOcupaciones, setCatClasificacionOcupaciones] = useState<any[]>([]);
   const [catDetalleOcupaciones, setDetalleOcupaciones] = useState<any[]>([]);
   const [catEstados, setCatEstados] = useState<any[]>([]);
@@ -432,12 +466,12 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
   // Fetch Carreras when cveEscuela changes
   useEffect(() => {
     if (token) {
-      const selectedSchoolId = Number(formData.cveEscuela) || 0;
+      const selectedSchoolId = Number(formData?.cveEscuela) || 0;
       api.getCarreras(token, selectedSchoolId)
         .then(res => setCatCarreras(res || []))
         .catch(console.error);
     }
-  }, [token, formData.cveEscuela]);
+  }, [token, formData?.cveEscuela]);
 
   // Fetch states on mount
   useEffect(() => {
@@ -450,7 +484,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
 
   // Fetch municipalities when cveEstado changes
   useEffect(() => {
-    if (token && formData.cveEstado) {
+    if (token && formData?.cveEstado) {
       const selectedEstadoObj = catEstados.find(e =>
         String(e.code) === String(formData.cveEstado) ||
         String(e.id) === String(formData.cveEstado) ||
@@ -464,21 +498,24 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
     } else {
       setCatMunicipios([]);
     }
-  }, [token, formData.cveEstado, catEstados]);
+  }, [token, formData?.cveEstado, catEstados]);
 
   // CP watcher for auto-filling Estado, Municipio and Colonias list from c_CP, c_Estado, c_Municipio, and c_Colonia
   useEffect(() => {
-    const cpStr = formData.cp ? String(formData.cp).trim() : '';
+    let isMounted = true;
+    const cpStr = formData?.cp ? String(formData.cp).trim() : '';
     if (token && cpStr.length === 5) {
       setLoadingCP(true);
       api.lookupCP(token, cpStr)
         .then(res => {
+          if (!isMounted) return;
           if (res) {
             const targetStateCode = res.estadoCode || (res.estadoId ? String(res.estadoId) : '');
             const targetMunCode = res.municipioCode || (res.municipioId ? String(res.municipioId) : '');
             const coloniasList: any[] = res.colonias || [];
 
             setFormData((prev: any) => {
+              if (!prev) return prev;
               const rawCol = typeof prev.colonia === 'object' ? (prev.colonia?.nombre || '') : (prev.colonia || prev.localizacion || '');
               const currentStoredColonia = String(rawCol || '').trim().toLowerCase();
 
@@ -492,7 +529,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
               );
 
               // Escenario 2: Si no concuerda con la base de datos de c_Colonia, no mostrarla (vacío)
-              const resolvedColonia = matchingColoniaObj ? matchingColoniaObj.nombre : '';
+              const resolvedColonia = matchingColoniaObj ? matchingColoniaObj.nombre : (prev.colonia || '');
 
               return {
                 ...prev,
@@ -501,23 +538,30 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                 colonia: resolvedColonia
               };
             });
-            setCatColonias(coloniasList);
+            if (isMounted) setCatColonias(coloniasList);
 
             // Fetch municipalities for targetStateCode immediately to populate Municipio select dropdown
             if (targetStateCode) {
               api.getMunicipios(token, targetStateCode)
-                .then(mList => setCatMunicipios(mList || []))
+                .then(mList => {
+                  if (isMounted) setCatMunicipios(mList || []);
+                })
                 .catch(console.error);
             }
           }
         })
         .catch(err => {
           console.warn("CP no encontrado en catálogo:", err);
-          setCatColonias([]);
+          if (isMounted) setCatColonias([]);
         })
-        .finally(() => setLoadingCP(false));
+        .finally(() => {
+          if (isMounted) setLoadingCP(false);
+        });
     }
-  }, [formData.cp, token]);
+    return () => {
+      isMounted = false;
+    };
+  }, [formData?.cp, token]);
 
   useEffect(() => {
     if (activeTab === 'solicitudes' && catClasificacionOcupaciones.length === 0) {
@@ -528,14 +572,14 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
   }, [activeTab, token, catClasificacionOcupaciones.length]);
 
   useEffect(() => {
-    if (activeTab === 'solicitudes' && formData.solCveClasificacionOcupacion) {
+    if (activeTab === 'solicitudes' && formData?.solCveClasificacionOcupacion) {
       api.getDetalleClasificacionOcupacion(token, formData.solCveClasificacionOcupacion)
         .then(res => setDetalleOcupaciones(res))
         .catch(console.error);
     } else {
       setDetalleOcupaciones([]);
     }
-  }, [activeTab, token, formData.solCveClasificacionOcupacion]);
+  }, [activeTab, token, formData?.solCveClasificacionOcupacion]);
 
   const handleNuevaSolicitud = () => {
     setFormData({
@@ -608,51 +652,95 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
     }
   };
 
+  if (!formData) {
+    return (
+      <div className="flex flex-col items-center justify-center p-8 h-64 text-slate-500">
+        <div className="w-10 h-10 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin mb-3"></div>
+        <p className="text-xs font-bold uppercase tracking-wider">Cargando perfil del candidato...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col h-full bg-white">
       {/* Tabs */}
-      <div className="flex border-b border-gob-border bg-[#f5f5f7] p-2 gap-1.5 text-xs font-bold uppercase tracking-wider overflow-x-auto">
+      <div className="flex border-b border-slate-300 bg-slate-100 p-2.5 gap-2 text-xs font-bold uppercase tracking-wider overflow-x-auto shrink-0 shadow-inner">
         <button
-          onClick={() => setActiveTab('datos')}
-          className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'datos' ? 'bg-[#bc955c] text-white' : 'text-slate-600 hover:bg-slate-200'
-            }`}
+          onClick={() => {
+            setActiveTab('datos');
+            scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
+            activeTab === 'datos' 
+              ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
+              : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
+          }`}
         >
-          <User className="w-4 h-4" /> Datos Personales
+          <User className={`w-4 h-4 ${activeTab === 'datos' ? 'text-[#f5d085]' : 'text-slate-500'}`} /> Datos Personales {scrolledTabs['datos'] && <span className="text-[11px] text-emerald-300 ml-0.5 font-black">✓</span>}
         </button>
         <button
-          onClick={() => setActiveTab('estudios')}
-          className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'estudios' ? 'bg-[#bc955c] text-white' : 'text-slate-600 hover:bg-slate-200'
-            }`}
+          onClick={() => {
+            setActiveTab('estudios');
+            scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
+            activeTab === 'estudios' 
+              ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
+              : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
+          }`}
         >
-          <GraduationCap className="w-4 h-4" /> Estudios
+          <GraduationCap className={`w-4 h-4 ${activeTab === 'estudios' ? 'text-[#f5d085]' : 'text-slate-500'}`} /> Estudios {scrolledTabs['estudios'] && <span className="text-[11px] text-emerald-300 ml-0.5 font-black">✓</span>}
         </button>
         <button
-          onClick={() => setActiveTab('socio')}
-          className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'socio' ? 'bg-[#bc955c] text-white' : 'text-slate-600 hover:bg-slate-200'
-            }`}
+          onClick={() => {
+            setActiveTab('socio');
+            scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
+            activeTab === 'socio' 
+              ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
+              : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
+          }`}
         >
-          <Users className="w-4 h-4" /> E. Socioeconómico y Primera Infancia
+          <Users className={`w-4 h-4 ${activeTab === 'socio' ? 'text-[#f5d085]' : 'text-slate-500'}`} /> E. Socioeconómico y Primera Infancia {scrolledTabs['socio'] && <span className="text-[11px] text-emerald-300 ml-0.5 font-black">✓</span>}
         </button>
         <button
-          onClick={() => setActiveTab('abriendo')}
-          className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'abriendo' ? 'bg-[#bc955c] text-white' : 'text-slate-600 hover:bg-slate-200'
-            }`}
+          onClick={() => {
+            setActiveTab('abriendo');
+            scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
+            activeTab === 'abriendo' 
+              ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
+              : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
+          }`}
         >
-          <Briefcase className="w-4 h-4" /> Abriendo Espacios
+          <Briefcase className={`w-4 h-4 ${activeTab === 'abriendo' ? 'text-[#f5d085]' : 'text-slate-500'}`} /> Abriendo Espacios {scrolledTabs['abriendo'] && <span className="text-[11px] text-emerald-300 ml-0.5 font-black">✓</span>}
         </button>
         {!isBuscadorView && (
           <button
-            onClick={() => setActiveTab('perfilamiento')}
-            className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'perfilamiento' ? 'bg-[#bc955c] text-white' : 'text-slate-600 hover:bg-slate-200'
-              }`}
+            onClick={() => {
+              setActiveTab('perfilamiento');
+              scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
+              activeTab === 'perfilamiento' 
+                ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
+                : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
+            }`}
           >
-            <FileText className="w-4 h-4" /> Perfilamiento
+            <FileText className={`w-4 h-4 ${activeTab === 'perfilamiento' ? 'text-[#f5d085]' : 'text-slate-500'}`} /> Perfilamiento {scrolledTabs['perfilamiento'] && <span className="text-[11px] text-emerald-300 ml-0.5 font-black">✓</span>}
           </button>
         )}
       </div>
 
       {/* Content */}
-      <div className="flex-1 p-4 overflow-y-auto max-h-[60vh] text-xs font-semibold">
+      <div 
+        ref={scrollContainerRef}
+        id="buscador-profile-scroll-container"
+        onScroll={checkScroll}
+        className="flex-1 p-4 overflow-y-auto max-h-[60vh] text-xs font-semibold form-scroll-container relative"
+      >
 
         {/* DATOS PERSONALES */}
         {activeTab === 'datos' && (
@@ -784,7 +872,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
             )}
 
             <div className="col-span-1 md:col-span-3 border-t border-slate-200 mt-2 pt-2">
-              <h4 className="text-slate-700 font-bold uppercase text-xs mb-3 flex items-center justify-between">
+              <h4 className="text-xs font-black text-[#1b463c] uppercase tracking-wider mb-3 pb-1 border-b border-[#235b4e]/20 flex items-center justify-between">
                 <span>Datos de Domicilio</span>
                 {loadingCP && <span className="text-[10px] text-amber-600 font-normal animate-pulse">Buscando Código Postal...</span>}
               </h4>
@@ -914,6 +1002,25 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                 <option value={2}>Chofer</option>
                 <option value={3}>Motociclista</option>
               </select>
+            </div>
+
+            {/* Fin de Sección y Continuar */}
+            <div className="col-span-1 md:col-span-3 mt-4 pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50 p-3 rounded-lg border">
+              <div className="flex items-center gap-2 text-xs text-slate-700 font-semibold">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Has llegado al final de <strong>Datos Personales y Domicilio</strong>.</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('estudios');
+                  scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="px-4 py-2 bg-[#235b4e] hover:bg-[#1a473d] text-white text-xs font-bold rounded-md transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs shrink-0"
+              >
+                <span>Continuar a Estudios</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
             </div>
 
           </div>
@@ -1271,6 +1378,25 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
               </div>
             </div>
 
+            {/* Fin de Sección y Continuar */}
+            <div className="col-span-1 md:col-span-2 mt-4 pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50 p-3 rounded-lg border">
+              <div className="flex items-center gap-2 text-xs text-slate-700 font-semibold">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Has llegado al final de <strong>Estudios y Capacitaciones</strong>.</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('socio');
+                  scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="px-4 py-2 bg-[#235b4e] hover:bg-[#1a473d] text-white text-xs font-bold rounded-md transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs shrink-0"
+              >
+                <span>Continuar a E. Socioeconómico</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
           </div>
         )}
 
@@ -1431,6 +1557,26 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                 </table>
               </div>
             </div>
+
+            {/* Fin de Sección y Continuar */}
+            <div className="mt-4 pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50 p-3 rounded-lg border">
+              <div className="flex items-center gap-2 text-xs text-slate-700 font-semibold">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Has llegado al final de <strong>E. Socioeconómico y Primera Infancia</strong>.</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('abriendo');
+                  scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="px-4 py-2 bg-[#235b4e] hover:bg-[#1a473d] text-white text-xs font-bold rounded-md transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs shrink-0"
+              >
+                <span>Continuar a Abriendo Espacios</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
           </div>
         )}
 
@@ -1547,6 +1693,28 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
                 placeholder="Escriba las observaciones sobre la condición o discapacidad..."
               />
             </div>
+
+            {/* Fin de Sección y Continuar */}
+            <div className="mt-4 pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50 p-3 rounded-lg border">
+              <div className="flex items-center gap-2 text-xs text-slate-700 font-semibold">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Has llegado al final de <strong>Abriendo Espacios</strong>.</span>
+              </div>
+              {!isBuscadorView && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('perfilamiento');
+                    scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="px-4 py-2 bg-[#235b4e] hover:bg-[#1a473d] text-white text-xs font-bold rounded-md transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs shrink-0"
+                >
+                  <span>Continuar a Perfilamiento</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
           </div>
         )}
 
@@ -1682,7 +1850,22 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
           </div>
         )}
 
-
+        {/* Indicador Flotante cuando hay contenido oculto por el scroll */}
+        {hasMoreBelow && (
+          <div className="sticky bottom-2 z-40 flex justify-center pointer-events-none mt-4 pb-1">
+            <button
+              type="button"
+              onClick={handleScrollToBottom}
+              className="pointer-events-auto bg-gradient-to-r from-amber-600 via-[#bc955c] to-amber-700 hover:brightness-110 text-white px-4 py-2 rounded-full shadow-xl border border-amber-300 flex items-center gap-2.5 text-xs font-extrabold cursor-pointer transition-all animate-bounce shadow-amber-600/30"
+            >
+              <ArrowDown className="w-4 h-4 text-white animate-pulse" />
+              <span>Hay más campos por revisar hacia abajo — Clic para desplazarte</span>
+              <span className="bg-black/30 text-[9.5px] px-2 py-0.5 rounded-full font-mono uppercase">
+                Ver más ↓
+              </span>
+            </button>
+          </div>
+        )}
 
       </div>
     </div>

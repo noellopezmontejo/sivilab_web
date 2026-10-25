@@ -15,7 +15,17 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({ token, mode,
   const [userType, setUserType] = useState(user?.userType || 'INTERNAL');
   const [username, setUsername] = useState(user?.username || '');
   const [password, setPassword] = useState('');
-  const [nombre, setNombre] = useState(user?.nombre || '');
+  const initialNombre = (() => {
+    if (!user?.nombre) return '';
+    let n = user.nombre.trim();
+    if (user.paterno && n.toLowerCase().includes(user.paterno.toLowerCase())) {
+      const idx = n.toLowerCase().indexOf(user.paterno.toLowerCase());
+      n = n.substring(0, idx).trim();
+    }
+    return n;
+  })();
+
+  const [nombre, setNombre] = useState(initialNombre || user?.nombre || '');
   
   // Try to parse paterno/materno from user object if available, otherwise assume empty for now.
   // In migrate mode, we get them if they exist. In edit mode, we might only have "nombre" full string.
@@ -93,16 +103,14 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({ token, mode,
       const uOpeId = cveUnOperativa ? Number(cveUnOperativa) : undefined;
       
       if (mode === 'migrate') {
-        // We aren't passing uOpeId to migrarUsuarioLegacy here yet, but we could if needed. 
-        // We'll leave migrar as is, or you can add it if required.
-        await api.migrarUsuarioLegacy(token, user.id, email.trim(), role, supId, nombre.trim(), paterno.trim(), materno.trim());
+        await api.migrarUsuarioLegacy(token, user.id, email.trim(), role, supId, nombre.trim().toUpperCase(), paterno.trim().toUpperCase(), materno.trim().toUpperCase());
       } else if (mode === 'edit') {
         await api.updateUsuario(token, user.id, userType, {
           email: email.trim(),
           role,
-          nombre: nombre.trim(),
-          paterno: paterno.trim(),
-          materno: materno.trim(),
+          nombre: nombre.trim().toUpperCase(),
+          paterno: paterno.trim().toUpperCase(),
+          materno: materno.trim().toUpperCase(),
           supervisorId: supId,
           cveUnOperativa: uOpeId
         });
@@ -111,9 +119,9 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({ token, mode,
           userType,
           username: username.trim(),
           password,
-          nombre: nombre.trim(),
-          paterno: paterno.trim(),
-          materno: materno.trim(),
+          nombre: nombre.trim().toUpperCase(),
+          paterno: paterno.trim().toUpperCase(),
+          materno: materno.trim().toUpperCase(),
           email: email.trim(),
           role,
           supervisorId: supId,

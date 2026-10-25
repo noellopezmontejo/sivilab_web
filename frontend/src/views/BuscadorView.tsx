@@ -43,7 +43,7 @@ export default function BuscadorView() {
 
   const isJade = palette === 'jade';
 
-  const [activeTab, setActiveTab] = useState<'perfil' | 'recomendaciones' | 'eventos' | 'evaluaciones' | 'postulaciones'>('perfil');
+  const [activeTab, setActiveTab] = useState<'perfil' | 'recomendaciones' | 'evaluaciones'>('perfil');
   const [activeQuestionnaire, setActiveQuestionnaire] = useState<'TERMAN' | 'ZAVIC' | 'LIFO' | null>(null);
   const [completedTests, setCompletedTests] = useState<Record<string, boolean>>({});
   const [premiumMessage, setPremiumMessage] = useState<string | null>(null);
@@ -183,9 +183,7 @@ export default function BuscadorView() {
         {[
           { id: 'perfil', label: 'Perfil', icon: User },
           { id: 'recomendaciones', label: 'Ofertas (Match)', icon: Zap, badge: seekerJobs?.length || 0 },
-          { id: 'eventos', label: 'Eventos', icon: Calendar },
-          { id: 'evaluaciones', label: 'Psicometría', icon: Shield, badge: `${Object.values(completedTests).filter(Boolean).length}/3` },
-          { id: 'postulaciones', label: 'Seguimiento', icon: BarChart2, badge: seekerApplications?.length || 0 }
+          { id: 'evaluaciones', label: 'Psicometría', icon: Shield, badge: `${Object.values(completedTests).filter(Boolean).length}/3` }
         ].map(tab => (
           <button
             key={tab.id}
@@ -231,31 +229,18 @@ export default function BuscadorView() {
                 </div>
               </div>
               
-              <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {/* 1. Editar Perfil */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {/* 1. Ver Perfil */}
                 <button
                   type="button"
                   onClick={() => setShowEditProfileModal(true)}
                   className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-200 hover:shadow-md transition-all group cursor-pointer"
-                  title="Editar o consultar tu perfil de candidato"
+                  title="Consultar tu perfil de candidato"
                 >
                   <div className="w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white flex items-center justify-center transition-colors">
                     <User size={20} />
                   </div>
-                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Editar Perfil</span>
-                </button>
-
-                {/* 2. Expediente */}
-                <button
-                  type="button"
-                  onClick={() => setShowExpedienteModal(true)}
-                  className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-purple-50 hover:border-purple-200 hover:shadow-md transition-all group cursor-pointer"
-                  title="Consultar historial completo del expediente laboral"
-                >
-                  <div className="w-12 h-12 rounded-full bg-purple-100 text-purple-600 group-hover:bg-purple-600 group-hover:text-white flex items-center justify-center transition-colors">
-                    <FileText size={20} />
-                  </div>
-                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Expediente</span>
+                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Ver Perfil</span>
                 </button>
 
                 {/* 3. Generar CV BT */}
@@ -597,95 +582,7 @@ export default function BuscadorView() {
           </div>
         )}
 
-        {/* 4. CONTENIDO: POSTULACIONES */}
-        {activeTab === 'postulaciones' && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-3">
-              <div>
-                <h4 className="text-sm font-bold text-[#545454] uppercase tracking-wider flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-[#8a7249]" />
-                  Historial de Postulaciones y Seguimiento
-                </h4>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Consulta el estado actual de tus vinculaciones y la bitácora de seguimiento de consejería
-                </p>
-              </div>
-              <span className="text-[10px] text-slate-500 font-bold uppercase bg-slate-100 border border-slate-200 px-3 py-1 rounded-md">
-                {seekerApplications?.length || 0} Postulación(es)
-              </span>
-            </div>
 
-            {seekerApplications && seekerApplications.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {seekerApplications.map((app: any) => (
-                  <div key={app.id} className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs hover:shadow-md hover:border-slate-300 transition-all flex flex-col justify-between">
-                    <div>
-                      <div className="flex justify-between items-start mb-2 gap-2">
-                        <h4 className="font-black text-slate-800 text-sm uppercase leading-tight truncate">
-                          {app.vacante?.puestoOfrecido || app.noVacante}
-                        </h4>
-                        <div>
-                          {app.status === 1 && <span className="px-2.5 py-0.5 text-[9px] font-bold bg-blue-100 text-blue-800 rounded border border-blue-200 uppercase">Postulado</span>}
-                          {app.status === 2 && <span className="px-2.5 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-800 rounded border border-amber-200 uppercase">Entrevista</span>}
-                          {app.status === 4 && <span className="px-2.5 py-0.5 text-[9px] font-bold bg-emerald-100 text-emerald-800 rounded border border-emerald-200 uppercase">Colocado</span>}
-                          {app.status === 5 && <span className="px-2.5 py-0.5 text-[9px] font-bold bg-rose-100 text-rose-800 rounded border border-rose-200 uppercase">Rechazado</span>}
-                        </div>
-                      </div>
-                      <p className="text-xs text-slate-500 font-bold uppercase">{app.vacante?.empresa?.nombre || 'Empresa No Especificada'}</p>
-                      <p className="text-[10px] font-mono text-slate-400 mt-1">
-                        Postulado: {new Date(app.fechaEnvio).toLocaleDateString()} • Folio: {app.folio || app.id}
-                      </p>
-                    </div>
-
-                    <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between">
-                      <span className="text-[11px] text-slate-500 font-medium">
-                        {app.seguimientos?.length || 0} nota(s) de bitácora
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSeguimientoCandidatoInfo(app);
-                          setShowSeguimientoModal(true);
-                        }}
-                        className="text-[10px] font-bold uppercase bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-md transition-colors shadow-2xs inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <FileText className="w-3.5 h-3.5 text-[#bc955c]" />
-                        Ver Seguimiento
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="p-12 text-center bg-slate-50 border border-dashed border-slate-200 rounded-xl space-y-3">
-                <FileText className="w-10 h-10 text-slate-300 mx-auto" />
-                <h5 className="font-bold text-slate-700 text-sm">Aún no tienes postulaciones registradas</h5>
-                <p className="text-xs text-slate-500 max-w-md mx-auto">
-                  Explora las opciones en la pestaña de Recomendaciones de Empleo y postúlate a las vacantes que se ajusten a tu perfil.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('recomendaciones')}
-                  className="bg-[#175247] hover:bg-[#0f3830] text-white text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-lg transition-colors cursor-pointer shadow-sm inline-flex items-center gap-1.5 mt-2"
-                >
-                  <Zap className="w-3.5 h-3.5 text-emerald-200" />
-                  Ver Recomendaciones
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* 5. CONTENIDO: EVENTOS */}
-        {activeTab === 'eventos' && (
-          <div className="animate-fade-in w-full">
-            <InscribirEventoModal
-              token={token || ''}
-              buscadorId={seekerId}
-              hasActiveSession={false}
-            />
-          </div>
-        )}
       </div>
 
       {/* MODAL SEGUIMIENTO SOLO LECTURA */}
@@ -767,19 +664,28 @@ export default function BuscadorView() {
 
       {/* MODAL VER PERFIL BUSCADOR */}
       {showEditProfileModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-2 md:p-4 animate-fade-in text-slate-800 text-left">
-          <div className="bg-white rounded-lg border border-gob-border w-[95vw] max-w-5xl flex flex-col p-4 md:p-6 space-y-4 shadow-xl h-[95vh] md:h-[85vh]">
-            <div className="flex justify-between items-center border-b border-gob-border pb-3 shrink-0">
-              <h3 className="text-lg font-bold text-[#235b4e]">Consultar Perfil de Bolsa de Trabajo</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 md:p-4 animate-fade-in text-slate-800 text-left font-sans">
+          <div className="bg-white rounded-lg border border-gob-border w-[95vw] max-w-5xl flex flex-col shadow-2xl overflow-hidden h-[95vh] md:h-[88vh]">
+            <div className="bg-gradient-to-r from-[#17463b] via-[#235b4e] to-[#17463b] text-white p-4.5 flex justify-between items-center border-b-2 border-[#bc955c] shadow-md shrink-0">
+              <div>
+                <h3 className="text-base font-black uppercase tracking-wider text-white flex items-center gap-2">
+                  <User className="w-5 h-5 text-[#f5d085]" />
+                  Consultar Perfil de Bolsa de Trabajo
+                </h3>
+                <p className="text-xs text-emerald-100 font-medium uppercase mt-0.5">
+                  Información curricular y laboral registrada en el Sistema Nacional de Empleo
+                </p>
+              </div>
               <button 
                 onClick={() => setShowEditProfileModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer"
+                className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-1.5 text-2xl font-bold cursor-pointer transition-colors leading-none"
+                title="Cerrar modal"
               >
                 &times;
               </button>
             </div>
 
-            <div className="flex-1 overflow-hidden flex flex-col">
+            <div className="flex-1 overflow-hidden flex flex-col p-4 md:p-6 pt-2">
               <BuscadorProfileForm 
                 formData={editProfileForm} 
                 setFormData={setEditProfileForm} 

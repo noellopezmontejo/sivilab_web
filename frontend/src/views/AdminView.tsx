@@ -19,6 +19,7 @@ export default function AdminView() {
   const {
     token,
     usersList,
+    setUsersList,
     userSearchQuery,
     setUserSearchQuery,
     userTypeFilter,
@@ -62,6 +63,12 @@ export default function AdminView() {
         .finally(() => setIsLoadingRecentAudit(false));
     }
   }, [token, showAuditoriaModal]);
+
+  useEffect(() => {
+    if (token && fetchUsers) {
+      fetchUsers();
+    }
+  }, [token, fetchUsers]);
 
   const hasPermission = (tarea: string) => {
     if (userInfo?.idRol === 1 || userInfo?.rol === 'ADMINISTRADOR' || userInfo?.rol === 'ADMIN') return true;
@@ -379,20 +386,36 @@ export default function AdminView() {
             <tbody className="divide-y divide-gob-border font-medium text-slate-700">
               {usersList
                 .filter((u: any) => {
-                  const nameStr = u.nombre || '';
+                  const nombre = u.nombre?.trim() || '';
+                  const paterno = u.paterno?.trim() || '';
+                  const materno = u.materno?.trim() || '';
+                  const hasPaterno = paterno && nombre.toLowerCase().includes(paterno.toLowerCase());
+                  const fullNombre = (paterno || materno) && !hasPaterno
+                    ? `${nombre} ${paterno} ${materno}`.replace(/\s+/g, ' ').trim()
+                    : nombre;
+
                   const usernameStr = u.username || '';
                   const emailStr = u.email || '';
                   const matchesSearch = usernameStr.toLowerCase().includes(userSearchQuery.toLowerCase()) || 
-                                        nameStr.toLowerCase().includes(userSearchQuery.toLowerCase()) ||
+                                        fullNombre.toLowerCase().includes(userSearchQuery.toLowerCase()) ||
                                         emailStr.toLowerCase().includes(userSearchQuery.toLowerCase());
                   const matchesType = userTypeFilter === 'all' || u.userType === userTypeFilter;
                   return matchesSearch && matchesType;
                 })
-                .map((usr: any) => (
-                  <tr key={`${usr.userType}-${usr.id}`} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="p-4 font-mono font-bold text-slate-900">{usr.username}</td>
-                    <td className="p-4">{usr.nombre}</td>
-                    <td className="p-4">{usr.email || 'N/D'}</td>
+                .map((usr: any) => {
+                  const nombre = usr.nombre?.trim() || '';
+                  const paterno = usr.paterno?.trim() || '';
+                  const materno = usr.materno?.trim() || '';
+                  const hasPaterno = paterno && nombre.toLowerCase().includes(paterno.toLowerCase());
+                  const fullNombre = (paterno || materno) && !hasPaterno
+                    ? `${nombre} ${paterno} ${materno}`.replace(/\s+/g, ' ').trim()
+                    : (nombre || usr.username || '—');
+
+                  return (
+                    <tr key={`${usr.userType}-${usr.id}`} className="hover:bg-slate-50/50 transition-colors">
+                      <td className="p-4 font-mono font-bold text-slate-900">{usr.username}</td>
+                      <td className="p-4 font-semibold text-slate-900 uppercase">{fullNombre}</td>
+                      <td className="p-4">{usr.email || 'N/D'}</td>
                     <td className="p-4">
                       <span className={`px-2 py-0.5 text-[9px] font-bold rounded ${
                         usr.userType === 'INTERNAL' 
@@ -452,8 +475,8 @@ export default function AdminView() {
                       )}
                     </td>
                   </tr>
-                ))
-              }
+                );
+              })}
               {usersList.length === 0 && (
                 <tr>
                   <td colSpan={6} className="p-8 text-center text-slate-400 italic">No se encontraron usuarios en el sistema.</td>
@@ -470,10 +493,21 @@ export default function AdminView() {
           mode={userFormState.mode}
           user={userFormState.user}
           onClose={() => setUserFormState({ ...userFormState, isOpen: false })}
-          onSuccess={() => {
+          onSuccess={async () => {
             const mode = userFormState.mode;
             setUserFormState({ ...userFormState, isOpen: false });
-            fetchUsers();
+            
+            if (token) {
+              try {
+                const refreshed = await api.getUsuarios(token);
+                setUsersList(refreshed || []);
+              } catch (e) {
+                console.error('Error al actualizar usuarios tras guardar:', e);
+              }
+            }
+            if (fetchUsers) {
+              fetchUsers();
+            }
             
             const actionText = mode === 'create' 
               ? 'registrado' 

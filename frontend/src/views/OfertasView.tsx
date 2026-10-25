@@ -383,19 +383,19 @@ export default function OfertasView() {
       {cancelingVacante && (
         <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
           <div className="bg-white rounded-lg border border-gob-border max-w-lg w-full flex flex-col shadow-2xl overflow-hidden">
-            <div className="bg-[#98989a] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
+            <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white p-4.5 flex justify-between items-center border-b-2 border-rose-600 shadow-md">
               <div>
-                <h3 className="text-base font-bold uppercase tracking-wider flex items-center gap-2">
-                  <Briefcase className="w-5 h-5 text-[#bc955c]" />
+                <h3 className="text-base font-black uppercase tracking-wider flex items-center gap-2 text-white">
+                  <Briefcase className="w-5 h-5 text-rose-400" />
                   Cancelar Oferta de Empleo
                 </h3>
-                <p className="text-[10px] text-white/70 font-semibold uppercase mt-0.5">
+                <p className="text-xs text-slate-300 font-medium uppercase mt-0.5">
                   Especifique la fecha, usuario y motivo de cancelación
                 </p>
               </div>
               <button 
                 onClick={() => setCancelingVacante(null)}
-                className="text-white/80 hover:text-white text-2xl font-bold cursor-pointer transition-colors"
+                className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-1.5 text-2xl font-bold cursor-pointer transition-colors leading-none"
               >
                 &times;
               </button>

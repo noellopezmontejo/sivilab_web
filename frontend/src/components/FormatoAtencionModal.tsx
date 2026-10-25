@@ -129,11 +129,16 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
         const canvas = clonedDoc.createElement('canvas');
         const ctx = canvas.getContext('2d');
         const toRgb = (val: string): string => {
-          if (!val || !val.includes('oklch')) return val;
+          if (!val || (!val.includes('oklch') && !val.includes('oklab') && !val.includes('color('))) return val;
           if (ctx) {
             try {
+              ctx.fillStyle = '#000000';
               ctx.fillStyle = val;
-              return ctx.fillStyle;
+              const converted = ctx.fillStyle;
+              if (converted && !converted.includes('oklch') && !converted.includes('oklab')) {
+                return converted;
+              }
+              return '#1e293b';
             } catch {
               return '#1e293b';
             }
@@ -156,7 +161,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
           const comp = window.getComputedStyle(node);
           colorProps.forEach((prop) => {
             const v = comp[prop];
-            if (v && typeof v === 'string' && v.includes('oklch')) {
+            if (v && typeof v === 'string' && (v.includes('oklch') || v.includes('oklab') || v.includes('color('))) {
               node.style[prop] = toRgb(v);
             }
           });

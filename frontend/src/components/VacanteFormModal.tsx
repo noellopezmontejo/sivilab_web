@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Briefcase, 
   Trash2, 
@@ -10,7 +10,10 @@ import {
   Info,
   Clock,
   Zap,
-  Users
+  Users,
+  ArrowDown,
+  ArrowRight,
+  CheckCircle2
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAppContext } from '../context/AppContext';
@@ -163,6 +166,58 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
   const [colonias, setColonias] = useState<{ id: number; code: string; nombre: string }[]>([]);
   const [loadingCP, setLoadingCP] = useState(false);
 
+  // Scroll Detection & Enforcement State
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [hasMoreBelow, setHasMoreBelow] = useState<boolean>(false);
+  const [scrolledTabs, setScrolledTabs] = useState<Record<string, boolean>>({});
+
+  const checkScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const { scrollTop, scrollHeight, clientHeight } = el;
+    const hasOverflow = scrollHeight > clientHeight + 25;
+    const atBottom = scrollTop + clientHeight >= scrollHeight - 45;
+    setHasMoreBelow(hasOverflow && !atBottom);
+    if (atBottom) {
+      setScrolledTabs(prev => ({ ...prev, [activeTab]: true }));
+    }
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      checkScroll();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [activeTab, newVacancyForm]);
+
+  const handleScrollToBottom = () => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTo({
+        top: scrollRef.current.scrollHeight,
+        behavior: 'smooth'
+      });
+      setScrolledTabs(prev => ({ ...prev, [activeTab]: true }));
+    }
+  };
+
+  const handleSaveVacancyWithScrollCheck = () => {
+    const el = scrollRef.current;
+    if (el) {
+      const { scrollTop, scrollHeight, clientHeight } = el;
+      const isScrollable = scrollHeight > clientHeight + 40;
+      const isAtBottom = scrollTop + clientHeight >= scrollHeight - 60;
+
+      if (isScrollable && !isAtBottom) {
+        el.scrollTo({ top: scrollHeight, behavior: 'smooth' });
+        setScrolledTabs(prev => ({ ...prev, [activeTab]: true }));
+        alert("⚠️ Por favor recorre y valida los campos inferiores de esta sección antes de guardar.");
+        return;
+      }
+    }
+
+    handleCreateVacante();
+  };
+
   useEffect(() => {
     if (newVacancyForm.ubicacionCP && newVacancyForm.ubicacionCP.length === 5) {
       setLoadingCP(true);
@@ -234,77 +289,90 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
           <div className="bg-white rounded-lg border border-gob-border max-w-4xl w-full flex flex-col shadow-2xl overflow-hidden h-[90vh]">
             
             {/* Modal Header */}
-            <div className="bg-[#98989a] text-white p-4 flex justify-between items-center border-b border-[#bc955c]/30">
+            <div className="bg-gradient-to-r from-[#17463b] via-[#235b4e] to-[#17463b] text-white p-4.5 flex justify-between items-center border-b-2 border-[#bc955c] shadow-md shrink-0">
               <div className="flex-1 mr-4">
                 <div className="flex items-center gap-3 flex-wrap">
-                  <h3 className="text-base font-bold uppercase tracking-wider flex items-center gap-2">
-                    <Briefcase className="w-5 h-5 text-[#bc955c]" />
+                  <h3 className="text-base font-black uppercase tracking-wider flex items-center gap-2.5 text-white drop-shadow-sm">
+                    <Briefcase className="w-5 h-5 text-[#f5d085]" />
                     {isReadOnly ? 'Consulta de Oferta de Empleo' : (editingVacancyId ? 'Edición de Vacante del Sistema Federal (SNE)' : 'Registro de Vacante al Sistema Federal (SNE)')}
                   </h3>
                   {(newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id) && (
-                    <span className="bg-[#bc955c] text-white text-xs font-black px-3 py-1 rounded shadow uppercase tracking-wider flex items-center gap-1.5 border border-white/20">
-                      <span>Folio de Oferta:</span>
-                      <span className="text-white font-mono text-sm underline decoration-white/40">#{newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id}</span>
+                    <span className="bg-[#bc955c] text-white text-xs font-black px-3 py-1 rounded-md shadow-sm uppercase tracking-wider flex items-center gap-1.5 border border-white/40">
+                      <span className="opacity-90">Folio de Oferta:</span>
+                      <span className="text-white font-mono text-sm underline decoration-white/60 font-black">#{newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id}</span>
                     </span>
                   )}
                 </div>
-                <p className="text-[10px] text-white/70 font-semibold uppercase mt-0.5">
+                <p className="text-xs text-emerald-100 font-medium uppercase mt-1 tracking-wide">
                   Establezca los requisitos, prestaciones e información complementaria
                 </p>
               </div>
               <button 
                 onClick={() => setShowNewVacancyModal(false)}
-                className="text-white/80 hover:text-white text-2xl font-bold cursor-pointer transition-colors ml-4"
+                className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-1.5 text-2xl font-bold cursor-pointer transition-colors ml-4 leading-none"
+                title="Cerrar modal"
               >
                 &times;
               </button>
             </div>
 
             {/* Sub-navigation Tabs */}
-            <div className="flex border-b border-gob-border bg-[#f5f5f7] p-2 gap-1.5 text-xs font-bold uppercase tracking-wider">
+            <div className="flex border-b border-slate-300 bg-slate-100 p-2.5 gap-2 text-xs font-bold uppercase tracking-wider shrink-0 overflow-x-auto shadow-inner">
               <button
-                onClick={() => setActiveTab('generales')}
-                className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 ${
+                onClick={() => {
+                  setActiveTab('generales');
+                  scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
                   activeTab === 'generales' 
-                    ? 'bg-[#bc955c] text-white' 
-                    : 'text-slate-600 hover:bg-slate-200'
+                    ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
+                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
                 }`}
               >
-                <FileText className="w-4 h-4" />
-                Datos Generales
+                <FileText className={`w-4 h-4 ${activeTab === 'generales' ? 'text-[#f5d085]' : 'text-slate-500'}`} />
+                Datos Generales {scrolledTabs['generales'] && <span className="text-[11px] text-emerald-300 ml-0.5 font-black">✓</span>}
               </button>
               <button
-                onClick={() => setActiveTab('prestaciones')}
-                className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 ${
+                onClick={() => {
+                  setActiveTab('prestaciones');
+                  scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
                   activeTab === 'prestaciones' 
-                    ? 'bg-[#bc955c] text-white' 
-                    : 'text-slate-600 hover:bg-slate-200'
+                    ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
+                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
                 }`}
               >
-                <Clock className="w-4 h-4" />
-                Requisitos y Actividades
+                <Clock className={`w-4 h-4 ${activeTab === 'prestaciones' ? 'text-[#f5d085]' : 'text-slate-500'}`} />
+                Requisitos y Actividades {scrolledTabs['prestaciones'] && <span className="text-[11px] text-emerald-300 ml-0.5 font-black">✓</span>}
               </button>
               <button
-                onClick={() => setActiveTab('empresa')}
-                className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 ${
+                onClick={() => {
+                  setActiveTab('empresa');
+                  scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
                   activeTab === 'empresa' 
-                    ? 'bg-[#bc955c] text-white' 
-                    : 'text-slate-600 hover:bg-slate-200'
+                    ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
+                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
                 }`}
               >
-                <Building className="w-4 h-4" />
-                Empresa / Sucursal
+                <Building className={`w-4 h-4 ${activeTab === 'empresa' ? 'text-[#f5d085]' : 'text-slate-500'}`} />
+                Empresa / Sucursal {scrolledTabs['empresa'] && <span className="text-[11px] text-emerald-300 ml-0.5 font-black">✓</span>}
               </button>
               <button
-                onClick={() => setActiveTab('complementaria')}
-                className={`px-4 py-2 rounded transition-all cursor-pointer flex items-center gap-1.5 ${
+                onClick={() => {
+                  setActiveTab('complementaria');
+                  scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
                   activeTab === 'complementaria' 
-                    ? 'bg-[#bc955c] text-white' 
-                    : 'text-slate-600 hover:bg-slate-200'
+                    ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
+                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
                 }`}
               >
-                <Info className="w-4 h-4" />
-                Inf. Complementaria
+                <Info className={`w-4 h-4 ${activeTab === 'complementaria' ? 'text-[#f5d085]' : 'text-slate-500'}`} />
+                Inf. Complementaria {scrolledTabs['complementaria'] && <span className="text-[11px] text-emerald-300 ml-0.5 font-black">✓</span>}
               </button>
             </div>
 
@@ -329,7 +397,12 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
             )}
 
             {/* Scrollable Tab Content */}
-            <div className="flex-1 overflow-y-auto p-6 bg-slate-50">
+            <div 
+              ref={scrollRef}
+              id="vacante-form-scroll-container"
+              onScroll={checkScroll}
+              className="flex-1 overflow-y-auto p-6 bg-slate-50 form-scroll-container relative"
+            >
               <fieldset disabled={isReadOnly} className="contents">
               {activeTab === 'generales' && (
                 <div className="space-y-6 animate-fade-in">
@@ -522,6 +595,22 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                         />
                       </div>
                     </div>
+                  </div>
+
+                  {/* Botón de continuación hacia Requisitos y Actividades */}
+                  <div className="pt-4 border-t border-slate-200 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScrolledTabs(prev => ({ ...prev, generales: true }));
+                        setActiveTab('prestaciones');
+                        setTimeout(() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }), 50);
+                      }}
+                      className="bg-[#235b4e] hover:bg-[#1a473d] text-white px-5 py-2.5 rounded shadow text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer"
+                    >
+                      Continuar a Requisitos y Actividades
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               )}
@@ -1171,6 +1260,31 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                     </div>
                   </div>
 
+                  {/* Botón de continuación hacia Empresa / Sucursal */}
+                  <div className="pt-4 border-t border-slate-200 flex justify-between items-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('generales');
+                        setTimeout(() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }), 50);
+                      }}
+                      className="text-slate-600 hover:text-slate-800 px-4 py-2 text-xs font-bold uppercase tracking-wider cursor-pointer"
+                    >
+                      ← Volver a Datos Generales
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScrolledTabs(prev => ({ ...prev, prestaciones: true }));
+                        setActiveTab('empresa');
+                        setTimeout(() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }), 50);
+                      }}
+                      className="bg-[#235b4e] hover:bg-[#1a473d] text-white px-5 py-2.5 rounded shadow text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer"
+                    >
+                      Continuar a Empresa / Sucursal
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
 
                 </div>
               )}
@@ -1450,6 +1564,32 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                       </div>
                     )}
                   </div>
+
+                  {/* Botón de continuación hacia Inf. Complementaria */}
+                  <div className="pt-4 border-t border-slate-200 flex justify-between items-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('prestaciones');
+                        setTimeout(() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }), 50);
+                      }}
+                      className="text-slate-600 hover:text-slate-800 px-4 py-2 text-xs font-bold uppercase tracking-wider cursor-pointer"
+                    >
+                      ← Volver a Requisitos
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScrolledTabs(prev => ({ ...prev, empresa: true }));
+                        setActiveTab('complementaria');
+                        setTimeout(() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }), 50);
+                      }}
+                      className="bg-[#235b4e] hover:bg-[#1a473d] text-white px-5 py-2.5 rounded shadow text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer"
+                    >
+                      Continuar a Inf. Complementaria
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -1559,6 +1699,21 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
               )}
 
               </fieldset>
+
+              {/* Floating Scroll Indicator if there is more content below */}
+              {hasMoreBelow && (
+                <div className="sticky bottom-2 left-0 right-0 z-30 flex justify-center pointer-events-none mb-1">
+                  <button
+                    type="button"
+                    onClick={handleScrollToBottom}
+                    className="pointer-events-auto bg-[#bc955c] hover:bg-[#9e7b47] text-white text-[11px] font-bold px-4 py-1.5 rounded-full shadow-lg border border-white/40 flex items-center gap-2 transition-all cursor-pointer animate-bounce hover:animate-none"
+                    title="Desplazarse hacia abajo"
+                  >
+                    <ArrowDown className="w-3.5 h-3.5" />
+                    <span>Hay más campos por revisar hacia abajo — Clic para desplazarte</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Modal Footer */}
@@ -1590,7 +1745,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                 </button>
                 {!isReadOnly && (
                   <button 
-                    onClick={handleCreateVacante}
+                    onClick={handleSaveVacancyWithScrollCheck}
                     className="bg-[#235b4e] hover:bg-[#1a473d] text-white cursor-pointer shadow-sm font-bold text-xs uppercase tracking-wider px-5 py-2.5 rounded transition-all flex items-center gap-1.5"
                   >
                     <CheckCircle className="w-4 h-4 text-[#bc955c]" />

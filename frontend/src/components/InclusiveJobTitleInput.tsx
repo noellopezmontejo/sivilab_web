@@ -11,10 +11,25 @@ interface InclusiveJobTitleInputProps {
   className?: string;
   idOcupacion?: number; // Added to trigger dictionary lookup
   onActividadesSuggestion?: (actividades: string) => void; // Optional callback for activities
+  onSuggestionApplied?: (suggestion: string) => void;
   isReadOnly?: boolean;
+  isInline?: boolean;
+  subtext?: string;
 }
 
-export const InclusiveJobTitleInput: React.FC<InclusiveJobTitleInputProps> = ({ value, onChange, token, placeholder, className, idOcupacion, onActividadesSuggestion, isReadOnly }) => {
+export const InclusiveJobTitleInput: React.FC<InclusiveJobTitleInputProps> = ({
+  value,
+  onChange,
+  token,
+  placeholder,
+  className,
+  idOcupacion,
+  onActividadesSuggestion,
+  onSuggestionApplied,
+  isReadOnly,
+  isInline = true,
+  subtext
+}) => {
   const [suggestionInclusivo, setSuggestionInclusivo] = useState<string | null>(null);
   const [suggestionNeutro, setSuggestionNeutro] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<boolean>(false);
@@ -100,6 +115,9 @@ export const InclusiveJobTitleInput: React.FC<InclusiveJobTitleInputProps> = ({ 
 
   const handleApplySuggestion = (sug: string) => {
     onChange(sug);
+    if (onSuggestionApplied) {
+      onSuggestionApplied(sug);
+    }
     setSuggestionInclusivo(null);
     setSuggestionNeutro(null);
     setDismissed(true);
@@ -122,33 +140,35 @@ export const InclusiveJobTitleInput: React.FC<InclusiveJobTitleInputProps> = ({ 
       />
       
       {!isReadOnly && (suggestionInclusivo || suggestionNeutro) && !dismissed && (
-        <div className="absolute z-10 w-full mt-1 bg-amber-50 border border-amber-200 shadow-md rounded-md p-3 flex flex-col gap-2">
+        <div className={`${isInline ? 'relative mt-2' : 'absolute z-10 mt-1'} w-full bg-amber-50/95 border border-amber-300 shadow-xs rounded-lg p-3 flex flex-col gap-2 transition-all animate-fadeIn`}>
           <div className="flex items-start gap-2">
             <Info className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
             <div className="flex-1">
-              <p className="text-xs text-amber-900 font-medium">Sugerencias del Diccionario de Ocupaciones</p>
+              <p className="text-xs text-amber-900 font-bold flex items-center gap-1.5">
+                <span>Sugerencias del Diccionario de Ocupaciones</span>
+              </p>
               <p className="text-[11px] text-amber-700 leading-tight mb-2">
-                Mejora la redacción de tu oferta utilizando un lenguaje inclusivo:
+                {subtext || "Mejora la redacción utilizando sugerencias estandarizadas del catálogo:"}
               </p>
               <div className="flex flex-col gap-1.5 mt-1">
                 {suggestionNeutro && (
                   <button
                     type="button"
                     onClick={() => handleApplySuggestion(suggestionNeutro)}
-                    className="text-left px-2 py-1.5 text-[11px] bg-white border border-amber-300 text-amber-800 rounded hover:bg-amber-100 flex items-center justify-between transition-colors"
+                    className="text-left px-2.5 py-1.5 text-[11px] bg-white border border-amber-300 text-amber-900 rounded-md hover:bg-amber-100 flex items-center justify-between transition-colors cursor-pointer shadow-2xs group"
                   >
-                    <span>Denominación neutra: <span className="font-bold">"{suggestionNeutro}"</span></span>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Denominación neutra: <span className="font-bold text-[#235b4e]">"{suggestionNeutro}"</span></span>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 group-hover:text-[#235b4e]" />
                   </button>
                 )}
                 {suggestionInclusivo && (
                   <button
                     type="button"
                     onClick={() => handleApplySuggestion(suggestionInclusivo)}
-                    className="text-left px-2 py-1.5 text-[11px] bg-white border border-amber-300 text-amber-800 rounded hover:bg-amber-100 flex items-center justify-between transition-colors"
+                    className="text-left px-2.5 py-1.5 text-[11px] bg-white border border-amber-300 text-amber-900 rounded-md hover:bg-amber-100 flex items-center justify-between transition-colors cursor-pointer shadow-2xs group"
                   >
-                    <span>Puesto inclusivo: <span className="font-bold">"{suggestionInclusivo}"</span></span>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Puesto inclusivo: <span className="font-bold text-[#235b4e]">"{suggestionInclusivo}"</span></span>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 group-hover:text-[#235b4e]" />
                   </button>
                 )}
               </div>
@@ -156,10 +176,10 @@ export const InclusiveJobTitleInput: React.FC<InclusiveJobTitleInputProps> = ({ 
             <button 
               type="button" 
               onClick={handleDismiss}
-              className="text-amber-500 hover:text-amber-700 focus:outline-none flex-shrink-0"
+              className="text-amber-500 hover:text-amber-700 focus:outline-none flex-shrink-0 cursor-pointer p-0.5"
               title="Ignorar sugerencia"
             >
-              ×
+              &times;
             </button>
           </div>
         </div>

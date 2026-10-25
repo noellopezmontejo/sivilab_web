@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { X, Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, AlertTriangle, FileX, UserX, ShieldAlert } from 'lucide-react';
+import { X, Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, AlertTriangle, FileX, UserX, ShieldAlert, Printer } from 'lucide-react';
 import { api } from '../services/api';
+import { TalonControlModal } from './TalonControlModal';
 // @ts-ignore
 import html2pdf from 'html2pdf.js';
 
@@ -17,7 +18,10 @@ interface ExpedienteItemData {
   empresaNombre: string | null;
   empresaRFC: string | null;
   consejeroCita: string | null;
+  consejeroReporte?: string | null;
   consejeroObservacion: string | null;
+  cveAtencion?: number | null;
+  cveVacante?: number | null;
   fechaObservacion?: string | null;
   horaObservacion?: string | null;
 }
@@ -46,6 +50,7 @@ export default function ExpedienteBuscadorModal({
   const [error, setError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [pdfHeaders, setPdfHeaders] = useState({ secretaria: '', dependencia: '', direccion: '' });
+  const [printEnvioId, setPrintEnvioId] = useState<number | null>(null);
 
   // Acciones operativas para citados de eventos
   const [isProcessingAction, setIsProcessingAction] = useState(false);
@@ -582,14 +587,30 @@ export default function ExpedienteBuscadorModal({
                           </span>
                         </div>
                         
-                        {item.estatus && (
-                          <span className="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded">
-                            Estatus: {item.estatus}
-                          </span>
-                        )}
+                        <div className="flex items-center gap-2">
+                          {item.tipo.toUpperCase() === 'POSTULACION' && item.cveAtencion && (
+                            <button
+                              type="button"
+                              onClick={() => setPrintEnvioId(item.cveAtencion!)}
+                              className="bg-white hover:bg-[#235b4e] text-slate-700 hover:text-white border border-slate-300 hover:border-[#235b4e] font-bold text-[10px] uppercase px-2.5 py-1.5 rounded transition-all shadow-xs flex items-center gap-1.5 cursor-pointer group/print"
+                              title="Reimprimir Talón de Postulación"
+                            >
+                              <Printer className="w-3.5 h-3.5 text-[#235b4e] group-hover/print:text-white transition-colors" />
+                              <span>Reimprimir Talón</span>
+                            </button>
+                          )}
+                          {item.estatus && (
+                            <span className="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded">
+                              Estatus: {item.estatus}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      <p className="text-slate-700 whitespace-pre-wrap mt-3 text-sm leading-relaxed">
+                      <p 
+                        className="text-slate-700 whitespace-pre-wrap mt-3 text-sm leading-relaxed text-justify"
+                        style={{ textAlign: 'justify' }}
+                      >
                         {item.descripcion}
                       </p>
 
@@ -705,8 +726,15 @@ export default function ExpedienteBuscadorModal({
                 </div>
                 
                 <div style={{ padding: '0 0.5rem' }}>
-                  <p style={{ fontSize: '0.875rem', marginBottom: '0.5rem', color: '#374151' }}>{item.descripcion}</p>
+                  <p style={{ fontSize: '0.875rem', marginBottom: '0.5rem', color: '#374151', textAlign: 'justify' }}>{item.descripcion}</p>
                   {renderPdfOfferDetails(item)}
+                  {(item.consejeroReporte || item.consejeroCita) && item.tipo.toUpperCase() !== 'PERFILAMIENTO_PSIC' && (
+                    <div style={{ marginTop: '0.5rem', paddingTop: '0.25rem', borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'flex-end' }}>
+                      <p style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>
+                        Generado por: {item.consejeroReporte || item.consejeroCita}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -724,6 +752,13 @@ export default function ExpedienteBuscadorModal({
           </div>
         </div>
       </div>
+
+      {printEnvioId && (
+        <TalonControlModal 
+          envioId={printEnvioId} 
+          onClose={() => setPrintEnvioId(null)} 
+        />
+      )}
     </>
   );
 }

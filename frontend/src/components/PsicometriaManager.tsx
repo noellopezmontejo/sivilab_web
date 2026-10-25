@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
-import { FileText, Award, BarChart2, Shield, Upload, Download, Trash2, CheckCircle, AlertCircle, Sparkles, Copy, Check, Info, X, HelpCircle, Key, Mail, ExternalLink } from 'lucide-react';
+import { FileText, Award, BarChart2, Shield, Upload, Download, Trash2, CheckCircle, AlertCircle, Sparkles, Copy, Check, Info, X, HelpCircle, Key, Mail, ExternalLink, Eye } from 'lucide-react';
 
 interface PsicometriaManagerProps {
   token: string;
@@ -67,6 +67,7 @@ export const PsicometriaManager: React.FC<PsicometriaManagerProps> = ({
     interpretacion: ''
   });
   const [uploading, setUploading] = useState<Record<string, boolean>>({});
+  const [deletingDoc, setDeletingDoc] = useState<string | null>(null);
 
   // TERMAN Calculations
   const termanMax = { s1: 30, s2: 22, s3: 30, s4: 18, s5: 12, s6: 20, s7: 20, s8: 17, s9: 18, s10: 11 };
@@ -367,49 +368,143 @@ Servicio Nacional de Empleo / SIVILAB`;
     }
   };
 
+  const [downloadingDoc, setDownloadingDoc] = useState<string | null>(null);
+
+  const getDocumentUrl = (url: string) => {
+    if (!url) return '';
+    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:')) {
+      return url;
+    }
+    const base = api.assetsUrl || (import.meta.env.PROD ? '/sivilab/backend' : 'http://localhost:5128');
+    const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base;
+    const cleanPath = url.startsWith('/') ? url : `/${url}`;
+    return `${cleanBase}${cleanPath}`;
+  };
+
+  const handleDownloadDoc = async (url: string, fileName: string) => {
+    const fullUrl = getDocumentUrl(url);
+    if (!fullUrl) return;
+    setDownloadingDoc(fileName);
+    try {
+      const response = await fetch(fullUrl);
+      if (!response.ok) throw new Error('No se pudo descargar el archivo.');
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = fileName || 'documento_psicometria.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (e) {
+      // Fallback: abrir en pestaña nueva
+      window.open(fullUrl, '_blank', 'noopener,noreferrer');
+    } finally {
+      setDownloadingDoc(null);
+    }
+  };
+
+  const handleRemoveDocument = async (tipoPrueba: string) => {
+    if (!window.confirm(`¿Está seguro de eliminar permanentemente el documento adjunto de la prueba ${tipoPrueba}?`)) return;
+    try {
+      setDeletingDoc(tipoPrueba);
+      await api.deletePsicometriaDoc(token, seekerId, tipoPrueba);
+      if (tipoPrueba === 'VALPAR') {
+        setValparData(prev => ({ ...prev, documentoUrl: '', documentoNombre: '' }));
+      } else if (tipoPrueba === 'TERMAN') {
+        setTermanData(prev => ({ ...prev, documentoUrl: '', documentoNombre: '' }));
+      } else if (tipoPrueba === 'ZAVIC') {
+        setZavicData(prev => ({ ...prev, documentoUrl: '', documentoNombre: '' }));
+      } else if (tipoPrueba === 'LIFO') {
+        setLifoData(prev => ({ ...prev, documentoUrl: '', documentoNombre: '' }));
+      }
+      setMessage({ type: 'success', text: `Documento de ${tipoPrueba} eliminado permanentemente del expediente.` });
+      if (onSaved) onSaved();
+    } catch (err: any) {
+      console.error('Error al eliminar documento:', err);
+      setMessage({ type: 'error', text: 'Error al eliminar documento: ' + (err.message || 'Error del servidor') });
+    } finally {
+      setDeletingDoc(null);
+    }
+  };
+
   const renderDocumentSection = (
     tipoPrueba: string,
     docUrl: string,
     docNombre: string,
-    onRemove: () => void
-  ) => (
-    <div className="bg-white p-4 rounded border border-slate-200 flex flex-col gap-3 shadow-xs">
-      <div className="flex items-center justify-between border-b pb-2">
-        <h5 className="font-bold text-slate-800 text-xs uppercase text-[#235b4e] flex items-center gap-1.5">
-          <FileText className="w-4 h-4 text-[#bc955c]" /> Documento de Resultado Formal y Completo ({tipoPrueba})
-        </h5>
-        <span className="text-[10px] text-slate-400 font-semibold">Expediente completo / PDF escaneado</span>
-      </div>
+    onRemove?: () => void
+  ) => {
+    const fullUrl = getDocumentUrl(docUrl);
 
-      {docUrl ? (
-        <div className="flex items-center justify-between p-3.5 bg-emerald-50 border border-emerald-200 rounded">
-          <div className="flex items-center gap-3">
-            <FileText className="w-7 h-7 text-emerald-700 shrink-0" />
-            <div>
-              <span className="font-bold text-slate-800 text-xs block">{docNombre || `Documento ${tipoPrueba}`}</span>
-              <span className="text-emerald-700 text-[10px] font-semibold">Documento formal adjunto disponible en expediente</span>
+    return (
+      <div className="bg-white p-4 rounded border border-slate-200 flex flex-col gap-3 shadow-xs">
+        <div className="flex items-center justify-between border-b pb-2">
+          <h5 className="font-bold text-slate-800 text-xs uppercase text-[#235b4e] flex items-center gap-1.5">
+            <FileText className="w-4 h-4 text-[#bc955c]" /> Documento de Resultado Formal y Completo ({tipoPrueba})
+          </h5>
+          <span className="text-[10px] text-slate-400 font-semibold">Expediente completo / PDF escaneado</span>
+        </div>
+
+        {docUrl ? (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 bg-emerald-50 border border-emerald-200 rounded gap-3">
+            <div className="flex items-center gap-3">
+              <FileText className="w-7 h-7 text-emerald-700 shrink-0" />
+              <div>
+                <span className="font-bold text-slate-800 text-xs block">{docNombre || `Documento ${tipoPrueba}`}</span>
+                <span className="text-emerald-700 text-[10px] font-semibold">Documento formal adjunto disponible en expediente</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Botón Ver Documento */}
+              <a
+                href={fullUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bg-[#13322b] hover:bg-[#1f4e43] text-white font-bold px-3 py-1.5 rounded text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                title="Abrir y visualizar documento en nueva pestaña"
+              >
+                <Eye className="w-3.5 h-3.5 text-emerald-300" /> Ver Documento
+              </a>
+
+              {/* Botón Descargar */}
+              <button
+                type="button"
+                onClick={() => handleDownloadDoc(docUrl, docNombre || `documento_${tipoPrueba.toLowerCase()}.pdf`)}
+                disabled={downloadingDoc === docNombre}
+                className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-3 py-1.5 rounded text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                title="Descargar archivo a tu equipo"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-200" />
+                {downloadingDoc === docNombre ? 'Descargando...' : 'Descargar'}
+              </button>
+
+              {/* Botón Eliminar Permanente */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (onRemove) {
+                    onRemove();
+                  }
+                  handleRemoveDocument(tipoPrueba);
+                }}
+                disabled={deletingDoc === tipoPrueba}
+                className={`p-1.5 rounded cursor-pointer transition-colors ${
+                  deletingDoc === tipoPrueba 
+                    ? 'text-slate-400 bg-slate-100 cursor-not-allowed' 
+                    : 'text-rose-600 hover:text-rose-800 hover:bg-rose-50'
+                }`}
+                title="Eliminar documento del expediente"
+              >
+                {deletingDoc === tipoPrueba ? (
+                  <span className="w-4 h-4 border-2 border-rose-300 border-t-rose-600 rounded-full animate-spin inline-block"></span>
+                ) : (
+                  <Trash2 className="w-4 h-4" />
+                )}
+              </button>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <a
-              href={docUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-3.5 py-1.5 rounded text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
-            >
-              <Download className="w-3.5 h-3.5" /> Ver / Descargar Documento
-            </a>
-            <button
-              type="button"
-              onClick={onRemove}
-              className="text-rose-600 hover:text-rose-800 p-1.5 rounded hover:bg-rose-50 cursor-pointer"
-              title="Remover documento"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      ) : (
+        ) : (
         <div className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-slate-300 rounded bg-slate-50 gap-2 text-center">
           <Upload className="w-7 h-7 text-slate-400" />
           <div>
@@ -434,6 +529,7 @@ Servicio Nacional de Empleo / SIVILAB`;
       )}
     </div>
   );
+};
 
   const handleSaveValpar = async () => {
     setSaving(true);

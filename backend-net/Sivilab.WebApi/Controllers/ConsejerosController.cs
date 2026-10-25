@@ -828,99 +828,87 @@ namespace Sivilab.WebApi.Controllers
         [HttpGet("canalizar/{id}/talon")]
         public async Task<IActionResult> GetTalonCanalizacion(int id)
         {
-            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            var userName = "CONSEJERO DE EMPLEO";
-            var unidadEnlace = "UNIDAD DE ENLACE TUXTLA GUTIERREZ";
-
-            if (!string.IsNullOrEmpty(userIdClaim) && int.TryParse(userIdClaim, out int userId))
+            try
             {
-                var user = await _context.Users.FirstOrDefaultAsync(u => u.CveUser == userId);
-                if (user != null)
+                var pId = new SqlParameter("@CveEnvio", id);
+                TalonCanalizacionDto? talon = null;
+
+                try
                 {
-                    userName = user.Nombre ?? user.UserName;
-
-                    try
-                    {
-                        var dbConnection = _context.Database.GetDbConnection();
-                        bool wasOpen = dbConnection.State == System.Data.ConnectionState.Open;
-                        if (!wasOpen) await dbConnection.OpenAsync();
-
-                        using (var command = dbConnection.CreateCommand())
-                        {
-                            command.CommandText = "sp_obtener_datos_firma_responsable";
-                            command.CommandType = System.Data.CommandType.StoredProcedure;
-                            
-                            var paramUserId = command.CreateParameter();
-                            paramUserId.ParameterName = "@UserId";
-                            paramUserId.Value = userId;
-                            command.Parameters.Add(paramUserId);
-
-                            using (var reader = await command.ExecuteReaderAsync())
-                            {
-                                if (await reader.ReadAsync())
-                                {
-                                    if (reader["NombreFirma"] != DBNull.Value)
-                                    {
-                                        userName = reader["NombreFirma"].ToString() ?? userName;
-                                    }
-                                }
-                            }
-                        }
-                        if (!wasOpen) await dbConnection.CloseAsync();
-                    }
-                    catch (Exception ex)
-                    {
-                        // Si falla el SP (e.g. no existe), mantenemos el userName original
-                        Console.WriteLine($"Error al obtener firma: {ex.Message}");
-                    }
-                    if (user.CveUnOperativa.HasValue)
-                    {
-                        var un = await _context.CatUnOperativas.FindAsync(user.CveUnOperativa.Value);
-                        if (un != null && !string.IsNullOrEmpty(un.Nombre))
-                        {
-                            unidadEnlace = un.Nombre.ToUpper();
-                        }
-                    }
+                    talon = (await _context.Database.SqlQueryRaw<TalonCanalizacionDto>(
+                        "EXEC [dbo].[sp_GetTalonCanalizacion] @CveEnvio", pId
+                    ).ToListAsync()).FirstOrDefault();
                 }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"sp_GetTalonCanalizacion fallback: {ex.Message}");
+                    
+                    var sqlFallback = @"
+                        SELECT 
+                            es.CveEnvio,
+                            CONCAT(RTRIM(s.Nombre), ' ', RTRIM(s.Paterno), ' ', ISNULL(RTRIM(s.Materno), '')) AS CandidatoNombre,
+                            ISNULL(v.PuestoOfrecido, 'PUESTO CONFIDENCIAL') AS Puesto,
+                            'POST-' + CAST(es.CveSolicitante AS VARCHAR) + '-' + CAST(es.CveVacante AS VARCHAR) AS Folio,
+                            ISNULL(e.Nombre, 'Empresa Confidencial') AS EmpresaNombre,
+                            LTRIM(RTRIM(ISNULL(e.Direccion, '') + CASE WHEN e.NumExterior IS NOT NULL AND e.NumExterior != '' THEN ', ' + e.NumExterior ELSE '' END)) AS EmpresaDireccion,
+                            e.Telefono AS EmpresaTelefono,
+                            e.Email AS EmpresaEmail,
+                            ISNULL(un.Nombre, 'UNIDAD DE ENLACE TUXTLA GUTIERREZ') AS UnidadEnlace,
+                            CASE 
+                                WHEN (uEnv.IdRol = 6 OR uEnv.Rol LIKE '%Apoyo%' OR awEnv.Role = 'Apoyo_Consejero') AND uSup.CveUser IS NOT NULL THEN
+                                    COALESCE(
+                                        NULLIF(LTRIM(RTRIM(uSup.Nombre)), ''),
+                                        NULLIF(LTRIM(RTRIM(ISNULL(awSup.Nombre, '') + ' ' + ISNULL(awSup.Paterrno, '') + ' ' + ISNULL(awSup.Materno, ''))), ''),
+                                        uSup.user_name
+                                    )
+                                ELSE
+                                    COALESCE(
+                                        NULLIF(LTRIM(RTRIM(uEnv.Nombre)), ''),
+                                        NULLIF(LTRIM(RTRIM(ISNULL(awEnv.Nombre, '') + ' ' + ISNULL(awEnv.Paterrno, '') + ' ' + ISNULL(awEnv.Materno, ''))), ''),
+                                        uEnv.user_name,
+                                        'CONSEJERO DE EMPLEO'
+                                    )
+                            END AS ConsejeroNombre
+                        FROM EnvioSeguimiento es
+                        LEFT JOIN Solicitante s ON es.CveSolicitante = s.CveSolicitante
+                        LEFT JOIN Vacantes v ON es.CveVacante = v.CveVacante
+                        LEFT JOIN CatEmpresa e ON v.CveEmpresa = e.CveEmpresa
+                        LEFT JOIN Users uEnv ON (es.CveUserEnvio = uEnv.CveUser OR es.CveConsejeroEnvio2 = uEnv.CveUser OR es.CveConsejeroEnvio = uEnv.user_name)
+                        LEFT JOIN Acceso_Web awEnv ON uEnv.user_name = awEnv.UserName
+                        LEFT JOIN Users uSup ON uEnv.CveConsejero = uSup.CveUser
+                        LEFT JOIN Acceso_Web awSup ON uSup.user_name = awSup.UserName
+                        LEFT JOIN CatUnOperativa un ON un.CveUnOperativa = COALESCE(uSup.CveUnOperativa, uEnv.CveUnOperativa)
+                        WHERE es.CveEnvio = @CveEnvio;
+                    ";
+
+                    var pFallback = new SqlParameter("@CveEnvio", id);
+                    talon = (await _context.Database.SqlQueryRaw<TalonCanalizacionDto>(sqlFallback, pFallback).ToListAsync()).FirstOrDefault();
+                }
+
+                if (talon == null)
+                {
+                    return NotFound(new { error = "Envio/Postulación no encontrado." });
+                }
+
+                return Ok(new
+                {
+                    fechaStr = DateTime.Today.ToString("dd 'de' MMMM 'de' yyyy", new System.Globalization.CultureInfo("es-MX")),
+                    empresaNombre = talon.EmpresaNombre ?? "Empresa Confidencial",
+                    empresaDireccion = talon.EmpresaDireccion ?? "",
+                    empresaTelefono = talon.EmpresaTelefono,
+                    empresaEmail = talon.EmpresaEmail,
+                    unidadEnlace = talon.UnidadEnlace ?? "UNIDAD DE ENLACE TUXTLA GUTIERREZ",
+                    candidatoNombre = talon.CandidatoNombre?.ToUpper() ?? "",
+                    puesto = talon.Puesto?.ToUpper() ?? "PUESTO CONFIDENCIAL",
+                    folio = talon.Folio ?? $"POST-{id}",
+                    consejeroNombre = talon.ConsejeroNombre?.ToUpper() ?? "CONSEJERO DE EMPLEO"
+                });
             }
-
-            var envio = await _context.EnvioSeguimientos
-                .Include(e => e.Solicitante!)
-                .Include(e => e.Vacante!)
-                    .ThenInclude(v => v.Empresa)
-                .FirstOrDefaultAsync(e => e.CveEnvio == id);
-
-            if (envio == null)
+            catch (Exception ex)
             {
-                return NotFound(new { error = "Envio/Postulación no encontrado." });
+                Console.WriteLine($"Error GetTalonCanalizacion: {ex.Message}");
+                return StatusCode(500, $"Error al obtener datos del talón: {ex.Message}");
             }
-
-            var candName = $"{envio.Solicitante?.Nombre} {envio.Solicitante?.Paterno} {envio.Solicitante?.Materno}".Trim();
-            
-            // Build full address
-            var empresa = envio.Vacante?.Empresa;
-            var address = "";
-            if (empresa != null)
-            {
-                var parts = new List<string>();
-                if (!string.IsNullOrEmpty(empresa.Direccion)) parts.Add(empresa.Direccion);
-                if (!string.IsNullOrEmpty(empresa.NumExterior)) parts.Add(empresa.NumExterior);
-                address = string.Join(", ", parts);
-            }
-
-            return Ok(new
-            {
-                fechaStr = DateTime.Today.ToString("dd 'de' MMMM 'de' yyyy", new System.Globalization.CultureInfo("es-MX")),
-                empresaNombre = empresa?.Nombre ?? "Empresa Confidencial",
-                empresaDireccion = address,
-                empresaTelefono = empresa?.Telefono,
-                empresaEmail = empresa?.Email,
-                unidadEnlace = unidadEnlace,
-                candidatoNombre = candName.ToUpper(),
-                puesto = envio.Vacante?.PuestoOfrecido?.ToUpper() ?? "PUESTO CONFIDENCIAL",
-                folio = $"POST-{envio.CveSolicitante}-{envio.CveVacante}",
-                consejeroNombre = userName.ToUpper()
-            });
         }
 
         [HttpPost("colocaciones")]
@@ -3107,6 +3095,20 @@ namespace Sivilab.WebApi.Controllers
         public class UpdateObservacionRequest
         {
             public string Observacion { get; set; } = "";
+        }
+
+        public class TalonCanalizacionDto
+        {
+            public int CveEnvio { get; set; }
+            public string? CandidatoNombre { get; set; }
+            public string? Puesto { get; set; }
+            public string? Folio { get; set; }
+            public string? EmpresaNombre { get; set; }
+            public string? EmpresaDireccion { get; set; }
+            public string? EmpresaTelefono { get; set; }
+            public string? EmpresaEmail { get; set; }
+            public string? UnidadEnlace { get; set; }
+            public string? ConsejeroNombre { get; set; }
         }
     }
 }

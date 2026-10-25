@@ -77,43 +77,83 @@ namespace Sivilab.WebApi.Controllers
             // In a production app, we would use [Authorize(Roles = "Administrador")]
             // For flexibility in development, we allow reading for internal roles.
             
-            var internalUsers = await (from u in _context.Users
-                                       join a in _context.AccesosWeb on u.Email equals a.Email into gj
-                                       from a in gj.DefaultIfEmpty()
-                                       select new
-                                       {
-                                           id = u.CveUser,
-                                           username = u.UserName,
-                                           email = u.Email ?? "",
-                                           nombre = u.Nombre ?? (a != null ? (a.Nombre ?? "") + " " + (a.Paterrno ?? "") + " " + (a.Materno ?? "") : ""),
-                                           paterno = a != null ? (a.Paterrno ?? "") : "",
-                                           materno = a != null ? (a.Materno ?? "") : "",
-                                           supervisorId = u.CveConsejero,
-                                           cveUnOperativa = u.CveUnOperativa,
-                                           userType = "INTERNAL",
-                                           role = a != null ? (a.Role ?? "Consejero") : "NO_ASIGNADO",
-                                           activo = u.Activo == 1,
-                                           needsMigration = a == null || string.IsNullOrWhiteSpace(u.Email)
-                                       }).ToListAsync();
+            var accesos = await _context.AccesosWeb.ToListAsync();
+            var users = await _context.Users.ToListAsync();
 
-            var externalUsers = await _context.AccesosWeb
-                .Where(a => a.Role == "Buscador" || a.Role == "Candidato" || a.Role == "Empresa")
-                .Select(a => new
+            var internalUsers = users.Select(u =>
+            {
+                var a = accesos.FirstOrDefault(x =>
+                    (!string.IsNullOrEmpty(x.UserName) && !string.IsNullOrEmpty(u.UserName) && x.UserName.Trim().Equals(u.UserName.Trim(), StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(x.Email) && !string.IsNullOrEmpty(u.Email) && x.Email.Trim().Equals(u.Email.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+                var paterno = a != null && !string.IsNullOrWhiteSpace(a.Paterrno) ? a.Paterrno.Trim() : "";
+                var materno = a != null && !string.IsNullOrWhiteSpace(a.Materno) ? a.Materno.Trim() : "";
+                var nombreA = a != null && !string.IsNullOrWhiteSpace(a.Nombre) ? a.Nombre.Trim() : "";
+                var uNombre = u.Nombre?.Trim() ?? "";
+
+                string nombreCompleto;
+                if (!string.IsNullOrWhiteSpace(paterno) || !string.IsNullOrWhiteSpace(materno))
                 {
-                    id = a.CveAccesoWeb,
-                    username = a.UserName ?? a.Curp ?? "",
-                    email = a.Email ?? "",
-                    nombre = (a.Nombre ?? "") + " " + (a.Paterrno ?? "") + " " + (a.Materno ?? ""),
-                    paterno = a.Paterrno ?? "",
-                    materno = a.Materno ?? "",
-                    supervisorId = (int?)null,
-                    cveUnOperativa = (int?)null,
-                    userType = a.Role == "Empresa" ? "EMPRESA" : "BUSCADOR",
-                    role = a.Role ?? "Buscador",
-                    activo = a.Activo == null || a.Activo.Value,
-                    needsMigration = false
+                    var baseNombre = !string.IsNullOrWhiteSpace(nombreA) ? nombreA : uNombre;
+                    var apellidos = string.Join(" ", new[] { paterno, materno }.Where(s => !string.IsNullOrWhiteSpace(s))).Trim();
+
+                    if (!string.IsNullOrWhiteSpace(paterno) && baseNombre.IndexOf(paterno, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        nombreCompleto = baseNombre;
+                    }
+                    else
+                    {
+                        nombreCompleto = $"{baseNombre} {apellidos}".Trim();
+                    }
+                }
+                else
+                {
+                    nombreCompleto = !string.IsNullOrWhiteSpace(uNombre) ? uNombre : (!string.IsNullOrWhiteSpace(nombreA) ? nombreA : u.UserName);
+                }
+
+                return new
+                {
+                    id = u.CveUser,
+                    username = u.UserName,
+                    email = u.Email ?? (a?.Email ?? ""),
+                    nombre = nombreCompleto.ToUpperInvariant(),
+                    paterno = paterno.ToUpperInvariant(),
+                    materno = materno.ToUpperInvariant(),
+                    supervisorId = u.CveConsejero,
+                    cveUnOperativa = u.CveUnOperativa,
+                    userType = "INTERNAL",
+                    role = a != null && !string.IsNullOrWhiteSpace(a.Role) ? a.Role : (!string.IsNullOrWhiteSpace(u.Rol) ? u.Rol : "Consejero"),
+                    activo = u.Activo == 1,
+                    needsMigration = a == null || string.IsNullOrWhiteSpace(u.Email)
+                };
+            }).ToList();
+
+            var externalUsers = accesos
+                .Where(a => a.Role == "Buscador" || a.Role == "Candidato" || a.Role == "Empresa")
+                .Select(a =>
+                {
+                    var paterno = a.Paterrno?.Trim() ?? "";
+                    var materno = a.Materno?.Trim() ?? "";
+                    var nombreA = a.Nombre?.Trim() ?? "";
+                    var nombreCompleto = string.Join(" ", new[] { nombreA, paterno, materno }.Where(s => !string.IsNullOrWhiteSpace(s))).Trim();
+
+                    return new
+                    {
+                        id = a.CveAccesoWeb,
+                        username = a.UserName ?? a.Curp ?? "",
+                        email = a.Email ?? "",
+                        nombre = (!string.IsNullOrWhiteSpace(nombreCompleto) ? nombreCompleto : (a.UserName ?? "")).ToUpperInvariant(),
+                        paterno = paterno.ToUpperInvariant(),
+                        materno = materno.ToUpperInvariant(),
+                        supervisorId = (int?)null,
+                        cveUnOperativa = (int?)null,
+                        userType = a.Role == "Empresa" ? "EMPRESA" : "BUSCADOR",
+                        role = a.Role ?? "Buscador",
+                        activo = a.Activo == null || a.Activo.Value,
+                        needsMigration = false
+                    };
                 })
-                .ToListAsync();
+                .ToList();
 
             var result = internalUsers.Concat(externalUsers).ToList();
             return Ok(result);
@@ -141,6 +181,11 @@ namespace Sivilab.WebApi.Controllers
             string passwordHash = ComputeHash(request.Password);
             string legacyPassword = request.Password.Length > 15 ? request.Password.Substring(0, 15) : request.Password;
 
+            var reqNombre = request.Nombre?.Trim().ToUpperInvariant() ?? "";
+            var reqPaterno = request.Paterno?.Trim().ToUpperInvariant() ?? "";
+            var reqMaterno = request.Materno?.Trim().ToUpperInvariant() ?? "";
+            var fullReqNombre = string.Join(" ", new[] { reqNombre, reqPaterno, reqMaterno }.Where(s => !string.IsNullOrWhiteSpace(s))).Trim();
+
             if (type == "INTERNAL")
             {
                 // 1. Create in Users table
@@ -148,7 +193,7 @@ namespace Sivilab.WebApi.Controllers
                 {
                     UserName = request.Username,
                     Password = legacyPassword,
-                    Nombre = request.Nombre,
+                    Nombre = fullReqNombre,
                     Email = request.Email,
                     Activo = 1,
                     Rol = request.Role,
@@ -163,9 +208,9 @@ namespace Sivilab.WebApi.Controllers
                 var newAcceso = new AccesoWeb
                 {
                     Curp = "",
-                    Nombre = request.Nombre,
-                    Paterrno = request.Paterno ?? "",
-                    Materno = request.Materno ?? "",
+                    Nombre = reqNombre,
+                    Paterrno = reqPaterno,
+                    Materno = reqMaterno,
                     UserName = request.Username,
                     Email = request.Email,
                     PasswordHash = passwordHash,
@@ -262,6 +307,10 @@ namespace Sivilab.WebApi.Controllers
         {
             var type = userType.ToUpper();
 
+            var reqNombre = request.Nombre?.Trim().ToUpperInvariant() ?? "";
+            var reqPaterno = request.Paterno?.Trim().ToUpperInvariant() ?? "";
+            var reqMaterno = request.Materno?.Trim().ToUpperInvariant() ?? "";
+
             if (type == "INTERNAL")
             {
                 var pId = new SqlParameter("@Id", id);
@@ -269,9 +318,9 @@ namespace Sivilab.WebApi.Controllers
                 var pEmail = new SqlParameter("@Email", request.Email);
                 var pRole = new SqlParameter("@Role", request.Role);
                 var pSupervisorId = new SqlParameter("@SupervisorId", (object?)request.SupervisorId ?? DBNull.Value);
-                var pNombre = new SqlParameter("@Nombre", request.Nombre);
-                var pPaterno = new SqlParameter("@Paterno", (object?)request.Paterno ?? DBNull.Value);
-                var pMaterno = new SqlParameter("@Materno", (object?)request.Materno ?? DBNull.Value);
+                var pNombre = new SqlParameter("@Nombre", reqNombre);
+                var pPaterno = new SqlParameter("@Paterno", !string.IsNullOrEmpty(reqPaterno) ? (object)reqPaterno : DBNull.Value);
+                var pMaterno = new SqlParameter("@Materno", !string.IsNullOrEmpty(reqMaterno) ? (object)reqMaterno : DBNull.Value);
                 var pCveUnOperativa = new SqlParameter("@CveUnOperativa", (object?)request.CveUnOperativa ?? DBNull.Value);
                 var pMensajeError = new SqlParameter("@MensajeError", SqlDbType.NVarChar, -1)
                 {
@@ -308,9 +357,9 @@ namespace Sivilab.WebApi.Controllers
 
                 acceso.Email = request.Email;
                 acceso.Role = request.Role;
-                acceso.Nombre = request.Nombre;
-                acceso.Paterrno = request.Paterno ?? "";
-                acceso.Materno = request.Materno ?? "";
+                acceso.Nombre = reqNombre;
+                acceso.Paterrno = reqPaterno;
+                acceso.Materno = reqMaterno;
 
                 _context.Entry(acceso).State = EntityState.Modified;
                 await _context.SaveChangesAsync();
@@ -340,6 +389,8 @@ namespace Sivilab.WebApi.Controllers
                 {
                     return NotFound(new { error = "Usuario externo no encontrado." });
                 }
+                acceso.Activo = request.Activo;
+                _context.Entry(acceso).State = EntityState.Modified;
             }
 
             await _context.SaveChangesAsync();

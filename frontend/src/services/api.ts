@@ -724,6 +724,22 @@ export const api = {
     return await response.json();
   },
 
+  async vincularCandidatosBatch(token: string, vacancyId: number, seekerIds: number[]) {
+    const response = await fetch(`${API_BASE_URL}/empresas/vacantes/${vacancyId}/vincular-candidatos-batch`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ SeekerIds: seekerIds })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al vincular lote de candidatos.');
+    }
+    return await response.json();
+  },
+
   async getCompanyProfileById(token: string, id: number) {
     return fetchApi<any>(`/empresas/${id}`, {
       headers: { Authorization: `Bearer ${token}` }
@@ -1751,6 +1767,13 @@ export const api = {
 
   async deletePsicometria(token: string, seekerId: number, tipo: string) {
     return fetchApi<any>(`/buscadores/${seekerId}/psicometria/${tipo}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async deletePsicometriaDoc(token: string, seekerId: number, tipo: string) {
+    return fetchApi<any>(`/buscadores/${seekerId}/psicometria/${tipo}/documento`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` }
     });
