@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, AlertTriangle, FileX, UserX, ShieldAlert, Printer } from 'lucide-react';
 import { api } from '../services/api';
 import { TalonControlModal } from './TalonControlModal';
+import { InstitutionalModal } from './common/InstitutionalModal';
 // @ts-ignore
 import html2pdf from 'html2pdf.js';
 
@@ -432,17 +433,8 @@ export default function ExpedienteBuscadorModal({
     );
   };
 
-  const content = (
-    <div className={inline ? "bg-white rounded-xl shadow-inner w-full flex flex-col border border-slate-200 mt-4 overflow-hidden relative" : "bg-white rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]"}>
-          <div className="flex justify-between items-center p-6 border-b border-slate-100 bg-slate-50">
-            <div>
-              <h2 className="text-xl font-bold text-[#235b4e]">Expediente del Buscador</h2>
-              <p className="text-slate-500 text-sm mt-1 font-medium">{buscadorNombre}</p>
-            </div>
-            <button onClick={onClose} className="text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-full hover:bg-slate-200">
-              <X size={24} />
-            </button>
-          </div>
+  const modalBody = (
+    <div className="flex flex-col flex-1 overflow-y-auto">
 
           {/* BARRA DE ACCIÓN: CITADOS PARA EVENTOS */}
           {fromCitadosEventos && (
@@ -636,33 +628,53 @@ export default function ExpedienteBuscadorModal({
             )}
           </div>
           
-          <div className="p-4 border-t border-slate-100 bg-white flex justify-end gap-3">
-            <button 
-              onClick={handleDownloadPDF} 
-              disabled={isExporting || items.length === 0}
-              className="px-5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg font-medium shadow-sm transition-colors text-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isExporting ? (
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-slate-700"></div>
-              ) : (
-                <Download size={18} />
-              )}
-              {isExporting ? 'Generando PDF...' : 'Exportar a PDF'}
-            </button>
-            <button onClick={onClose} className="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-medium shadow-sm transition-colors text-sm">
-              Cerrar Expediente
-            </button>
-          </div>
     </div>
   );
 
   return (
     <>
-      {inline ? content : (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          {content}
-        </div>
-      )}
+      <InstitutionalModal
+        isOpen={true}
+        onClose={onClose}
+        title="Expediente del Buscador"
+        subtitle={buscadorNombre ? `${buscadorNombre} • Folio: #${buscadorId}` : `Folio: #${buscadorId}`}
+        icon={<FileText className="w-5 h-5 text-[#f5d085]" />}
+        isInline={inline}
+        maxWidth="4xl"
+        footer={
+          <>
+            <div className="hidden sm:flex items-center gap-2 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+              <span className="text-[#bc955c]">SIVILAB</span>
+              <span>•</span>
+              <span>Bitácora Oficial del Candidato</span>
+            </div>
+            <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+              <button 
+                type="button"
+                onClick={handleDownloadPDF} 
+                disabled={isExporting || items.length === 0}
+                className="px-4 py-2 bg-gradient-to-r from-[#bc955c] to-[#a37d45] hover:from-[#ab8449] hover:to-[#916b34] text-white rounded-lg font-bold shadow-xs hover:shadow-sm transition-all text-xs uppercase tracking-wider flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer border border-[#bc955c]"
+              >
+                {isExporting ? (
+                  <div className="animate-spin rounded-full h-3.5 w-3.5 border-b-2 border-white"></div>
+                ) : (
+                  <Download size={14} />
+                )}
+                <span>{isExporting ? 'Generando PDF...' : 'Descargar Expediente (PDF)'}</span>
+              </button>
+              <button 
+                type="button"
+                onClick={onClose} 
+                className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 rounded-lg font-bold shadow-2xs border border-slate-300 transition-colors text-xs uppercase tracking-wider cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </div>
+          </>
+        }
+      >
+        {modalBody}
+      </InstitutionalModal>
 
       {/* Hidden layout for PDF Export (Uses purely inline styles to prevent html2canvas oklch crash wiping out styling) */}
       <div id="pdf-content-wrapper" style={{ display: 'none', position: 'absolute', top: 0, left: 0, zIndex: -100 }}>

@@ -18,6 +18,7 @@ import {
 import { api } from '../services/api';
 import { useAppContext } from '../context/AppContext';
 import { InclusiveJobTitleInput } from './InclusiveJobTitleInput';
+import { InstitutionalModal } from './common/InstitutionalModal';
 
 interface VacanteFormModalProps {
   isReadOnly?: boolean;
@@ -285,93 +286,127 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
     <>
       {/* Redesigned 4-Tab Registration Modal */}
       {showNewVacancyModal && (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
-          <div className="bg-white rounded-lg border border-gob-border max-w-4xl w-full flex flex-col shadow-2xl overflow-hidden h-[90vh]">
-            
-            {/* Modal Header */}
-            <div className="bg-gradient-to-r from-[#17463b] via-[#235b4e] to-[#17463b] text-white p-4.5 flex justify-between items-center border-b-2 border-[#bc955c] shadow-md shrink-0">
-              <div className="flex-1 mr-4">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <h3 className="text-base font-black uppercase tracking-wider flex items-center gap-2.5 text-white drop-shadow-sm">
-                    <Briefcase className="w-5 h-5 text-[#f5d085]" />
-                    {isReadOnly ? 'Consulta de Oferta de Empleo' : (editingVacancyId ? 'Edición de Vacante del Sistema Federal (SNE)' : 'Registro de Vacante al Sistema Federal (SNE)')}
-                  </h3>
-                  {(newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id) && (
-                    <span className="bg-[#bc955c] text-white text-xs font-black px-3 py-1 rounded-md shadow-sm uppercase tracking-wider flex items-center gap-1.5 border border-white/40">
-                      <span className="opacity-90">Folio de Oferta:</span>
-                      <span className="text-white font-mono text-sm underline decoration-white/60 font-black">#{newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id}</span>
-                    </span>
-                  )}
+        <InstitutionalModal
+          isOpen={showNewVacancyModal}
+          onClose={() => setShowNewVacancyModal(false)}
+          title={isReadOnly ? 'Consulta de Oferta de Empleo' : (editingVacancyId ? 'Edición de Vacante' : 'Registro de Vacante')}
+          subtitle="Establezca los requisitos, prestaciones e información complementaria"
+          icon={<Briefcase className="w-5 h-5 text-[#f5d085]" />}
+          tag="SISTEMA ESTATAL Y FEDERAL DE EMPLEO • CHIAPAS"
+          maxWidth="5xl"
+          maxHeight="max-h-[92vh]"
+          headerExtra={
+            (newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id) ? (
+              <span className="bg-emerald-950/70 border border-[#bc955c]/40 text-[#f5d085] text-xs font-black px-3 py-1 rounded-full shadow-xs uppercase tracking-wider flex items-center gap-1.5">
+                <span className="opacity-90">Folio:</span>
+                <span className="font-mono text-sm underline decoration-[#bc955c]/60 font-black">
+                  #{newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id}
+                </span>
+              </span>
+            ) : null
+          }
+          footer={
+            <div className="flex flex-wrap justify-between items-center w-full gap-3">
+              {!isReadOnly && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="publicarBUEVacante"
+                    className="h-4 w-4 rounded border-gray-300 text-[#13322e] focus:ring-[#bc955c] cursor-pointer"
+                    checked={newVacancyForm.publicarBUE || false}
+                    onChange={e => setNewVacancyForm({ ...newVacancyForm, publicarBUE: e.target.checked })}
+                  />
+                  <label htmlFor="publicarBUEVacante" className="text-xs font-bold text-slate-700 cursor-pointer flex flex-col">
+                    <span>Publicar Oferta en BUE</span>
+                    <span className="text-[10px] font-normal text-slate-500 font-mono">Envío automático a Bolsa Única</span>
+                  </label>
                 </div>
-                <p className="text-xs text-emerald-100 font-medium uppercase mt-1 tracking-wide">
-                  Establezca los requisitos, prestaciones e información complementaria
-                </p>
+              )}
+              {isReadOnly && <div />}
+              
+              <div className="flex items-center gap-2 ml-auto">
+                <button 
+                  type="button"
+                  onClick={() => setShowNewVacancyModal(false)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors uppercase tracking-wider"
+                >
+                  {isReadOnly ? 'Cerrar' : 'Cancelar'}
+                </button>
+                {!isReadOnly && (
+                  <button 
+                    type="button"
+                    onClick={handleSaveVacancyWithScrollCheck}
+                    className="px-5 py-2 text-xs font-bold text-white bg-gradient-to-r from-[#13322e] to-[#1e4a43] hover:from-[#0d2320] hover:to-[#173d37] border border-[#bc955c]/30 rounded-lg transition-all shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer"
+                  >
+                    <CheckCircle className="w-4 h-4 text-[#f5d085]" />
+                    Guardar Vacante
+                  </button>
+                )}
               </div>
-              <button 
-                onClick={() => setShowNewVacancyModal(false)}
-                className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-1.5 text-2xl font-bold cursor-pointer transition-colors ml-4 leading-none"
-                title="Cerrar modal"
-              >
-                &times;
-              </button>
             </div>
-
+          }
+          bodyClassName="p-0 flex flex-col overflow-hidden"
+        >
             {/* Sub-navigation Tabs */}
-            <div className="flex border-b border-slate-300 bg-slate-100 p-2.5 gap-2 text-xs font-bold uppercase tracking-wider shrink-0 overflow-x-auto shadow-inner">
+            <div className="flex border-b border-[#13322e]/10 bg-slate-100/90 px-4 py-2.5 gap-2 text-xs font-bold uppercase tracking-wider shrink-0 overflow-x-auto">
               <button
+                type="button"
                 onClick={() => {
                   setActiveTab('generales');
                   scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
+                className={`px-4 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
                   activeTab === 'generales' 
-                    ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
-                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
+                    ? 'bg-gradient-to-r from-[#13322e] to-[#1e4a43] text-white border border-[#bc955c]/40 shadow-sm font-black' 
+                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
                 }`}
               >
-                <FileText className={`w-4 h-4 ${activeTab === 'generales' ? 'text-[#f5d085]' : 'text-slate-500'}`} />
+                <FileText className={`w-4 h-4 ${activeTab === 'generales' ? 'text-[#f5d085]' : 'text-[#bc955c]'}`} />
                 Datos Generales {scrolledTabs['generales'] && <span className="text-[11px] text-emerald-300 ml-0.5 font-black">✓</span>}
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setActiveTab('prestaciones');
                   scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
+                className={`px-4 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
                   activeTab === 'prestaciones' 
-                    ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
-                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
+                    ? 'bg-gradient-to-r from-[#13322e] to-[#1e4a43] text-white border border-[#bc955c]/40 shadow-sm font-black' 
+                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
                 }`}
               >
-                <Clock className={`w-4 h-4 ${activeTab === 'prestaciones' ? 'text-[#f5d085]' : 'text-slate-500'}`} />
+                <Clock className={`w-4 h-4 ${activeTab === 'prestaciones' ? 'text-[#f5d085]' : 'text-[#bc955c]'}`} />
                 Requisitos y Actividades {scrolledTabs['prestaciones'] && <span className="text-[11px] text-emerald-300 ml-0.5 font-black">✓</span>}
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setActiveTab('empresa');
                   scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
+                className={`px-4 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
                   activeTab === 'empresa' 
-                    ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
-                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
+                    ? 'bg-gradient-to-r from-[#13322e] to-[#1e4a43] text-white border border-[#bc955c]/40 shadow-sm font-black' 
+                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
                 }`}
               >
-                <Building className={`w-4 h-4 ${activeTab === 'empresa' ? 'text-[#f5d085]' : 'text-slate-500'}`} />
+                <Building className={`w-4 h-4 ${activeTab === 'empresa' ? 'text-[#f5d085]' : 'text-[#bc955c]'}`} />
                 Empresa / Sucursal {scrolledTabs['empresa'] && <span className="text-[11px] text-emerald-300 ml-0.5 font-black">✓</span>}
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setActiveTab('complementaria');
                   scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`px-4 py-2 rounded-md transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
+                className={`px-4 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
                   activeTab === 'complementaria' 
-                    ? 'bg-[#235b4e] text-white border border-[#17463b] shadow-sm font-black' 
-                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-300'
+                    ? 'bg-gradient-to-r from-[#13322e] to-[#1e4a43] text-white border border-[#bc955c]/40 shadow-sm font-black' 
+                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
                 }`}
               >
-                <Info className={`w-4 h-4 ${activeTab === 'complementaria' ? 'text-[#f5d085]' : 'text-slate-500'}`} />
+                <Info className={`w-4 h-4 ${activeTab === 'complementaria' ? 'text-[#f5d085]' : 'text-[#bc955c]'}`} />
                 Inf. Complementaria {scrolledTabs['complementaria'] && <span className="text-[11px] text-emerald-300 ml-0.5 font-black">✓</span>}
               </button>
             </div>
@@ -1716,46 +1751,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
               )}
             </div>
 
-            {/* Modal Footer */}
-            <div className="bg-[#f5f5f7] p-4 flex justify-between items-center border-t border-gob-border">
-              {/* Sección BUE */}
-              {!isReadOnly && (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    id="publicarBUEVacante"
-                    className="h-4 w-4 rounded border-gray-300 text-[#bc955c] focus:ring-[#bc955c] cursor-pointer"
-                    checked={newVacancyForm.publicarBUE || false}
-                    onChange={e => setNewVacancyForm({ ...newVacancyForm, publicarBUE: e.target.checked })}
-                  />
-                  <label htmlFor="publicarBUEVacante" className="text-xs font-bold text-slate-700 cursor-pointer flex flex-col">
-                    Publicar Oferta en BUE
-                    <span className="text-[9px] font-normal text-slate-500 font-mono">Envío automático a Bolsa Única</span>
-                  </label>
-                </div>
-              )}
-              {isReadOnly && <div></div>}
-              
-              <div className="flex gap-3">
-                <button 
-                  onClick={() => setShowNewVacancyModal(false)}
-                  className="border border-gob-border hover:bg-slate-100 font-bold text-xs uppercase tracking-wider px-5 py-2.5 rounded transition-all cursor-pointer text-slate-600 bg-white"
-                >
-                  {isReadOnly ? 'Cerrar' : 'Cancelar'}
-                </button>
-                {!isReadOnly && (
-                  <button 
-                    onClick={handleSaveVacancyWithScrollCheck}
-                    className="bg-[#235b4e] hover:bg-[#1a473d] text-white cursor-pointer shadow-sm font-bold text-xs uppercase tracking-wider px-5 py-2.5 rounded transition-all flex items-center gap-1.5"
-                  >
-                    <CheckCircle className="w-4 h-4 text-[#bc955c]" />
-                    Guardar Vacante
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        </InstitutionalModal>
       )}
 
     </>

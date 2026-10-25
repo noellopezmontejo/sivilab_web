@@ -147,4 +147,72 @@
   background: #94a3b8;
 }
 
+/* ==========================================================================
+   ESTILO EJECUTIVO INSTITUCIONAL DE CHIAPAS - MODALES DE ALTA GAMA
+   ========================================================================== */
+
+.modal-backdrop-chiapas {
+  background: radial-gradient(ellipse at center, rgba(19, 50, 46, 0.42) 0%, rgba(8, 20, 18, 0.84) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.modal-shell-chiapas {
+  background: #ffffff;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(19, 50, 46, 0.18);
+  box-shadow: 
+    0 25px 70px -15px rgba(10, 25, 23, 0.55),
+    0 0 0 1px rgba(188, 149, 92, 0.22);
+  overflow: hidden;
+  transition: all 0.25s ease-out;
+}
+
+.modal-pleca-gold {
+  height: 5px;
+  width: 100%;
+  background: linear-gradient(90deg, #98733d 0%, #bc955c 40%, #e2c99f 70%, #bc955c 100%);
+  flex-shrink: 0;
+}
+
+.modal-header-chiapas {
+  background: linear-gradient(135deg, #0a1f1c 0%, #13322e 50%, #1a443e 100%);
+  color: #ffffff;
+  position: relative;
+  border-bottom: 1px solid rgba(188, 149, 92, 0.35);
+  flex-shrink: 0;
+}
+
+.modal-header-chiapas::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 280px;
+  height: 100%;
+  background: radial-gradient(circle at top right, rgba(188, 149, 92, 0.15) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.modal-icon-badge {
+  background: linear-gradient(135deg, rgba(188, 149, 92, 0.28) 0%, rgba(188, 149, 92, 0.08) 100%);
+  border: 1px solid rgba(188, 149, 92, 0.45);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  color: #f6d89e;
+}
+
+.modal-btn-close-chiapas {
+  background-color: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.85);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.modal-btn-close-chiapas:hover {
+  background-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.45);
+  transform: scale(1.06);
+}
+
+
 

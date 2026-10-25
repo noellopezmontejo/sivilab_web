@@ -3,6 +3,7 @@ import html2pdf from 'html2pdf.js';
 import { Download, Printer, X, FileText, CheckCircle, Copy, Check, Users, Building, Briefcase, Calendar, Phone, Mail, Award, Sparkles, Loader2 } from 'lucide-react';
 import { api } from '../services/api';
 import { toast } from 'sonner';
+import { InstitutionalModal } from './common/InstitutionalModal';
 
 function oklchToRgb(lStr: any, cStr: any, hStr: any, aStr: any = 1): string {
   let l = typeof lStr === 'string' && lStr.endsWith('%') ? parseFloat(lStr) / 100 : parseFloat(lStr);
@@ -427,7 +428,8 @@ export const CarteraCompartidaModal: React.FC<CarteraCompartidaModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto font-sans animate-fade-in text-left">
+  return (
+    <>
       <style>{`
         @media print {
           @page {
@@ -462,73 +464,69 @@ export const CarteraCompartidaModal: React.FC<CarteraCompartidaModalProps> = ({
         }
       `}</style>
 
-      <div className="bg-white rounded-xl shadow-2xl max-w-5xl w-full max-h-[94vh] flex flex-col border border-slate-300 overflow-hidden my-auto">
-        
-        {/* Top Action Bar */}
-        <div className="bg-gradient-to-r from-[#17463b] via-[#235b4e] to-[#17463b] text-white px-5 py-3.5 flex items-center justify-between border-b-2 border-[#bc955c] shadow-md shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center border border-white/20">
-              <FileText className="w-5 h-5 text-[#f5d085]" />
+      <InstitutionalModal
+        isOpen={true}
+        onClose={onClose}
+        title="Documento Oficial: Cartera Compartida"
+        subtitle={`Oferta: ${puestoOfrecido} (${noVacante}) • Empresa: ${empresaNombre}`}
+        icon={<FileText className="w-5 h-5 text-[#f5d085]" />}
+        maxWidth="5xl"
+        headerExtra={
+          <span className="bg-[#bc955c] text-white text-[10px] font-black px-2.5 py-0.5 rounded-full shadow-xs border border-white/30">
+            {candidatos.length} Candidato{candidatos.length !== 1 ? 's' : ''}
+          </span>
+        }
+        footer={
+          <>
+            <span className="text-xs text-slate-500 font-medium">
+              Se vincularon <strong className="text-emerald-800">{candidatos.length}</strong> candidato{candidatos.length !== 1 ? 's' : ''} a la oferta <strong>{noVacante}</strong>.
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopySummary}
+                className="bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer border border-slate-300 shadow-2xs"
+                title="Copiar resumen estructurado para WhatsApp o Correo"
+              >
+                {copiedSummary ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                <span className="hidden sm:inline">{copiedSummary ? '¡Copiado!' : 'Copiar Texto'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handlePrint}
+                disabled={isExporting}
+                className="bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer border border-slate-300 shadow-2xs"
+                title="Imprimir formato de cartera"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Imprimir</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDownloadPDF}
+                disabled={isExporting}
+                className="bg-gradient-to-r from-[#bc955c] to-[#a37d45] hover:from-[#ab8449] hover:to-[#916b34] text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50 border border-[#bc955c]"
+                title="Descargar Cartera en Formato PDF Oficial"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{isExporting ? 'Generando...' : 'Descargar PDF'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold px-4 py-2 rounded-lg border border-slate-300 shadow-2xs transition-colors cursor-pointer"
+              >
+                Cerrar
+              </button>
             </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-black uppercase tracking-wide flex items-center gap-2">
-                Documento Oficial: Cartera Compartida
-                <span className="bg-[#bc955c] text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-xs">
-                  {candidatos.length} Candidato{candidatos.length !== 1 ? 's' : ''}
-                </span>
-              </h3>
-              <p className="text-[11px] text-emerald-100 font-medium">
-                Listo para descargar en PDF, imprimir o entregar al representante de la empresa.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleCopySummary}
-              className="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer border border-white/20"
-              title="Copiar resumen estructurado para WhatsApp o Correo"
-            >
-              {copiedSummary ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{copiedSummary ? '¡Copiado!' : 'Copiar Texto'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownloadPDF}
-              disabled={isExporting}
-              className="bg-[#bc955c] hover:bg-[#a6824c] text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer shadow-sm disabled:opacity-50"
-              title="Descargar Cartera en Formato PDF Oficial"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>{isExporting ? 'Generando...' : 'Descargar PDF'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handlePrint}
-              disabled={isExporting}
-              className="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer border border-white/20"
-              title="Imprimir formato de cartera"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Imprimir</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-white/80 hover:text-white hover:bg-white/15 rounded-lg p-1.5 text-xl font-bold cursor-pointer transition-colors ml-2"
-              title="Cerrar ventana"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-
+          </>
+        }
+      >
         {/* Scrollable Document Preview Area */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-100 flex justify-center">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-100/70 flex justify-center">
           
           {/* Printable Sheet */}
           <div
@@ -778,33 +776,7 @@ export const CarteraCompartidaModal: React.FC<CarteraCompartidaModalProps> = ({
             </div>
           </div>
         </div>
-
-        {/* Modal Footer Controls */}
-        <div className="bg-slate-50 px-5 py-3 border-t border-slate-300 flex items-center justify-between shrink-0">
-          <span className="text-xs text-slate-500 font-medium">
-            Se vincularon <strong className="text-emerald-700">{candidatos.length}</strong> candidato{candidatos.length !== 1 ? 's' : ''} a la oferta <strong>{noVacante}</strong>.
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleDownloadPDF}
-              disabled={isExporting}
-              className="bg-[#235b4e] hover:bg-[#1a473d] text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Descargar PDF</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-lg transition-colors cursor-pointer"
-            >
-              Cerrar
-            </button>
-          </div>
-        </div>
-
-      </div>
-    </div>
+      </InstitutionalModal>
+    </>
   );
 };

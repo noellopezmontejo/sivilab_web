@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { api } from '../services/api';
 import { useAppContext } from '../context/AppContext';
 import { X, Download, Printer } from 'lucide-react';
+import { InstitutionalModal } from './common/InstitutionalModal';
 // @ts-ignore
 import html2pdf from 'html2pdf.js';
 
@@ -67,8 +68,7 @@ export const TalonControlModal: React.FC<TalonControlModalProps> = ({ envioId, o
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm print-wrapper">
-      
+    <>
       {/* Estilos para impresión */}
       <style>{`
         @media print {
@@ -91,57 +91,69 @@ export const TalonControlModal: React.FC<TalonControlModalProps> = ({ envioId, o
               -webkit-print-color-adjust: exact;
               print-color-adjust: exact;
               box-shadow: none !important;
-              padding-top: 0 !important; /* Minimal top padding */
+              padding-top: 0 !important;
               padding-bottom: 0 !important;
             }
           .no-print {
             display: none !important;
           }
-          .print-wrapper {
-            position: absolute !important;
-            background: transparent !important;
-            backdrop-filter: none !important;
-            padding: 0 !important;
-          }
-          .print-reset-container {
-            overflow: visible !important;
-            max-height: none !important;
-            background: transparent !important;
-            box-shadow: none !important;
-          }
         }
       `}</style>
 
-      <div className="bg-slate-100 w-full max-w-4xl max-h-[95vh] rounded-xl shadow-2xl flex flex-col overflow-hidden print-reset-container">
-        {/* Header Options */}
-        <div className="bg-slate-800 text-white p-4 flex justify-between items-center no-print">
-          <h2 className="font-bold text-white">Vista Previa: Talón de Control de Candidatos</h2>
-          <div className="flex gap-2">
-             <button
+      <InstitutionalModal
+        onClose={onClose}
+        title="Formato Oficial: Talón de Postulación"
+        subtitle={
+          data 
+            ? `Candidato: ${data.candidatoNombre || 'Sin nombre'} • Folio: ${data.folio || '-'}` 
+            : 'Formato institucional de vinculación laboral'
+        }
+        icon={<Printer className="w-5 h-5 text-[#f5d085]" />}
+        tag="SISTEMA ESTATAL DE EMPLEO • CHIAPAS"
+        maxWidth="4xl"
+        headerExtra={
+          data?.folio ? (
+            <div className="hidden sm:flex items-center gap-2">
+              <span className="text-[11px] font-bold tracking-wider px-2.5 py-1 rounded-full bg-emerald-950/70 border border-[#bc955c]/40 text-[#f5d085]">
+                FOLIO #{data.folio}
+              </span>
+            </div>
+          ) : null
+        }
+        footer={
+          <div className="flex flex-wrap items-center justify-between w-full gap-3">
+            <div className="text-xs text-slate-500 font-medium">
+              {data?.folio ? `Folio registrado: ${data.folio}` : 'Documento oficial con validez para vinculación laboral'}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
                 onClick={handlePrint}
                 disabled={loading || !!error}
-                className="bg-slate-600 hover:bg-slate-500 text-white px-4 py-2 rounded text-sm font-bold flex items-center gap-2 transition-colors disabled:opacity-50"
-             >
-                <Printer className="w-4 h-4" /> Imprimir
-             </button>
-             <button
+                className="px-4 py-2 text-xs font-bold text-[#13322e] bg-white border border-[#13322e]/20 hover:bg-[#f0f4f3] rounded-lg transition-all shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Printer className="w-3.5 h-3.5 text-[#bc955c]" /> Imprimir
+              </button>
+              <button
+                type="button"
                 onClick={handleDownload}
                 disabled={loading || !!error}
-                className="bg-[#235b4e] hover:bg-[#1a473d] text-white px-4 py-2 rounded text-sm font-bold flex items-center gap-2 transition-colors disabled:opacity-50"
-             >
-                <Download className="w-4 h-4" /> Descargar PDF
-             </button>
-             <button
+                className="px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-[#13322e] to-[#1e4a43] hover:from-[#0d2320] hover:to-[#173d37] border border-[#bc955c]/30 rounded-lg transition-all shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Download className="w-3.5 h-3.5 text-[#f5d085]" /> Descargar PDF
+              </button>
+              <button
+                type="button"
                 onClick={onClose}
-                className="bg-slate-700 hover:bg-slate-600 text-white p-2 rounded transition-colors ml-2"
-             >
-                <X className="w-4 h-4" />
-             </button>
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+              >
+                Cerrar
+              </button>
+            </div>
           </div>
-        </div>
-
-        {/* Content Scrollable */}
-        <div className="flex-1 overflow-y-auto p-8 bg-slate-200 flex justify-center custom-scrollbar print-reset-container">
+        }
+        bodyClassName="p-6 bg-slate-100/80 flex justify-center custom-scrollbar"
+      >
           {loading ? (
             <div className="text-slate-500 flex items-center h-full">Cargando formato de impresión...</div>
           ) : error ? (
@@ -358,8 +370,7 @@ export const TalonControlModal: React.FC<TalonControlModalProps> = ({ envioId, o
 
             </div>
           )}
-        </div>
-      </div>
-    </div>
+      </InstitutionalModal>
+    </>
   );
 }

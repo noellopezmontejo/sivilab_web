@@ -4,6 +4,7 @@ import { api } from '../services/api';
 import { InclusiveJobTitleInput } from './InclusiveJobTitleInput';
 
 import { useAppContext } from '../context/AppContext';
+import { InstitutionalModal } from './common/InstitutionalModal';
 
 interface BuscadorSolicitudModalProps {
   isOpen: boolean;
@@ -483,8 +484,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
   const isSelectedClosed = selectedSol && (selectedSol.estatus !== 1 && selectedSol.Estatus !== 1);
 
   return (
-    <div className={isInline ? "animate-fade-in text-slate-800 w-full" : "fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 md:p-5 animate-fade-in text-slate-800"}>
-      
+    <>
       {/* Floating Toast Notification */}
       {toast && (
         <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] bg-emerald-900/95 text-white px-5 py-3.5 rounded-xl shadow-2xl border border-emerald-400/50 flex items-center gap-3 animate-fade-in backdrop-blur-md min-w-[320px]">
@@ -500,60 +500,47 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
           </button>
         </div>
       )}
-      <div className={isInline ? "bg-white rounded-xl border border-slate-200 w-full flex flex-col p-5 md:p-6 space-y-4 shadow-sm overflow-hidden min-h-[60vh]" : "bg-white rounded-xl border border-slate-200 w-[95vw] max-w-5xl flex flex-col p-5 md:p-6 space-y-4 shadow-2xl h-[92vh] md:h-[88vh] overflow-hidden"}>
-        
-        {/* Modal Header */}
-        <div className="flex justify-between items-center border-b border-slate-200 pb-3 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-[#235b4e]/10 rounded-lg">
-              <FileIcon className="w-6 h-6 text-[#235b4e]" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-bold text-[#235b4e] uppercase tracking-wider">
-                  Solicitud de Empleo
-                </h3>
-                {activeSolicitud ? (
-                  <span className="px-2.5 py-1 text-[10px] font-extrabold bg-emerald-100 text-emerald-800 rounded-full border border-emerald-300 flex items-center gap-1 shadow-xs">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Solicitud Activa (Folio #{activeSolicitud.cveSolicitud || activeSolicitud.CveSolicitud})
-                  </span>
-                ) : (
-                  <span className="px-2.5 py-1 text-[10px] font-extrabold bg-amber-100 text-amber-900 rounded-full border border-amber-300 flex items-center gap-1 shadow-xs">
-                    <span className="w-2 h-2 rounded-full bg-amber-600"></span>
-                    Sin Solicitud Activa
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">
-                Candidato: <strong className="text-slate-800">{seekerName}</strong>
-              </p>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-3">
-            {/* Botón Experiencia Laboral */}
+      <InstitutionalModal
+        isOpen={isOpen || isInline}
+        onClose={onClose}
+        isInline={isInline}
+        title="Solicitud de Empleo"
+        subtitle={
+          <>
+            Candidato: <strong className="text-[#f5d085]">{seekerName}</strong>
+          </>
+        }
+        icon={<FileIcon className="w-5 h-5 text-[#f5d085]" />}
+        tag="SISTEMA ESTATAL DE EMPLEO • CHIAPAS"
+        maxWidth="5xl"
+        maxHeight="max-h-[92vh]"
+        headerExtra={
+          <div className="flex items-center gap-2">
+            {activeSolicitud ? (
+              <span className="px-2.5 py-1 text-[10px] font-extrabold bg-emerald-950/70 border border-[#bc955c]/40 text-[#f5d085] rounded-full flex items-center gap-1.5 shadow-xs">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span className="hidden sm:inline">Solicitud</span> Activa #{activeSolicitud.cveSolicitud || activeSolicitud.CveSolicitud}
+              </span>
+            ) : (
+              <span className="px-2.5 py-1 text-[10px] font-extrabold bg-amber-950/70 border border-amber-500/40 text-amber-200 rounded-full flex items-center gap-1.5 shadow-xs">
+                <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+                Sin Solicitud Activa
+              </span>
+            )}
             <button
               type="button"
               onClick={() => setShowExperienciaSubModal(true)}
-              className="bg-[#bc955c] hover:bg-[#a37d44] text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer uppercase tracking-wider"
+              className="bg-gradient-to-r from-[#bc955c] to-[#98733d] hover:from-[#a37d44] hover:to-[#846332] text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all shadow-sm cursor-pointer uppercase tracking-wider"
               title="Ver e integrar experiencia laboral previa del perfil"
             >
-              <BriefcaseIcon className="w-4 h-4" />
-              Experiencia Laboral ({experienciasList.length})
-            </button>
-
-            <button
-              onClick={onClose}
-              className="text-slate-400 hover:text-slate-700 text-2xl font-bold p-1 rounded hover:bg-slate-100 transition-colors cursor-pointer"
-            >
-              &times;
+              <BriefcaseIcon className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Experiencia</span> ({experienciasList.length})
             </button>
           </div>
-        </div>
-
-        {/* Modal Body Container */}
-        <div className="flex-1 overflow-y-auto space-y-5 pr-1">
+        }
+        bodyClassName="p-5 md:p-6 space-y-5 bg-slate-50/60"
+      >
 
           {/* Feedback Message */}
           {message && (
@@ -1236,41 +1223,32 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
               </div>
             </div>
 
-          </div>
-
-        </div>
-
-      </div>
+      </InstitutionalModal>
 
       {/* SUB-MODAL: EXPERIENCIA LABORAL DEL CANDIDATO */}
       {showExperienciaSubModal && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 animate-fade-in">
-          <div className="bg-white rounded-xl border border-slate-300 w-[95vw] max-w-4xl flex flex-col p-5 md:p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-hidden">
-            
-            <div className="flex justify-between items-center border-b pb-3 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 bg-[#bc955c]/10 rounded-lg">
-                  <BriefcaseIcon className="w-5 h-5 text-[#bc955c]" />
-                </div>
-                <div>
-                  <h4 className="text-base font-bold text-[#235b4e] uppercase tracking-wider">
-                    Experiencia Laboral del Candidato
-                  </h4>
-                  <p className="text-xs text-slate-500 font-medium">
-                    Capture empleos anteriores y seleccione cuál activar para mostrar en la Solicitud.
-                  </p>
-                </div>
-              </div>
+        <InstitutionalModal
+          isOpen={showExperienciaSubModal}
+          onClose={() => setShowExperienciaSubModal(false)}
+          title="Experiencia Laboral del Candidato"
+          subtitle="Capture empleos anteriores y seleccione cuál activar para mostrar en la Solicitud"
+          icon={<BriefcaseIcon className="w-5 h-5 text-[#f5d085]" />}
+          tag="EXPEDIENTE LABORAL • CHIAPAS"
+          maxWidth="4xl"
+          maxHeight="max-h-[90vh]"
+          footer={
+            <div className="flex justify-end w-full">
               <button
                 type="button"
                 onClick={() => setShowExperienciaSubModal(false)}
-                className="text-slate-400 hover:text-slate-700 text-xl font-bold p-1 rounded"
+                className="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-5 py-2 rounded-lg transition-colors uppercase cursor-pointer"
               >
-                &times;
+                Cerrar Experiencia Laboral
               </button>
             </div>
-
-            <div className="flex-1 overflow-y-auto space-y-5 pr-1 text-xs">
+          }
+          bodyClassName="p-5 md:p-6 space-y-5 text-xs bg-slate-50/60"
+        >
               
               {expMessage && (
                 <div className={`p-3 rounded-lg font-semibold flex items-center justify-between border ${
@@ -1470,21 +1448,8 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
               </div>
 
             </div>
-
-            <div className="flex justify-end pt-3 border-t">
-              <button
-                type="button"
-                onClick={() => setShowExperienciaSubModal(false)}
-                className="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-5 py-2 rounded transition-colors uppercase cursor-pointer"
-              >
-                Cerrar Experiencia Laboral
-              </button>
-            </div>
-
-          </div>
-        </div>
+        </InstitutionalModal>
       )}
-
-    </div>
+    </>
   );
 };
