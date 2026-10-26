@@ -142,7 +142,9 @@ namespace Sivilab.WebApi.Controllers
 
             await _context.SaveChangesAsync();
 
-            return NoContent();
+            DecodeImagenUrl(currentEvento);
+
+            return Ok(currentEvento);
         }
 
         // POST: api/eventos/5/inscribir-buscador

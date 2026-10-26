@@ -116,7 +116,20 @@ async function fetchApi<T>(
     throw new Error(`API Error (${response.status}): ${errText || response.statusText}`);
   }
 
-  return await response.json();
+  if (response.status === 204) {
+    return {} as T;
+  }
+
+  const text = await response.text();
+  if (!text || text.trim() === '') {
+    return {} as T;
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text as unknown as T;
+  }
 }
 
 // ----------------------------------------------------
@@ -1961,7 +1974,15 @@ export const api = {
       throw new Error(`Upload Error (${response.status}): ${errText}`);
     }
 
-    return response.json();
+    const text = await response.text();
+    if (!text || text.trim() === '') {
+      return {} as any;
+    }
+    try {
+      return JSON.parse(text);
+    } catch {
+      return text;
+    }
   },
 
   async createEvento(token: string, data: any) {
