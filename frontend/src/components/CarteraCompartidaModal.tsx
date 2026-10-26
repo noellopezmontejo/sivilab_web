@@ -428,7 +428,6 @@ export const CarteraCompartidaModal: React.FC<CarteraCompartidaModalProps> = ({
   };
 
   return (
-  return (
     <>
       <style>{`
         @media print {

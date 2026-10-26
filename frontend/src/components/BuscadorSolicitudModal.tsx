@@ -1222,6 +1222,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                 )}
               </div>
             </div>
+          </div>
 
       </InstitutionalModal>
 
@@ -1446,8 +1447,6 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                   </div>
                 )}
               </div>
-
-            </div>
         </InstitutionalModal>
       )}
     </>
