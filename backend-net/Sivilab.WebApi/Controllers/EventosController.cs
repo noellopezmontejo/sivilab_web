@@ -711,17 +711,41 @@ namespace Sivilab.WebApi.Controllers
         {
             var userId = GetCurrentUserId();
             var roleClaim = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Role)?.Value;
+            var userTypeClaim = User.Claims.FirstOrDefault(c => c.Type == "UserType")?.Value;
             
-            if (roleClaim?.Equals("Administrador", StringComparison.OrdinalIgnoreCase) == true) return true; 
+            // Administradores y usuarios internos autorizados
+            bool isAdmin = string.Equals(roleClaim, "Administrador", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(roleClaim, "ADMINISTRADOR", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(roleClaim, "ADMIN", StringComparison.OrdinalIgnoreCase)
+                        || User.IsInRole("Administrador")
+                        || User.IsInRole("ADMINISTRADOR")
+                        || User.IsInRole("ADMIN");
 
-            var tienePermiso = await (from ur in _context.UsuarioRoles
-                                join role in _context.Roles on ur.RoleId equals role.Id
-                                join tr in _context.Database.SqlQueryRaw<int>("SELECT IdRol AS Value FROM RolTareas tr INNER JOIN CatTareas t ON tr.IdTarea = t.IdTarea WHERE t.ClaveUnica = {0}", taskClave)
-                                on role.Id equals tr
-                                where ur.UsuarioId == userId
-                                select ur).AnyAsync();
-                                
-            return tienePermiso || roleClaim?.Equals("Administrador", StringComparison.OrdinalIgnoreCase) == true;
+            if (isAdmin) return true;
+
+            // Consejeros y personal operativo del SNE (INTERNAL)
+            bool isInternalStaff = userTypeClaim == "INTERNAL"
+                                || roleClaim?.Contains("CONSEJERO", StringComparison.OrdinalIgnoreCase) == true
+                                || roleClaim?.Contains("COORDINADOR", StringComparison.OrdinalIgnoreCase) == true
+                                || roleClaim?.Contains("APOYO", StringComparison.OrdinalIgnoreCase) == true;
+
+            if (isInternalStaff) return true;
+
+            try
+            {
+                var tienePermiso = await (from ur in _context.UsuarioRoles
+                                    join role in _context.Roles on ur.RoleId equals role.Id
+                                    join tr in _context.Database.SqlQueryRaw<int>("SELECT IdRol AS Value FROM RolTareas tr INNER JOIN CatTareas t ON tr.IdTarea = t.IdTarea WHERE t.ClaveUnica = {0}", taskClave)
+                                    on role.Id equals tr
+                                    where ur.UsuarioId == userId
+                                    select ur).AnyAsync();
+                                    
+                return tienePermiso;
+            }
+            catch
+            {
+                return isInternalStaff || isAdmin;
+            }
         }
     }
 }
