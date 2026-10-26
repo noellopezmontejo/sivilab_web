@@ -66,6 +66,17 @@ export default function EventoFormModal({ token, evento, onClose, onSuccess }: E
     }
   };
 
+  const getPreviewImgUrl = (url?: string) => {
+    if (!url) return '';
+    if (url.startsWith('blob:')) return url;
+    if (url.includes('localhost:5128')) {
+      return url.replace('http://localhost:5128', api.assetsUrl);
+    }
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    const cleanPath = url.startsWith('/') ? url : `/${url}`;
+    return `${api.assetsUrl}${cleanPath}`;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -169,7 +180,7 @@ export default function EventoFormModal({ token, evento, onClose, onSuccess }: E
               <div className="bg-white border border-slate-200 rounded-lg p-2 mb-6 shadow-sm flex items-center justify-center min-h-[120px] w-full max-w-[280px]">
                 {formData.imagenUrl ? (
                   <img 
-                    src={formData.imagenUrl.startsWith('blob:') || formData.imagenUrl.startsWith('http') ? formData.imagenUrl : `http://localhost:5128${formData.imagenUrl}`} 
+                    src={getPreviewImgUrl(formData.imagenUrl)} 
                     alt="Vista previa" 
                     className="max-h-32 object-contain" 
                     onError={(e) => (e.currentTarget.style.display = 'none')} 

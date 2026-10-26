@@ -110,6 +110,17 @@ export default function EventosView() {
     return include;
   });
 
+  const getEventoImgUrl = (url?: string) => {
+    if (!url) return '';
+    if (url.startsWith('blob:')) return url;
+    if (url.includes('localhost:5128')) {
+      return url.replace('http://localhost:5128', api.assetsUrl);
+    }
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    const cleanPath = url.startsWith('/') ? url : `/${url}`;
+    return `${api.assetsUrl}${cleanPath}`;
+  };
+
   return (
     <div className="p-4 sm:p-8 h-full bg-slate-50 flex flex-col overflow-y-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
@@ -191,7 +202,7 @@ export default function EventosView() {
             <div key={evento.cveEvento} className="bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden hover:shadow-xl transition-all duration-300 group flex flex-col">
               <div className="relative h-48 overflow-hidden bg-slate-100 flex items-center justify-center">
                 {evento.imagenUrl ? (
-                  <img src={evento.imagenUrl.startsWith('http') ? evento.imagenUrl : `http://localhost:5128${evento.imagenUrl}`} alt={evento.descripcion} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                  <img src={getEventoImgUrl(evento.imagenUrl)} alt={evento.descripcion} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                 ) : (
                   <div className="text-slate-300 flex flex-col items-center">
                     <Calendar size={64} />

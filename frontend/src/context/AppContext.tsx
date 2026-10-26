@@ -225,7 +225,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   }, [token]);
   const handleDownloadReport = async (format: 'excel' | 'pdf') => {
     try {
-      const response = await fetch(`http://localhost:5128/api/estadistica/export/${format}`, {
+      const response = await fetch(`${api.baseUrl}/estadistica/export/${format}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (!response.ok) {

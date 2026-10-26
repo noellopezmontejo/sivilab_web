@@ -1202,7 +1202,7 @@ export default function BuscadorView() {
               ) : (
                 <div className="bg-white p-4 shadow-sm rounded-lg border border-slate-200 h-[60vh] overflow-hidden relative">
                    <iframe
-                      src={`http://localhost:5128/api/Formatos/CartaEnvio/${postulacionSuccessData.envioId}`}
+                      src={`${api.baseUrl}/Formatos/CartaEnvio/${postulacionSuccessData.envioId}`}
                       className="w-full h-full border-0"
                       title="Carta de Envío"
                     />

@@ -14,7 +14,7 @@ export const ConfiguracionPortalModal: React.FC<ConfiguracionPortalModalProps> =
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('http://localhost:5128/api/Configuracion/mensaje-postulacion', {
+    fetch(`${api.baseUrl}/Configuracion/mensaje-postulacion`, {
       headers: { 'Authorization': `Bearer ${token}` }
     })
       .then(r => r.json())
@@ -35,7 +35,7 @@ export const ConfiguracionPortalModal: React.FC<ConfiguracionPortalModalProps> =
   const handleSave = () => {
     setSaving(true);
     setError(null);
-    fetch('http://localhost:5128/api/Configuracion/mensaje-postulacion', {
+    fetch(`${api.baseUrl}/Configuracion/mensaje-postulacion`, {
       method: 'PUT',
       headers: {
         'Authorization': `Bearer ${token}`,
