@@ -1238,6 +1238,35 @@ export const api = {
     return await response.json();
   },
 
+  async registrarLlamadaExpediente(token: string, payload: {
+    solicitanteId: number;
+    idResultadoInteraccion: number;
+    cveOrigenAtencion?: number;
+    duracionMinutos?: number;
+    observaciones: string;
+  }) {
+    const response = await fetch(`${API_BASE_URL}/callcenter/registrar-llamada-expediente`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      let errorMsg = 'Error al registrar la llamada en el expediente.';
+      try {
+        const errObj = JSON.parse(errText);
+        if (errObj.error) errorMsg = errObj.error;
+      } catch {
+        if (errText) errorMsg = errText;
+      }
+      throw new Error(errorMsg);
+    }
+    return await response.json();
+  },
+
   async getCallCenterCitasList(token: string, consejeroCapturaId?: number, consejeroCanalizadoId?: number, fechaInicio?: string, fechaFin?: string) {
     const params = new URLSearchParams();
     if (consejeroCapturaId) params.append('consejeroCapturaId', consejeroCapturaId.toString());

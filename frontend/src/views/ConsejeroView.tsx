@@ -4,7 +4,7 @@ import 'react-quill-new/dist/quill.snow.css';
 import { api } from '../services/api';
 import { toast } from 'sonner';
 import { useAppContext } from '../context/AppContext';
-import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X, Bell, Send, AlertTriangle, Check, MessageSquare, RotateCcw, Loader2, Filter, Copy, MessageCircle, CheckSquare, Square } from 'lucide-react';
+import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, PhoneCall, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X, Bell, Send, AlertTriangle, Check, MessageSquare, RotateCcw, Loader2, Filter, Copy, MessageCircle, CheckSquare, Square } from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
 import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
@@ -12,6 +12,7 @@ import { VacanteFormModal } from '../components/VacanteFormModal';
 import { TalonControlModal } from '../components/TalonControlModal';
 import InscribirEventoModal from '../components/InscribirEventoModal';
 import ExpedienteBuscadorModal from '../components/ExpedienteBuscadorModal';
+import RegistrarLlamadaExpedienteModal from '../components/RegistrarLlamadaExpedienteModal';
 import { SeguimientoCandidato } from '../components/SeguimientoCandidato';
 import { PsicometriaManager } from '../components/PsicometriaManager';
 import { BuscadorSearchSelector } from '../components/BuscadorSearchSelector';
@@ -1341,6 +1342,7 @@ export default function ConsejeroView() {
 
   // Expediente Buscador State
   const [showExpedienteModal, setShowExpedienteModal] = useState(false);
+  const [showRegistrarLlamadaExpediente, setShowRegistrarLlamadaExpediente] = useState(false);
 
   // Toast & Spinner State for Consejero Proxy
   const [isSavingProxyBuscador, setIsSavingProxyBuscador] = useState(false);
@@ -2120,6 +2122,22 @@ export default function ConsejeroView() {
             setShowExpedienteModal(false);
             setSelectedExpedienteBuscador(null);
             setExpedienteFromCitadosEventos(false);
+          }}
+        />
+      )}
+
+      {/* Registrar Llamada Expediente Modal */}
+      {showRegistrarLlamadaExpediente && proxyBuscador && (
+        <RegistrarLlamadaExpedienteModal
+          token={token || ''}
+          solicitanteId={proxyBuscador.id || proxyBuscador.cveSolicitante}
+          candidatoNombre={`${proxyBuscador.nombre} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`.trim()}
+          candidatoCurp={proxyBuscador.curp}
+          candidatoTelefono={proxyBuscador.telefono}
+          candidatoEmail={proxyBuscador.email}
+          onClose={() => setShowRegistrarLlamadaExpediente(false)}
+          onLlamadaRegistrada={() => {
+            showToast('Llamada Registrada', 'La llamada se registró correctamente como atención libre en el expediente.');
           }}
         />
       )}
@@ -5035,6 +5053,18 @@ export default function ConsejeroView() {
                                 <CalendarPlus size={20} />
                               </div>
                               <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Agendar Cita</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setShowRegistrarLlamadaExpediente(true)}
+                              className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-200 hover:shadow-md transition-all group cursor-pointer"
+                              title="Registrar llamada no concretada como atención libre en el expediente"
+                            >
+                              <div className="w-12 h-12 rounded-full bg-blue-100 text-blue-600 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition-colors">
+                                <PhoneCall size={20} />
+                              </div>
+                              <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Registrar Llamada</span>
                             </button>
                           </div>
                         </div>

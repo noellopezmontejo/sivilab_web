@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Phone, Users, Plus, Calendar, AlertCircle, History, Download, FileText, UserPlus, FileEdit, CheckCircle2, Search, X, UserCheck, Sparkles } from 'lucide-react';
 import { NuevoBuscadorModal } from './NuevoBuscadorModal';
 import { BuscadorProfileForm } from './BuscadorProfileForm';
+import RegistrarLlamadaExpedienteModal from './RegistrarLlamadaExpedienteModal';
 // @ts-ignore
 import html2pdf from 'html2pdf.js';
 
@@ -27,6 +28,7 @@ export const CallCenterProspectosTab: React.FC<CallCenterProspectosTabProps> = (
   const [searchQuery, setSearchQuery] = useState('');
   const [interaccionModal, setInteraccionModal] = useState<{ idProspecto: number, nombreProspecto: string } | null>(null);
   const [historialModal, setHistorialModal] = useState<{ idProspecto: number, nombreProspecto: string } | null>(null);
+  const [llamadaExpedienteModal, setLlamadaExpedienteModal] = useState<{ solicitanteId: number; nombre: string; telefono?: string; email?: string } | null>(null);
 
   // Estados para conversión de prospecto a candidato
   const [showConversionModal, setShowConversionModal] = useState(false);
@@ -286,6 +288,22 @@ export const CallCenterProspectosTab: React.FC<CallCenterProspectosTabProps> = (
                             </button>
                           )}
 
+                          {/* Botón Registrar Llamada en Expediente (si ya es candidato convertido) */}
+                          {isConvertido && (p.idBuscadorConvertido || p.IdBuscadorConvertido) && (
+                            <button 
+                              onClick={() => setLlamadaExpedienteModal({ 
+                                solicitanteId: p.idBuscadorConvertido || p.IdBuscadorConvertido, 
+                                nombre: nombreCompleto,
+                                telefono: p.telefono || p.Telefono,
+                                email: p.correo || p.Correo
+                              })} 
+                              className="bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 px-3 py-1 rounded-lg font-bold text-[10px] uppercase tracking-wider transition-colors w-full text-center flex items-center justify-center gap-1 cursor-pointer"
+                              title="Registrar llamada realizada como atención libre en el expediente del candidato"
+                            >
+                              <Phone className="w-3 h-3 text-blue-600" /> Llamada a Candidato
+                            </button>
+                          )}
+
                           {/* Botón Historial de Interacciones */}
                           <button 
                             onClick={() => setHistorialModal({ idProspecto: id, nombreProspecto: nombreCompleto })} 
@@ -436,6 +454,20 @@ export const CallCenterProspectosTab: React.FC<CallCenterProspectosTabProps> = (
           idProspecto={historialModal.idProspecto}
           nombreProspecto={historialModal.nombreProspecto}
           token={token}
+        />
+      )}
+
+      {llamadaExpedienteModal && (
+        <RegistrarLlamadaExpedienteModal
+          token={token}
+          solicitanteId={llamadaExpedienteModal.solicitanteId}
+          candidatoNombre={llamadaExpedienteModal.nombre}
+          candidatoTelefono={llamadaExpedienteModal.telefono}
+          candidatoEmail={llamadaExpedienteModal.email}
+          onClose={() => setLlamadaExpedienteModal(null)}
+          onLlamadaRegistrada={() => {
+            fetchProspectos();
+          }}
         />
       )}
     </div>

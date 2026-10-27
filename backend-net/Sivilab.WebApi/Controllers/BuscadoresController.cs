@@ -1659,7 +1659,7 @@ namespace Sivilab.WebApi.Controllers
 
                 try
                 {
-                    items = await _context.Database.SqlQueryRaw<ExpedienteItem>("EXEC [dbo].[sp_GetExpedienteBuscador] @CveSolicitante", pId).ToListAsync();
+                    items = await _context.Database.SqlQueryRaw<ExpedienteItem>("EXEC [dbo].[sp_Buscador_Expediente] @CveSolicitante", pId).ToListAsync();
                 }
                 catch
                 {
@@ -1712,10 +1712,12 @@ namespace Sivilab.WebApi.Controllers
                             a.CveAtencion AS CveAtencion,
                             CAST(NULL AS INT) AS CveVacante,
                             CAST(o.Fecha AS DATETIME) AS FechaObservacion,
-                            CAST(o.Hora AS VARCHAR(50)) AS HoraObservacion
+                            CAST(o.Hora AS VARCHAR(50)) AS HoraObservacion,
+                            ISNULL(orig.Descripcion, 'NO ESPECIFICADO') AS OrigenAtencion
                         FROM AtencionSolicitante a
                         LEFT JOIN SolicitanteObservacion o ON a.CveAtencion = o.CveAtencion
                         LEFT JOIN CatEstatusCita c ON a.CveEstatusCita = c.CveEstatusCita
+                        LEFT JOIN CatOrigenCita orig ON a.CveOrigenAtencion = orig.CveOrigenCita
                         LEFT JOIN Users uCita ON a.CveUser = uCita.CveUser
                         LEFT JOIN Acceso_Web awCita ON uCita.user_name = awCita.UserName
                         LEFT JOIN Users uSupCita ON uCita.CveConsejero = uSupCita.CveUser
@@ -1771,7 +1773,8 @@ namespace Sivilab.WebApi.Controllers
                             es.CveEnvio AS CveAtencion,
                             es.CveVacante AS CveVacante,
                             CAST(NULL AS DATETIME) AS FechaObservacion,
-                            CAST(NULL AS VARCHAR(50)) AS HoraObservacion
+                            CAST(NULL AS VARCHAR(50)) AS HoraObservacion,
+                            CAST(NULL AS VARCHAR(100)) AS OrigenAtencion
                         FROM EnvioSeguimiento es
                         LEFT JOIN Vacantes v ON es.CveVacante = v.CveVacante
                         LEFT JOIN CatEmpresa e ON v.CveEmpresa = e.CveEmpresa
@@ -1801,7 +1804,8 @@ namespace Sivilab.WebApi.Controllers
                             CAST(NULL AS INT) AS CveAtencion,
                             CAST(NULL AS INT) AS CveVacante,
                             CAST(NULL AS DATETIME) AS FechaObservacion,
-                            CAST(NULL AS VARCHAR(50)) AS HoraObservacion
+                            CAST(NULL AS VARCHAR(50)) AS HoraObservacion,
+                            CAST(NULL AS VARCHAR(100)) AS OrigenAtencion
                         FROM EventoDetalleSolicitante eds
                         LEFT JOIN Eventos ev ON eds.CveEvento = ev.CveEvento
                         WHERE eds.CveSolicitante = @p0
@@ -1826,7 +1830,8 @@ namespace Sivilab.WebApi.Controllers
                             CAST(NULL AS INT) AS CveAtencion,
                             CAST(NULL AS INT) AS CveVacante,
                             CAST(NULL AS DATETIME) AS FechaObservacion,
-                            CAST(NULL AS VARCHAR(50)) AS HoraObservacion
+                            CAST(NULL AS VARCHAR(50)) AS HoraObservacion,
+                            CAST(NULL AS VARCHAR(100)) AS OrigenAtencion
                         FROM BuscadorPsicometria bp
                         WHERE bp.CveSolicitante = @p0
                         
@@ -1880,5 +1885,6 @@ namespace Sivilab.WebApi.Controllers
         public int? CveVacante { get; set; }
         public DateTime? FechaObservacion { get; set; }
         public string? HoraObservacion { get; set; }
+        public string? OrigenAtencion { get; set; }
     }
 }

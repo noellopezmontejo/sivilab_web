@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
@@ -66,6 +66,130 @@ namespace Sivilab.WebApi.Controllers
                 return Ok(new { message = "Llamada registrada correctamente", llamadaId });
             }
         }
+
+        public class RegistrarLlamadaExpedienteRequest
+        {
+            public int SolicitanteId { get; set; }
+            public int IdResultadoInteraccion { get; set; } = 1;
+            public int CveOrigenAtencion { get; set; } = 4; // 4 = LLAMADA SALIENTE, 3 = LLAMADA ENTRANTE
+            public int? DuracionMinutos { get; set; } = 1;
+            public string Observaciones { get; set; } = string.Empty;
+        }
+
+        [HttpPost("registrar-llamada-expediente")]
+        public async Task<IActionResult> RegistrarLlamadaExpediente([FromBody] RegistrarLlamadaExpedienteRequest request)
+        {
+            var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (!int.TryParse(userIdStr, out int userId))
+            {
+                return Unauthorized(new { error = "Usuario no válido." });
+            }
+
+            if (request.SolicitanteId <= 0)
+            {
+                return BadRequest(new { error = "El identificador del candidato es requerido." });
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Observaciones))
+            {
+                return BadRequest(new { error = "Las observaciones de la llamada son requeridas." });
+            }
+
+            using (var connection = new SqlConnection(_connectionString))
+            {
+                await connection.OpenAsync();
+
+                string resultadoDesc = request.IdResultadoInteraccion switch
+                {
+                    1 => "No Contestó",
+                    2 => "Buzón de Voz",
+                    3 => "Número Equivocado / Fuera de Servicio",
+                    4 => "Contactado (Pide volver a llamar)",
+                    5 => "Contactado (No interesado)",
+                    6 => "Contactado (Cita no concretada)",
+                    _ => "Contacto Telefónico"
+                };
+
+                int cveEstatusCita = request.IdResultadoInteraccion switch
+                {
+                    1 => 6, // No contesto la llamada
+                    2 => 6, // No contesto la llamada
+                    3 => 3, // Cancelada
+                    _ => 2  // Atendida
+                };
+
+                var unOp = await connection.ExecuteScalarAsync<int?>("SELECT CveUnOperativa FROM dbo.Users WHERE CveUser = @UsuarioId", new { UsuarioId = userId });
+                int cveUnOperativa = unOp ?? 1;
+
+                string textoObs = $"[LLAMADA CALL CENTER - {resultadoDesc}]: {request.Observaciones.Trim()}";
+
+                var spParams = new DynamicParameters();
+                spParams.Add("@CveSolicitante", request.SolicitanteId);
+                spParams.Add("@CveHorario", 1);
+                spParams.Add("@Fecha", DateTime.Today);
+                spParams.Add("@CveOrigenAtencion", request.CveOrigenAtencion > 0 ? request.CveOrigenAtencion : 4); // 4 = LLAMADA SALIENTE
+                spParams.Add("@CveEstatusCita", cveEstatusCita);
+                spParams.Add("@CveUnOperativa", cveUnOperativa);
+                spParams.Add("@CveUser", userId);
+                spParams.Add("@CveTipoCita", 10); // 10 = CALL CENTER
+                spParams.Add("@ChkEvento", 0);
+                spParams.Add("@CveEvento", (object?)null);
+                spParams.Add("@Observaciones", textoObs);
+                spParams.Add("@CveUserCanalizo", (object?)null);
+                spParams.Add("@CveAtencion", dbType: System.Data.DbType.Int32, direction: System.Data.ParameterDirection.Output);
+
+                await connection.ExecuteAsync("sp_CrearCita", spParams, commandType: System.Data.CommandType.StoredProcedure);
+                int cveAtencion = spParams.Get<int>("@CveAtencion");
+
+                var callParams = new DynamicParameters();
+                callParams.Add("@UsuarioId", userId);
+                callParams.Add("@TipoAtencion", "Gestión Expediente - Sin Cita");
+                callParams.Add("@SolicitanteId", request.SolicitanteId);
+                callParams.Add("@CitaId", cveAtencion);
+                callParams.Add("@VacanteId", (object?)null);
+                callParams.Add("@DuracionMinutos", request.DuracionMinutos ?? 1);
+                callParams.Add("@Observaciones", textoObs);
+
+                await connection.ExecuteAsync("SP_RegistrarLlamada", callParams, commandType: System.Data.CommandType.StoredProcedure);
+
+                // Si el buscador está vinculado a un prospecto en CallCenter_Prospectos, registrar también interacción
+                var idProspecto = await connection.ExecuteScalarAsync<int?>(
+                    "SELECT TOP 1 IdProspecto FROM dbo.CallCenter_Prospectos WHERE IdBuscadorConvertido = @SeekerId", 
+                    new { SeekerId = request.SolicitanteId }
+                );
+
+                if (idProspecto.HasValue && idProspecto.Value > 0)
+                {
+                    var interaccionParams = new DynamicParameters();
+                    interaccionParams.Add("@IdProspecto", idProspecto.Value);
+                    interaccionParams.Add("@IdConsejero", userId);
+                    interaccionParams.Add("@IdResultadoInteraccion", request.IdResultadoInteraccion);
+                    interaccionParams.Add("@Observaciones", textoObs);
+
+                    try
+                    {
+                        await connection.ExecuteAsync("SP_RegistrarInteraccionProspecto", interaccionParams, commandType: System.Data.CommandType.StoredProcedure);
+                    }
+                    catch
+                    {
+                        await connection.ExecuteAsync(
+                            "INSERT INTO dbo.CallCenter_Interacciones (IdProspecto, IdConsejero, IdResultadoInteraccion, Observaciones, FechaHora) VALUES (@IdProspecto, @IdConsejero, @IdResultadoInteraccion, @Observaciones, GETDATE())",
+                            interaccionParams
+                        );
+                    }
+                }
+
+                return Ok(new 
+                { 
+                    success = true, 
+                    message = "Llamada registrada correctamente como atención libre en el expediente",
+                    cveAtencion,
+                    resultadoDesc,
+                    cveEstatusCita
+                });
+            }
+        }
+
 
         [HttpGet("estadisticas")]
         public async Task<IActionResult> GetEstadisticas([FromQuery] string? fechaInicio, [FromQuery] string? fechaFin)

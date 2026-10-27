@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, X, MessageSquarePlus, Printer } from 'lucide-react';
+import { Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, X, MessageSquarePlus, Printer, PhoneCall } from 'lucide-react';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import { toast } from 'sonner';
@@ -7,6 +7,7 @@ import { api } from '../services/api';
 // @ts-ignore
 import html2pdf from 'html2pdf.js';
 import { TalonControlModal } from './TalonControlModal';
+import RegistrarLlamadaExpedienteModal from './RegistrarLlamadaExpedienteModal';
 
 interface ExpedienteItemData {
   tipo: string;
@@ -26,6 +27,7 @@ interface ExpedienteItemData {
   cveVacante?: number;
   fechaObservacion?: string | null;
   horaObservacion?: string | null;
+  origenAtencion?: string | null;
 }
 
 interface SeguimientoCandidatoProps {
@@ -47,6 +49,7 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
   const [error, setError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [pdfHeaders, setPdfHeaders] = useState({ secretaria: '', dependencia: '', direccion: '' });
+  const [showRegistrarLlamada, setShowRegistrarLlamada] = useState(false);
 
   const [showLibreModal, setShowLibreModal] = useState(false);
   const [libreText, setLibreText] = useState('');
@@ -210,6 +213,16 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
               {item.consejeroObservacion || item.consejeroCita || 'Personal SIVILAB'}
             </span>
           </div>
+          {item.origenAtencion && (
+            <div className="flex flex-col">
+              <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold flex items-center gap-1">
+                <PhoneCall className="w-3.5 h-3.5 text-blue-500" /> Origen de Atención
+              </span>
+              <span className="text-xs font-semibold text-blue-700 mt-1 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-md inline-block w-fit">
+                {item.origenAtencion}
+              </span>
+            </div>
+          )}
           {obsDateFormatted && (
             <div className="flex flex-col">
               <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold flex items-center gap-1">
@@ -579,18 +592,29 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
           <h3 className="text-lg font-bold text-[#13322e] uppercase tracking-wider">Historial de Seguimiento</h3>
           <p className="text-sm text-slate-500 font-medium mt-1">Bitácora de atenciones y progreso de {buscadorNombre}</p>
         </div>
-        <button 
-          onClick={handleDownloadPDF} 
-          disabled={isExporting || items.length === 0}
-          className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg font-bold uppercase tracking-wider shadow-sm transition-colors text-[10px] flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {isExporting ? (
-            <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-slate-700"></div>
-          ) : (
-            <Download size={14} />
-          )}
-          {isExporting ? 'Generando PDF...' : 'Exportar PDF'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button 
+            type="button"
+            onClick={() => setShowRegistrarLlamada(true)} 
+            className="px-3.5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-lg font-bold shadow-xs hover:shadow-sm transition-all text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+            title="Registrar llamada realizada como atención libre en el expediente"
+          >
+            <PhoneCall size={13} />
+            <span>Registrar Llamada</span>
+          </button>
+          <button 
+            onClick={handleDownloadPDF} 
+            disabled={isExporting || items.length === 0}
+            className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg font-bold uppercase tracking-wider shadow-sm transition-colors text-[10px] flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          >
+            {isExporting ? (
+              <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-slate-700"></div>
+            ) : (
+              <Download size={14} />
+            )}
+            {isExporting ? 'Generando PDF...' : 'Exportar PDF'}
+          </button>
+        </div>
       </div>
 
       {loading ? (
@@ -612,12 +636,18 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
 
               <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow">
                 <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded-md border ${getBadgeColor(item.tipo)}`}>
                       {item.tipo}
                     </span>
+                    {item.origenAtencion && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
+                        <PhoneCall className="w-3 h-3 text-blue-500" />
+                        {item.origenAtencion}
+                      </span>
+                    )}
                     <span className="text-sm font-semibold text-slate-500">
-                      {item.tipo.toUpperCase() === 'CITA' ? 'Fecha de la cita: ' : ''}{formatDate(item.fecha)}
+                      {item.tipo.toUpperCase() === 'CITA' ? 'Fecha de atención: ' : ''}{formatDate(item.fecha)}
                     </span>
                   </div>
                   
@@ -734,6 +764,17 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
         onClose={() => setPrintEnvioId(null)} 
       />
     )}
+      {showRegistrarLlamada && (
+        <RegistrarLlamadaExpedienteModal
+          token={token}
+          solicitanteId={buscadorId}
+          candidatoNombre={buscadorNombre}
+          onClose={() => setShowRegistrarLlamada(false)}
+          onLlamadaRegistrada={() => {
+            fetchData();
+          }}
+        />
+      )}
     </div>
   );
 }
