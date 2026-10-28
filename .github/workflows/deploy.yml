@@ -15,6 +15,6 @@ jobs:
     - name: Build, Publish and Restart Service
       run: |
         cd /home/administrador/SivilabWeb/sivilab-bolsa-digital
-        dotnet publish -c Release -o ./publish
+        /usr/bin/dotnet publish -c Release -o ./publish
         sudo systemctl restart empleos-api.service
         echo "¡Despliegue local con agente exitoso!"
