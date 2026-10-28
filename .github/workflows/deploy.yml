@@ -14,8 +14,12 @@ jobs:
 
     - name: Build, Publish and Restart Service
       run: |
-        export DOTNET_ROOT=/usr/lib/dotnet
-        export PATH=$PATH:/usr/lib/dotnet
-        /usr/bin/dotnet publish -c Release -o ./publish
+        export DOTNET_ROOT=/usr/share/dotnet
+        export PATH=$PATH:/usr/share/dotnet
+        
+        # Compila apuntando al proyecto WebApi confirmado en tu repositorio
+        dotnet publish backend-net/Sivilab.WebApi/Sivilab.WebApi.csproj -c Release -o ./publish
+        
+        # Reinicia el servicio systemd de tu API
         sudo systemctl restart sivilab-api.service
         echo "¡Despliegue local con agente exitoso!"
