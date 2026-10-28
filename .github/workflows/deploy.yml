@@ -15,6 +15,8 @@ jobs:
     - name: Build, Publish and Restart Service
       run: |
         cd /home/administrador/SivilabWeb/sivilab-bolsa-digital
+        export DOTNET_ROOT=/usr/lib/dotnet
+        export PATH=$PATH:/usr/lib/dotnet
         /usr/bin/dotnet publish -c Release -o ./publish
         sudo systemctl restart sivilab-api.service
         echo "¡Despliegue local con agente exitoso!"
