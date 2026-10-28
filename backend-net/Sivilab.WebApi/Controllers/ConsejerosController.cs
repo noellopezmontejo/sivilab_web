@@ -3061,6 +3061,225 @@ namespace Sivilab.WebApi.Controllers
             }
         }
 
+        public class InhabilitarExpedienteRequest
+        {
+            public string Motivo { get; set; } = string.Empty;
+            public string? Observaciones { get; set; }
+            public int? CveOrigenAtencion { get; set; } = 4; // 4 = LLAMADA SALIENTE
+        }
+
+        public class AperturaExpedienteRequest
+        {
+            public string Motivo { get; set; } = string.Empty;
+            public string? Observaciones { get; set; }
+            public int? CveOrigenAtencion { get; set; } = 1; // 1 = PRESENCIAL
+            public bool ReactivarSolicitud { get; set; } = true;
+            public string? PuestoSol { get; set; }
+            public decimal? Salario { get; set; }
+        }
+
+        [HttpPost("buscadores/{id}/inhabilitar-expediente")]
+        public async Task<IActionResult> InhabilitarExpediente(int id, [FromBody] InhabilitarExpedienteRequest request)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            int? loggedInUserId = int.TryParse(userIdClaim, out int uid) ? uid : null;
+
+            if (string.IsNullOrWhiteSpace(request.Motivo))
+            {
+                return BadRequest(new { error = "El motivo de inhabilitación es requerido." });
+            }
+
+            try
+            {
+                using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                await conn.OpenAsync();
+
+                // Intento 1: Stored Procedure oficial sp_InhabilitarExpediente
+                try
+                {
+                    var spParams = new DynamicParameters();
+                    spParams.Add("@CveSolicitante", id);
+                    spParams.Add("@Motivo", request.Motivo.Trim());
+                    spParams.Add("@Observaciones", request.Observaciones?.Trim());
+                    spParams.Add("@CveOrigenAtencion", request.CveOrigenAtencion ?? 4);
+                    spParams.Add("@CveUser", loggedInUserId);
+                    spParams.Add("@CveAtencion", dbType: System.Data.DbType.Int32, direction: System.Data.ParameterDirection.Output);
+
+                    await conn.ExecuteAsync("sp_InhabilitarExpediente", spParams, commandType: System.Data.CommandType.StoredProcedure);
+                    int cveAtencion = spParams.Get<int>("@CveAtencion");
+                    return Ok(new { success = true, message = "Expediente inhabilitado correctamente. Se concluyó el seguimiento.", cveAtencion });
+                }
+                catch (Exception spEx)
+                {
+                    Console.WriteLine($"[sp_InhabilitarExpediente] Fallback a SPs existentes: {spEx.Message}");
+                }
+
+                // Fallback: Actualizar Solicitante (Estatus = 'I', StatusAlta = 0 ya que StatusAlta es INT)
+                await conn.ExecuteAsync(
+                    "UPDATE dbo.Solicitante SET Estatus = 'I', StatusAlta = 0 WHERE CveSolicitante = @Id",
+                    new { Id = id }
+                );
+
+                // Cerrar solicitudes activas
+                string textoObs = $"[INHABILITACIÓN DE EXPEDIENTE - NO DESEA SEGUIMIENTO]: {request.Motivo.Trim()}" + 
+                                  (!string.IsNullOrWhiteSpace(request.Observaciones) ? $" | {request.Observaciones.Trim()}" : "");
+
+                await conn.ExecuteAsync(
+                    "UPDATE dbo.Solicitudes SET Estatus = 2, FechaCierre = GETDATE(), NotasCierre = @Obs WHERE CveSolicitante = @Id AND (Estatus = 1 OR Estatus IS NULL)",
+                    new { Id = id, Obs = textoObs }
+                );
+
+                // Cancelar citas pendientes
+                await conn.ExecuteAsync(
+                    "UPDATE dbo.AtencionSolicitante SET CveEstatusCita = 3 WHERE CveSolicitante = @Id AND CveEstatusCita IN (1, 4)",
+                    new { Id = id }
+                );
+
+                // Registrar en AtencionSolicitante como atención libre
+                var unOp = await conn.ExecuteScalarAsync<int?>("SELECT CveUnOperativa FROM dbo.Users WHERE CveUser = @UsuarioId", new { UsuarioId = loggedInUserId });
+                int cveUnOperativa = unOp ?? 1;
+
+                int atencionId = 0;
+                try
+                {
+                    var citaParams = new DynamicParameters();
+                    citaParams.Add("@CveSolicitante", id);
+                    citaParams.Add("@CveHorario", 1);
+                    citaParams.Add("@Fecha", DateTime.Today);
+                    citaParams.Add("@CveOrigenAtencion", request.CveOrigenAtencion ?? 4);
+                    citaParams.Add("@CveEstatusCita", 3); // Cancelada / Inhabilitada
+                    citaParams.Add("@CveUnOperativa", cveUnOperativa);
+                    citaParams.Add("@CveUser", loggedInUserId);
+                    citaParams.Add("@CveTipoCita", 10); // Call Center / Consejería
+                    citaParams.Add("@ChkEvento", 0);
+                    citaParams.Add("@CveEvento", (object?)null);
+                    citaParams.Add("@Observaciones", textoObs);
+                    citaParams.Add("@CveUserCanalizo", (object?)null);
+                    citaParams.Add("@CveAtencion", dbType: System.Data.DbType.Int32, direction: System.Data.ParameterDirection.Output);
+
+                    await conn.ExecuteAsync("sp_CrearCita", citaParams, commandType: System.Data.CommandType.StoredProcedure);
+                    atencionId = citaParams.Get<int>("@CveAtencion");
+                }
+                catch (Exception citaEx)
+                {
+                    Console.WriteLine($"[sp_CrearCita fallback]: {citaEx.Message}");
+                }
+
+                return Ok(new { success = true, message = "Expediente inhabilitado correctamente. Se concluyó el seguimiento.", cveAtencion = atencionId });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = $"Error al inhabilitar expediente: {ex.Message}" });
+            }
+        }
+
+        [HttpPost("buscadores/{id}/apertura-expediente")]
+        public async Task<IActionResult> AperturaExpediente(int id, [FromBody] AperturaExpedienteRequest request)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            int? loggedInUserId = int.TryParse(userIdClaim, out int uid) ? uid : null;
+
+            if (string.IsNullOrWhiteSpace(request.Motivo))
+            {
+                return BadRequest(new { error = "El motivo de apertura de expediente es requerido." });
+            }
+
+            try
+            {
+                using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                await conn.OpenAsync();
+
+                // Intento 1: Stored Procedure oficial sp_AperturaExpediente
+                try
+                {
+                    var spParams = new DynamicParameters();
+                    spParams.Add("@CveSolicitante", id);
+                    spParams.Add("@Motivo", request.Motivo.Trim());
+                    spParams.Add("@Observaciones", request.Observaciones?.Trim());
+                    spParams.Add("@CveOrigenAtencion", request.CveOrigenAtencion ?? 1);
+                    spParams.Add("@CveUser", loggedInUserId);
+                    spParams.Add("@ReactivarSolicitud", request.ReactivarSolicitud);
+                    spParams.Add("@PuestoSol", request.PuestoSol?.Trim());
+                    spParams.Add("@Salario", request.Salario);
+                    spParams.Add("@CveAtencion", dbType: System.Data.DbType.Int32, direction: System.Data.ParameterDirection.Output);
+
+                    await conn.ExecuteAsync("sp_AperturaExpediente", spParams, commandType: System.Data.CommandType.StoredProcedure);
+                    int cveAtencion = spParams.Get<int>("@CveAtencion");
+                    return Ok(new { success = true, message = "Apertura de expediente realizada con éxito. El candidato se encuentra activo nuevamente.", cveAtencion });
+                }
+                catch (Exception spEx)
+                {
+                    Console.WriteLine($"[sp_AperturaExpediente] Fallback a SPs existentes: {spEx.Message}");
+                }
+
+                // Fallback: Reactivar Solicitante (Estatus = 'A', StatusAlta = 1 ya que StatusAlta es INT)
+                await conn.ExecuteAsync(
+                    "UPDATE dbo.Solicitante SET Estatus = 'A', StatusAlta = 1 WHERE CveSolicitante = @Id",
+                    new { Id = id }
+                );
+
+                // Reactivar o Crear Solicitud Activa
+                if (request.ReactivarSolicitud)
+                {
+                    var lastSolId = await conn.ExecuteScalarAsync<int?>(
+                        "SELECT TOP 1 CveSolicitud FROM dbo.Solicitudes WHERE CveSolicitante = @Id ORDER BY CveSolicitud DESC",
+                        new { Id = id }
+                    );
+
+                    if (lastSolId.HasValue && lastSolId.Value > 0)
+                    {
+                        await conn.ExecuteAsync(
+                            @"UPDATE dbo.Solicitudes 
+                              SET Estatus = 1, FechaSolicitud = GETDATE(), FechaCierre = NULL, NotasCierre = NULL,
+                                  PuestoSol = COALESCE(NULLIF(@Puesto, ''), PuestoSol),
+                                  Salario = CASE WHEN @Salario > 0 THEN @Salario ELSE Salario END
+                              WHERE CveSolicitante = @Id AND CveSolicitud = @SolId",
+                            new { Puesto = request.PuestoSol, Salario = request.Salario ?? 0, Id = id, SolId = lastSolId.Value }
+                        );
+                    }
+                    else
+                    {
+                        await conn.ExecuteAsync(
+                            @"INSERT INTO dbo.Solicitudes (CveSolicitante, FechaSolicitud, FechaRegistro, PuestoSol, Salario, Estatus)
+                              VALUES (@Id, GETDATE(), GETDATE(), @Puesto, @Salario, 1)",
+                            new { Id = id, Puesto = !string.IsNullOrWhiteSpace(request.PuestoSol) ? request.PuestoSol.Trim() : "Búsqueda General de Empleo", Salario = request.Salario ?? 0 }
+                        );
+                    }
+                }
+
+                // Registrar Atención en AtencionSolicitante
+                string textoObs = $"[APERTURA DE EXPEDIENTE / REACTIVACIÓN DE SERVICIO]: {request.Motivo.Trim()}" +
+                                  (!string.IsNullOrWhiteSpace(request.Observaciones) ? $" | {request.Observaciones.Trim()}" : "");
+
+                var unOp = await conn.ExecuteScalarAsync<int?>("SELECT CveUnOperativa FROM dbo.Users WHERE CveUser = @UsuarioId", new { UsuarioId = loggedInUserId });
+                int cveUnOperativa = unOp ?? 1;
+
+                var citaParams = new DynamicParameters();
+                citaParams.Add("@CveSolicitante", id);
+                citaParams.Add("@CveHorario", 1);
+                citaParams.Add("@Fecha", DateTime.Today);
+                citaParams.Add("@CveOrigenAtencion", request.CveOrigenAtencion ?? 1);
+                citaParams.Add("@CveEstatusCita", 2); // Atendida
+                citaParams.Add("@CveUnOperativa", cveUnOperativa);
+                citaParams.Add("@CveUser", loggedInUserId);
+                citaParams.Add("@CveTipoCita", 1); // Consejería / Apertura
+                citaParams.Add("@ChkEvento", 0);
+                citaParams.Add("@CveEvento", (object?)null);
+                citaParams.Add("@Observaciones", textoObs);
+                citaParams.Add("@CveUserCanalizo", (object?)null);
+                citaParams.Add("@CveAtencion", dbType: System.Data.DbType.Int32, direction: System.Data.ParameterDirection.Output);
+
+                await conn.ExecuteAsync("sp_CrearCita", citaParams, commandType: System.Data.CommandType.StoredProcedure);
+                int atencionId = citaParams.Get<int>("@CveAtencion");
+
+                return Ok(new { success = true, message = "Apertura de expediente realizada con éxito. El candidato se encuentra activo nuevamente.", cveAtencion = atencionId });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = $"Error al realizar apertura de expediente: {ex.Message}" });
+            }
+        }
+
         public static string GetEscolaridadNombre(int? cveEscolaridad, Dictionary<int, string>? map = null)
         {
             if (cveEscolaridad.HasValue && map != null && map.TryGetValue(cveEscolaridad.Value, out var val) && !string.IsNullOrWhiteSpace(val))

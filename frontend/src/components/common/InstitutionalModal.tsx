@@ -16,6 +16,7 @@ export interface InstitutionalModalProps {
   className?: string;
   bodyClassName?: string;
   isInline?: boolean;
+  closeOnBackdropClick?: boolean;
 }
 
 const maxWidthMap: Record<string, string> = {
@@ -46,7 +47,8 @@ export const InstitutionalModal: React.FC<InstitutionalModalProps> = ({
   children,
   className = '',
   bodyClassName = '',
-  isInline = false
+  isInline = false,
+  closeOnBackdropClick = false
 }) => {
   // Manejo de tecla Escape
   useEffect(() => {
@@ -138,7 +140,7 @@ export const InstitutionalModal: React.FC<InstitutionalModalProps> = ({
   return (
     <div
       className="fixed inset-0 z-[999] flex items-center justify-center p-3 sm:p-5 md:p-6 modal-backdrop-chiapas overflow-y-auto"
-      onClick={onClose}
+      onClick={closeOnBackdropClick ? onClose : undefined}
     >
       {modalContent}
     </div>

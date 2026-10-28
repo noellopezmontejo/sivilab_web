@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { X, Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, AlertTriangle, FileX, UserX, ShieldAlert, Printer, PhoneCall } from 'lucide-react';
+import { X, Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, AlertTriangle, FileX, UserX, ShieldAlert, Printer, PhoneCall, FolderOpen } from 'lucide-react';
 import { api } from '../services/api';
 import { TalonControlModal } from './TalonControlModal';
 import { InstitutionalModal } from './common/InstitutionalModal';
 import RegistrarLlamadaExpedienteModal from './RegistrarLlamadaExpedienteModal';
+import InhabilitarExpedienteModal from './InhabilitarExpedienteModal';
+import AperturaExpedienteModal from './AperturaExpedienteModal';
 // @ts-ignore
 import html2pdf from 'html2pdf.js';
 
@@ -55,6 +57,9 @@ export default function ExpedienteBuscadorModal({
   const [pdfHeaders, setPdfHeaders] = useState({ secretaria: '', dependencia: '', direccion: '' });
   const [printEnvioId, setPrintEnvioId] = useState<number | null>(null);
   const [showRegistrarLlamada, setShowRegistrarLlamada] = useState(false);
+  const [buscadorEstatus, setBuscadorEstatus] = useState<string>('A');
+  const [showInhabilitarModal, setShowInhabilitarModal] = useState(false);
+  const [showAperturaModal, setShowAperturaModal] = useState(false);
 
   // Acciones operativas para citados de eventos
   const [isProcessingAction, setIsProcessingAction] = useState(false);
@@ -96,13 +101,18 @@ export default function ExpedienteBuscadorModal({
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [data, headers] = await Promise.all([
+        const [data, headers, seekerProfile] = await Promise.all([
           api.getExpedienteBuscador(token, buscadorId),
-          api.getPdfHeadersConfig(token).catch(() => null)
+          api.getPdfHeadersConfig(token).catch(() => null),
+          api.getBuscadorProfileById(token, buscadorId).catch(() => null)
         ]);
         
         setItems(data || []);
         
+        if (seekerProfile && seekerProfile.estatus) {
+          setBuscadorEstatus(seekerProfile.estatus);
+        }
+
         if (headers) {
           setPdfHeaders({ 
             secretaria: headers.secretaria || '', 
@@ -455,6 +465,33 @@ export default function ExpedienteBuscadorModal({
   const modalBody = (
     <div className="flex flex-col flex-1 overflow-y-auto">
 
+          {/* BANNER EXPEDIENTE INHABILITADO */}
+          {buscadorEstatus === 'I' && (
+            <div className="bg-rose-50 border-b border-rose-200 p-4 px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-rose-950 animate-fade-in">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-rose-100 flex items-center justify-center shrink-0 border border-rose-300">
+                  <UserX className="w-4 h-4 text-rose-700" />
+                </div>
+                <div>
+                  <span className="font-bold text-rose-900 uppercase tracking-wide block">
+                    Expediente Inhabilitado • Seguimiento Concluido
+                  </span>
+                  <span className="text-[11px] text-rose-700">
+                    El candidato no desea continuar recibiendo el servicio o se concluyó su seguimiento.
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAperturaModal(true)}
+                className="px-4 py-2 bg-[#235b4e] hover:bg-[#1a473d] text-white font-bold text-xs uppercase tracking-wider rounded-lg transition-all shadow-sm flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <FolderOpen className="w-4 h-4 text-amber-300" />
+                Apertura de Expediente
+              </button>
+            </div>
+          )}
+
           {/* BARRA DE ACCIÓN: CITADOS PARA EVENTOS */}
           {fromCitadosEventos && (
             <div className="bg-amber-50/95 border-b border-amber-200 p-4 md:px-6 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
@@ -666,6 +703,7 @@ export default function ExpedienteBuscadorModal({
         icon={<FileText className="w-5 h-5 text-[#f5d085]" />}
         isInline={inline}
         maxWidth="4xl"
+        closeOnBackdropClick={false}
         footer={
           <>
             <div className="hidden sm:flex items-center gap-2 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
@@ -673,7 +711,29 @@ export default function ExpedienteBuscadorModal({
               <span>•</span>
               <span>Bitácora Oficial del Candidato</span>
             </div>
-            <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
+              {buscadorEstatus === 'I' ? (
+                <button 
+                  type="button"
+                  onClick={() => setShowAperturaModal(true)} 
+                  className="px-3.5 py-2 bg-[#235b4e] hover:bg-[#1a473d] text-white rounded-lg font-bold shadow-xs hover:shadow-sm transition-all text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                  title="Reactivar el servicio mediante apertura formal de expediente"
+                >
+                  <FolderOpen size={14} className="text-amber-300" />
+                  <span>Apertura de Expediente</span>
+                </button>
+              ) : (
+                <button 
+                  type="button"
+                  onClick={() => setShowInhabilitarModal(true)} 
+                  className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-lg font-bold shadow-xs transition-all text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                  title="Inhabilitar candidato y suspender seguimiento"
+                >
+                  <UserX size={14} />
+                  <span>Inhabilitar</span>
+                </button>
+              )}
+
               <button 
                 type="button"
                 onClick={() => setShowRegistrarLlamada(true)} 
@@ -717,6 +777,34 @@ export default function ExpedienteBuscadorModal({
           candidatoNombre={buscadorNombre}
           onClose={() => setShowRegistrarLlamada(false)}
           onLlamadaRegistrada={() => {
+            fetchData();
+          }}
+        />
+      )}
+
+      {showInhabilitarModal && (
+        <InhabilitarExpedienteModal
+          token={token}
+          buscadorId={buscadorId}
+          buscadorNombre={buscadorNombre}
+          onClose={() => setShowInhabilitarModal(false)}
+          onSuccess={() => {
+            setBuscadorEstatus('I');
+            if (onBuscadorStatusChanged) onBuscadorStatusChanged();
+            fetchData();
+          }}
+        />
+      )}
+
+      {showAperturaModal && (
+        <AperturaExpedienteModal
+          token={token}
+          buscadorId={buscadorId}
+          buscadorNombre={buscadorNombre}
+          onClose={() => setShowAperturaModal(false)}
+          onSuccess={() => {
+            setBuscadorEstatus('A');
+            if (onBuscadorStatusChanged) onBuscadorStatusChanged();
             fetchData();
           }}
         />

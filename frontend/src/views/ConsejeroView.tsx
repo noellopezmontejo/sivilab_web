@@ -13,6 +13,8 @@ import { TalonControlModal } from '../components/TalonControlModal';
 import InscribirEventoModal from '../components/InscribirEventoModal';
 import ExpedienteBuscadorModal from '../components/ExpedienteBuscadorModal';
 import RegistrarLlamadaExpedienteModal from '../components/RegistrarLlamadaExpedienteModal';
+import InhabilitarExpedienteModal from '../components/InhabilitarExpedienteModal';
+import AperturaExpedienteModal from '../components/AperturaExpedienteModal';
 import { SeguimientoCandidato } from '../components/SeguimientoCandidato';
 import { PsicometriaManager } from '../components/PsicometriaManager';
 import { BuscadorSearchSelector } from '../components/BuscadorSearchSelector';
@@ -1343,6 +1345,8 @@ export default function ConsejeroView() {
   // Expediente Buscador State
   const [showExpedienteModal, setShowExpedienteModal] = useState(false);
   const [showRegistrarLlamadaExpediente, setShowRegistrarLlamadaExpediente] = useState(false);
+  const [showInhabilitarModal, setShowInhabilitarModal] = useState(false);
+  const [showAperturaModal, setShowAperturaModal] = useState(false);
 
   // Toast & Spinner State for Consejero Proxy
   const [isSavingProxyBuscador, setIsSavingProxyBuscador] = useState(false);
@@ -2138,6 +2142,58 @@ export default function ConsejeroView() {
           onClose={() => setShowRegistrarLlamadaExpediente(false)}
           onLlamadaRegistrada={() => {
             showToast('Llamada Registrada', 'La llamada se registró correctamente como atención libre en el expediente.');
+          }}
+        />
+      )}
+
+      {/* Inhabilitar Expediente Modal */}
+      {showInhabilitarModal && proxyBuscador && (
+        <InhabilitarExpedienteModal
+          token={token || ''}
+          solicitanteId={proxyBuscador.id || proxyBuscador.cveSolicitante || proxyBuscador.CveSolicitante || proxyBuscador.folio}
+          buscadorId={proxyBuscador.id || proxyBuscador.cveSolicitante || proxyBuscador.CveSolicitante || proxyBuscador.folio}
+          candidatoNombre={`${proxyBuscador.nombre} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`.trim()}
+          buscadorNombre={`${proxyBuscador.nombre} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`.trim()}
+          candidatoCurp={proxyBuscador.curp}
+          candidatoTelefono={proxyBuscador.telefono}
+          candidatoEmail={proxyBuscador.email}
+          onClose={() => setShowInhabilitarModal(false)}
+          onInhabilitado={async () => {
+            setProxyBuscador((prev: any) => prev ? { ...prev, estatus: 'I', statusAlta: 'I' } : prev);
+            const sId = proxyBuscador.id || proxyBuscador.cveSolicitante || proxyBuscador.CveSolicitante || proxyBuscador.folio;
+            if (sId) {
+              try {
+                const p = await api.getBuscadorProfileById(token, sId);
+                if (p) setProxyBuscador((prev: any) => ({ ...prev, ...p }));
+              } catch {}
+            }
+            showToast('Expediente Inhabilitado', 'El candidato ha sido inhabilitado y su seguimiento concluido.');
+          }}
+        />
+      )}
+
+      {/* Apertura de Expediente Modal */}
+      {showAperturaModal && proxyBuscador && (
+        <AperturaExpedienteModal
+          token={token || ''}
+          solicitanteId={proxyBuscador.id || proxyBuscador.cveSolicitante || proxyBuscador.CveSolicitante || proxyBuscador.folio}
+          buscadorId={proxyBuscador.id || proxyBuscador.cveSolicitante || proxyBuscador.CveSolicitante || proxyBuscador.folio}
+          candidatoNombre={`${proxyBuscador.nombre} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`.trim()}
+          buscadorNombre={`${proxyBuscador.nombre} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`.trim()}
+          candidatoCurp={proxyBuscador.curp}
+          candidatoTelefono={proxyBuscador.telefono}
+          candidatoEmail={proxyBuscador.email}
+          onClose={() => setShowAperturaModal(false)}
+          onExpedienteAbierto={async () => {
+            setProxyBuscador((prev: any) => prev ? { ...prev, estatus: 'A', statusAlta: 'A' } : prev);
+            const sId = proxyBuscador.id || proxyBuscador.cveSolicitante || proxyBuscador.CveSolicitante || proxyBuscador.folio;
+            if (sId) {
+              try {
+                const p = await api.getBuscadorProfileById(token, sId);
+                if (p) setProxyBuscador((prev: any) => ({ ...prev, ...p }));
+              } catch {}
+            }
+            showToast('Expediente Reactivado', 'El expediente ha sido reactivado exitosamente con apertura formal.');
           }}
         />
       )}
@@ -4893,12 +4949,20 @@ export default function ConsejeroView() {
                             {/* <!-- SUB-VISTA BUSCADOR (proxy) --> */}
               {consejeroSubView === 'buscador' && proxyBuscador && (
                 <div className="space-y-6 animate-fade-in text-slate-800">
-                    {/* Header Minimalista (Botón Regresar) */}
-                    <div className="flex justify-between items-center bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
+                    {/* Header Minimalista (Botón Regresar y Acciones) */}
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
                       <div>
-                        <span className="px-2 py-0.5 text-[9px] font-bold bg-[#bc955c]/10 text-[#a57f2c] rounded border border-[#bc955c]/20 uppercase tracking-wider font-mono">
-                          Modo Gestión Consejero
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 text-[9px] font-bold bg-[#bc955c]/10 text-[#a57f2c] rounded border border-[#bc955c]/20 uppercase tracking-wider font-mono">
+                            Modo Gestión Consejero
+                          </span>
+                          {(proxyBuscador.estatus === 'I' || proxyBuscador.statusAlta === 'I') && (
+                            <span className="px-2 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-800 rounded border border-amber-300 uppercase tracking-wider font-mono flex items-center gap-1">
+                              <UserX size={10} />
+                              Inhabilitado
+                            </span>
+                          )}
+                        </div>
                         <h3 className="text-lg font-bold text-[#235b4e] mt-1">
                           {proxyBuscador.nombre} {proxyBuscador.paterno || ''} {proxyBuscador.materno || ''}
                         </h3>
@@ -4906,14 +4970,64 @@ export default function ConsejeroView() {
                           CURP: {proxyBuscador.curp || '-'} | Folio: {proxyBuscador.folio || proxyBuscador.cveSolicitante || proxyBuscador.id || '-'}
                         </p>
                       </div>
-                      <button
-                        onClick={() => { setConsejeroSubView('menu'); }}
-                        className="bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors flex items-center gap-1 border border-slate-300"
-                      >
-                        <ArrowLeft className="w-3 h-3" />
-                        Regresar
-                      </button>
+                      <div className="flex items-center gap-2">
+                        {(proxyBuscador.estatus === 'I' || proxyBuscador.statusAlta === 'I') ? (
+                          <button
+                            type="button"
+                            onClick={() => setShowAperturaModal(true)}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors flex items-center gap-1 shadow-sm"
+                            title="Reactivar el expediente de este candidato"
+                          >
+                            <FolderOpen className="w-3 h-3" />
+                            Apertura de Expediente
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setShowInhabilitarModal(true)}
+                            className="bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors flex items-center gap-1 border border-amber-300"
+                            title="Inhabilitar candidato y terminar con el seguimiento"
+                          >
+                            <UserX className="w-3 h-3" />
+                            Inhabilitar
+                          </button>
+                        )}
+                        <button
+                          onClick={() => { setConsejeroSubView('menu'); }}
+                          className="bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors flex items-center gap-1 border border-slate-300"
+                        >
+                          <ArrowLeft className="w-3 h-3" />
+                          Regresar
+                        </button>
+                      </div>
                     </div>
+
+                    {/* Banner Informativo si está inhabilitado */}
+                    {(proxyBuscador.estatus === 'I' || proxyBuscador.statusAlta === 'I') && (
+                      <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-300 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-amber-200 text-amber-800 flex items-center justify-center shrink-0">
+                            <AlertTriangle size={20} />
+                          </div>
+                          <div>
+                            <h4 className="text-xs font-bold text-amber-900 uppercase tracking-wide">
+                              Expediente Inhabilitado • Seguimiento Concluido
+                            </h4>
+                            <p className="text-[11px] text-amber-700 mt-0.5">
+                              Este candidato ha sido marcado como inhabilitado para no recibir llamadas ni seguimiento. Si desea reanudar el servicio, realice una apertura de expediente.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowAperturaModal(true)}
+                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold uppercase tracking-wider shadow hover:shadow-md transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0"
+                        >
+                          <FolderOpen size={14} />
+                          Apertura de Expediente
+                        </button>
+                      </div>
+                    )}
 
                     {/* Navegación Tabstrip */}
                     <div className="flex items-center gap-1 bg-white p-1.5 rounded-lg border border-slate-200 overflow-x-auto shadow-sm">
@@ -4954,7 +5068,7 @@ export default function ConsejeroView() {
                             <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">Acciones de Gestión</h4>
                           </div>
                           
-                          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+                          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
                             <button
                               onClick={async () => {
                                 try {
@@ -5066,6 +5180,33 @@ export default function ConsejeroView() {
                               </div>
                               <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Registrar Llamada</span>
                             </button>
+
+                            {/* Inhabilitar o Apertura de Expediente */}
+                            {(proxyBuscador.estatus === 'I' || proxyBuscador.statusAlta === 'I') ? (
+                              <button
+                                type="button"
+                                onClick={() => setShowAperturaModal(true)}
+                                className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 hover:border-emerald-400 hover:shadow-md transition-all group cursor-pointer"
+                                title="Reactivar el candidato y realizar apertura formal de expediente"
+                              >
+                                <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center transition-colors">
+                                  <FolderOpen size={20} />
+                                </div>
+                                <span className="text-xs font-bold text-emerald-800 uppercase tracking-wide text-center">Apertura Expediente</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setShowInhabilitarModal(true)}
+                                className="flex flex-col items-center justify-center gap-3 p-5 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-300 hover:shadow-md transition-all group cursor-pointer"
+                                title="Inhabilitar candidato y concluir seguimiento por desinterés momentáneo"
+                              >
+                                <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-700 group-hover:bg-amber-600 group-hover:text-white flex items-center justify-center transition-colors">
+                                  <UserX size={20} />
+                                </div>
+                                <span className="text-xs font-bold text-slate-700 uppercase tracking-wide text-center">Inhabilitar Candidato</span>
+                              </button>
+                            )}
                           </div>
                         </div>
 

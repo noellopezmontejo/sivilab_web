@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, X, MessageSquarePlus, Printer, PhoneCall } from 'lucide-react';
+import { Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, X, MessageSquarePlus, Printer, PhoneCall, UserX, FolderOpen, AlertTriangle } from 'lucide-react';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import { toast } from 'sonner';
@@ -8,6 +8,8 @@ import { api } from '../services/api';
 import html2pdf from 'html2pdf.js';
 import { TalonControlModal } from './TalonControlModal';
 import RegistrarLlamadaExpedienteModal from './RegistrarLlamadaExpedienteModal';
+import InhabilitarExpedienteModal from './InhabilitarExpedienteModal';
+import AperturaExpedienteModal from './AperturaExpedienteModal';
 
 interface ExpedienteItemData {
   tipo: string;
@@ -50,6 +52,9 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
   const [isExporting, setIsExporting] = useState(false);
   const [pdfHeaders, setPdfHeaders] = useState({ secretaria: '', dependencia: '', direccion: '' });
   const [showRegistrarLlamada, setShowRegistrarLlamada] = useState(false);
+  const [showInhabilitarModal, setShowInhabilitarModal] = useState(false);
+  const [showAperturaModal, setShowAperturaModal] = useState(false);
+  const [candidatoPerfil, setCandidatoPerfil] = useState<any>(null);
 
   const [showLibreModal, setShowLibreModal] = useState(false);
   const [libreText, setLibreText] = useState('');
@@ -68,12 +73,16 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
       setLoading(true);
       setError(null);
       try {
-        const [data, headers] = await Promise.all([
+        const [data, headers, perfil] = await Promise.all([
           api.getExpedienteBuscador(token, buscadorId),
-          api.getPdfHeadersConfig(token).catch(() => null)
+          api.getPdfHeadersConfig(token).catch(() => null),
+          api.getBuscadorProfileById(token, buscadorId).catch(() => null)
         ]);
         
         setItems(data || []);
+        if (perfil) {
+          setCandidatoPerfil(perfil);
+        }
         
         if (headers) {
           setPdfHeaders({ 
@@ -593,6 +602,29 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
           <p className="text-sm text-slate-500 font-medium mt-1">Bitácora de atenciones y progreso de {buscadorNombre}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* Botón Inhabilitar o Apertura de Expediente */}
+          {(candidatoPerfil?.estatus === 'I' || candidatoPerfil?.statusAlta === 'I') ? (
+            <button 
+              type="button"
+              onClick={() => setShowAperturaModal(true)} 
+              className="px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-lg font-bold shadow-xs hover:shadow-sm transition-all text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+              title="Reactivar el expediente de este candidato"
+            >
+              <FolderOpen size={13} />
+              <span>Apertura de Expediente</span>
+            </button>
+          ) : (
+            <button 
+              type="button"
+              onClick={() => setShowInhabilitarModal(true)} 
+              className="px-3.5 py-2 bg-white border border-amber-300 hover:bg-amber-50 text-amber-800 rounded-lg font-bold shadow-xs hover:shadow-sm transition-all text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+              title="Inhabilitar candidato y concluir seguimiento por desinterés momentáneo"
+            >
+              <UserX size={13} />
+              <span>Inhabilitar</span>
+            </button>
+          )}
+
           <button 
             type="button"
             onClick={() => setShowRegistrarLlamada(true)} 
@@ -616,6 +648,33 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
           </button>
         </div>
       </div>
+
+      {/* Banner de Expediente Inhabilitado */}
+      {(candidatoPerfil?.estatus === 'I' || candidatoPerfil?.statusAlta === 'I') && (
+        <div className="mb-6 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-300 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-amber-200 text-amber-800 flex items-center justify-center shrink-0">
+              <AlertTriangle size={20} />
+            </div>
+            <div>
+              <h4 className="text-xs font-bold text-amber-900 uppercase tracking-wide">
+                Expediente Inhabilitado • Seguimiento Concluido
+              </h4>
+              <p className="text-[11px] text-amber-700 mt-0.5">
+                El candidato indicó no tener interés en seguir recibiendo el servicio por el momento. No llamar ni continuar seguimiento activo.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAperturaModal(true)}
+            className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold uppercase tracking-wider shadow hover:shadow-md transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0"
+          >
+            <FolderOpen size={14} />
+            Apertura de Expediente
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <div className="flex justify-center py-12">
@@ -772,6 +831,42 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
           onClose={() => setShowRegistrarLlamada(false)}
           onLlamadaRegistrada={() => {
             fetchData();
+          }}
+        />
+      )}
+
+      {showInhabilitarModal && (
+        <InhabilitarExpedienteModal
+          token={token}
+          solicitanteId={buscadorId}
+          buscadorId={buscadorId}
+          candidatoNombre={buscadorNombre}
+          buscadorNombre={buscadorNombre}
+          candidatoCurp={candidatoPerfil?.curp}
+          candidatoTelefono={candidatoPerfil?.telefono}
+          candidatoEmail={candidatoPerfil?.email}
+          onClose={() => setShowInhabilitarModal(false)}
+          onInhabilitado={async () => {
+            await fetchData();
+            toast.success('Expediente inhabilitado y seguimiento concluido.');
+          }}
+        />
+      )}
+
+      {showAperturaModal && (
+        <AperturaExpedienteModal
+          token={token}
+          solicitanteId={buscadorId}
+          buscadorId={buscadorId}
+          candidatoNombre={buscadorNombre}
+          buscadorNombre={buscadorNombre}
+          candidatoCurp={candidatoPerfil?.curp}
+          candidatoTelefono={candidatoPerfil?.telefono}
+          candidatoEmail={candidatoPerfil?.email}
+          onClose={() => setShowAperturaModal(false)}
+          onExpedienteAbierto={async () => {
+            await fetchData();
+            toast.success('Expediente reactivado con apertura formal.');
           }}
         />
       )}

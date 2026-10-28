@@ -515,6 +515,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
         tag="SISTEMA ESTATAL DE EMPLEO • CHIAPAS"
         maxWidth="5xl"
         maxHeight="max-h-[92vh]"
+        closeOnBackdropClick={false}
         headerExtra={
           <div className="flex items-center gap-2">
             {activeSolicitud ? (
@@ -1237,6 +1238,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
           tag="EXPEDIENTE LABORAL • CHIAPAS"
           maxWidth="4xl"
           maxHeight="max-h-[90vh]"
+          closeOnBackdropClick={false}
           footer={
             <div className="flex justify-end w-full">
               <button

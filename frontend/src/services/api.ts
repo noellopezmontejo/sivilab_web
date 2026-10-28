@@ -1361,6 +1361,39 @@ export const api = {
     });
   },
 
+  async inhabilitarExpediente(token: string, buscadorId: number, data: {
+    motivo: string;
+    observaciones?: string;
+    cveOrigenAtencion?: number;
+  }) {
+    return fetchApi<any>(`/consejeros/buscadores/${buscadorId}/inhabilitar-expediente`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(data)
+    });
+  },
+
+  async aperturaExpediente(token: string, buscadorId: number, data: {
+    motivo: string;
+    observaciones?: string;
+    cveOrigenAtencion?: number;
+    reactivarSolicitud?: boolean;
+    puestoSol?: string;
+    salario?: number;
+  }) {
+    return fetchApi<any>(`/consejeros/buscadores/${buscadorId}/apertura-expediente`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(data)
+    });
+  },
+
   async getSeguimientoOfertas(token: string, subTab?: string, cveUnOperativa?: number, mesAtencion?: string) {
     const params = new URLSearchParams();
     if (subTab) params.append('subTab', subTab);
