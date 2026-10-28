@@ -142,7 +142,10 @@ namespace Sivilab.WebApi.Controllers
                 }
             }
 
-            var accessToken = _tokenService.GenerateAccessToken(usuario, roles, cveUnOperativa);
+            var sessionId = Guid.NewGuid().ToString();
+            Sivilab.WebApi.Services.SessionManager.SetSession(usuario.Id.ToString(), sessionId);
+
+            var accessToken = _tokenService.GenerateAccessToken(usuario, roles, cveUnOperativa, sessionId);
             var refreshTokenString = _tokenService.GenerateRefreshToken();
 
             var tokenEntity = new RefreshToken
@@ -150,7 +153,7 @@ namespace Sivilab.WebApi.Controllers
                 UsuarioId = usuario.Id,
                 UserType = usuario.UserType,
                 Token = refreshTokenString,
-                FechaExpiracion = DateTime.UtcNow.AddDays(7),
+                FechaExpiracion = DateTime.UtcNow.AddDays(365),
                 Revocado = false
             };
 
@@ -261,7 +264,7 @@ namespace Sivilab.WebApi.Controllers
                     UsuarioId = usuario.Id,
                     UserType = usuario.UserType,
                     Token = newRefreshTokenString,
-                    FechaExpiracion = DateTime.UtcNow.AddDays(7),
+                    FechaExpiracion = DateTime.UtcNow.AddDays(365),
                     Revocado = false
                 };
 
@@ -468,7 +471,7 @@ namespace Sivilab.WebApi.Controllers
                 UsuarioId = usuario.Id,
                 UserType = usuario.UserType,
                 Token = refreshTokenString,
-                FechaExpiracion = DateTime.UtcNow.AddDays(7),
+                FechaExpiracion = DateTime.UtcNow.AddDays(365),
                 Revocado = false,
                 FechaCreacion = DateTime.UtcNow
             };

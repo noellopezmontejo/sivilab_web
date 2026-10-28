@@ -54,11 +54,16 @@ namespace Sivilab.Infrastructure.Services
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
+            var expiryMinutesStr = _config["Jwt:ExpiryMinutes"];
+            double expiryMinutes = !string.IsNullOrEmpty(expiryMinutesStr) && double.TryParse(expiryMinutesStr, out var parsed) && parsed > 0
+                ? parsed
+                : 525600; // 365 días por defecto
+
             var token = new JwtSecurityToken(
                 issuer: _config["Jwt:Issuer"] ?? "Sivilab",
                 audience: _config["Jwt:Audience"] ?? "SivilabPortal",
                 claims: claims,
-                expires: DateTime.UtcNow.AddMinutes(double.Parse(_config["Jwt:ExpiryMinutes"] ?? "60")),
+                expires: DateTime.UtcNow.AddMinutes(expiryMinutes),
                 signingCredentials: creds
             );
 

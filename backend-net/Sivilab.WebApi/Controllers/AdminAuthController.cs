@@ -315,7 +315,7 @@ namespace Sivilab.WebApi.Controllers
                 UsuarioId = usuario.Id,
                 UserType = usuario.UserType,
                 Token = refreshTokenString,
-                FechaExpiracion = DateTime.UtcNow.AddDays(7),
+                FechaExpiracion = DateTime.UtcNow.AddDays(365),
                 Revocado = false,
                 FechaCreacion = DateTime.UtcNow
             };

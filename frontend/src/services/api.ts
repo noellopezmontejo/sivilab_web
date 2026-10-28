@@ -63,6 +63,14 @@ async function fetchApi<T>(
     ...options.headers
   } as Record<string, string>;
 
+  // Inyectar token de autenticación automáticamente desde localStorage si no viene explícito
+  if (!headers['Authorization']) {
+    const savedToken = localStorage.getItem('sivilab_token');
+    if (savedToken) {
+      headers['Authorization'] = `Bearer ${savedToken}`;
+    }
+  }
+
   if (isRetry) {
     const freshToken = localStorage.getItem('sivilab_token');
     if (freshToken) {
