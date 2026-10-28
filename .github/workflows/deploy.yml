@@ -1,4 +1,4 @@
-name: Deploy .NET 8 Backend
+name: Deploy .NET 8 Backend Local
 
 on:
   push:
@@ -6,21 +6,20 @@ on:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
 
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Deploy to Server via SSH
-      uses: appleboy/ssh-action@master
+    - name: Setup .NET 8
+      uses: actions/setup-dotnet@v4
       with:
-        host: ${{ secrets.SSH_HOST }}
-        username: ${{ secrets.SSH_USERNAME }}
-        key: ${{ secrets.SSH_PRIVATE_KEY }}
-        script: |
-          cd /home/administrador/SivilabWeb/sivilab-bolsa-digital
-          git pull origin SIVILAB_OfertasMapas_Colores_Modal
-          dotnet publish -c Release -o ./publish
-          # Si usas un servicio Systemd, puedes agregar aquí el reinicio (ej: sudo systemctl restart tu-servicio)
-          echo "¡Despliegue finalizado con éxito!"
+        dotnet-version: '8.0.x'
+
+    - name: Build, Publish and Restart Service
+      run: |
+        cd /home/administrador/SivilabWeb/sivilab-bolsa-digital
+        dotnet publish -c Release -o ./publish
+        sudo systemctl restart empleos-api.service
+        echo "¡Despliegue local con agente exitoso!"
