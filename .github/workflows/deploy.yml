@@ -25,7 +25,10 @@ jobs:
 
     - name: Build and Deploy Frontend
       run: |
-        # Entrar a la carpeta frontend verificada en tu terminal
+        # Asegurar que el runner encuentre Node y npm a nivel de sistema
+        export PATH=$PATH:/usr/bin:/usr/local/bin
+        
+        # Entrar a la carpeta frontend
         cd frontend 
         npm install
         npm run build
