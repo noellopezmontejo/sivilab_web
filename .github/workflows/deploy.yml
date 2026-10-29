@@ -28,7 +28,7 @@ jobs:
         # Asegurar que el runner encuentre Node y npm a nivel de sistema
         export PATH=$PATH:/usr/bin:/usr/local/bin
         
-        # Entrar a la carpeta frontend
+        # Entrar a la carpeta frontend verificada
         cd frontend 
         npm install
         npm run build
