@@ -113,6 +113,7 @@ namespace Sivilab.WebApi.Controllers
                         {
                             id,
                             nombre,
+                            userName = uUserName,
                             email,
                             activo
                         });

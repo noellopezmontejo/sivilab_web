@@ -44,6 +44,7 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(25);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [hasSearched, setHasSearched] = useState<boolean>(false);
 
   // KPIs
   const [kpis, setKpis] = useState<any>(null);
@@ -52,13 +53,41 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
   // Filtros
   const [filterTipo, setFilterTipo] = useState<string>('TODOS');
   const [filterModulo, setFilterModulo] = useState<string>('TODOS');
+  const [filterConsejero, setFilterConsejero] = useState<string>('');
   const [filterFechaInicio, setFilterFechaInicio] = useState<string>('');
   const [filterFechaFin, setFilterFechaFin] = useState<string>('');
   const [filterBusqueda, setFilterBusqueda] = useState<string>('');
 
+  // Lista de consejeros de empleo para el filtro
+  const [consejerosList, setConsejerosList] = useState<Array<{ id: number; nombre: string; userName?: string }>>([]);
+
   // Detalle seleccionado para el visor forense
   const [selectedLog, setSelectedLog] = useState<any | null>(null);
   const [copiedPayload, setCopiedPayload] = useState<boolean>(false);
+
+  // Formateador seguro de usuario responsable (elimina totalmente la leyenda 'INTERNAL')
+  const getDisplayUser = (item: any) => {
+    let name = (item?.nombreUsuario || '').trim();
+    let uname = (item?.userName || '').trim();
+    let role = (item?.rol || '').trim();
+
+    if (!name || name.toUpperCase() === 'INTERNAL') {
+      if (uname && uname !== '—' && uname.toUpperCase() !== 'INTERNAL') {
+        name = uname;
+      } else {
+        name = 'Operador del Sistema';
+      }
+    }
+
+    if (!role || role.toUpperCase() === 'INTERNAL') {
+      role = 'Consejero';
+    }
+
+    const initial = (name || 'O').charAt(0).toUpperCase();
+    const cleanUname = uname && uname !== '—' && uname.toUpperCase() !== 'INTERNAL' ? uname : '';
+
+    return { name, uname: cleanUname, role, initial };
+  };
 
   const fetchKpis = async () => {
     if (!token) return;
@@ -87,6 +116,7 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
         fechaFin: filterFechaFin || undefined,
         tipoAccion: filterTipo !== 'TODOS' ? filterTipo : undefined,
         modulo: filterModulo !== 'TODOS' ? filterModulo : undefined,
+        usuarioId: filterConsejero ? Number(filterConsejero) : undefined,
         busqueda: filterBusqueda.trim() || undefined,
         page,
         pageSize
@@ -106,14 +136,31 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
     }
   };
 
+  // Al abrir la pantalla de primera NO cargar datos hasta que el usuario use los filtros
   useEffect(() => {
-    if (isOpen && token) {
-      fetchKpis();
-      fetchLogs(1);
+    if (isOpen) {
+      setHasSearched(false);
+      setLogs([]);
+      setKpis(null);
+      setTotalRecords(0);
+      setSelectedLog(null);
+
+      // Cargar lista de consejeros de empleo para el selector de filtro
+      if (token) {
+        api.getConsejerosEmpleo(token).then((data) => {
+          if (Array.isArray(data)) {
+            const sorted = [...data].sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+            setConsejerosList(sorted);
+          }
+        }).catch((err) => {
+          console.error('Error cargando consejeros para filtro de auditoría:', err);
+        });
+      }
     }
   }, [isOpen, token]);
 
   const handleApplyFilters = () => {
+    setHasSearched(true);
     setCurrentPage(1);
     fetchKpis();
     fetchLogs(1);
@@ -122,23 +169,15 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
   const handleResetFilters = () => {
     setFilterTipo('TODOS');
     setFilterModulo('TODOS');
+    setFilterConsejero('');
     setFilterFechaInicio('');
     setFilterFechaFin('');
     setFilterBusqueda('');
     setCurrentPage(1);
-    if (token) {
-      setTimeout(() => {
-        api.getAuditoriaLogs(token, { page: 1, pageSize }).then((data) => {
-          setLogs(data.items || []);
-          setTotalRecords(data.total || 0);
-          setTotalPages(data.totalPages || 1);
-          setCurrentPage(1);
-        });
-        api.getAuditoriaResumen(token).then((data) => {
-          if (data?.kpis) setKpis(data.kpis);
-        });
-      }, 50);
-    }
+    setHasSearched(false);
+    setLogs([]);
+    setKpis(null);
+    setTotalRecords(0);
   };
 
   // Helper para interpretar los metadatos almacenados en ValoresNuevos
@@ -231,8 +270,12 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
             </button>
             <button
               onClick={() => {
-                fetchKpis();
-                fetchLogs();
+                if (hasSearched) {
+                  fetchKpis();
+                  fetchLogs();
+                } else {
+                  handleApplyFilters();
+                }
               }}
               type="button"
               className="bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold px-3 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
@@ -260,10 +303,10 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
             <div>
               <p className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Total Histórico</p>
               <p className="text-lg font-black text-slate-800 font-mono">
-                {kpis ? Number(kpis.totalHistorico || 0).toLocaleString() : '...'}
+                {kpis ? Number(kpis.totalHistorico || 0).toLocaleString() : '—'}
               </p>
               <span className="text-[10px] text-slate-500 font-medium">
-                Hoy: <strong className="text-blue-700 font-mono">+{kpis?.eventosHoy || 0}</strong>
+                {kpis ? <>Hoy: <strong className="text-blue-700 font-mono">+{kpis?.eventosHoy || 0}</strong></> : <span className="text-slate-400">Sin consultar</span>}
               </span>
             </div>
           </div>
@@ -275,10 +318,10 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
             <div>
               <p className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Consultas (GET)</p>
               <p className="text-lg font-black text-indigo-700 font-mono">
-                {kpis ? Number(kpis.totalConsultas || 0).toLocaleString() : '...'}
+                {kpis ? Number(kpis.totalConsultas || 0).toLocaleString() : '—'}
               </p>
               <span className="text-[10px] text-slate-500 font-medium">
-                Hoy: <strong className="text-indigo-700 font-mono">+{kpis?.consultasHoy || 0}</strong>
+                {kpis ? <>Hoy: <strong className="text-indigo-700 font-mono">+{kpis?.consultasHoy || 0}</strong></> : <span className="text-slate-400">Sin consultar</span>}
               </span>
             </div>
           </div>
@@ -290,10 +333,10 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
             <div>
               <p className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Altas & Cambios</p>
               <p className="text-lg font-black text-amber-800 font-mono">
-                {kpis ? Number((kpis.totalCreaciones || 0) + (kpis.totalModificaciones || 0)).toLocaleString() : '...'}
+                {kpis ? Number((kpis.totalCreaciones || 0) + (kpis.totalModificaciones || 0)).toLocaleString() : '—'}
               </p>
               <span className="text-[10px] text-slate-500 font-medium">
-                Hoy: <strong className="text-amber-800 font-mono">+{((kpis?.creacionesHoy || 0) + (kpis?.modificacionesHoy || 0))}</strong>
+                {kpis ? <>Hoy: <strong className="text-amber-800 font-mono">+{((kpis?.creacionesHoy || 0) + (kpis?.modificacionesHoy || 0))}</strong></> : <span className="text-slate-400">Sin consultar</span>}
               </span>
             </div>
           </div>
@@ -305,10 +348,10 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
             <div>
               <p className="text-[10px] uppercase font-bold text-rose-700 tracking-wider">Eliminaciones / Bajas</p>
               <p className="text-lg font-black text-rose-800 font-mono">
-                {kpis ? Number(kpis.totalEliminaciones || 0).toLocaleString() : '...'}
+                {kpis ? Number(kpis.totalEliminaciones || 0).toLocaleString() : '—'}
               </p>
               <span className="text-[10px] text-rose-600 font-medium">
-                Hoy: <strong className="text-rose-700 font-mono">+{kpis?.eliminacionesHoy || 0}</strong> con motivo
+                {kpis ? <>Hoy: <strong className="text-rose-700 font-mono">+{kpis?.eliminacionesHoy || 0}</strong> con motivo</> : <span className="text-slate-400">Sin consultar</span>}
               </span>
             </div>
           </div>
@@ -349,6 +392,23 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
               <option value="usuarios">Usuarios & Seguridad</option>
               <option value="AtencionCiudadana">Atención Ciudadana</option>
               <option value="eventos">Eventos / Ferias</option>
+            </select>
+          </div>
+
+          {/* Consejero de Empleo */}
+          <div className="flex flex-col gap-1 min-w-[170px] flex-1 sm:flex-initial">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Consejero / Responsable</label>
+            <select
+              value={filterConsejero}
+              onChange={(e) => setFilterConsejero(e.target.value)}
+              className="bg-[#f5f5f7] border border-gob-border rounded-lg px-2.5 py-2 text-xs font-semibold focus:ring-1 focus:ring-[#235b4e] cursor-pointer"
+            >
+              <option value="">Todos los consejeros</option>
+              {consejerosList.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -418,6 +478,25 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
               <div className="w-9 h-9 border-3 border-[#235b4e] border-t-transparent rounded-full animate-spin"></div>
               <p className="text-xs font-bold text-slate-600">Cargando registros forenses de auditoría...</p>
             </div>
+          ) : !hasSearched ? (
+            <div className="bg-white rounded-2xl border-2 border-dashed border-slate-200 p-12 text-center flex flex-col items-center justify-center gap-3 max-w-xl mx-auto my-10 shadow-xs">
+              <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-[#235b4e] flex items-center justify-center border border-emerald-100 shadow-xs">
+                <Filter className="w-8 h-8 text-[#235b4e]" />
+              </div>
+              <h4 className="text-base font-extrabold text-slate-800">Centro de Consulta de Auditoría</h4>
+              <p className="text-xs text-slate-500 max-w-md leading-relaxed">
+                Para garantizar un rendimiento óptimo del sistema, los registros no se cargan automáticamente al ingresar. 
+                Defina los filtros deseados (rango de fechas, módulo, tipo de operación o término de búsqueda) y haga clic en <strong>"Filtrar"</strong>.
+              </p>
+              <button
+                onClick={handleApplyFilters}
+                type="button"
+                className="mt-2 bg-[#235b4e] hover:bg-[#10312b] text-white font-bold text-xs px-5 py-2.5 rounded-xl transition-all cursor-pointer flex items-center gap-2 shadow-sm"
+              >
+                <Search className="w-4 h-4 text-amber-300" />
+                Buscar Registros de Auditoría
+              </button>
+            </div>
           ) : logs.length === 0 ? (
             <div className="bg-white rounded-xl border border-gob-border p-12 text-center flex flex-col items-center justify-center gap-2">
               <Shield className="w-12 h-12 text-slate-300" />
@@ -462,21 +541,26 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
                           </div>
                         </td>
 
-                        {/* Usuario */}
+                        {/* Usuario Responsable */}
                         <td className="p-3">
-                          <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-full bg-[#235b4e]/10 text-[#235b4e] font-black flex items-center justify-center text-[10px] shrink-0">
-                              {(item.nombreUsuario || 'U').charAt(0).toUpperCase()}
-                            </div>
-                            <div className="min-w-0">
-                              <span className="font-bold text-slate-800 block truncate" title={item.nombreUsuario}>
-                                {item.nombreUsuario || 'Usuario Anónimo'}
-                              </span>
-                              <span className="text-[10px] text-slate-500 font-mono block">
-                                {item.userName !== '—' ? `@${item.userName}` : ''} • {item.rol}
-                              </span>
-                            </div>
-                          </div>
+                          {(() => {
+                            const u = getDisplayUser(item);
+                            return (
+                              <div className="flex items-center gap-2">
+                                <div className="w-7 h-7 rounded-full bg-[#235b4e]/10 text-[#235b4e] font-black flex items-center justify-center text-[10px] shrink-0 border border-emerald-200/60">
+                                  {u.initial}
+                                </div>
+                                <div className="min-w-0">
+                                  <span className="font-bold text-slate-800 block truncate" title={u.name}>
+                                    {u.name}
+                                  </span>
+                                  <span className="text-[10px] text-slate-500 font-mono block">
+                                    {u.uname ? `@${u.uname} • ` : ''}{u.role}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         {/* Tipo de Operación Badge */}
@@ -565,69 +649,79 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
 
         {/* ─── BARRA DE PAGINACIÓN ─── */}
         <div className="bg-white px-6 py-3 border-t border-gob-border flex flex-wrap items-center justify-between text-xs gap-3">
-          <div className="text-slate-500 font-medium text-[11px]">
-            Mostrando registros del <strong className="text-slate-800">{logs.length > 0 ? (currentPage - 1) * pageSize + 1 : 0}</strong> al{' '}
-            <strong className="text-slate-800">{Math.min(currentPage * pageSize, totalRecords)}</strong> de un total de{' '}
-            <strong className="text-slate-800 font-mono">{Number(totalRecords).toLocaleString()}</strong>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] text-slate-500">Por página:</span>
-            <select
-              value={pageSize}
-              onChange={(e) => {
-                const val = Number(e.target.value);
-                setPageSize(val);
-                setCurrentPage(1);
-                if (token) {
-                  api.getAuditoriaLogs(token, {
-                    fechaInicio: filterFechaInicio || undefined,
-                    fechaFin: filterFechaFin || undefined,
-                    tipoAccion: filterTipo !== 'TODOS' ? filterTipo : undefined,
-                    modulo: filterModulo !== 'TODOS' ? filterModulo : undefined,
-                    busqueda: filterBusqueda.trim() || undefined,
-                    page: 1,
-                    pageSize: val
-                  }).then((res) => {
-                    setLogs(res.items || []);
-                    setTotalRecords(res.total || 0);
-                    setTotalPages(res.totalPages || 1);
-                    setCurrentPage(1);
-                  });
-                }
-              }}
-              className="bg-[#f5f5f7] border border-gob-border rounded px-2 py-1 text-xs font-semibold"
-            >
-              <option value="15">15</option>
-              <option value="25">25</option>
-              <option value="50">50</option>
-              <option value="100">100</option>
-            </select>
-
-            <div className="flex items-center gap-1 ml-2">
-              <button
-                type="button"
-                disabled={currentPage <= 1 || isLoading}
-                onClick={() => fetchLogs(currentPage - 1)}
-                className="p-1.5 rounded border border-gob-border bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                title="Página anterior"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="px-2 font-bold font-mono text-[11px]">
-                {currentPage} / {totalPages || 1}
-              </span>
-              <button
-                type="button"
-                disabled={currentPage >= totalPages || isLoading}
-                onClick={() => fetchLogs(currentPage + 1)}
-                className="p-1.5 rounded border border-gob-border bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                title="Página siguiente"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+          {!hasSearched ? (
+            <div className="text-slate-500 font-medium text-[11px] flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+              Seleccione los criterios de búsqueda arriba y haga clic en <strong>"Filtrar"</strong> para consultar la bitácora forense.
             </div>
-          </div>
+          ) : (
+            <>
+              <div className="text-slate-500 font-medium text-[11px]">
+                Mostrando registros del <strong className="text-slate-800">{logs.length > 0 ? (currentPage - 1) * pageSize + 1 : 0}</strong> al{' '}
+                <strong className="text-slate-800">{Math.min(currentPage * pageSize, totalRecords)}</strong> de un total de{' '}
+                <strong className="text-slate-800 font-mono">{Number(totalRecords).toLocaleString()}</strong>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-slate-500">Por página:</span>
+                <select
+                  value={pageSize}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setPageSize(val);
+                    setCurrentPage(1);
+                    if (token) {
+                      api.getAuditoriaLogs(token, {
+                        fechaInicio: filterFechaInicio || undefined,
+                        fechaFin: filterFechaFin || undefined,
+                        tipoAccion: filterTipo !== 'TODOS' ? filterTipo : undefined,
+                        modulo: filterModulo !== 'TODOS' ? filterModulo : undefined,
+                        usuarioId: filterConsejero ? Number(filterConsejero) : undefined,
+                        busqueda: filterBusqueda.trim() || undefined,
+                        page: 1,
+                        pageSize: val
+                      }).then((res) => {
+                        setLogs(res.items || []);
+                        setTotalRecords(res.total || 0);
+                        setTotalPages(res.totalPages || 1);
+                        setCurrentPage(1);
+                      });
+                    }
+                  }}
+                  className="bg-[#f5f5f7] border border-gob-border rounded px-2 py-1 text-xs font-semibold"
+                >
+                  <option value="15">15</option>
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                </select>
+
+                <div className="flex items-center gap-1 ml-2">
+                  <button
+                    type="button"
+                    disabled={currentPage <= 1 || isLoading}
+                    onClick={() => fetchLogs(currentPage - 1)}
+                    className="p-1.5 rounded border border-gob-border bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    title="Página anterior"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="px-2 font-bold font-mono text-[11px]">
+                    {currentPage} / {totalPages || 1}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={currentPage >= totalPages || isLoading}
+                    onClick={() => fetchLogs(currentPage + 1)}
+                    className="p-1.5 rounded border border-gob-border bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    title="Página siguiente"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -650,30 +744,37 @@ export const AuditoriaSistemaModal: React.FC<AuditoriaSistemaModalProps> = ({
 
             <div className="p-5 overflow-y-auto space-y-4 text-xs">
               {/* Información General del Actor */}
-              <div className="bg-[#f9fafb] p-3.5 rounded-xl border border-gob-border grid grid-cols-2 gap-3">
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-500 block">Usuario</span>
-                  <p className="font-bold text-slate-800 text-sm mt-0.5">{selectedLog.nombreUsuario}</p>
-                  <p className="text-[10px] text-slate-500 font-mono">@{selectedLog.userName} • ID #{selectedLog.usuarioId || 'Anónimo'}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-500 block">Rol / Permisos</span>
-                  <p className="font-bold text-slate-800 mt-0.5">{selectedLog.rol}</p>
-                  <p className="text-[10px] text-slate-500">{selectedLog.email}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-500 block">Fecha y Hora</span>
-                  <p className="font-mono text-slate-700 font-semibold mt-0.5">
-                    {new Date(selectedLog.fechaRegistro).toLocaleString('es-MX')}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-500 block">IP & Protocolo</span>
-                  <p className="font-mono text-slate-700 font-semibold mt-0.5">
-                    {parseMetadata(selectedLog.valoresNuevos).ip || '127.0.0.1'} • HTTP {parseMetadata(selectedLog.valoresNuevos).status || 200}
-                  </p>
-                </div>
-              </div>
+              {(() => {
+                const u = getDisplayUser(selectedLog);
+                return (
+                  <div className="bg-[#f9fafb] p-3.5 rounded-xl border border-gob-border grid grid-cols-2 gap-3">
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-500 block">Usuario Responsable</span>
+                      <p className="font-bold text-slate-800 text-sm mt-0.5">{u.name}</p>
+                      <p className="text-[10px] text-slate-500 font-mono">
+                        {u.uname ? `@${u.uname} • ` : ''}ID #{selectedLog.usuarioId || 'General'}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-500 block">Rol / Permisos</span>
+                      <p className="font-bold text-slate-800 mt-0.5">{u.role}</p>
+                      <p className="text-[10px] text-slate-500">{selectedLog.email !== '—' ? selectedLog.email : ''}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-500 block">Fecha y Hora</span>
+                      <p className="font-mono text-slate-700 font-semibold mt-0.5">
+                        {new Date(selectedLog.fechaRegistro).toLocaleString('es-MX')}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-500 block">IP & Protocolo</span>
+                      <p className="font-mono text-slate-700 font-semibold mt-0.5">
+                        {parseMetadata(selectedLog.valoresNuevos).ip || '127.0.0.1'} • HTTP {parseMetadata(selectedLog.valoresNuevos).status || 200}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Acción y Módulo */}
               <div className="bg-white p-3.5 rounded-xl border border-gob-border space-y-1.5">
