@@ -35,8 +35,14 @@ jobs:
         npm install --legacy-peer-deps
         npm run build
         
-        # Copiar los archivos compilados a la ruta pública del sitio estático en CloudPanel
-        sudo rm -rf /home/sivilabweb/htdocs/sivilabweb.local/*
-        sudo cp -r dist/* /home/sivilabweb/htdocs/sivilabweb.local/
+        # Crear la sub-carpeta sivilab y limpiar contenido anterior
+        sudo mkdir -p /home/sivilabweb/htdocs/sivilabweb.local/sivilab
+        sudo rm -rf /home/sivilabweb/htdocs/sivilabweb.local/sivilab/*
+        
+        # Copiar los archivos compilados a la sub-carpeta de CloudPanel
+        sudo cp -r dist/* /home/sivilabweb/htdocs/sivilabweb.local/sivilab/
+        
+        # Asignar los permisos correctos al usuario de CloudPanel/Nginx
         sudo chown -R sivilabweb:sivilabweb /home/sivilabweb/htdocs/sivilabweb.local/
+        
         echo "¡Despliegue completo de Backend y Frontend exitoso!"
