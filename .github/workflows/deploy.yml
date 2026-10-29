@@ -1,4 +1,4 @@
-name: Deploy .NET 8 Backend Local
+name: Deploy Fullstack (Backend & Frontend) Local
 
 on:
   push:
@@ -12,14 +12,26 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Build, Publish and Restart Service
+    - name: Setup .NET SDK & Build Backend
       run: |
         export DOTNET_ROOT=/usr/share/dotnet
         export PATH=$PATH:/usr/share/dotnet
         
-        # Compila apuntando al proyecto WebApi confirmado en tu repositorio
-        dotnet publish backend-net/Sivilab.WebApi/Sivilab.WebApi.csproj -c Release -o ./publish
+        # Compilar y publicar el Backend de .NET
+        dotnet publish backend-net/Sivilab.WebApi/Sivilab.WebApi.csproj -c Release -o ./publish-backend
         
-        # Reinicia el servicio systemd de tu API
+        # Reiniciar el servicio systemd de la API
         sudo systemctl restart sivilab-api.service
-        echo "¡Despliegue local con agente exitoso!"
+
+    - name: Build and Deploy Frontend
+      run: |
+        # Entrar a la carpeta frontend verificada en tu terminal
+        cd frontend 
+        npm install
+        npm run build
+        
+        # Copiar los archivos compilados a la ruta pública del sitio estático en CloudPanel
+        sudo rm -rf /home/sivilabweb/htdocs/sivilabweb.local/*
+        sudo cp -r dist/* /home/sivilabweb/htdocs/sivilabweb.local/
+        sudo chown -R sivilabweb:sivilabweb /home/sivilabweb/htdocs/sivilabweb.local/
+        echo "¡Despliegue completo de Backend y Frontend exitoso!"
