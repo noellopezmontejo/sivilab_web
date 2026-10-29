@@ -30,7 +30,9 @@ jobs:
         
         # Entrar a la carpeta frontend verificada
         cd frontend 
-        npm install
+        
+        # Instalar dependencias ignorando conflictos estrictos de peer dependencies con React 19
+        npm install --legacy-peer-deps
         npm run build
         
         # Copiar los archivos compilados a la ruta pública del sitio estático en CloudPanel
