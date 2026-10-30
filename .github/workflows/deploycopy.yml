@@ -1,0 +1,48 @@
+name: Deploy Fullstack (Backend & Frontend) Local
+
+on:
+  push:
+    branches: [ "SIVILAB_OfertasMapas_Colores_Modal_Linux" ]
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET SDK & Build Backend
+      run: |
+        export DOTNET_ROOT=/usr/share/dotnet
+        export PATH=$PATH:/usr/share/dotnet
+        
+        # Compilar y publicar el Backend de .NET
+        dotnet publish backend-net/Sivilab.WebApi/Sivilab.WebApi.csproj -c Release -o ./publish-backend
+        
+        # Reiniciar el servicio systemd de la API
+        sudo systemctl restart sivilab-api.service
+
+    - name: Build and Deploy Frontend
+      run: |
+        # Asegurar que el runner encuentre Node y npm a nivel de sistema
+        export PATH=$PATH:/usr/bin:/usr/local/bin
+        
+        # Entrar a la carpeta frontend verificada
+        cd frontend 
+        
+        # Instalar dependencias ignorando conflictos estrictos de peer dependencies con React 19
+        npm install --legacy-peer-deps
+        npm run build
+        
+        # Crear la sub-carpeta sivilab y limpiar contenido anterior
+        sudo mkdir -p /home/sivilabweb/htdocs/sivilabweb.local/sivilab
+        sudo rm -rf /home/sivilabweb/htdocs/sivilabweb.local/sivilab/*
+        
+        # Copiar los archivos compilados a la sub-carpeta de CloudPanel
+        sudo cp -r dist/* /home/sivilabweb/htdocs/sivilabweb.local/sivilab/
+        
+        # Asignar los permisos correctos al usuario de CloudPanel/Nginx
+        sudo chown -R sivilabweb:sivilabweb /home/sivilabweb/htdocs/sivilabweb.local/
+        
+        echo "¡Despliegue completo de Backend y Frontend exitoso!"

@@ -1,4 +1,4 @@
-name: Deploy Fullstack (Backend & Frontend) Local
+name: Deploy Fullstack Sivilab Linux
 
 on:
   push:
@@ -9,40 +9,74 @@ jobs:
     runs-on: self-hosted
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+      # 1. Obtener el código fuente de la rama
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-    - name: Setup .NET SDK & Build Backend
-      run: |
-        export DOTNET_ROOT=/usr/share/dotnet
-        export PATH=$PATH:/usr/share/dotnet
-        
-        # Compilar y publicar el Backend de .NET
-        dotnet publish backend-net/Sivilab.WebApi/Sivilab.WebApi.csproj -c Release -o ./publish-backend
-        
-        # Reiniciar el servicio systemd de la API
-        sudo systemctl restart sivilab-api.service
+      # 2. Configurar entorno de .NET 8
+      - name: Setup .NET Core
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.x'
 
-    - name: Build and Deploy Frontend
-      run: |
-        # Asegurar que el runner encuentre Node y npm a nivel de sistema
-        export PATH=$PATH:/usr/bin:/usr/local/bin
-        
-        # Entrar a la carpeta frontend verificada
-        cd frontend 
-        
-        # Instalar dependencias ignorando conflictos estrictos de peer dependencies con React 19
-        npm install --legacy-peer-deps
-        npm run build
-        
-        # Crear la sub-carpeta sivilab y limpiar contenido anterior
-        sudo mkdir -p /home/sivilabweb/htdocs/sivilabweb.local/sivilab
-        sudo rm -rf /home/sivilabweb/htdocs/sivilabweb.local/sivilab/*
-        
-        # Copiar los archivos compilados a la sub-carpeta de CloudPanel
-        sudo cp -r dist/* /home/sivilabweb/htdocs/sivilabweb.local/sivilab/
-        
-        # Asignar los permisos correctos al usuario de CloudPanel/Nginx
-        sudo chown -R sivilabweb:sivilabweb /home/sivilabweb/htdocs/sivilabweb.local/
-        
-        echo "¡Despliegue completo de Backend y Frontend exitoso!"
+      # 3. Configurar Node.js para compilar el Frontend
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+
+      # 4. Generar dinámicamente el appsettings.Production.json para el Backend
+      - name: Generar appsettings.Production.json seguro
+        run: |
+          cat << 'EOF' > backend-net/Sivilab.WebApi/appsettings.Production.json
+          {
+            "Logging": {
+              "LogLevel": {
+                "Default": "Warning",
+                "Microsoft.AspNetCore": "Warning"
+              }
+            },
+            "AllowedHosts": "*",
+            "ConnectionStrings": {
+              "DefaultConnection": "${{ secrets.DB_CONNECTION_STRING }}"
+            },
+            "JwtSettings": {
+              "Secret": "${{ secrets.JWT_SECRET }}",
+              "Issuer": "SivilabApi",
+              "Audience": "SivilabUsers",
+              "ExpireDays": 7
+            }
+          }
+          EOF
+
+      # 5. Compilar y Publicar el Backend de .NET
+      - name: Publish Backend .NET
+        run: |
+          dotnet publish backend-net/Sivilab.WebApi/Sivilab.WebApi.csproj -c Release -o ./publish-backend
+
+      # 6. Instalar dependencias y compilar el Frontend (Vite)
+      - name: Build Frontend
+        working-directory: ./frontend
+        run: |
+          npm install
+          npm run build
+
+      # 7. Desplegar Backend al directorio del servidor (ej. /var/www/sivilab-backend o tu ruta)
+      - name: Deploy Backend Files
+        run: |
+          sudo mkdir -p /var/www/sivilab-backend
+          sudo cp -r ./publish-backend/* /var/www/sivilab-backend/
+          sudo chown -R www-data:www-data /var/www/sivilab-backend
+
+      # 8. Desplegar Frontend al directorio público de CloudPanel
+      - name: Deploy Frontend Files
+        run: |
+          sudo mkdir -p /home/sivilabweb/htdocs/sivilabweb.local/sivilab
+          sudo rm -rf /home/sivilabweb/htdocs/sivilabweb.local/sivilab/*
+          sudo cp -r ./frontend/dist/* /home/sivilabweb/htdocs/sivilabweb.local/sivilab/
+          sudo chown -R sivilabweb:sivilabweb /home/sivilabweb/htdocs/sivilabweb.local/sivilab
+
+      # 9. Reiniciar el servicio Systemd de la API para aplicar cambios y nueva BD
+      - name: Restart Systemd API Service
+        run: |
+          sudo systemctl restart sivilab-api.service
