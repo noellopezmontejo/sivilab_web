@@ -61,12 +61,12 @@ jobs:
           npm install
           npm run build
 
-      # 7. Desplegar Backend al directorio del servidor (ej. /var/www/sivilab-backend o tu ruta)
+      # 7. Desplegar Backend al directorio exacto que lee Systemd (/var/www/sivilab/backend)
       - name: Deploy Backend Files
         run: |
-          sudo mkdir -p /var/www/sivilab-backend
-          sudo cp -r ./publish-backend/* /var/www/sivilab-backend/
-          sudo chown -R www-data:www-data /var/www/sivilab-backend
+          sudo mkdir -p /var/www/sivilab/backend
+          sudo cp -r ./publish-backend/* /var/www/sivilab/backend/
+          sudo chown -R www-data:www-data /var/www/sivilab/backend
 
       # 8. Desplegar Frontend al directorio público de CloudPanel
       - name: Deploy Frontend Files
@@ -76,7 +76,7 @@ jobs:
           sudo cp -r ./frontend/dist/* /home/sivilabweb/htdocs/sivilabweb.local/sivilab/
           sudo chown -R sivilabweb:sivilabweb /home/sivilabweb/htdocs/sivilabweb.local/sivilab
 
-      # 9. Reiniciar el servicio Systemd de la API para aplicar cambios y nueva BD
+      # 9. Reiniciar el servicio Systemd de la API para aplicar cambios y nueva ruta/configuración
       - name: Restart Systemd API Service
         run: |
           sudo systemctl restart sivilab-api.service
