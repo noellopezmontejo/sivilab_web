@@ -2,7 +2,7 @@ name: Deploy Fullstack (Backend & Frontend) Local
 
 on:
   push:
-    branches: [ "SIVILAB_OfertasMapas_Colores_Modal" ]
+    branches: [ "SIVILAB_OfertasMapas_Colores_Modal_Linux" ]
 
 jobs:
   deploy:
