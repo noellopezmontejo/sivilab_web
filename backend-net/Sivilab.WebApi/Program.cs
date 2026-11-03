@@ -101,16 +101,40 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+// Asegurar WebRootPath explícito para Linux
+var webRoot = Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
+if (!Directory.Exists(webRoot))
+{
+    Directory.CreateDirectory(webRoot);
+}
+builder.Environment.WebRootPath = webRoot;
+
 app.UseCors("AllowReactApp");
 
 app.UseStaticFiles(new StaticFileOptions
 {
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(webRoot),
     OnPrepareResponse = ctx =>
     {
         ctx.Context.Response.Headers.Append("Access-Control-Allow-Origin", "*");
         ctx.Context.Response.Headers.Append("Access-Control-Allow-Headers", "*");
     }
 });
+
+var uploadsDir = Path.Combine(webRoot, "uploads");
+if (Directory.Exists(uploadsDir))
+{
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(uploadsDir),
+        RequestPath = "/uploads",
+        OnPrepareResponse = ctx =>
+        {
+            ctx.Context.Response.Headers.Append("Access-Control-Allow-Origin", "*");
+            ctx.Context.Response.Headers.Append("Access-Control-Allow-Headers", "*");
+        }
+    });
+}
 
 app.UseAuthentication();
 app.UseAuthorization();

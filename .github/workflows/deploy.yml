@@ -45,11 +45,11 @@ jobs:
             "ConnectionStrings": {
               "DefaultConnection": "${{ secrets.DB_CONNECTION_STRING }}"
             },
-            "JwtSettings": {
+            "Jwt": {
               "Secret": "${{ secrets.JWT_SECRET }}",
-              "Issuer": "SivilabApi",
-              "Audience": "SivilabUsers",
-              "ExpireDays": 7
+              "Issuer": "Sivilab",
+              "Audience": "SivilabPortal",
+              "ExpiryMinutes": 525600
             }
           }
           EOF
@@ -66,6 +66,8 @@ jobs:
         run: |
           sudo mkdir -p /var/www/sivilab/backend
           sudo cp -r ./publish-backend/* /var/www/sivilab/backend/
+          sudo mkdir -p /var/www/sivilab/backend/wwwroot
+          sudo cp -r ./backend-net/Sivilab.WebApi/wwwroot/* /var/www/sivilab/backend/wwwroot/ || true
           sudo chown -R www-data:www-data /var/www/sivilab/backend
 
       # 8. Desplegar Frontend al directorio público de CloudPanel
