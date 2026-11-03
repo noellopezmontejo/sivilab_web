@@ -58,7 +58,7 @@ jobs:
       - name: Build Frontend
         working-directory: ./frontend
         run: |
-          npm install
+          npm install --legacy-peer-deps
           npm run build
 
       # 7. Desplegar Backend al directorio exacto que lee Systemd (/var/www/sivilab/backend)
