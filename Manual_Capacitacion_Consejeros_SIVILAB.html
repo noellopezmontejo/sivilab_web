@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manual Operativo y Guía de Usuario por Secciones - Sistema SIVILAB Chiapas</title>
+  
+  <!-- Tipografías Oficiales -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --color-guinda: #611232;
+      --color-guinda-dark: #460920;
+      --color-guinda-light: #801844;
+      --color-dorado: #bc955c;
+      --color-dorado-light: #f5eedf;
+      --color-dorado-dark: #8c6a38;
+      --color-verde: #13322e;
+      --color-verde-light: #e6f3f0;
+      --color-verde-accent: #009887;
+      --color-rosa-gob: #c90166;
+      --color-slate-900: #0f172a;
+      --color-slate-800: #1e293b;
+      --color-slate-700: #334155;
+      --color-slate-600: #475569;
+      --color-slate-500: #64748b;
+      --color-slate-200: #e2e8f0;
+      --color-slate-100: #f1f5f9;
+      --color-slate-50: #f8fafc;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+      --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--color-slate-700);
+      background-color: #f1f5f9;
+      line-height: 1.65;
+      font-size: 14.5px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* BARRA SUPERIOR DE ACCIONES (NO IMPRESA) */
+    .top-action-bar {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: linear-gradient(135deg, var(--color-guinda-dark), var(--color-guinda));
+      color: white;
+      padding: 12px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+      border-bottom: 3px solid var(--color-dorado);
+    }
+
+    .top-action-bar .brand-info {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .badge-portal {
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .btn-print {
+      background: linear-gradient(135deg, var(--color-dorado), var(--color-dorado-dark));
+      color: white;
+      border: none;
+      padding: 9px 20px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+      text-decoration: none;
+    }
+
+    .btn-print:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    /* CONTENEDOR PRINCIPAL TIPO DOCUMENTO / LIBRO */
+    .doc-wrapper {
+      max-width: 1040px;
+      margin: 32px auto 60px auto;
+      background: #ffffff;
+      padding: 56px 64px;
+      border-radius: 12px;
+      box-shadow: var(--shadow-xl);
+      border: 1px solid var(--color-slate-200);
+    }
+
+    /* ENCABEZADO INSTITUCIONAL */
+    .header-institucional {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid var(--color-guinda);
+      padding-bottom: 24px;
+      margin-bottom: 36px;
+    }
+
+    .header-institucional .escudo-texto {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header-institucional .gob-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--color-guinda);
+    }
+
+    .header-institucional .sub-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--color-slate-500);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .header-institucional .sivilab-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--color-verde-light);
+      border: 1px solid var(--color-verde-accent);
+      color: var(--color-verde);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+
+    /* PORTADA / TÍTULO PRINCIPAL */
+    .portada-section {
+      text-align: center;
+      padding: 24px 0 36px 0;
+      border-bottom: 1px solid var(--color-slate-200);
+      margin-bottom: 36px;
+    }
+
+    .pill-normativa {
+      display: inline-block;
+      background: var(--color-dorado-light);
+      color: var(--color-dorado-dark);
+      border: 1px solid var(--color-dorado);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      padding: 4px 14px;
+      border-radius: 20px;
+      margin-bottom: 16px;
+    }
+
+    .portada-titulo {
+      font-size: 32px;
+      font-weight: 900;
+      color: var(--color-guinda);
+      line-height: 1.25;
+      letter-spacing: -0.5px;
+      margin-bottom: 12px;
+    }
+
+    .portada-subtitulo {
+      font-family: 'Merriweather', Georgia, serif;
+      font-size: 16px;
+      color: var(--color-slate-600);
+      max-width: 820px;
+      margin: 0 auto 20px auto;
+      line-height: 1.6;
+    }
+
+    .meta-box-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-top: 24px;
+      text-align: left;
+    }
+
+    .meta-box {
+      background: var(--color-slate-50);
+      border: 1px solid var(--color-slate-200);
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 11.5px;
+    }
+
+    .meta-box strong {
+      display: block;
+      color: var(--color-slate-900);
+      font-size: 12px;
+      margin-bottom: 2px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* ÍNDICE DE CONTENIDOS CON ENLACES */
+    .indice-panel {
+      background: linear-gradient(180deg, #fbfcfe 0%, #f4f6fa 100%);
+      border: 1px solid var(--color-slate-200);
+      border-left: 5px solid var(--color-guinda);
+      border-radius: 8px;
+      padding: 24px 28px;
+      margin-bottom: 48px;
+    }
+
+    .indice-panel h3 {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--color-guinda);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .indice-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 24px;
+    }
+
+    .indice-item {
+      display: flex;
+      align-items: baseline;
+      font-size: 13px;
+      text-decoration: none;
+      color: var(--color-slate-700);
+      padding: 4px 6px;
+      border-radius: 4px;
+      transition: all 0.15s ease;
+    }
+
+    .indice-item:hover {
+      background: rgba(97, 18, 50, 0.08);
+      color: var(--color-guinda);
+      padding-left: 10px;
+    }
+
+    .indice-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      color: var(--color-dorado-dark);
+      margin-right: 8px;
+      min-width: 24px;
+    }
+
+    /* TÍTULOS DE SECCIÓN */
+    .seccion-block {
+      margin-bottom: 56px;
+      scroll-margin-top: 80px;
+    }
+
+    .seccion-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 2px solid var(--color-dorado);
+      padding-bottom: 10px;
+      margin-bottom: 20px;
+    }
+
+    .badge-seccion-num {
+      background: var(--color-guinda);
+      color: white;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 15px;
+      font-weight: 800;
+      width: 38px;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(97, 18, 50, 0.3);
+      flex-shrink: 0;
+    }
+
+    .seccion-header h2 {
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--color-guinda-dark);
+      letter-spacing: -0.3px;
+    }
+
+    .seccion-header .tag-rol {
+      margin-left: auto;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: var(--color-verde-light);
+      color: var(--color-verde);
+      border: 1px solid var(--color-verde-accent);
+      white-space: nowrap;
+    }
+
+    /* PÁRRAFOS Y TEXTOS */
+    p {
+      margin-bottom: 14px;
+      color: var(--color-slate-700);
+      text-align: justify;
+    }
+
+    /* CONTENEDOR DE CAPTURA REAL DE PANTALLA */
+    .screen-card {
+      background: #ffffff;
+      border: 1px solid var(--color-slate-200);
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 24px 0 32px 0;
+      box-shadow: var(--shadow-md);
+    }
+
+    .screen-card-header {
+      background: #1e293b;
+      color: #e2e8f0;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      border-bottom: 1px solid #334155;
+    }
+
+    .screen-card-header .dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .screen-card-header .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .dot-red { background: #ef4444; }
+    .dot-yellow { background: #f59e0b; }
+    .dot-green { background: #10b981; }
+
+    .screen-card-img-wrap {
+      background: #0f172a;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 8px;
+    }
+
+    .screen-card-img-wrap img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .screen-card-footer {
+      background: var(--color-slate-50);
+      padding: 12px 18px;
+      font-size: 12px;
+      color: var(--color-slate-600);
+      border-top: 1px solid var(--color-slate-200);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .screen-card-footer strong {
+      color: var(--color-guinda);
+    }
+
+    /* PASOS NUMERADOS */
+    .stepper {
+      margin: 20px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .step-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      background: var(--color-slate-50);
+      border: 1px solid var(--color-slate-200);
+      padding: 14px 18px;
+      border-radius: 8px;
+    }
+
+    .step-circle {
+      background: var(--color-dorado);
+      color: white;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 800;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .step-content {
+      flex: 1;
+    }
+
+    .step-content strong {
+      color: var(--color-slate-900);
+      display: block;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+
+    /* TABLAS DE CAMPOS / ATRIBUTOS */
+    .table-responsive {
+      overflow-x: auto;
+      margin: 18px 0 24px 0;
+      border-radius: 8px;
+      border: 1px solid var(--color-slate-200);
+      box-shadow: var(--shadow-sm);
+    }
+
+    table.campos-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+
+    table.campos-table th {
+      background: var(--color-guinda);
+      color: white;
+      padding: 10px 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 11.5px;
+      letter-spacing: 0.5px;
+    }
+
+    table.campos-table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--color-slate-200);
+      vertical-align: top;
+    }
+
+    table.campos-table tr:nth-child(even) {
+      background-color: #fafbfc;
+    }
+
+    table.campos-table tr:hover {
+      background-color: #f1f5f9;
+    }
+
+    .badge-req {
+      background: #fee2e2;
+      color: #991b1b;
+      font-weight: 700;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .badge-opt {
+      background: #e2e8f0;
+      color: #475569;
+      font-weight: 700;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    /* ALERTAS / CAJAS DE AVISO */
+    .alert-box {
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin: 20px 0;
+      font-size: 13.5px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      line-height: 1.55;
+    }
+
+    .alert-box.importante {
+      background-color: #fef3c7;
+      border-left: 5px solid #d97706;
+      color: #78350f;
+    }
+
+    .alert-box.normativa {
+      background-color: #fdf2f8;
+      border-left: 5px solid var(--color-rosa-gob);
+      color: #831843;
+    }
+
+    .alert-box.exito {
+      background-color: #ecfdf5;
+      border-left: 5px solid #059669;
+      color: #064e3b;
+    }
+
+    .alert-icon {
+      font-size: 20px;
+      flex-shrink: 0;
+      margin-top: -1px;
+    }
+
+    /* DIAGRAMAS EN CAJAS DE FLUJO */
+    .workflow-container {
+      background: var(--color-slate-50);
+      border: 1px solid var(--color-slate-200);
+      padding: 20px;
+      border-radius: 10px;
+      margin: 20px 0;
+    }
+
+    .workflow-steps {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .wf-node {
+      background: white;
+      border: 2px solid var(--color-guinda);
+      border-radius: 8px;
+      padding: 10px 14px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--color-guinda);
+      flex: 1;
+      min-width: 130px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .wf-arrow {
+      color: var(--color-dorado);
+      font-size: 18px;
+      font-weight: 900;
+    }
+
+    /* SIMULADOR TALÓN DE POSTULACIÓN */
+    .talon-container {
+      border: 2px dashed #475569;
+      padding: 28px 32px;
+      background: #ffffff;
+      border-radius: 8px;
+      margin: 24px 0;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+      font-family: 'Inter', sans-serif;
+    }
+
+    .talon-header-logos {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid var(--color-guinda);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+
+    .talon-title-center {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .talon-title-center h4 {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--color-slate-900);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .talon-cuerpo {
+      font-size: 12px;
+      line-height: 1.6;
+      color: #1e293b;
+      margin-bottom: 24px;
+    }
+
+    .talon-firma-area {
+      text-align: center;
+      margin: 24px auto 16px auto;
+      max-width: 320px;
+      border-top: 1px solid #1e293b;
+      padding-top: 6px;
+    }
+
+    .talon-firma-area .firma-nombre {
+      font-weight: 800;
+      font-size: 13px;
+      color: #0f172a;
+    }
+
+    .talon-firma-area .firma-cargo {
+      font-size: 11px;
+      color: var(--color-slate-500);
+      font-weight: 600;
+    }
+
+    .talon-desprendible {
+      border-top: 2px dashed #94a3b8;
+      padding-top: 16px;
+      margin-top: 20px;
+    }
+
+    .talon-desprendible-title {
+      text-align: center;
+      font-weight: 800;
+      font-size: 12px;
+      color: var(--color-guinda);
+      margin-bottom: 10px;
+      letter-spacing: 1px;
+    }
+
+    /* FOOTER DEL MANUAL */
+    .manual-footer {
+      border-top: 2px solid var(--color-slate-200);
+      padding-top: 24px;
+      margin-top: 48px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--color-slate-500);
+    }
+
+    /* REGLAS PARA IMPRESIÓN Y GUARDADO EN PDF */
+    @media print {
+      body {
+        background-color: #ffffff !important;
+        font-size: 12.5px;
+        color: #000000 !important;
+      }
+
+      .top-action-bar {
+        display: none !important;
+      }
+
+      .doc-wrapper {
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+
+      .seccion-block {
+        page-break-inside: avoid;
+        margin-bottom: 32px;
+      }
+
+      .screen-card {
+        page-break-inside: avoid;
+        box-shadow: none !important;
+        border: 1px solid #94a3b8 !important;
+      }
+
+      .screen-card-img-wrap {
+        background: transparent !important;
+        padding: 0 !important;
+      }
+
+      .screen-card-img-wrap img {
+        box-shadow: none !important;
+        max-height: 480px;
+        object-fit: contain;
+      }
+
+      .alert-box {
+        page-break-inside: avoid;
+      }
+
+      .talon-container {
+        page-break-inside: avoid;
+        border: 1px solid #000000 !important;
+      }
+
+      h2, h3 {
+        page-break-after: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BARRA DE ACCIONES SUPERIOR (STICKY) -->
+  <div class="top-action-bar">
+    <div class="brand-info">
+      <span class="badge-portal">SIVILAB • SNE CHIAPAS</span>
+      <span style="font-weight: 600; font-size: 13px;">Manual Operativo Oficial por Módulos y Pantallas</span>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center;">
+      <button class="btn-print" onclick="window.print()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 6 2 18 2 18 9"></polyline>
+          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+          <rect x="6" y="14" width="12" height="8"></rect>
+        </svg>
+        Imprimir / Guardar en PDF
+      </button>
+    </div>
+  </div>
+
+  <!-- DOCUMENTO COMPLETO -->
+  <div class="doc-wrapper">
+
+    <!-- CABECERA INSTITUCIONAL -->
+    <header class="header-institucional">
+      <div class="escudo-texto">
+        <span class="gob-title">Gobierno del Estado de Chiapas</span>
+        <span class="sub-title">Secretaría de Economía y del Trabajo • Subsecretaría del Servicio Nacional de Empleo</span>
+      </div>
+      <div class="sivilab-badge">
+        <span>SIVILAB v3.0</span>
+        <span style="font-size: 9px; opacity: 0.8;">• Sistema Oficial</span>
+      </div>
+    </header>
+
+    <!-- PORTADA DEL MANUAL -->
+    <div class="portada-section">
+      <span class="pill-normativa">Guía de Capacitación Operativa y Normativa</span>
+      <h1 class="portada-titulo">Manual de Operación del Sistema SIVILAB</h1>
+      <p class="portada-subtitulo">
+        Guía integral paso a paso, pantalla por pantalla, para Consejeros de Empleo, Concertadores, Coordinadores de Unidad y Personal de Atención Ciudadana.
+      </p>
+
+      <div class="meta-box-grid">
+        <div class="meta-box">
+          <strong>Organismo Emisor</strong>
+          <span>SNE Chiapas / STPS</span>
+        </div>
+        <div class="meta-box">
+          <strong>Plataforma</strong>
+          <span>SIVILAB Digital v3.0</span>
+        </div>
+        <div class="meta-box">
+          <strong>Alcance Operativo</strong>
+          <span>Estatal (Chiapas)</span>
+        </div>
+        <div class="meta-box">
+          <strong>Actualización</strong>
+          <span>Octubre de 2026</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ÍNDICE DE CONTENIDOS -->
+    <nav class="indice-panel">
+      <h3>
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="8" y1="6" x2="21" y2="6"></line>
+          <line x1="8" y1="12" x2="21" y2="12"></line>
+          <line x1="8" y1="18" x2="21" y2="18"></line>
+          <line x1="3" y1="6" x2="3.01" y2="6"></line>
+          <line x1="3" y1="12" x2="3.01" y2="12"></line>
+          <line x1="3" y1="18" x2="3.01" y2="18"></line>
+        </svg>
+        Índice de Módulos y Pantallas del Sistema
+      </h3>
+      <div class="indice-grid">
+        <a href="#sec1" class="indice-item"><span class="indice-num">01.</span> Portal Oficial de Inicio y Trámites</a>
+        <a href="#sec2" class="indice-item"><span class="indice-num">02.</span> Inicio de Sesión y Autenticación OTP</a>
+        <a href="#sec3" class="indice-item"><span class="indice-num">03.</span> Panel Central de Consejería Laboral</a>
+        <a href="#sec4" class="indice-item"><span class="indice-num">04.</span> Expediente Digital: Datos y Estudios</a>
+        <a href="#sec5" class="indice-item"><span class="indice-num">05.</span> Solicitud Activa y Lenguaje Inclusivo</a>
+        <a href="#sec6" class="indice-item"><span class="indice-num">06.</span> Motor de Match y Geolocalización en Mapa</a>
+        <a href="#sec7" class="indice-item"><span class="indice-num">07.</span> Límites de Envíos y Talón de Postulación</a>
+        <a href="#sec8" class="indice-item"><span class="indice-num">08.</span> Atención Ciudadana, Citas y Call Center</a>
+        <a href="#sec9" class="indice-item"><span class="indice-num">09.</span> Bandejas de Seguimiento, Alertas y Chat</a>
+        <a href="#sec10" class="indice-item"><span class="indice-num">10.</span> Portal Empresas y Publicación de Vacantes</a>
+        <a href="#sec11" class="indice-item"><span class="indice-num">11.</span> Eventos, Ferias y Talleres de Empleo</a>
+        <a href="#sec12" class="indice-item"><span class="indice-num">12.</span> Auditoría del Sistema y Seguridad</a>
+      </div>
+    </nav>
+
+    <!-- ================================================================= -->
+    <!-- SECCIÓN 1: PORTAL DE INICIO -->
+    <!-- ================================================================= -->
+    <section class="seccion-block" id="sec1">
+      <div class="seccion-header">
+        <span class="badge-seccion-num">01</span>
+        <h2>Portal Oficial de Inicio y Trámites Ciudadanos</h2>
+        <span class="tag-rol">Público / Todo Usuario</span>
+      </div>
+
+      <p>
+        El portal principal de <strong>SIVILAB</strong> es el punto de acceso unificado al Sistema de Información de Vinculación Laboral de Chiapas. Proporciona una interfaz moderna con navegación institucional, selector de temas de alto contraste (<strong>Jade / Beige</strong>), y tres puertas de entrada claramente diferenciadas para cada tipo de actor en el mercado laboral chiapaneco.
+      </p>
+
+      <!-- PANTALLA REAL -->
+      <div class="screen-card">
+        <div class="screen-card-header">
+          <div class="dots">
+            <span class="dot dot-red"></span>
+            <span class="dot dot-yellow"></span>
+            <span class="dot dot-green"></span>
+          </div>
+          <span>SIVILAB • Vista del Portal Oficial de Empleo (/sivilab/)</span>
+          <span style="opacity: 0.7;">Resolución de referencia: 1920x1080</span>
+        </div>
+        <div class="screen-card-img-wrap">
+          <img src="manual_assets/01_portal_inicio.png" alt="Pantalla de Inicio de SIVILAB" />
+        </div>
+        <div class="screen-card-footer">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+          <span><strong>Figura 1.1:</strong> Portada institucional con acceso directo a <em>Buscador de Trabajo</em>, <em>Portal Empresas</em> y <em>Consejería Laboral</em>.</span>
+        </div>
+      </div>
+
+      <div class="stepper">
+        <div class="step-row">
+          <span class="step-circle">A</span>
+          <div class="step-content">
+            <strong>Buscador de Trabajo (Ciudadanos)</strong>
+            Permite al ciudadano crear o consultar su perfil laboral, registrar su currículum, explorar vacantes publicadas en su municipio y agendar citas presenciales o telefónicas con consejeros.
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-circle">B</span>
+          <div class="step-content">
+            <strong>Portal Empresas (Empleadores Formales)</strong>
+            Módulo dedicado al sector productivo para registrar la empresa patronal (RFC, actividad, sucursales), publicar ofertas laborales autorizadas y revisar a los candidatos canalizados por el SNE.
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-circle">C</span>
+          <div class="step-content">
+            <strong>Consejería Laboral (Personal Operativo SNE)</strong>
+            Acceso administrativo restringido a consejeros, concertadores, coordinadores de unidad y operadores de call center para la atención diaria, apertura de expedientes y emisión de talones oficiales.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECCIÓN 2: INICIO DE SESIÓN Y OTP -->
+    <!-- ================================================================= -->
+    <section class="seccion-block" id="sec2">
+      <div class="seccion-header">
+        <span class="badge-seccion-num">02</span>
+        <h2>Inicio de Sesión y Autenticación Segura (OTP)</h2>
+        <span class="tag-rol">Seguridad / Consejeros</span>
+      </div>
+
+      <p>
+        Para garantizar la máxima protección de los datos personales (Ley General de Protección de Datos Personales en Posesión de Sujetos Obligados), SIVILAB implementa autenticación sin contraseñas estáticas mediante <strong>Códigos de Seguridad de 6 dígitos de Un Solo Uso (OTP - One Time Password)</strong> enviados directamente al correo electrónico institucional del funcionario.
+      </p>
+
+      <!-- PANTALLA REAL -->
+      <div class="screen-card">
+        <div class="screen-card-header">
+          <div class="dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+          <span>SIVILAB • Formulario de Solicitud de Código OTP</span>
+          <span style="opacity: 0.7;">Módulo de Acceso Seguro</span>
+        </div>
+        <div class="screen-card-img-wrap">
+          <img src="manual_assets/02_login_otp.png" alt="Pantalla de Login con OTP de SIVILAB" />
+        </div>
+        <div class="screen-card-footer">
+          <span><strong>Figura 2.1:</strong> Captura de correo electrónico oficial (`ejemplo@sivilab.gob.mx` o correo institucional del SNE) para el envío del código OTP.</span>
+        </div>
+      </div>
+
+      <div class="stepper">
+        <div class="step-row">
+          <span class="step-circle">1</span>
+          <div class="step-content">
+            <strong>Paso 1: Captura de Correo Institucional</strong>
+            En la pantalla de inicio, haz clic en <em>"Consejería Laboral"</em> $\rightarrow$ <em>"Módulo de Atención"</em>. Introduce tu cuenta de correo asignada por la Dirección del SNE y presiona el botón verde <strong>"ENVIAR CÓDIGO"</strong>.
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-circle">2</span>
+          <div class="step-content">
+            <strong>Paso 2: Recepción del Código de Seguridad</strong>
+            Abre tu bandeja de correo institucional. Recibirás un mensaje de <em>"Sistema SIVILAB"</em> con un código numérico de 6 dígitos con vigencia máxima de 10 minutos.
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-circle">3</span>
+          <div class="step-content">
+            <strong>Paso 3: Verificación y Apertura de Sesión</strong>
+            Ingresa los 6 dígitos en la casilla de verificación y pulsa <strong>"INGRESAR AL PANEL"</strong>. El sistema validará tus permisos y abrirá la consola correspondiente a tu rol.
+          </div>
+        </div>
+      </div>
+
+      <div class="alert-box importante">
+        <span class="alert-icon">⏰</span>
+        <div>
+          <strong>Restricción de Horario Operativo por Seguridad:</strong><br>
+          Por normativa administrativa del Gobierno del Estado, los usuarios con roles operativos (Consejeros y Apoyos) tienen permitido el acceso de <strong>08:00 a 16:00 horas</strong> en días hábiles. Si intentas ingresar fuera de este horario, el sistema mostrará un bloqueo de seguridad. Los roles con perfil <em>Administrador</em> o <em>Coordinador Estatal</em> cuentan con acceso continuo.
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECCIÓN 3: PANEL CENTRAL DE CONSEJERÍA -->
+    <!-- ================================================================= -->
+    <section class="seccion-block" id="sec3">
+      <div class="seccion-header">
+        <span class="badge-seccion-num">03</span>
+        <h2>Panel Central de Consejería Laboral y Búsqueda</h2>
+        <span class="tag-rol">Ruta: /consejero</span>
+      </div>
+
+      <p>
+        El <strong>Panel Central del Consejero</strong> es la estación de trabajo principal del personal del SNE. Desde aquí se coordina la atención en ventanilla, se consultan las citas del día y se accede rápidamente a la ficha de cualquier ciudadano o empresa registrada.
+      </p>
+
+      <div class="workflow-container">
+        <div style="font-weight: 700; font-size: 13px; color: var(--color-guinda); margin-bottom: 12px; text-transform: uppercase;">
+          Flujo de Trabajo Operativo en Consejería:
+        </div>
+        <div class="workflow-steps">
+          <div class="wf-node">1. Identificación<br><small>CURP o Folio SILAP</small></div>
+          <span class="wf-arrow">➔</span>
+          <div class="wf-node">2. Apertura Sesión<br><small>Iniciar Atención</small></div>
+          <span class="wf-arrow">➔</span>
+          <div class="wf-node">3. Actualizar Perfil<br><small>Solicitud Activa</small></div>
+          <span class="wf-arrow">➔</span>
+          <div class="wf-node">4. Match Engine<br><small>Recomendaciones</small></div>
+          <span class="wf-arrow">➔</span>
+          <div class="wf-node">5. Talón Oficial<br><small>Impresión con QR</small></div>
+        </div>
+      </div>
+
+      <div class="stepper">
+        <div class="step-row">
+          <span class="step-circle">1</span>
+          <div class="step-content">
+            <strong>Búsqueda Rápida Universal (Selector Inteligente)</strong>
+            El campo de búsqueda permite localizar a un candidato mediante cuatro criterios inmediatos:
+            <ul style="margin-top: 6px; padding-left: 18px; font-size: 13px;">
+              <li><strong>Folio SIISNE / SILAP:</strong> Ej. <code>23883653</code>.</li>
+              <li><strong>CURP oficial (18 caracteres):</strong> Ej. <code>MESA691026HCSNNR00</code>.</li>
+              <li><strong>Nombre y Apellidos:</strong> Búsqueda fonética en tiempo real.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-circle">2</span>
+          <div class="step-content">
+            <strong>Botón "Nuevo Candidato" (Alta en Ventanilla)</strong>
+            Si el buscador acude por primera vez y no existe en la base de datos estatal, el consejero presiona el botón verde <strong>"+ Nuevo Candidato"</strong> para realizar el registro inicial guiado sin salir de la pantalla.
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-circle">3</span>
+          <div class="step-content">
+            <strong>Tarjeta "Gestionar Empresa"</strong>
+            Ubicada al lado derecho del panel, permite buscar empresas por Razón Social, Nombre Comercial o RFC, así como dar de alta nuevas empresas empleadoras con el botón <strong>"+ Nueva Empresa"</strong>.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECCIÓN 4: EXPEDIENTE DIGITAL DEL CANDIDATO -->
+    <!-- ================================================================= -->
+    <section class="seccion-block" id="sec4">
+      <div class="seccion-header">
+        <span class="badge-seccion-num">04</span>
+        <h2>Expediente Digital del Buscador (Perfil Integral)</h2>
+        <span class="tag-rol">Subvista: Perfil del Candidato</span>
+      </div>
+
+      <p>
+        El expediente digital consolida la trayectoria laboral y sociodemográfica del buscador. Toda la información está segmentada en cinco pestañas estructuradas conforme a la normativa federal del SNE.
+      </p>
+
+      <!-- PANTALLA REAL -->
+      <div class="screen-card">
+        <div class="screen-card-header">
+          <div class="dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+          <span>SIVILAB • Modal "Perfil del Candidato: JOSE ARTURO"</span>
+          <span style="opacity: 0.7;">Formulario de Captura de Expediente</span>
+        </div>
+        <div class="screen-card-img-wrap">
+          <img src="manual_assets/03_perfil_candidato.png" alt="Perfil del Candidato en SIVILAB" />
+        </div>
+        <div class="screen-card-footer">
+          <span><strong>Figura 4.1:</strong> Modal oficial con pestañas de <em>Datos Personales</em>, <em>Estudios</em>, <em>E. Socioeconómico y Primera Infancia</em>, <em>Abriendo Espacios</em> y <em>Perfilamiento</em>.</span>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="campos-table">
+          <thead>
+            <tr>
+              <th>Pestaña</th>
+              <th>Campos Principales</th>
+              <th>Tipo</th>
+              <th>Propósito Operativo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Datos Personales</strong></td>
+              <td>Folio SIISNE, CURP, NSS, Nombres, Apellidos, Fecha Nacimiento, Edad, Género, Teléfono, Correo, Domicilio (CP, Municipio, Colonia, Calle).</td>
+              <td><span class="badge-req">Obligatorio</span></td>
+              <td>Identificación oficial del ciudadano y georreferenciación para proximidad de vacantes.</td>
+            </tr>
+            <tr>
+              <td><strong>2. Estudios</strong></td>
+              <td>Nivel Máximo (Primaria, Secundaria, Preparatoria, Licenciatura, Posgrado), Estatus (Trunco, Pasante, Titulado), Carrera o Especialidad.</td>
+              <td><span class="badge-req">Obligatorio</span></td>
+              <td>Filtro elemental para el algoritmo de emparejamiento con requisitos de escolaridad patronal.</td>
+            </tr>
+            <tr>
+              <td><strong>3. E. Socioeconómico y Primera Infancia</strong></td>
+              <td>Dependientes económicos, personas adultas mayores a su cuidado, hijas/hijos menores de 6 años (Primera Infancia).</td>
+              <td><span class="badge-opt">Opcional</span></td>
+              <td>Canalización a programas de apoyo complementarios y horarios flexibles de guardería.</td>
+            </tr>
+            <tr>
+              <td><strong>4. Abriendo Espacios</strong></td>
+              <td>Tipo de discapacidad (Motriz, Visual, Auditiva, Intelectual, Psicosocial), Adulto Mayor (60+ años), Víctima de violencia, Migrante o Refugiado.</td>
+              <td><span class="badge-opt">Especial</span></td>
+              <td>Vincular con empresas que cuenten con distintivo de inclusión laboral y accesibilidad arquitectónica.</td>
+            </tr>
+            <tr>
+              <td><strong>5. Perfilamiento</strong></td>
+              <td>Evaluación de habilidades blandas (comunicación, liderazgo, puntualidad, trabajo en equipo) y disponibilidad de horario.</td>
+              <td><span class="badge-req">Obligatorio</span></td>
+              <td>Alimentar el Match Engine con las competencias demandadas por los reclutadores.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="alert-box exito">
+        <span class="alert-icon">💾</span>
+        <div>
+          <strong>Guardar Cambios y Bitácora:</strong><br>
+          Cada vez que se modifique algún campo del candidato, es imprescindible presionar el botón verde inferior <strong>"GUARDAR CAMBIOS Y BITÁCORA"</strong>. El sistema guardará los cambios y generará automáticamente un registro inmutable en el historial de auditoría con tu nombre y fecha.
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECCIÓN 5: SOLICITUD ACTIVA Y LENGUAJE INCLUSIVO -->
+    <!-- ================================================================= -->
+    <section class="seccion-block" id="sec5">
+      <div class="seccion-header">
+        <span class="badge-seccion-num">05</span>
+        <h2>Solicitud de Empleo Activa y Lenguaje Inclusivo</h2>
+        <span class="tag-rol">Subvista: Solicitud Activa</span>
+      </div>
+
+      <p>
+        Para que un candidato pueda ser postulado a una vacante, debe contar con una <strong>Solicitud Activa de Empleo</strong>. SIVILAB incorpora la normatividad de la Secretaría del Trabajo en materia de <strong>Lenguaje Inclusivo y No Discriminatorio</strong> mediante el Diccionario Oficial de Ocupaciones.
+      </p>
+
+      <!-- PANTALLA REAL -->
+      <div class="screen-card">
+        <div class="screen-card-header">
+          <div class="dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+          <span>SIVILAB • Modal "SOLICITUD DE EMPLEO • Solicitud Activa"</span>
+          <span style="opacity: 0.7;">Diccionario de Ocupaciones y Competencias</span>
+        </div>
+        <div class="screen-card-img-wrap">
+          <img src="manual_assets/04_solicitud_empleo.png" alt="Solicitud de Empleo con Lenguaje Inclusivo en SIVILAB" />
+        </div>
+        <div class="screen-card-footer">
+          <span><strong>Figura 5.1:</strong> Formulario de solicitud activa, sugerencias automáticas de denominación neutra y selección de competencias con guardado en automático.</span>
+        </div>
+      </div>
+
+      <div class="stepper">
+        <div class="step-row">
+          <span class="step-circle">1</span>
+          <div class="step-content">
+            <strong>Regla de Unicidad de Solicitud Activa:</strong>
+            El sistema muestra la advertencia: <em>"Al generar una nueva solicitud / bitácora, la solicitud activa anterior se cerrará automáticamente"</em>. Esto evita duplicidad de expedientes abiertos para un mismo ciudadano.
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-circle">2</span>
+          <div class="step-content">
+            <strong>Sugerencias del Diccionario de Ocupaciones (Inclusividad):</strong>
+            Al escribir el puesto deseado, el sistema sugiere automáticamente términos inclusivos y denominaciones neutras (ejemplo: <code>Personal de Clínica / Investigación</code> en lugar de términos con sesgo de género). El consejero puede adoptar la sugerencia con un solo clic sobre el icono de verificación naranja.
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-circle">3</span>
+          <div class="step-content">
+            <strong>Experiencia Laboral y Competencias:</strong>
+            Se define el rango de experiencia previa (desde <em>"Sin experiencia / Menos de 6 meses"</em> hasta más de 5 años). En el recuadro de competencias, se seleccionan o escriben habilidades clave (separadas por <code>[Enter]</code>, <code>[Tab]</code> o <code>[,]</code>) las cuales se guardan en tiempo real.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECCIÓN 6: MOTOR DE MATCH Y GEOLOCALIZACIÓN -->
+    <!-- ================================================================= -->
+    <section class="seccion-block" id="sec6">
+      <div class="seccion-header">
+        <span class="badge-seccion-num">06</span>
+        <h2>Motor de Compatibilidad (Match Engine) y Mapa</h2>
+        <span class="tag-rol">Herramienta: Emparejamiento</span>
+      </div>
+
+      <p>
+        El <strong>SNE Match Engine</strong> compara instantáneamente el perfil del candidato con todas las vacantes vigentes registradas por las empresas del estado. Evalúa afinidad en ocupación, escolaridad requerida, experiencia, sueldo pretendido y cercanía física entre el hogar del buscador y la empresa.
+      </p>
+
+      <!-- PANTALLA REAL -->
+      <div class="screen-card">
+        <div class="screen-card-header">
+          <div class="dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+          <span>SIVILAB • Modal "CANDIDATOS COMPATIBLES (MATCH ENGINE)"</span>
+          <span style="opacity: 0.7;">Porcentaje de Afinidad y Acciones Directas</span>
+        </div>
+        <div class="screen-card-img-wrap">
+          <img src="manual_assets/05_match_engine.png" alt="Match Engine de Candidatos Compatibles en SIVILAB" />
+        </div>
+        <div class="screen-card-footer">
+          <span><strong>Figura 6.1:</strong> Tarjetas de compatibilidad con indicador de porcentaje (ej. <code>50.5% MATCH</code>), ocupación, escolaridad, municipio y botón <em>"VINCULAR CANDIDATO"</em>.</span>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="campos-table">
+          <thead>
+            <tr>
+              <th>Elemento Visual</th>
+              <th>Función en el Sistema</th>
+              <th>Criterio de Evaluación</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Badge de % MATCH</strong></td>
+              <td>Indica qué tan compatible es la persona con la oferta en una escala del 0% al 100%.</td>
+              <td>Verde (&gt;70%): Alta afinidad. Amarillo (40-69%): Compatible con capacitación. Gris (&lt;40%): Perfil no idóneo.</td>
+            </tr>
+            <tr>
+              <td><strong>Botón "PERFIL"</strong></td>
+              <td>Abre la vista completa del CV y datos generales del candidato en modo lectura rápida.</td>
+              <td>Permite revisar teléfonos, cartas de recomendación y certificaciones.</td>
+            </tr>
+            <tr>
+              <td><strong>Botón "SOLICITUD"</strong></td>
+              <td>Despliega la solicitud activa con sus pretensiones salariales y disponibilidad.</td>
+              <td>Verificar si el horario de la empresa coincide con la disponibilidad del candidato.</td>
+            </tr>
+            <tr>
+              <td><strong>Botón "DESGLOSE"</strong></td>
+              <td>Muestra el cálculo detallado punto por punto (Escolaridad: 20 pts, Ocupación: 30 pts, Experiencia: 25 pts, Distancia: 25 pts).</td>
+              <td>Brinda transparencia técnica al consejero sobre el porqué de la recomendación.</td>
+            </tr>
+            <tr>
+              <td><strong>Mapa Interactivo Leaflet</strong></td>
+              <td>Despliega la ubicación de la empresa (marcador rojo) y del candidato (marcador azul) con radio en kilómetros.</td>
+              <td>Evita canalizar candidatos a zonas que impliquen gastos de transporte superiores al 25% del salario.</td>
+            </tr>
+            <tr>
+              <td><strong>Botón "VINCULAR CANDIDATO"</strong></td>
+              <td>Inicia el proceso de canalización formal hacia la vacante seleccionada.</td>
+              <td>Verifica límites de envíos y prepara el Talón de Postulación membretado.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECCIÓN 7: LÍMITES DE ENVÍOS Y TALÓN OFICIAL -->
+    <!-- ================================================================= -->
+    <section class="seccion-block" id="sec7">
+      <div class="seccion-header">
+        <span class="badge-seccion-num">07</span>
+        <h2>Regla de Límites de Envíos y Talón de Postulación</h2>
+        <span class="tag-rol">Normativa STPS / SNE</span>
+      </div>
+
+      <p>
+        Para proteger la efectividad de las entrevistas y no saturar a las empresas con candidatos en exceso, la normatividad federal del Servicio Nacional de Empleo estipula una <strong>regla estricta de cupos máximos de canalización</strong>:
+      </p>
+
+      <div class="table-responsive">
+        <table class="campos-table">
+          <thead>
+            <tr>
+              <th>Plazas Disponibles en la Vacante</th>
+              <th>Límite Máximo de Candidatos a Canalizar</th>
+              <th>Comportamiento en Sistema SIVILAB</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1 Plaza</strong></td>
+              <td><strong>Máximo 2 Candidatos</strong></td>
+              <td>Al vincular al 2do candidato, la vacante pasa a estado <em>"Límite alcanzado"</em> y no permite más envíos.</td>
+            </tr>
+            <tr>
+              <td><strong>2 a 3 Plazas</strong></td>
+              <td><strong>Máximo 3 Candidatos por Plaza</strong></td>
+              <td>Ejemplo: 2 plazas permiten hasta 6 canalizaciones activas en proceso.</td>
+            </tr>
+            <tr>
+              <td><strong>4 o más Plazas</strong></td>
+              <td><strong>Máximo 5 Candidatos por Plaza</strong></td>
+              <td>Aplica para reclutamientos masivos autorizados por la Dirección.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="font-size: 17px; font-weight: 800; color: var(--color-guinda); margin: 28px 0 12px 0;">
+        Emisión del Formato Oficial: Talón de Postulación
+      </h3>
+      <p>
+        Una vez aprobada la vinculación, se genera el documento membretado oficial que el candidato presentará en la entrevista de trabajo ante la empresa.
+      </p>
+
+      <!-- PANTALLA REAL DEL TALÓN -->
+      <div class="screen-card">
+        <div class="screen-card-header">
+          <div class="dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+          <span>SIVILAB • Modal Oficial: Formato Talón de Postulación</span>
+          <span style="opacity: 0.7;">Formato Membretado Oficial</span>
+        </div>
+        <div class="screen-card-img-wrap">
+          <img src="manual_assets/06_talon_postulacion.png" alt="Talón de Postulación Oficial SIVILAB" />
+        </div>
+        <div class="screen-card-footer">
+          <span><strong>Figura 7.1:</strong> Modal oficial con membrete del Gobierno de Chiapas, STPS, SNE, datos de contacto de la empresa, nombre completo del consejero y talón de respuesta desprendible.</span>
+        </div>
+      </div>
+
+      <div class="alert-box normativa">
+        <span class="alert-icon">⚖️</span>
+        <div>
+          <strong>Regla Institucional de Firma y Apellidos Completos:</strong><br>
+          En el apartado <em>"A T E N T A M E N T E"</em>, el documento debe plasmar invariablemente el <strong>nombre completo con apellidos</strong> del Consejero de Empleo titular. Si la atención fue brindada por personal de servicio social o apoyo administrativo (rol <code>Apoyo_Consejero</code>), el talón imprimirá por norma el nombre y cargo del Consejero Titular o Coordinador responsable de la unidad.
+        </div>
+      </div>
+
+      <!-- SIMULACIÓN INTERACTIVA DEL TALÓN -->
+      <div class="talon-container">
+        <div class="talon-header-logos">
+          <div>
+            <strong style="color: var(--color-guinda); font-size: 15px;">SECRETARÍA DE ECONOMÍA Y DEL TRABAJO</strong><br>
+            <span style="font-size: 10px; color: var(--color-slate-500); font-weight: 700; text-transform: uppercase;">Subsecretaría del Servicio Nacional de Empleo Chiapas • Unidad Central</span>
+          </div>
+          <div style="text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;">
+            FOLIO: POST-123831-115756
+          </div>
+        </div>
+
+        <div style="text-align: right; font-size: 11px; margin-bottom: 14px; color: var(--color-slate-600);">
+          TUXTLA GUTIÉRREZ, CHIAPAS A 29 DE OCTUBRE DE 2026
+        </div>
+
+        <div style="margin-bottom: 14px; font-size: 11.5px; background: #f8fafc; padding: 10px; border-radius: 6px;">
+          <strong>GRUPO COMERCIAL DSW S.A. DE C.V. (DEL SOL)</strong><br>
+          ATENCIÓN: RECURSOS HUMANOS • 4AV. CENTRAL PONIENTE NO. 420<br>
+          TELÉFONO: 9626091648 • CORREO: DS139NOMINA@CCONTROL.COM.MX
+        </div>
+
+        <div class="talon-cuerpo">
+          Tenemos el agrado de presentarle a: <strong style="text-decoration: underline;">JUAN CARLOS CORTOIS GOMEZ</strong>, quien reúne el perfil requerido para ocupar el puesto de: <strong style="text-decoration: underline;">PERSONAL EN EL ÁREA DE PISO DE VENTA</strong>.
+          <br><br>
+          En atención y apegándonos al perfil que tuvo a bien comunicarnos, le solicitamos atentamente nos informe el resultado de la entrevista llenando el talón de control inferior y remitiéndolo a nuestras oficinas o mediante el Portal de Empresas SIVILAB.
+        </div>
+
+        <div class="talon-firma-area">
+          <div class="firma-nombre">VIOLA MARCELA PINEDA DIAZ</div>
+          <div class="firma-cargo">Consejero de Empleo Titular • SNE Chiapas</div>
+        </div>
+
+        <div class="talon-desprendible">
+          <div class="talon-desprendible-title">✂ TALÓN DE CONTROL DE CANDIDATOS (RESPUESTA DE LA EMPRESA) ✂</div>
+          <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 10px;">
+            <span><strong>Candidato:</strong> JUAN CARLOS CORTOIS GOMEZ</span>
+            <span><strong>Puesto:</strong> PISO DE VENTA</span>
+            <span><strong>Folio:</strong> POST-123831-115756</span>
+          </div>
+          <div style="display: flex; justify-content: space-around; align-items: center; border: 1px solid #cbd5e1; padding: 10px; border-radius: 6px; font-size: 11px; background: #fafafa;">
+            <span>RESULTADO: &nbsp; <strong>[ &nbsp; ] ACEPTADO</strong> &nbsp;&nbsp;&nbsp; <strong>[ &nbsp; ] NO ACEPTADO</strong> &nbsp;&nbsp;&nbsp; <strong>[ &nbsp; ] EN SELECCIÓN</strong></span>
+            <div style="border-top: 1px solid black; width: 140px; text-align: center; font-size: 9px; padding-top: 2px;">SELLO Y FIRMA EMPRESA</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECCIÓN 8: ATENCIÓN CIUDADANA Y CALL CENTER -->
+    <!-- ================================================================= -->
+    <section class="seccion-block" id="sec8">
+      <div class="seccion-header">
+        <span class="badge-seccion-num">08</span>
+        <h2>Módulo de Atención Ciudadana, Citas y Call Center</h2>
+        <span class="tag-rol">Ruta: /atencion-ciudadana</span>
+      </div>
+
+      <p>
+        El módulo de <strong>Atención Ciudadana y Call Center</strong> centraliza las solicitudes telefónicas y presenciales que ingresan a través de la línea oficial de atención ciudadana y módulos de recepción estatal.
+      </p>
+
+      <div class="stepper">
+        <div class="step-row">
+          <span class="step-circle">1</span>
+          <div class="step-content">
+            <strong>Agenda Diaria de Citas:</strong>
+            Muestra el listado de personas citadas para el día actual con filtros por oficina regional (Tuxtla, Tapachula, San Cristóbal, Comitán, Palenque), consejero asignado, estatus (Programada, En Atención, Atendida) y si la cita ya generó una vacante canalizada.
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-circle">2</span>
+          <div class="step-content">
+            <strong>Registro de Llamada al Expediente (Bitácora Telefónica):</strong>
+            Cuando un ciudadano llama para solicitar información o dar seguimiento a su trámite, el operador presiona <em>"Registrar Llamada"</em>, selecciona el motivo (Dudas de Bolsa de Trabajo, Solicitud de Cita, Queja/Sugerencia, Información de Ferias) y asienta las notas de atención en la bitácora histórica.
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-circle">3</span>
+          <div class="step-content">
+            <strong>Bandeja de Prospectos Ciudadanos:</strong>
+            Almacena los datos de contacto de personas que aún no han completado su expediente pero requieren ser recontactadas por un consejero de vinculación en un plazo no mayor a 48 horas.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECCIÓN 9: BANDEJAS DE SEGUIMIENTO Y ALERTAS -->
+    <!-- ================================================================= -->
+    <section class="seccion-block" id="sec9">
+      <div class="seccion-header">
+        <span class="badge-seccion-num">09</span>
+        <h2>Bandejas de Seguimiento, Alertas Tempranas y Chat</h2>
+        <span class="tag-rol">Monitoreo y Alertas</span>
+      </div>
+
+      <p>
+        El seguimiento post-atención es la clave para elevar el índice de colocación formal. SIVILAB organiza las tareas pendientes en tres bandejas operativas automáticas:
+      </p>
+
+      <div class="table-responsive">
+        <table class="campos-table">
+          <thead>
+            <tr>
+              <th>Bandeja</th>
+              <th>Subpestañas</th>
+              <th>Acción Requerida del Consejero</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Seguimiento Buscadores</strong></td>
+              <td>
+                • Citados sin postulación<br>
+                • Citados en eventos<br>
+                • Postulados en proceso<br>
+                • Postulados rechazados<br>
+                • Postulados colocados
+              </td>
+              <td>Contactar a empresas o candidatos para verificar si acudieron a la entrevista y registrar el resultado definitivo. En caso de rechazo, registrar obligatoriamente la causa (salario, horario, experiencia, inasistencia) para reorientación.</td>
+            </tr>
+            <tr>
+              <td><strong>2. Seguimiento Ofertas</strong></td>
+              <td>
+                • Con postulaciones activas<br>
+                • Sin postulaciones<br>
+                • Caducadas sin postulantes
+              </td>
+              <td>Identificar ofertas que están por vencer sin candidatos para ejecutar campañas de difusión focalizada o acordar con la empresa la flexibilización de requisitos.</td>
+            </tr>
+            <tr>
+              <td><strong>3. Alertas y Psicometría</strong></td>
+              <td>
+                • Citas vencidas<br>
+                • Postulaciones sin seguimiento<br>
+                • Pruebas psicométricas enviadas<br>
+                • Chat interno
+              </td>
+              <td>Monitorear alertas rojas de atenciones con más de 5 días sin resolución y enviar pruebas psicométricas automatizadas por correo con un clic.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="stepper">
+        <div class="step-row">
+          <span class="step-circle">💬</span>
+          <div class="step-content">
+            <strong>Chat Interno entre Consejeros (Cartera Compartida):</strong>
+            Permite la comunicación en tiempo real entre consejeros de distintas unidades para compartir candidatos que cumplen perfiles especializados o vacantes con alta urgencia de cobertura.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECCIÓN 10: PORTAL EMPRESAS Y VACANTES -->
+    <!-- ================================================================= -->
+    <section class="seccion-block" id="sec10">
+      <div class="seccion-header">
+        <span class="badge-seccion-num">10</span>
+        <h2>Portal de Empresas y Publicación de Ofertas</h2>
+        <span class="tag-rol">Ruta: /empresa y /ofertas</span>
+      </div>
+
+      <p>
+        El módulo de empresas faculta a las áreas de recursos humanos del sector privado e institucional para administrar su oferta laboral en coordinación con el SNE Chiapas.
+      </p>
+
+      <div class="stepper">
+        <div class="step-row">
+          <span class="step-circle">1</span>
+          <div class="step-content">
+            <strong>Registro y Validación Patronal:</strong>
+            Captura de Razón Social, RFC, Nombre Comercial, Sector Económico, Domicilio Fiscal y Sucursales en Chiapas, así como los datos del entrevistador responsable.
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-circle">2</span>
+          <div class="step-content">
+            <strong>Publicación de Vacantes con Perfil Inclusivo:</strong>
+            Definición del puesto, número de plazas, sueldo neto mensual ofrecido (con validación de salario mínimo vigente), horario laboral, prestaciones de ley o superiores, requisitos de escolaridad y experiencia.
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-circle">3</span>
+          <div class="step-content">
+            <strong>Retroalimentación de Candidatos (Colocación / Rechazo):</strong>
+            En la pestaña <em>"Candidatos Canalizados"</em>, la empresa marca directamente en el portal si el candidato fue <strong>Contratado</strong> (asentando fecha de ingreso) o <strong>Rechazado</strong> (seleccionando motivo en el catálogo oficial).
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECCIÓN 11: EVENTOS Y FERIAS DE EMPLEO -->
+    <!-- ================================================================= -->
+    <section class="seccion-block" id="sec11">
+      <div class="seccion-header">
+        <span class="badge-seccion-num">11</span>
+        <h2>Eventos, Ferias de Empleo y Talleres de Orientación</h2>
+        <span class="tag-rol">Ruta: /eventos</span>
+      </div>
+
+      <p>
+        SIVILAB gestiona de principio a fin los eventos masivos de vinculación en las diversas regiones económicas de Chiapas (Ferias Nacionales de Empleo, Jornadas en Municipios Indígenas, Talleres para Buscadores).
+      </p>
+
+      <div class="stepper">
+        <div class="step-row">
+          <span class="step-circle">A</span>
+          <div class="step-content">
+            <strong>Creación de Convocatoria:</strong>
+            Se define el nombre del evento, municipio sede, fecha, horario de atención, tipo de evento (Feria Presencial, Jornada Específica, Taller Virtual) y requisitos especiales.
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-circle">B</span>
+          <div class="step-content">
+            <strong>Prerregistro de Asistentes y Pase Digital:</strong>
+            Los buscadores se inscriben desde su teléfono o en ventanilla y obtienen un pase de acceso digital con código QR para ingreso exprés en los módulos de recepción.
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-circle">C</span>
+          <div class="step-content">
+            <strong>Control de Empresas Participantes:</strong>
+            Asignación de stands físicos, registro de vacantes exclusivas de la feria y captura de resultados de colocación al cierre del evento.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECCIÓN 12: AUDITORÍA Y SEGURIDAD -->
+    <!-- ================================================================= -->
+    <section class="seccion-block" id="sec12">
+      <div class="seccion-header">
+        <span class="badge-seccion-num">12</span>
+        <h2>Auditoría del Sistema, Bitácora y Seguridad</h2>
+        <span class="tag-rol">Ruta: /admin • Módulo de Auditoría</span>
+      </div>
+
+      <p>
+        En cumplimiento con los lineamientos del Órgano de Control Interno y la Secretaría de la Honestidad y Función Pública, SIVILAB cuenta con una <strong>Bitácora Inmutable de Auditoría en Tiempo Real</strong>. Ningún registro puede ser creado, modificado o inhabilitado sin que quede constancia del usuario responsable, dirección IP y justificación administrativa.
+      </p>
+
+      <!-- PANTALLA REAL DE AUDITORÍA -->
+      <div class="screen-card">
+        <div class="screen-card-header">
+          <div class="dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+          <span>SIVILAB • Registro Oficial de Auditoría y Bitácora del Sistema</span>
+          <span style="opacity: 0.7;">Trazabilidad Total de Operaciones</span>
+        </div>
+        <div class="screen-card-img-wrap">
+          <img src="manual_assets/07_auditoria_sistema.png" alt="Pantalla de Auditoría del Sistema SIVILAB" />
+        </div>
+        <div class="screen-card-footer">
+          <span><strong>Figura 12.1:</strong> Registro cronológico con fecha/hora, usuario responsable, tipo de operación (<code>+ ALTA / POST</code>, <code>✏️ CAMBIO / PUT</code>), módulo, motivo registrado, IP y botón <em>"DETALLE"</em>.</span>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="campos-table">
+          <thead>
+            <tr>
+              <th>Columna en Pantalla</th>
+              <th>Dato Auditado</th>
+              <th>Garantía de Integridad y Transparencia</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>FECHA / HORA</strong></td>
+              <td>Estampa de tiempo del servidor (Timestamp UTC / Hora local).</td>
+              <td>Inalterable por el usuario local. Registra hora, minuto y segundo exacto.</td>
+            </tr>
+            <tr>
+              <td><strong>USUARIO RESPONSABLE</strong></td>
+              <td>Nombre, clave de usuario y rol administrativo que ejecutó la acción.</td>
+              <td>Identifica de forma inequívoca al funcionario que realizó la operación.</td>
+            </tr>
+            <tr>
+              <td><strong>OPERACIÓN</strong></td>
+              <td>Etiqueta visual: <code>+ ALTA / POST</code>, <code>✏️ CAMBIO / PUT</code>, <code>🗑️ BAJA / DELETE</code>.</td>
+              <td>Diferencia altas nuevas de modificaciones a datos existentes o bajas de vacantes.</td>
+            </tr>
+            <tr>
+              <td><strong>MÓDULO / ACCIÓN</strong></td>
+              <td>Identificador del registro afectado (ej. <em>Vacantes ID: #115514</em>, <em>Solicitante ID: #123077</em>).</td>
+              <td>Permite rastrear el historial de versiones de un mismo expediente o vacante.</td>
+            </tr>
+            <tr>
+              <td><strong>MOTIVO / JUSTIFICACIÓN</strong></td>
+              <td>Texto obligatorio capturado por el usuario explicando la causa del cambio.</td>
+              <td>Evita modificaciones arbitrarias a salarios, escolaridades o perfiles sin sustento.</td>
+            </tr>
+            <tr>
+              <td><strong>IP / ESTADO</strong></td>
+              <td>Dirección IP de conexión de la estación de trabajo y estado HTTP (<code>HTTP 200</code>).</td>
+              <td>Determina si el cambio se hizo desde la red interna de la oficina o de manera remota.</td>
+            </tr>
+            <tr>
+              <td><strong>BOTÓN "DETALLE"</strong></td>
+              <td>Despliega el modal con el JSON exacto de los datos antes y después del cambio (Diff).</td>
+              <td>Herramienta forense para auditorías de la Secretaría de la Función Pública.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="alert-box importante">
+        <span class="alert-icon">🔒</span>
+        <div>
+          <strong>Obligatoriedad del Motivo de Cambio:</strong><br>
+          Cada vez que un consejero o administrador edite una vacante activa (ej. salario, puesto ofrecido, plazas) o cancele una oferta, el sistema solicitará obligatoriamente ingresar un <em>"Motivo de Cambio"</em> (mínimo 10 caracteres). Este motivo quedará grabado de forma permanente en la bitácora pública de auditoría.
+        </div>
+      </div>
+    </section>
+
+    <!-- PREGUNTAS FRECUENTES (FAQ) -->
+    <section class="seccion-block" id="faq">
+      <div class="seccion-header">
+        <span class="badge-seccion-num">?</span>
+        <h2>Preguntas Frecuentes y Resolución de Incidencias</h2>
+        <span class="tag-rol">Soporte Técnico</span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px; margin-top: 18px;">
+        <div style="background: var(--color-slate-50); border: 1px solid var(--color-slate-200); padding: 16px 20px; border-radius: 8px;">
+          <strong style="color: var(--color-guinda); font-size: 14px;">P1: ¿Por qué en la firma del talón aparece el nombre de mi supervisor y no el mío?</strong>
+          <p style="margin-top: 6px; margin-bottom: 0;">
+            <strong>Respuesta:</strong> Por normativa administrativa y de control presupuestal del SNE Chiapas, si tu rol asignado es <code>Apoyo_Consejero</code> (Personal de servicio social o apoyo técnico), los oficios y canalizaciones oficiales deben llevar el respaldo y nombre del Consejero de Empleo Titular o Coordinador de la Unidad correspondiente.
+          </p>
+        </div>
+
+        <div style="background: var(--color-slate-50); border: 1px solid var(--color-slate-200); padding: 16px 20px; border-radius: 8px;">
+          <strong style="color: var(--color-guinda); font-size: 14px;">P2: ¿El sistema me impide vincular a un tercer candidato a una vacante de 1 plaza?</strong>
+          <p style="margin-top: 6px; margin-bottom: 0;">
+            <strong>Respuesta:</strong> Es correcto. La regla federal de vinculación limita a un máximo de 2 candidatos por plaza para no saturar al reclutador patronal. Para postular a un nuevo candidato, primero debe cerrarse el resultado de alguno de los dos candidatos anteriores (marcado como rechazado por la empresa).
+          </p>
+        </div>
+
+        <div style="background: var(--color-slate-50); border: 1px solid var(--color-slate-200); padding: 16px 20px; border-radius: 8px;">
+          <strong style="color: var(--color-guinda); font-size: 14px;">P3: ¿Cómo reimprimo un talón de postulación que el candidato extravió?</strong>
+          <p style="margin-top: 6px; margin-bottom: 0;">
+            <strong>Respuesta:</strong> Ingresa al panel del consejero $\rightarrow$ busca al candidato por su CURP o Folio $\rightarrow$ abre la pestaña <em>"Historial de Postulaciones"</em> $\rightarrow$ localiza la vacante postulada y haz clic en el botón de la impresora o presiona el enlace <em>"Ver Talón Membretado"</em>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PIE DEL MANUAL -->
+    <footer class="manual-footer">
+      <div>
+        <strong>Sistema de Información de Vinculación Laboral (SIVILAB)</strong><br>
+        <span>Secretaría de Economía y del Trabajo • Gobierno del Estado de Chiapas 2024-2030</span>
+      </div>
+      <div style="text-align: right;">
+        <span>Documento Normativo de Capacitación Interna</span><br>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px;">VERSIÓN 3.0 • EDICIÓN OCTUBRE 2026</span>
+      </div>
+    </footer>
+
+  </div>
+
+</body>
+</html>

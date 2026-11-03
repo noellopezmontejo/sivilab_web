@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manual Ejecutivo y Resumen Estratégico - Plataforma SIVILAB Chiapas</title>
+  
+  <!-- Tipografías Ejecutivas -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --color-guinda: #611232;
+      --color-guinda-dark: #3f071f;
+      --color-guinda-light: #861845;
+      --color-dorado: #bc955c;
+      --color-dorado-light: #f7f1e6;
+      --color-dorado-dark: #8b6837;
+      --color-verde: #13322e;
+      --color-verde-light: #e6f3f0;
+      --color-verde-accent: #009887;
+      --color-rosa-gob: #c90166;
+      --color-slate-900: #0f172a;
+      --color-slate-800: #1e293b;
+      --color-slate-700: #334155;
+      --color-slate-600: #475569;
+      --color-slate-500: #64748b;
+      --color-slate-200: #e2e8f0;
+      --color-slate-100: #f1f5f9;
+      --color-slate-50: #f8fafc;
+      --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+      --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--color-slate-700);
+      background-color: #f1f5f9;
+      line-height: 1.6;
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* BARRA SUPERIOR EJECUTIVA */
+    .top-action-bar {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: linear-gradient(135deg, var(--color-guinda-dark), var(--color-guinda));
+      color: white;
+      padding: 12px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+      border-bottom: 3px solid var(--color-dorado);
+    }
+
+    .top-action-bar .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .badge-exec {
+      background: rgba(188, 149, 92, 0.25);
+      border: 1px solid var(--color-dorado);
+      color: #fdfaf6;
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .btn-print {
+      background: linear-gradient(135deg, var(--color-dorado), var(--color-dorado-dark));
+      color: white;
+      border: none;
+      padding: 9px 22px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      text-decoration: none;
+    }
+
+    .btn-print:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    /* CONTENEDOR DOCUMENTO TIPO REPORTE EJECUTIVO */
+    .exec-wrapper {
+      max-width: 1060px;
+      margin: 36px auto 60px auto;
+      background: #ffffff;
+      padding: 60px 70px;
+      border-radius: 12px;
+      box-shadow: var(--shadow-xl);
+      border: 1px solid var(--color-slate-200);
+    }
+
+    /* ENCABEZADO OFICIAL */
+    .exec-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid var(--color-guinda);
+      padding-bottom: 24px;
+      margin-bottom: 32px;
+    }
+
+    .gob-title {
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--color-guinda);
+    }
+
+    .sub-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--color-slate-500);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .sivilab-badge-exec {
+      background: var(--color-dorado-light);
+      border: 1px solid var(--color-dorado);
+      color: var(--color-dorado-dark);
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+
+    /* HERO EJECUTIVO */
+    .exec-hero {
+      text-align: center;
+      padding: 20px 0 32px 0;
+      border-bottom: 1px solid var(--color-slate-200);
+      margin-bottom: 36px;
+    }
+
+    .exec-hero .tag-informe {
+      display: inline-block;
+      background: var(--color-verde-light);
+      color: var(--color-verde);
+      border: 1px solid var(--color-verde-accent);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      padding: 4px 14px;
+      border-radius: 20px;
+      margin-bottom: 14px;
+    }
+
+    .exec-title {
+      font-size: 32px;
+      font-weight: 900;
+      color: var(--color-guinda);
+      line-height: 1.2;
+      letter-spacing: -0.5px;
+      margin-bottom: 12px;
+    }
+
+    .exec-lead {
+      font-family: 'Merriweather', Georgia, serif;
+      font-size: 16px;
+      color: var(--color-slate-600);
+      max-width: 860px;
+      margin: 0 auto 24px auto;
+      line-height: 1.6;
+    }
+
+    /* GRID DE RESUMEN CLAVE (KPIs / TARGETS) */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin: 28px 0;
+    }
+
+    .kpi-card {
+      background: linear-gradient(180deg, #fbfcfe 0%, #f4f6fa 100%);
+      border: 1px solid var(--color-slate-200);
+      border-top: 4px solid var(--color-guinda);
+      padding: 18px 20px;
+      border-radius: 8px;
+      text-align: center;
+      box-shadow: var(--shadow-card);
+    }
+
+    .kpi-card.dorado { border-top-color: var(--color-dorado); }
+    .kpi-card.verde { border-top-color: var(--color-verde-accent); }
+    .kpi-card.rosa { border-top-color: var(--color-rosa-gob); }
+
+    .kpi-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 30px;
+      font-weight: 900;
+      color: var(--color-slate-900);
+      line-height: 1;
+      margin: 8px 0 4px 0;
+    }
+
+    .kpi-card.verde .kpi-val { color: var(--color-verde-accent); }
+    .kpi-card.rosa .kpi-val { color: var(--color-rosa-gob); }
+    .kpi-card.dorado .kpi-val { color: var(--color-dorado-dark); }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--color-slate-500);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--color-slate-600);
+      margin-top: 4px;
+    }
+
+    /* SECCIONES EJECUTIVAS */
+    .section-exec {
+      margin-bottom: 44px;
+      scroll-margin-top: 80px;
+    }
+
+    .section-exec-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 2px solid var(--color-dorado);
+      padding-bottom: 8px;
+      margin-bottom: 18px;
+    }
+
+    .badge-icon-num {
+      background: var(--color-guinda);
+      color: white;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      font-weight: 800;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .section-exec-header h2 {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--color-guinda-dark);
+      letter-spacing: -0.3px;
+    }
+
+    p {
+      margin-bottom: 12px;
+      color: var(--color-slate-700);
+      text-align: justify;
+      line-height: 1.65;
+    }
+
+    /* CARDS DE PILARES ESTRATÉGICOS */
+    .pillar-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin: 20px 0;
+    }
+
+    .pillar-card {
+      background: #ffffff;
+      border: 1px solid var(--color-slate-200);
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: var(--shadow-card);
+      border-left: 4px solid var(--color-guinda);
+    }
+
+    .pillar-card h3 {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--color-guinda);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .pillar-card p {
+      font-size: 12.5px;
+      line-height: 1.5;
+      margin-bottom: 0;
+      text-align: left;
+    }
+
+    /* TABLAS EJECUTIVAS */
+    .table-exec-wrap {
+      overflow-x: auto;
+      margin: 18px 0;
+      border-radius: 8px;
+      border: 1px solid var(--color-slate-200);
+      box-shadow: var(--shadow-card);
+    }
+
+    table.exec-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+
+    table.exec-table th {
+      background: var(--color-guinda);
+      color: white;
+      padding: 10px 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+    }
+
+    table.exec-table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--color-slate-200);
+      vertical-align: top;
+    }
+
+    table.exec-table tr:nth-child(even) {
+      background-color: #fbfcfe;
+    }
+
+    /* CALLOUTS ESTRATÉGICOS */
+    .exec-callout {
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin: 20px 0;
+      font-size: 13px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      line-height: 1.55;
+    }
+
+    .exec-callout.dorado {
+      background: var(--color-dorado-light);
+      border-left: 5px solid var(--color-dorado);
+      color: var(--color-dorado-dark);
+    }
+
+    .exec-callout.verde {
+      background: var(--color-verde-light);
+      border-left: 5px solid var(--color-verde-accent);
+      color: var(--color-verde);
+    }
+
+    .exec-callout.guinda {
+      background: #fdf2f8;
+      border-left: 5px solid var(--color-guinda);
+      color: var(--color-guinda-dark);
+    }
+
+    .exec-callout-icon {
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    /* DIAGRAMA ESTRUCTURAL DE ROLES DE MANDO */
+    .roles-org-chart {
+      background: var(--color-slate-50);
+      border: 1px solid var(--color-slate-200);
+      border-radius: 8px;
+      padding: 22px;
+      margin: 20px 0;
+      text-align: center;
+    }
+
+    .org-level {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      margin-bottom: 14px;
+    }
+
+    .org-box {
+      background: white;
+      border: 2px solid var(--color-guinda);
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--color-slate-800);
+      box-shadow: var(--shadow-card);
+      min-width: 180px;
+    }
+
+    .org-box.lead {
+      background: var(--color-guinda);
+      color: white;
+      border-color: var(--color-guinda-dark);
+      font-size: 13px;
+    }
+
+    .org-box.dorado {
+      border-color: var(--color-dorado);
+      color: var(--color-dorado-dark);
+    }
+
+    .org-box.verde {
+      border-color: var(--color-verde-accent);
+      color: var(--color-verde);
+    }
+
+    /* FOOTER EJECUTIVO */
+    .exec-footer {
+      border-top: 2px solid var(--color-slate-200);
+      padding-top: 20px;
+      margin-top: 40px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--color-slate-500);
+    }
+
+    /* REGLAS PARA IMPRESIÓN Y PDF */
+    @media print {
+      body {
+        background: #ffffff !important;
+        font-size: 11.5px;
+        color: #000000 !important;
+      }
+
+      .top-action-bar {
+        display: none !important;
+      }
+
+      .exec-wrapper {
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+
+      .section-exec {
+        page-break-inside: avoid;
+        margin-bottom: 24px;
+      }
+
+      .kpi-grid, .pillar-grid, .roles-org-chart {
+        page-break-inside: avoid;
+      }
+
+      h2, h3 {
+        page-break-after: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BARRA DE ACCIÓN SUPERIOR (STICKY) -->
+  <div class="top-action-bar">
+    <div class="brand-wrap">
+      <span class="badge-exec">SIVILAB • RESUMEN ESTRATÉGICO</span>
+      <span style="font-weight: 600; font-size: 13px;">Manual Ejecutivo para Titulares y Directivos</span>
+    </div>
+    <button class="btn-print" onclick="window.print()">
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="6 9 6 2 18 2 18 9"></polyline>
+        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+        <rect x="6" y="14" width="12" height="8"></rect>
+      </svg>
+      Imprimir / Guardar en PDF
+    </button>
+  </div>
+
+  <!-- DOCUMENTO EJECUTIVO -->
+  <div class="exec-wrapper">
+
+    <!-- CABECERA INSTITUCIONAL -->
+    <header class="exec-header">
+      <div>
+        <div class="gob-title">Gobierno del Estado de Chiapas</div>
+        <div class="sub-title">Secretaría de Economía y del Trabajo • Subsecretaría del Servicio Nacional de Empleo</div>
+      </div>
+      <div class="sivilab-badge-exec">
+        DOCUMENTO ESTRATÉGICO DIRECTIVO
+      </div>
+    </header>
+
+    <!-- PORTADA EJECUTIVA -->
+    <div class="exec-hero">
+      <span class="tag-informe">Informe de Gobernanza y Modelo Tecnológico</span>
+      <h1 class="exec-title">Manual Ejecutivo SIVILAB</h1>
+      <p class="exec-lead">
+        Plataforma Digital de Intermediación, Vinculación Laboral y Monitoreo Estratégico del Servicio Nacional de Empleo en Chiapas (Versión 3.0).
+      </p>
+
+      <!-- INDICADORES CLAVE DE DESEMPEÑO (KPIs) -->
+      <div class="kpi-grid">
+        <div class="kpi-card verde">
+          <div class="kpi-label">Tasa de Colocación Meta</div>
+          <div class="kpi-val">60%</div>
+          <div class="kpi-sub">Efectividad de vinculación formal</div>
+        </div>
+        <div class="kpi-card dorado">
+          <div class="kpi-label">Tiempo Promedio de Cita</div>
+          <div class="kpi-val">&lt; 15 min</div>
+          <div class="kpi-sub">Apertura y match automático</div>
+        </div>
+        <div class="kpi-card rosa">
+          <div class="kpi-label">Límite Normativo Envíos</div>
+          <div class="kpi-val">2:1</div>
+          <div class="kpi-sub">Máx. 2 candidatos por plaza única</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Seguimiento Obligatorio</div>
+          <div class="kpi-val">3 a 5 días</div>
+          <div class="kpi-sub">Resolución formal de entrevista</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECCIÓN 1: VISIÓN GENERAL -->
+    <section class="section-exec">
+      <div class="section-exec-header">
+        <span class="badge-icon-num">1</span>
+        <h2>Visión Estratégica y Propósito Institucional</h2>
+      </div>
+      <p>
+        El <strong>Sistema de Información de Vinculación Laboral (SIVILAB v3.0)</strong> es la plataforma tecnológica insignia de la Subsecretaría del Servicio Nacional de Empleo en Chiapas, diseñada para modernizar, agilizar y transparentar la intermediación entre los buscadores de empleo chiapanecos y el sector productivo estatal.
+      </p>
+      <p>
+        A diferencia de bolsas de trabajo genéricas, SIVILAB opera como un sistema integral de políticas públicas laborales: vincula expedientes socioeconómicos con ofertas reales, valida el salario mínimo vigente, audita cada interacción mediante firmas institucionales y rinde cuentas a los órganos de control federal y estatal (STPS y Secretaría de la Honestidad y Función Pública).
+      </p>
+
+      <div class="pillar-grid">
+        <div class="pillar-card">
+          <h3>Efectividad en la Colocación</h3>
+          <p>El motor de emparejamiento calcula afinidad en ocupación, escolaridad, habilidades y cercanía física para asegurar que el candidato no deserte por gastos de transporte.</p>
+        </div>
+        <div class="pillar-card" style="border-left-color: var(--color-dorado);">
+          <h3 style="color: var(--color-dorado-dark);">Inclusión y Lenguaje Neutro</h3>
+          <p>Incorpora los programas <em>Abriendo Espacios</em> (discapacidad, adultos mayores) y <em>Primera Infancia</em>, además de sugerencias automáticas de lenguaje no discriminatorio en vacantes.</p>
+        </div>
+        <div class="pillar-card" style="border-left-color: var(--color-verde-accent);">
+          <h3 style="color: var(--color-verde);">Trazabilidad y Cero Corrupción</h3>
+          <p>Toda modificación de sueldo, perfil o cancelación requiere justificación obligatoria y queda grabada en una bitácora forense inmutable con IP y estampa de tiempo.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 2: ARQUITECTURA TECNOLÓGICA BI-ENTORNO -->
+    <section class="section-exec">
+      <div class="section-exec-header">
+        <span class="badge-icon-num">2</span>
+        <h2>Arquitectura Tecnológica y Despliegue Bi-Entorno</h2>
+      </div>
+      <p>
+        Para garantizar máxima disponibilidad, resiliencia y soberanía tecnológica institucional, la plataforma fue concebida con una arquitectura desacoplada y modular capaz de ejecutarse indistintamente en infraestructura física y en la nube:
+      </p>
+
+      <div class="table-exec-wrap">
+        <table class="exec-table">
+          <thead>
+            <tr>
+              <th>Capa del Sistema</th>
+              <th>Entorno Windows Server (Rama Windows)</th>
+              <th>Entorno Ubuntu Server Linux (Rama Linux)</th>
+              <th>Beneficio Estratégico</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Frontend SPA</strong></td>
+              <td>Internet Information Services (IIS) con módulo <code>URL Rewrite</code> a <code>/sivilab/index.html</code>.</td>
+              <td>Nginx como servidor web de alto desempeño con <code>try_files $uri /sivilab/index.html</code>.</td>
+              <td>Carga ultrarrápida en navegadores de bajo consumo de datos en módulos remotos.</td>
+            </tr>
+            <tr>
+              <td><strong>Backend API</strong></td>
+              <td>ASP.NET Core 8 Web API alojado en IIS mediante ASP.NET Core Module (ANCM).</td>
+              <td>Kestrel como servicio de sistema daemon gestionado por <code>systemd (sivilab-api.service)</code>.</td>
+              <td>Alto rendimiento concurrente, respuesta en milisegundos y auto-reinicio ante fallos.</td>
+            </tr>
+            <tr>
+              <td><strong>Base de Datos</strong></td>
+              <td>Microsoft SQL Server (Base de datos centralizada <code>Sivilab2026</code>).</td>
+              <td>Conexión remota cifrada por TLS con Stored Procedures estrictos.</td>
+              <td>Seguridad transaccional, integridad referencial y cero inyecciones SQL (Regla SP).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 3: MOTOR DE MATCHING -->
+    <section class="section-exec">
+      <div class="section-exec-header">
+        <span class="badge-icon-num">3</span>
+        <h2>Motor de Inteligencia de Emparejamiento (Match Engine)</h2>
+      </div>
+      <p>
+        El algoritmo central de SIVILAB elimina la discrecionalidad en la asignación de plazas mediante un sistema de evaluación cuantitativa multicriterio:
+      </p>
+
+      <div class="exec-callout verde">
+        <div class="exec-callout-icon">🎯</div>
+        <div>
+          <strong>Fórmula de Ponderación Multicriterio (100 Puntos Base):</strong><br>
+          • <strong>Ocupación y Perfil (30%):</strong> Coincidencia exacta o afín en el Catálogo Nacional de Ocupaciones.<br>
+          • <strong>Escolaridad Requerida (25%):</strong> Validación estricta del nivel formativo (trunco, pasante o titulado).<br>
+          • <strong>Experiencia Comprobada (25%):</strong> Años en puestos equivalentes o competencias registradas.<br>
+          • <strong>Proximidad Geográfica y Mapa (20%):</strong> Cálculo del radio en kilómetros entre la empresa y el domicilio del candidato mediante Leaflet interactivo.
+        </div>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 4: REGLA DE LÍMITES Y TALÓN OFICIAL -->
+    <section class="section-exec">
+      <div class="section-exec-header">
+        <span class="badge-icon-num">4</span>
+        <h2>Regla Normativa de Límites de Envíos y Talón Oficial</h2>
+      </div>
+      <p>
+        Para preservar el prestigio del SNE ante el sector empresarial chiapaneco, el sistema impide la sobre-canalización de vacantes mediante la <strong>Regla de Límites de Envíos</strong>:
+      </p>
+
+      <div class="table-exec-wrap">
+        <table class="exec-table">
+          <thead>
+            <tr>
+              <th>Plazas Ofrecidas</th>
+              <th>Canalizaciones Simultáneas</th>
+              <th>Mecanismo de Desbloqueo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1 Plaza</strong></td>
+              <td><strong>Máximo 2 Candidatos</strong></td>
+              <td>Si uno es rechazado formalmente, se abre el cupo para un tercer postulante.</td>
+            </tr>
+            <tr>
+              <td><strong>2 a 3 Plazas</strong></td>
+              <td><strong>Máximo 3 Candidatos por Plaza</strong></td>
+              <td>Permite a la empresa conformar una terna por vacante.</td>
+            </tr>
+            <tr>
+              <td><strong>4 o más Plazas</strong></td>
+              <td><strong>Máximo 5 Candidatos por Plaza</strong></td>
+              <td>Reservado para ferias de empleo o jornadas de reclutamiento masivo.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="exec-callout dorado">
+        <div class="exec-callout-icon">📜</div>
+        <div>
+          <strong>Validez Jurídica del Talón de Postulación Membretado:</strong><br>
+          El formato impreso cuenta con logotipos oficiales del Gobierno de Chiapas, STPS y SNE. Por instrucción de control interno, el documento incluye el <strong>nombre completo con apellidos</strong> del Consejero de Empleo Titular. Si la entrevista fue realizada por personal de apoyo (Servicio Social), el documento se emite con la firma del Coordinador de Unidad o Supervisor Titular responsable.
+        </div>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 5: ESTRUCTURA DE ROLES DE MANDO -->
+    <section class="section-exec">
+      <div class="section-exec-header">
+        <span class="badge-icon-num">5</span>
+        <h2>Estructura Orgánica y Roles de Mando en el Sistema</h2>
+      </div>
+      <p>
+        El control de acceso se basa en el principio de mínimo privilegio y separación de funciones administrativas y operativas:
+      </p>
+
+      <div class="roles-org-chart">
+        <div class="org-level">
+          <div class="org-box lead">ADMINISTRADOR ESTATAL / DIRECCIÓN GENERAL<br><small>Supervisión Global, Auditoría Forense y Catálogos</small></div>
+        </div>
+        <div class="org-level">
+          <div class="org-box dorado">COORDINADOR DE UNIDAD REGIONAL<br><small>Aprobación de Ofertas, Asignación de Metas y Firma Oficial</small></div>
+        </div>
+        <div class="org-level">
+          <div class="org-box verde">CONSEJERO TITULAR (CONCERTADOR / PERFILADOR)<br><small>Atención, Apertura de Expedientes y Postulaciones</small></div>
+          <div class="org-box">OPERADOR CALL CENTER<br><small>Atención Telefónica y Agenda de Citas</small></div>
+        </div>
+        <div class="org-level">
+          <div class="org-box" style="border-style: dashed;">PERSONAL DE APOYO OPERATIVO (SERVICIO SOCIAL)<br><small>Captura de Solicitudes y Reorientación Básica</small></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 6: AUDITORÍA Y TRANSPARENCIA -->
+    <section class="section-exec">
+      <div class="section-exec-header">
+        <span class="badge-icon-num">6</span>
+        <h2>Gobernanza, Auditoría Forense y Seguridad de Datos</h2>
+      </div>
+      <p>
+        El módulo de auditoría de SIVILAB es una herramienta de fiscalización en tiempo real que protege a la institución frente a revisiones de la Secretaría de la Honestidad y Función Pública:
+      </p>
+      <ul style="padding-left: 20px; font-size: 13px; line-height: 1.7; margin-bottom: 16px;">
+        <li><strong>Autenticación OTP de Dos Factores:</strong> Eliminación de contraseñas estáticas compartidas.</li>
+        <li><strong>Ventana Horaria Operativa:</strong> Bloqueo automático del acceso fuera del horario laboral (08:00 a 16:00 horas) para roles operativos.</li>
+        <li><strong>Justificación Obligatoria:</strong> Ningún funcionario puede modificar salarios o estatus sin asentar una justificación de al menos 10 caracteres.</li>
+        <li><strong>Diff Forense JSON:</strong> Almacena el estado anterior y posterior de cada registro con la IP pública de la terminal conectada.</li>
+      </ul>
+    </section>
+
+    <!-- SECCIÓN 7: MATRIZ DE REPORTES FEDERALES -->
+    <section class="section-exec">
+      <div class="section-exec-header">
+        <span class="badge-icon-num">7</span>
+        <h2>Matriz de Reportes Oficiales para Órganos Fiscalizadores</h2>
+      </div>
+      <p>
+        La plataforma consolida en tiempo real los indicadores normativos solicitados periódicamente por la federación (STPS) y el estado:
+      </p>
+
+      <div class="table-exec-wrap">
+        <table class="exec-table">
+          <thead>
+            <tr>
+              <th>Reporte Normativo</th>
+              <th>Periodicidad</th>
+              <th>Destinatario Oficial</th>
+              <th>Formato</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Avance PAE (Programa de Apoyo al Empleo)</strong></td>
+              <td>Mensual / Acumulado Anual</td>
+              <td>Coordinación General del SNE / STPS Federal</td>
+              <td>Excel / PDF Oficial</td>
+            </tr>
+            <tr>
+              <td><strong>Reporte de Colocación y Tasa de Efectividad</strong></td>
+              <td>Quincenal</td>
+              <td>Dirección de Fomento al Empleo Chiapas</td>
+              <td>Dashboard Directivo</td>
+            </tr>
+            <tr>
+              <td><strong>Cédula de Inclusión "Abriendo Espacios"</strong></td>
+              <td>Mensual</td>
+              <td>DIF Chiapas / Organismos de Discapacidad</td>
+              <td>Cédula Estadística</td>
+            </tr>
+            <tr>
+              <td><strong>Bitácora de Auditoría y Control de Modificaciones</strong></td>
+              <td>Auditorías Programadas</td>
+              <td>Órgano Interno de Control / Función Pública</td>
+              <td>Auditoría Forense</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- FOOTER EJECUTIVO -->
+    <footer class="exec-footer">
+      <div>
+        <strong>Plataforma Digital SIVILAB v3.0</strong> • Subsecretaría del Servicio Nacional de Empleo Chiapas<br>
+        <span>Secretaría de Economía y del Trabajo • Gobierno de Chiapas 2024-2030</span>
+      </div>
+      <div style="text-align: right;">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;">DOCUMENTO DE USO EJECUTIVO</span><br>
+        <span>Edición Oficial: Noviembre 2026</span>
+      </div>
+    </footer>
+
+  </div>
+
+</body>
+</html>
