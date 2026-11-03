@@ -503,14 +503,14 @@ function AppContent() {
       )}
 
       {/* LOGO BANNER (GOBIERNO DE MÉXICO, TRABAJO, SNE) */}
-      <div className="bg-white py-6 border-t border-slate-200 mt-auto">
-        <div className="w-full px-6 flex flex-col md:flex-row justify-center md:justify-between items-center gap-8">
+      <div className="bg-white py-8 border-t border-slate-200 mt-auto">
+        <div className="w-full px-8 md:px-12 flex flex-col md:flex-row justify-center md:justify-between items-center gap-8">
           {/* Logo Izquierdo */}
           <div className="flex items-center">
             <img
               src={`${api.assetsUrl}/uploads/logos/logo_izq.png`}
               alt="Logo Institucional Izquierdo"
-              className="h-16 md:h-20 object-contain"
+              className="h-24 md:h-32 lg:h-36 max-w-[350px] md:max-w-[500px] w-auto object-contain transition-all"
             />
           </div>
 
@@ -519,7 +519,7 @@ function AppContent() {
             <img
               src={`${api.assetsUrl}/uploads/logos/logo_der.png`}
               alt="Logo Institucional Derecho"
-              className="h-16 md:h-20 object-contain"
+              className="h-24 md:h-32 lg:h-36 max-w-[350px] md:max-w-[500px] w-auto object-contain transition-all"
             />
           </div>
         </div>
