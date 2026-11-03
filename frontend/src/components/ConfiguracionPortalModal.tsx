@@ -17,7 +17,10 @@ export const ConfiguracionPortalModal: React.FC<ConfiguracionPortalModalProps> =
     fetch(`${api.baseUrl}/Configuracion/mensaje-postulacion`, {
       headers: { 'Authorization': `Bearer ${token}` }
     })
-      .then(r => r.json())
+      .then(async r => {
+        if (!r.ok) throw new Error('Error al obtener la configuración');
+        return r.json();
+      })
       .then(data => {
         setMensaje(data.mensajePostulacion || '');
         if (data.habilitarPostulacion !== undefined) {

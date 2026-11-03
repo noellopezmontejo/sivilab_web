@@ -145,6 +145,7 @@ async function fetchApi<T>(
 // ----------------------------------------------------
 
 export const api = {
+  baseUrl: API_BASE_URL,
   assetsUrl: API_BASE_URL.replace('/api', ''),
   
   // Renovación de sesión en segundo plano
