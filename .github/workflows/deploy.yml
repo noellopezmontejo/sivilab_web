@@ -25,10 +25,15 @@ jobs:
         with:
           node-version: '20.x'
 
-      # 4. Generar dinámicamente el appsettings.Production.json para el Backend
+      # 4. Compilar y Publicar el Backend de .NET primero
+      - name: Publish Backend .NET
+        run: |
+          dotnet publish backend-net/Sivilab.WebApi/Sivilab.WebApi.csproj -c Release -o ./publish-backend
+
+      # 5. Generar appsettings.Production.json directamente en la carpeta publicada
       - name: Generar appsettings.Production.json seguro
         run: |
-          cat << 'EOF' > backend-net/Sivilab.WebApi/appsettings.Production.json
+          cat << 'EOF' > ./publish-backend/appsettings.Production.json
           {
             "Logging": {
               "LogLevel": {
@@ -48,11 +53,6 @@ jobs:
             }
           }
           EOF
-
-      # 5. Compilar y Publicar el Backend de .NET
-      - name: Publish Backend .NET
-        run: |
-          dotnet publish backend-net/Sivilab.WebApi/Sivilab.WebApi.csproj -c Release -o ./publish-backend
 
       # 6. Instalar dependencias y compilar el Frontend (Vite)
       - name: Build Frontend
@@ -76,7 +76,7 @@ jobs:
           sudo cp -r ./frontend/dist/* /home/sivilabweb/htdocs/sivilabweb.local/sivilab/
           sudo chown -R sivilabweb:sivilabweb /home/sivilabweb/htdocs/sivilabweb.local/sivilab
 
-      # 9. Reiniciar el servicio Systemd de la API para aplicar cambios y nueva ruta/configuración
+      # 9. Reiniciar el servicio Systemd de la API para aplicar la configuración y conexión local
       - name: Restart Systemd API Service
         run: |
           sudo systemctl restart sivilab-api.service
