@@ -529,8 +529,9 @@ export default function ConsejeroView() {
     postulacionesSinSeg: number;
     ofertasSinPostulantes: number;
     psicometriaCount: number;
+    notificacionesNoLeidas: number;
     totalAlertas: number;
-  }>({ citasVencidas: 0, postulacionesSinSeg: 0, ofertasSinPostulantes: 0, psicometriaCount: 0, totalAlertas: 0 });
+  }>({ citasVencidas: 0, postulacionesSinSeg: 0, ofertasSinPostulantes: 0, psicometriaCount: 0, notificacionesNoLeidas: 0, totalAlertas: 0 });
   
   const [notifAlertas, setNotifAlertas] = useState<any[]>([]);
   const [isLoadingNotifs, setIsLoadingNotifs] = useState<boolean>(false);
@@ -604,12 +605,14 @@ export default function ConsejeroView() {
         consejeroId: f.consejeroId
       });
       if (res) {
+        const alertasOperativas = (res.citasVencidas ?? 0) + (res.postulacionesSinSeg ?? 0) + (res.ofertasSinPostulantes ?? 0) + (res.psicometriaCount ?? 0);
         setNotifResumen({
           citasVencidas: res.citasVencidas ?? 0,
           postulacionesSinSeg: res.postulacionesSinSeg ?? 0,
           ofertasSinPostulantes: res.ofertasSinPostulantes ?? 0,
           psicometriaCount: res.psicometriaCount ?? 0,
-          totalAlertas: res.totalAlertas ?? 0
+          notificacionesNoLeidas: res.notificacionesNoLeidas ?? 0,
+          totalAlertas: alertasOperativas
         });
         setNotifInfoBandeja({ esAdmin: res.esAdmin, consejeroId: res.consejeroId });
       }
@@ -2304,13 +2307,13 @@ export default function ConsejeroView() {
             >
               <Bell className={`w-4 h-4 ${consejeroTab === 'seguimiento' && seguimientoMainTab === 'notificaciones' ? 'text-[#545454]' : 'text-slate-400'}`} />
               Notificaciones
-              {notifResumen.totalAlertas > 0 && (
+              {(notifResumen.totalAlertas + notifResumen.notificacionesNoLeidas) > 0 && (
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-normal transition-all ${
                   consejeroTab === 'seguimiento' && seguimientoMainTab === 'notificaciones'
                     ? 'bg-[#009887] text-white shadow-xs'
                     : 'bg-rose-600 text-white animate-pulse'
                 }`}>
-                  {notifResumen.totalAlertas > 99 ? '99+' : notifResumen.totalAlertas}
+                  {(notifResumen.totalAlertas + notifResumen.notificacionesNoLeidas) > 99 ? '99+' : (notifResumen.totalAlertas + notifResumen.notificacionesNoLeidas)}
                 </span>
               )}
             </button>
@@ -4088,11 +4091,49 @@ export default function ConsejeroView() {
                     >
                       <MessageSquare className="w-4 h-4" />
                       <span>Chat y Retroalimentación de Consejeros</span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-white animate-pulse">
-                        En Vivo
-                      </span>
+                      {notifResumen.notificacionesNoLeidas > 0 ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white animate-pulse">
+                          {notifResumen.notificacionesNoLeidas} {notifResumen.notificacionesNoLeidas === 1 ? 'nuevo' : 'nuevos'}
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-white animate-pulse">
+                          En Vivo
+                        </span>
+                      )}
                     </button>
                   </div>
+
+                  {/* Banner destacado si existen mensajes personales / de chat pendientes */}
+                  {notifResumen.notificacionesNoLeidas > 0 && notifSubTab === 'alertas' && (
+                    <div className="bg-gradient-to-r from-sky-50 via-indigo-50 to-blue-50 border-2 border-indigo-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs animate-fade-in">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                          <MessageSquare className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h4 className="text-sm font-black text-indigo-950">
+                              Tienes {notifResumen.notificacionesNoLeidas} {notifResumen.notificacionesNoLeidas === 1 ? 'mensaje de chat/retroalimentación pendiente' : 'mensajes de chat/retroalimentación pendientes'}
+                            </h4>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white animate-pulse">
+                              NUEVO
+                            </span>
+                          </div>
+                          <p className="text-xs text-indigo-700 mt-0.5">
+                            Compañeros o supervisión te han enviado mensajes en el canal interno de consejeros.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setNotifSubTab('chat')}
+                        className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap self-end sm:self-auto"
+                      >
+                        <MessageSquare className="w-4 h-4" />
+                        Abrir Chat Ahora
+                      </button>
+                    </div>
+                  )}
 
                   {notifSubTab === 'chat' ? (
                     <ChatInternoConsejeros />
@@ -4463,16 +4504,32 @@ export default function ConsejeroView() {
 
                       if (filtradas.length === 0) {
                         return (
-                          <div className="bg-white rounded-xl border border-slate-200 p-12 text-center flex flex-col items-center justify-center gap-3 shadow-xs">
+                          <div className="bg-white rounded-xl border border-slate-200 p-12 text-center flex flex-col items-center justify-center gap-3 shadow-xs animate-fade-in">
                             <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
                               <CheckCircle className="w-6 h-6" />
                             </div>
-                            <h4 className="text-sm font-bold text-slate-800">No se encontraron alertas pendientes</h4>
+                            <h4 className="text-sm font-bold text-slate-800">
+                              {notifPeriodo === 'HOY'
+                                ? 'No se reportan alertas generadas para el día de hoy'
+                                : 'No se encontraron alertas pendientes'}
+                            </h4>
                             <p className="text-xs text-slate-500 max-w-md">
-                              {notifSearchTerm
+                              {notifPeriodo === 'HOY'
+                                ? 'Para la fecha de hoy no hay citas vencidas ni ofertas caducadas. Para consultar las alertas acumuladas, selecciona "Mes en Curso" o "Histórico Total".'
+                                : notifSearchTerm
                                 ? 'No hay registros que coincidan con el término de búsqueda.'
                                 : 'Excelente, el sistema no reporta inconsistencias o vencimientos bajo el filtro actual.'}
                             </p>
+                            {notifPeriodo === 'HOY' && (
+                              <button
+                                type="button"
+                                onClick={() => handleApplyNotifFilters({ periodo: 'MES' })}
+                                className="mt-2 px-4 py-2 bg-[#009887] hover:bg-[#007d6e] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer transition-all flex items-center gap-2"
+                              >
+                                <Calendar className="w-4 h-4" />
+                                Consultar Alertas del Mes en Curso
+                              </button>
+                            )}
                           </div>
                         );
                       }
