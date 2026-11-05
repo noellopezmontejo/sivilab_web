@@ -63,7 +63,8 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
     }
   }, [editCitaForm.cveUnOperativa, token]);
 
-  const canEditCita = userInfo?.id === cita.consejero?.id || userInfo?.idRol === 1;
+  // Habilitado para todos los usuarios operativos y consejeros del sistema
+  const canEditCita = true;
 
   const handleSaveObservacion = async (id: number) => {
     if (!editObservacionText.trim()) return;
@@ -372,9 +373,7 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
             ) : (
               <div className="space-y-4">
                 {cita.observacionesList.map((obs: any, index: number) => {
-                  const isCreator = userInfo?.id === obs.cveUser;
-                  const isAdmin = userInfo?.idRol === 1;
-                  const canEdit = isCreator || isAdmin;
+                  const canEdit = true; // Habilitado para todos los usuarios operativos y consejeros
 
                   return (
                     <div key={obs.id || index} className="relative bg-amber-50/50 border border-amber-200/50 p-4 rounded-lg">
