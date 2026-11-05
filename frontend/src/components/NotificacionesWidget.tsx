@@ -59,6 +59,15 @@ export function NotificacionesWidget() {
     }
   };
 
+  const markAllAsRead = async () => {
+    try {
+      await api.markTodasNotificacionesLeidas(token);
+      setNotificaciones(prev => prev.map(n => ({ ...n, leida: true })));
+    } catch (err) {
+      console.error('Error marking all as read:', err);
+    }
+  };
+
   const handleOpenReminderModal = () => {
     setIsOpen(false);
     window.dispatchEvent(new CustomEvent('sivilab_open_notificaciones_reminder'));
@@ -149,6 +158,20 @@ export function NotificacionesWidget() {
           </div>
           
           {/* Lista de Notificaciones Directas */}
+          {unreadDirectCount > 0 && (
+            <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+              <span className="text-[11px] font-bold text-slate-600">
+                {unreadDirectCount} {unreadDirectCount === 1 ? 'aviso no leído' : 'avisos no leídos'}
+              </span>
+              <button
+                type="button"
+                onClick={markAllAsRead}
+                className="text-[11px] font-extrabold text-[#009887] hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <Check className="w-3.5 h-3.5" /> Marcar todos como leídos
+              </button>
+            </div>
+          )}
           <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
             {notificaciones.length === 0 ? (
               <div className="text-center text-slate-500 py-8 px-4">

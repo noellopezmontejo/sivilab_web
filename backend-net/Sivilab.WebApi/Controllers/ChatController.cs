@@ -313,7 +313,6 @@ namespace Sivilab.WebApi.Controllers
                     "EXEC dbo.sp_MarcarMensajeChatLeido NULL, @DestinatarioId, @RemitenteId",
                     new { DestinatarioId = cveUser.Value, RemitenteId = remitenteId }
                 );
-                return Ok(new { message = "Conversación marcada como leída." });
             }
             catch
             {
@@ -326,8 +325,23 @@ namespace Sivilab.WebApi.Controllers
                     m.Leido = true;
                 }
                 await _context.SaveChangesAsync();
-                return Ok(new { message = "Conversación marcada como leída." });
             }
+
+            // Marcar también las notificaciones directas asociadas a chat en NotificacionConsejero
+            try
+            {
+                var notifs = await _context.NotificacionesConsejeros
+                    .Where(n => n.CveUser == cveUser.Value && !n.Leida && (n.Enlace.Contains("subtab=chat") || n.Mensaje.Contains("mensaje de chat")))
+                    .ToListAsync();
+                foreach (var n in notifs)
+                {
+                    n.Leida = true;
+                }
+                await _context.SaveChangesAsync();
+            }
+            catch { }
+
+            return Ok(new { message = "Conversación marcada como leída." });
         }
 
         [HttpGet("consejeros")]

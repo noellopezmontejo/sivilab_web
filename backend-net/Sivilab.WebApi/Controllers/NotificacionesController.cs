@@ -102,18 +102,65 @@ namespace Sivilab.WebApi.Controllers
                 return Unauthorized(new { error = "Usuario no autorizado." });
             }
 
-            var notif = await _context.NotificacionesConsejeros
-                .FirstOrDefaultAsync(n => n.Id == id && (n.CveUser == effectiveUserId.Value || targetCveUser == null));
-
-            if (notif == null)
+            try
             {
-                return NotFound(new { error = "Notificación no encontrada." });
+                using var conn = new SqlConnection(_connectionString);
+                await conn.ExecuteAsync("EXEC dbo.sp_MarcarNotificacionLeida @Id, @CveUser", new { Id = id, CveUser = effectiveUserId.Value });
+                return Ok(new { message = "Notificación marcada como leída." });
+            }
+            catch
+            {
+                var notif = await _context.NotificacionesConsejeros
+                    .FirstOrDefaultAsync(n => n.Id == id && (n.CveUser == effectiveUserId.Value || targetCveUser == null));
+
+                if (notif == null)
+                {
+                    return NotFound(new { error = "Notificación no encontrada." });
+                }
+
+                notif.Leida = true;
+                await _context.SaveChangesAsync();
+
+                return Ok(new { message = "Notificación marcada como leída." });
+            }
+        }
+
+        [HttpPut("consejeros/leer-todas")]
+        public async Task<IActionResult> MarcarTodasLeidas()
+        {
+            var (targetCveUser, _, _) = ResolveTargetUser(null);
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            int? effectiveUserId = targetCveUser;
+            if (!effectiveUserId.HasValue && !string.IsNullOrEmpty(userIdClaim) && int.TryParse(userIdClaim, out int uid))
+            {
+                effectiveUserId = uid;
             }
 
-            notif.Leida = true;
-            await _context.SaveChangesAsync();
+            if (!effectiveUserId.HasValue)
+            {
+                return Unauthorized(new { error = "Usuario no autorizado." });
+            }
 
-            return Ok(new { message = "Notificación marcada como leída." });
+            try
+            {
+                using var conn = new SqlConnection(_connectionString);
+                await conn.ExecuteAsync("EXEC dbo.sp_MarcarTodasNotificacionesLeidas @CveUser", new { CveUser = effectiveUserId.Value });
+                return Ok(new { message = "Todas las notificaciones fueron marcadas como leídas." });
+            }
+            catch
+            {
+                var unreadNotifs = await _context.NotificacionesConsejeros
+                    .Where(n => n.CveUser == effectiveUserId.Value && !n.Leida)
+                    .ToListAsync();
+
+                foreach (var n in unreadNotifs)
+                {
+                    n.Leida = true;
+                }
+
+                await _context.SaveChangesAsync();
+                return Ok(new { message = "Todas las notificaciones fueron marcadas como leídas.", count = unreadNotifs.Count });
+            }
         }
 
         private (int? targetCveUser, string? targetUserName, bool isAdmin) ResolveTargetUser(int? requestedConsejeroId)

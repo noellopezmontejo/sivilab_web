@@ -742,6 +742,18 @@ export default function ConsejeroView() {
     }
   };
 
+  const handleMarcarTodasNotifsLeidas = async () => {
+    try {
+      await api.markTodasNotificacionesLeidas(token);
+      toast.success('Todas las notificaciones directas fueron marcadas como leídas.');
+      setNotifResumen(prev => ({ ...prev, notificacionesNoLeidas: 0 }));
+      loadNotificacionesResumen();
+    } catch (e) {
+      console.error(e);
+      toast.error('No se pudieron marcar como leídas las notificaciones.');
+    }
+  };
+
   // Estados para Expediente abierto desde Citados para Eventos
   const [expedienteFromCitadosEventos, setExpedienteFromCitadosEventos] = useState<boolean>(false);
   const [selectedExpedienteBuscador, setSelectedExpedienteBuscador] = useState<{ id: number; nombre: string } | null>(null);
@@ -4124,14 +4136,24 @@ export default function ConsejeroView() {
                           </p>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setNotifSubTab('chat')}
-                        className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap self-end sm:self-auto"
-                      >
-                        <MessageSquare className="w-4 h-4" />
-                        Abrir Chat Ahora
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
+                        <button
+                          type="button"
+                          onClick={handleMarcarTodasNotifsLeidas}
+                          className="px-3.5 py-2 bg-white hover:bg-slate-100 text-indigo-900 border border-indigo-200 text-xs font-bold rounded-xl shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                        >
+                          <Check className="w-4 h-4 text-indigo-600" />
+                          Marcar como leídas
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setNotifSubTab('chat')}
+                          className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                        >
+                          <MessageSquare className="w-4 h-4" />
+                          Abrir Chat Ahora
+                        </button>
+                      </div>
                     </div>
                   )}
 

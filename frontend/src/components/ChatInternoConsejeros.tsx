@@ -126,6 +126,10 @@ export function ChatInternoConsejeros() {
   useEffect(() => {
     loadConsejeros();
     loadMensajes();
+    // Al acceder al chat, marcar las notificaciones de chat acumuladas como leídas
+    if (token) {
+      api.markTodasNotificacionesLeidas(token).catch(() => {});
+    }
   }, [activeChatType, selectedConsejero, filtroCanalAsunto]);
 
   // Polling automático cada 6 segundos para tiempo real / desfasado

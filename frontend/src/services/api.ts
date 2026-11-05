@@ -205,6 +205,12 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` }
     });
   },
+  async markTodasNotificacionesLeidas(token: string) {
+    return fetchApi<any>('/notificaciones/consejeros/leer-todas', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
   async getNotificacionesResumen(token?: string, filters?: {
     periodo?: string;
     mes?: string;
