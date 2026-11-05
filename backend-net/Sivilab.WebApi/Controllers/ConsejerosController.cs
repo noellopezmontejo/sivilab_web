@@ -423,15 +423,8 @@ namespace Sivilab.WebApi.Controllers
             var cita = await _context.AtencionesSolicitante.FirstOrDefaultAsync(c => c.CveAtencion == id);
             if (cita == null) return NotFound(new { error = "Cita no encontrada." });
 
-            bool isCreator = cita.CveUser.HasValue && (cita.CveUser.Value.ToString() == asociadoIdClaim || cita.CveUser.Value.ToString() == userIdClaim);
-            bool isInternalStaff = userTypeClaim == "INTERNAL" || roleClaims.Any(r => 
-                r.Equals("Administrador", StringComparison.OrdinalIgnoreCase) || 
-                r.Equals("Consejero", StringComparison.OrdinalIgnoreCase) || 
-                r.Equals("Supervisor", StringComparison.OrdinalIgnoreCase) || 
-                r.Equals("SuperUsuario", StringComparison.OrdinalIgnoreCase) ||
-                r.Equals("CallCenter", StringComparison.OrdinalIgnoreCase));
-
-            if (!isCreator && !isInternalStaff)
+            // Solo denegar si es un perfil externo (Buscador o Empresa)
+            if (userTypeClaim == "BUSCADOR" || userTypeClaim == "EMPRESA")
             {
                 return Forbid();
             }
@@ -504,15 +497,8 @@ namespace Sivilab.WebApi.Controllers
             var observacion = await _context.SolicitantesObservacion.FirstOrDefaultAsync(o => o.CveObservacion == id);
             if (observacion == null) return NotFound(new { error = "Observación no encontrada." });
 
-            bool isCreator = observacion.CveUser.ToString() == userIdClaim || (!string.IsNullOrEmpty(asociadoIdClaim) && observacion.CveUser.ToString() == asociadoIdClaim);
-            bool isInternalStaff = userTypeClaim == "INTERNAL" || roleClaims.Any(r => 
-                r.Equals("Administrador", StringComparison.OrdinalIgnoreCase) || 
-                r.Equals("Consejero", StringComparison.OrdinalIgnoreCase) || 
-                r.Equals("Supervisor", StringComparison.OrdinalIgnoreCase) || 
-                r.Equals("SuperUsuario", StringComparison.OrdinalIgnoreCase) ||
-                r.Equals("CallCenter", StringComparison.OrdinalIgnoreCase));
-
-            if (!isCreator && !isInternalStaff)
+            // Solo denegar si es un perfil externo (Buscador o Empresa)
+            if (userTypeClaim == "BUSCADOR" || userTypeClaim == "EMPRESA")
             {
                 return Forbid();
             }
