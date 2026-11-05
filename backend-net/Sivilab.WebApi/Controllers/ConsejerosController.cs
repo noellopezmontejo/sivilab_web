@@ -416,15 +416,22 @@ namespace Sivilab.WebApi.Controllers
         public async Task<IActionResult> ActualizarCita(int id, [FromBody] UpdateCitaRequest request)
         {
             var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            var roleClaim = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Role)?.Value;
+            var asociadoIdClaim = User.FindFirst("AsociadoId")?.Value;
+            var userTypeClaim = User.FindFirst("UserType")?.Value;
+            var roleClaims = User.Claims.Where(c => c.Type == System.Security.Claims.ClaimTypes.Role || c.Type == "rol" || c.Type == "Role").Select(c => c.Value).ToList();
             
             var cita = await _context.AtencionesSolicitante.FirstOrDefaultAsync(c => c.CveAtencion == id);
             if (cita == null) return NotFound(new { error = "Cita no encontrada." });
 
-            bool isCreator = cita.CveUser.HasValue && cita.CveUser.Value.ToString() == userIdClaim;
-            bool isAdmin = roleClaim?.Equals("Administrador", StringComparison.OrdinalIgnoreCase) == true;
+            bool isCreator = cita.CveUser.HasValue && (cita.CveUser.Value.ToString() == asociadoIdClaim || cita.CveUser.Value.ToString() == userIdClaim);
+            bool isInternalStaff = userTypeClaim == "INTERNAL" || roleClaims.Any(r => 
+                r.Equals("Administrador", StringComparison.OrdinalIgnoreCase) || 
+                r.Equals("Consejero", StringComparison.OrdinalIgnoreCase) || 
+                r.Equals("Supervisor", StringComparison.OrdinalIgnoreCase) || 
+                r.Equals("SuperUsuario", StringComparison.OrdinalIgnoreCase) ||
+                r.Equals("CallCenter", StringComparison.OrdinalIgnoreCase));
 
-            if (!isCreator && !isAdmin)
+            if (!isCreator && !isInternalStaff)
             {
                 return Forbid();
             }
@@ -440,6 +447,14 @@ namespace Sivilab.WebApi.Controllers
             if (request.CveUser.HasValue && request.CveUser.Value > 0)
             {
                 cveUserValue = request.CveUser.Value;
+            }
+            else if (!string.IsNullOrEmpty(asociadoIdClaim) && int.TryParse(asociadoIdClaim, out int aid))
+            {
+                cveUserValue = aid;
+            }
+            else if (!string.IsNullOrEmpty(userIdClaim) && int.TryParse(userIdClaim, out int uid))
+            {
+                cveUserValue = uid;
             }
             var pCveUser = new Microsoft.Data.SqlClient.SqlParameter("@CveUser", cveUserValue);
             
@@ -482,20 +497,29 @@ namespace Sivilab.WebApi.Controllers
         public async Task<IActionResult> ActualizarObservacion(int id, [FromBody] UpdateObservacionRequest request)
         {
             var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            var roleClaim = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Role)?.Value;
+            var asociadoIdClaim = User.FindFirst("AsociadoId")?.Value;
+            var userTypeClaim = User.FindFirst("UserType")?.Value;
+            var roleClaims = User.Claims.Where(c => c.Type == System.Security.Claims.ClaimTypes.Role || c.Type == "rol" || c.Type == "Role").Select(c => c.Value).ToList();
 
             var observacion = await _context.SolicitantesObservacion.FirstOrDefaultAsync(o => o.CveObservacion == id);
             if (observacion == null) return NotFound(new { error = "Observación no encontrada." });
 
-            bool isCreator = observacion.CveUser.ToString() == userIdClaim;
-            bool isAdmin = roleClaim?.Equals("Administrador", StringComparison.OrdinalIgnoreCase) == true;
+            bool isCreator = observacion.CveUser.ToString() == userIdClaim || (!string.IsNullOrEmpty(asociadoIdClaim) && observacion.CveUser.ToString() == asociadoIdClaim);
+            bool isInternalStaff = userTypeClaim == "INTERNAL" || roleClaims.Any(r => 
+                r.Equals("Administrador", StringComparison.OrdinalIgnoreCase) || 
+                r.Equals("Consejero", StringComparison.OrdinalIgnoreCase) || 
+                r.Equals("Supervisor", StringComparison.OrdinalIgnoreCase) || 
+                r.Equals("SuperUsuario", StringComparison.OrdinalIgnoreCase) ||
+                r.Equals("CallCenter", StringComparison.OrdinalIgnoreCase));
 
-            if (!isCreator && !isAdmin)
+            if (!isCreator && !isInternalStaff)
             {
                 return Forbid();
             }
 
-            int currentUserId = int.TryParse(userIdClaim, out int uId) ? uId : 1;
+            int currentUserId = !string.IsNullOrEmpty(asociadoIdClaim) && int.TryParse(asociadoIdClaim, out int aId)
+                ? aId
+                : (int.TryParse(userIdClaim, out int uId) ? uId : 1);
             
             var pCveObservacion = new Microsoft.Data.SqlClient.SqlParameter("@CveObservacion", id);
             var pObservacion = new Microsoft.Data.SqlClient.SqlParameter("@Observacion", request.Observacion);
