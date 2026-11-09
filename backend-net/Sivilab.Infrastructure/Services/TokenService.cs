@@ -48,6 +48,14 @@ namespace Sivilab.Infrastructure.Services
             foreach (var role in roles)
             {
                 claims.Add(new Claim(ClaimTypes.Role, role));
+                if (string.Equals(role, "Administrador", StringComparison.OrdinalIgnoreCase)) claims.Add(new Claim("idRol", "1"));
+                else if (string.Equals(role, "Consejero_Concertador", StringComparison.OrdinalIgnoreCase)) claims.Add(new Claim("idRol", "2"));
+                else if (string.Equals(role, "Consejero_Perfilamiento", StringComparison.OrdinalIgnoreCase)) claims.Add(new Claim("idRol", "3"));
+                else if (string.Equals(role, "Consejero_Coordinador", StringComparison.OrdinalIgnoreCase)) claims.Add(new Claim("idRol", "4"));
+                else if (string.Equals(role, "Consejero_CallCenter", StringComparison.OrdinalIgnoreCase)) claims.Add(new Claim("idRol", "5"));
+                else if (string.Equals(role, "Apoyo_Consejero", StringComparison.OrdinalIgnoreCase)) claims.Add(new Claim("idRol", "6"));
+                else if (string.Equals(role, "Estadistica", StringComparison.OrdinalIgnoreCase)) claims.Add(new Claim("idRol", "7"));
+                else if (string.Equals(role, "Consultor", StringComparison.OrdinalIgnoreCase)) claims.Add(new Claim("idRol", "8"));
             }
 
             var secretKey = _config["Jwt:Secret"] ?? "SivilabSuperSecretSecurityKey2026!!!";

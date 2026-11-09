@@ -1169,6 +1169,19 @@ namespace Sivilab.WebApi.Controllers
                 );
 
                 int nuevaCitaId = (int)pCveAtencion.Value;
+
+                // Corregir autor de observación inicial para que sea quien canalizó/agendó (userIdStr), no el consejero asignado a atender
+                if (!string.IsNullOrEmpty(userIdStr) && int.TryParse(userIdStr, out int canalizoId))
+                {
+                    var obsInicial = await _context.SolicitantesObservacion
+                        .FirstOrDefaultAsync(o => o.CveAtencion == nuevaCitaId && o.CveSolicitante == request.BuscadorId);
+                    if (obsInicial != null && obsInicial.CveUser != canalizoId)
+                    {
+                        obsInicial.CveUser = canalizoId;
+                        await _context.SaveChangesAsync();
+                    }
+                }
+
                 if (request.CveUserConsejero.HasValue && request.CveUserConsejero.Value > 0)
                 {
                     var userConsejero = await _context.Users.FindAsync(request.CveUserConsejero.Value);

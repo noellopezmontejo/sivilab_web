@@ -25,6 +25,7 @@ interface ExpedienteItemData {
   empresaRFC: string | null;
   consejeroCita: string | null;
   consejeroObservacion: string | null;
+  consejeroGenerador?: string | null;
   cveAtencion?: number;
   cveVacante?: number;
   fechaObservacion?: string | null;
@@ -210,6 +211,12 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
 
       return (
         <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {item.consejeroGenerador && (
+            <div className="flex flex-col">
+              <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Generó (Cita)</span>
+              <span className="text-sm font-medium text-slate-800 mt-1">{item.consejeroGenerador}</span>
+            </div>
+          )}
           {item.consejeroCita && (
             <div className="flex flex-col">
               <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Atendió (Cita)</span>
@@ -219,7 +226,7 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
           <div className="flex flex-col">
             <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Observación por</span>
             <span className="text-sm font-medium text-slate-800 mt-1">
-              {item.consejeroObservacion || item.consejeroCita || 'Personal SIVILAB'}
+              {item.consejeroObservacion || item.consejeroGenerador || item.consejeroCita || 'Personal SIVILAB'}
             </span>
           </div>
           {item.origenAtencion && (
@@ -721,9 +728,9 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
 
                 {renderOfferDetails(item)}
                 
-                {item.consejeroCita && item.tipo.toUpperCase() !== 'PERFILAMIENTO_PSIC' && (
+                {(item.consejeroGenerador || item.consejeroCita) && item.tipo.toUpperCase() !== 'PERFILAMIENTO_PSIC' && (
                   <div className="mt-4 pt-3 border-t border-slate-50 flex justify-end">
-                    <p className="text-xs text-slate-400 italic font-medium">Generado por: {item.consejeroCita}</p>
+                    <p className="text-xs text-slate-400 italic font-medium">Generado por: {item.consejeroGenerador || item.consejeroCita}</p>
                   </div>
                 )}
               </div>

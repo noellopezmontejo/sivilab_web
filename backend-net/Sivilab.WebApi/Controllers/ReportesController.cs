@@ -36,38 +36,82 @@ namespace Sivilab.WebApi.Controllers
 
         private async Task<bool> HasTaskPermissionAsync(string taskClave)
         {
-            var roleClaim = User.FindFirst(ClaimTypes.Role)?.Value 
-                ?? User.FindFirst("rol")?.Value 
-                ?? User.FindFirst("UserType")?.Value;
+            var roleClaims = User.Claims
+                .Where(c => c.Type == ClaimTypes.Role || c.Type == "rol" || c.Type == "Role" || c.Type == "UserType")
+                .Select(c => c.Value)
+                .ToList();
 
-            if (string.Equals(roleClaim, "ADMINISTRADOR", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(roleClaim, "ADMIN", StringComparison.OrdinalIgnoreCase) ||
-                User.IsInRole("ADMINISTRADOR") || User.IsInRole("ADMIN"))
+            if (roleClaims.Any(r => string.Equals(r, "ADMINISTRADOR", StringComparison.OrdinalIgnoreCase) ||
+                                     string.Equals(r, "ADMIN", StringComparison.OrdinalIgnoreCase)) ||
+                User.IsInRole("ADMINISTRADOR") || User.IsInRole("ADMIN") || User.IsInRole("Administrador"))
             {
                 return true;
             }
 
+            // 1. Mapeo directo por nombre de rol
             int? roleId = null;
-            var roleIdClaim = User.FindFirst("idRol")?.Value ?? User.FindFirst("RoleId")?.Value;
-            if (int.TryParse(roleIdClaim, out int rId))
+            foreach (var rc in roleClaims)
             {
-                roleId = rId;
+                if (string.Equals(rc, "Administrador", StringComparison.OrdinalIgnoreCase) || string.Equals(rc, "ADMIN", StringComparison.OrdinalIgnoreCase)) { roleId = 1; break; }
+                if (string.Equals(rc, "Consejero_Concertador", StringComparison.OrdinalIgnoreCase)) { roleId = 2; break; }
+                if (string.Equals(rc, "Consejero_Perfilamiento", StringComparison.OrdinalIgnoreCase)) { roleId = 3; break; }
+                if (string.Equals(rc, "Consejero_Coordinador", StringComparison.OrdinalIgnoreCase)) { roleId = 4; break; }
+                if (string.Equals(rc, "Consejero_CallCenter", StringComparison.OrdinalIgnoreCase)) { roleId = 5; break; }
+                if (string.Equals(rc, "Apoyo_Consejero", StringComparison.OrdinalIgnoreCase)) { roleId = 6; break; }
+                if (string.Equals(rc, "Estadistica", StringComparison.OrdinalIgnoreCase)) { roleId = 7; break; }
+                if (string.Equals(rc, "Consultor", StringComparison.OrdinalIgnoreCase) || string.Equals(rc, "CONSULTOR", StringComparison.OrdinalIgnoreCase)) { roleId = 8; break; }
             }
-            else
+
+            // 2. Si no se resolvió por claim de rol, buscar en claims numéricos
+            if (!roleId.HasValue)
             {
-                var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                if (int.TryParse(userIdClaim, out int userId) && userId > 0)
+                var roleIdClaim = User.FindFirst("idRol")?.Value ?? User.FindFirst("RoleId")?.Value;
+                if (int.TryParse(roleIdClaim, out int rId) && rId > 0)
                 {
-                    var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.CveUser == userId);
-                    if (user != null)
+                    roleId = rId;
+                }
+            }
+
+            // 3. Si aún no, buscar por Acceso_Web (Email o Username)
+            if (!roleId.HasValue)
+            {
+                var username = User.FindFirst(ClaimTypes.Name)?.Value;
+                var email = User.FindFirst(ClaimTypes.Email)?.Value;
+                if (!string.IsNullOrEmpty(email) || !string.IsNullOrEmpty(username))
+                {
+                    var aw = await _context.AccesosWeb.AsNoTracking()
+                        .FirstOrDefaultAsync(a => (email != null && a.Email == email) || (username != null && a.UserName == username));
+                    if (aw != null && !string.IsNullOrEmpty(aw.Role))
                     {
-                        roleId = user.IdRol;
+                        if (aw.Role.Equals("Administrador", StringComparison.OrdinalIgnoreCase)) roleId = 1;
+                        else if (aw.Role.Equals("Consejero_Concertador", StringComparison.OrdinalIgnoreCase)) roleId = 2;
+                        else if (aw.Role.Equals("Consejero_Perfilamiento", StringComparison.OrdinalIgnoreCase)) roleId = 3;
+                        else if (aw.Role.Equals("Consejero_Coordinador", StringComparison.OrdinalIgnoreCase)) roleId = 4;
+                        else if (aw.Role.Equals("Consejero_CallCenter", StringComparison.OrdinalIgnoreCase)) roleId = 5;
+                        else if (aw.Role.Equals("Apoyo_Consejero", StringComparison.OrdinalIgnoreCase)) roleId = 6;
+                        else if (aw.Role.Equals("Estadistica", StringComparison.OrdinalIgnoreCase)) roleId = 7;
+                        else if (aw.Role.Equals("Consultor", StringComparison.OrdinalIgnoreCase)) roleId = 8;
+                    }
+                }
+            }
+
+            // 4. Si aún no, buscar por AsociadoId
+            if (!roleId.HasValue)
+            {
+                var asociadoClaim = User.FindFirst("AsociadoId")?.Value;
+                if (int.TryParse(asociadoClaim, out int cveUser) && cveUser > 0)
+                {
+                    var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.CveUser == cveUser);
+                    if (user?.IdRol.HasValue == true)
+                    {
+                        roleId = user.IdRol.Value;
                     }
                 }
             }
 
             if (roleId == 1) return true;
 
+            // 5. Verificar tareas del rol en BD
             if (roleId.HasValue && roleId.Value > 0)
             {
                 using var connection = new SqlConnection(_connectionString);
@@ -76,7 +120,21 @@ namespace Sivilab.WebApi.Controllers
                     new { IdRol = roleId.Value },
                     commandType: CommandType.StoredProcedure
                 );
-                return tareas.Any(t => string.Equals((string)t.ClaveUnica, taskClave, StringComparison.OrdinalIgnoreCase));
+                if (tareas.Any(t => string.Equals((string)t.ClaveUnica, taskClave, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return true;
+                }
+            }
+
+            // 6. Si es usuario interno (INTERNAL) y consulta reportes generales o de atención
+            var userType = User.FindFirst("UserType")?.Value;
+            if (string.Equals(userType, "INTERNAL", StringComparison.OrdinalIgnoreCase) ||
+                roleClaims.Any(r => r.StartsWith("Consejero", StringComparison.OrdinalIgnoreCase) || r.Equals("Apoyo_Consejero", StringComparison.OrdinalIgnoreCase) || r.Equals("Consultor", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (taskClave == "VER_REPORTES" || taskClave == "REPORTE_ATENCION")
+                {
+                    return true;
+                }
             }
 
             return false;

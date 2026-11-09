@@ -24,6 +24,7 @@ interface ExpedienteItemData {
   consejeroCita: string | null;
   consejeroReporte?: string | null;
   consejeroObservacion: string | null;
+  consejeroGenerador?: string | null;
   cveAtencion?: number | null;
   cveVacante?: number | null;
   fechaObservacion?: string | null;
@@ -211,6 +212,12 @@ export default function ExpedienteBuscadorModal({
 
       return (
         <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {item.consejeroGenerador && (
+            <div className="flex flex-col">
+              <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Generó (Cita)</span>
+              <span className="text-sm font-medium text-slate-800 mt-1">{item.consejeroGenerador}</span>
+            </div>
+          )}
           {item.consejeroCita && (
             <div className="flex flex-col">
               <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Atendió (Cita)</span>
@@ -220,7 +227,7 @@ export default function ExpedienteBuscadorModal({
           <div className="flex flex-col">
             <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Observación por</span>
             <span className="text-sm font-medium text-slate-800 mt-1">
-              {item.consejeroObservacion || item.consejeroCita || 'Personal SIVILAB'}
+              {item.consejeroObservacion || item.consejeroGenerador || item.consejeroCita || 'Personal SIVILAB'}
             </span>
           </div>
           {item.origenAtencion && (
@@ -348,6 +355,12 @@ export default function ExpedienteBuscadorModal({
 
       return (
         <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
+          {item.consejeroGenerador && (
+            <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(33.33% - 0.75rem)' }}>
+              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Generó (Cita)</span>
+              <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>{item.consejeroGenerador}</span>
+            </div>
+          )}
           {item.consejeroCita && (
             <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(33.33% - 0.75rem)' }}>
               <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Atendió (Cita)</span>
@@ -357,7 +370,7 @@ export default function ExpedienteBuscadorModal({
           <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(33.33% - 0.75rem)' }}>
             <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Observación por</span>
             <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>
-              {item.consejeroObservacion || item.consejeroCita || 'Personal SIVILAB'}
+              {item.consejeroObservacion || item.consejeroGenerador || item.consejeroCita || 'Personal SIVILAB'}
             </span>
           </div>
           {item.origenAtencion && (
@@ -670,9 +683,9 @@ export default function ExpedienteBuscadorModal({
 
                       {renderOfferDetails(item)}
                       
-                      {item.consejeroCita && item.tipo.toUpperCase() !== 'PERFILAMIENTO_PSIC' && (
+                      {(item.consejeroGenerador || item.consejeroCita) && item.tipo.toUpperCase() !== 'PERFILAMIENTO_PSIC' && (
                         <div className="mt-4 pt-3 border-t border-slate-50 flex justify-end">
-                          <p className="text-xs text-slate-400 italic font-medium">Generado por: {item.consejeroCita}</p>
+                          <p className="text-xs text-slate-400 italic font-medium">Generado por: {item.consejeroGenerador || item.consejeroCita}</p>
                         </div>
                       )}
                     </div>
@@ -874,10 +887,10 @@ export default function ExpedienteBuscadorModal({
                 <div style={{ padding: '0 0.5rem' }}>
                   <p style={{ fontSize: '0.875rem', marginBottom: '0.5rem', color: '#374151', textAlign: 'justify' }}>{item.descripcion}</p>
                   {renderPdfOfferDetails(item)}
-                  {(item.consejeroReporte || item.consejeroCita) && item.tipo.toUpperCase() !== 'PERFILAMIENTO_PSIC' && (
+                  {(item.consejeroGenerador || item.consejeroReporte || item.consejeroCita) && item.tipo.toUpperCase() !== 'PERFILAMIENTO_PSIC' && (
                     <div style={{ marginTop: '0.5rem', paddingTop: '0.25rem', borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'flex-end' }}>
                       <p style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>
-                        Generado por: {item.consejeroReporte || item.consejeroCita}
+                        Generado por: {item.consejeroGenerador || item.consejeroReporte || item.consejeroCita}
                       </p>
                     </div>
                   )}

@@ -1704,11 +1704,32 @@ namespace Sivilab.WebApi.Controllers
                                 NULLIF(LTRIM(RTRIM(uUlt.Nombre)), ''),
                                 NULLIF(LTRIM(RTRIM(ISNULL(awUlt.Nombre, '') + ' ' + ISNULL(awUlt.Paterrno, '') + ' ' + ISNULL(awUlt.Materno, ''))), ''),
                                 uUlt.user_name,
+                                CASE 
+                                    WHEN (o.Observacion LIKE '%CALL CENTER%' OR o.Observacion LIKE '%ATENCIÓN CIUDADANA%' OR o.Observacion LIKE '%ATENCION CIUDADANA%' OR o.Fecha = a.FechaCanalizado) 
+                                         AND a.CveUserCanalizo IS NOT NULL
+                                    THEN COALESCE(
+                                        NULLIF(LTRIM(RTRIM(uCan.Nombre)), ''),
+                                        NULLIF(LTRIM(RTRIM(ISNULL(awCan.Nombre, '') + ' ' + ISNULL(awCan.Paterrno, '') + ' ' + ISNULL(awCan.Materno, ''))), ''),
+                                        uCan.user_name,
+                                        NULLIF(LTRIM(RTRIM(a.CveUserCanalizo)), '')
+                                    )
+                                    ELSE NULL
+                                END,
                                 NULLIF(LTRIM(RTRIM(uCita.Nombre)), ''),
                                 NULLIF(LTRIM(RTRIM(ISNULL(awCita.Nombre, '') + ' ' + ISNULL(awCita.Paterrno, '') + ' ' + ISNULL(awCita.Materno, ''))), ''),
                                 uCita.user_name,
                                 'Personal SIVILAB'
                             ) AS ConsejeroObservacion,
+                            COALESCE(
+                                NULLIF(LTRIM(RTRIM(uCan.Nombre)), ''),
+                                NULLIF(LTRIM(RTRIM(ISNULL(awCan.Nombre, '') + ' ' + ISNULL(awCan.Paterrno, '') + ' ' + ISNULL(awCan.Materno, ''))), ''),
+                                uCan.user_name,
+                                NULLIF(LTRIM(RTRIM(a.CveUserCanalizo)), ''),
+                                NULLIF(LTRIM(RTRIM(uCita.Nombre)), ''),
+                                NULLIF(LTRIM(RTRIM(ISNULL(awCita.Nombre, '') + ' ' + ISNULL(awCita.Paterrno, '') + ' ' + ISNULL(awCita.Materno, ''))), ''),
+                                uCita.user_name,
+                                'Personal SIVILAB'
+                            ) AS ConsejeroGenerador,
                             a.CveAtencion AS CveAtencion,
                             CAST(NULL AS INT) AS CveVacante,
                             CAST(o.Fecha AS DATETIME) AS FechaObservacion,
@@ -1722,6 +1743,8 @@ namespace Sivilab.WebApi.Controllers
                         LEFT JOIN Acceso_Web awCita ON uCita.user_name = awCita.UserName
                         LEFT JOIN Users uSupCita ON uCita.CveConsejero = uSupCita.CveUser
                         LEFT JOIN Acceso_Web awSupCita ON uSupCita.user_name = awSupCita.UserName
+                        LEFT JOIN Users uCan ON (uCan.CveUser = TRY_CAST(a.CveUserCanalizo AS INT) OR uCan.user_name = a.CveUserCanalizo)
+                        LEFT JOIN Acceso_Web awCan ON uCan.user_name = awCan.UserName
                         LEFT JOIN Users uObs ON o.CveUser = uObs.CveUser
                         LEFT JOIN Acceso_Web awObs ON uObs.user_name = awObs.UserName
                         LEFT JOIN Users uUlt ON o.CveUserUltimo = uUlt.CveUser
@@ -1770,6 +1793,12 @@ namespace Sivilab.WebApi.Controllers
                                 )
                             END AS ConsejeroReporte,
                             NULL AS ConsejeroObservacion,
+                            COALESCE(
+                                NULLIF(LTRIM(RTRIM(uEnv.Nombre)), ''),
+                                NULLIF(LTRIM(RTRIM(ISNULL(awEnv.Nombre, '') + ' ' + ISNULL(awEnv.Paterrno, '') + ' ' + ISNULL(awEnv.Materno, ''))), ''),
+                                uEnv.user_name,
+                                'Consejero SIVILAB'
+                            ) AS ConsejeroGenerador,
                             es.CveEnvio AS CveAtencion,
                             es.CveVacante AS CveVacante,
                             CAST(NULL AS DATETIME) AS FechaObservacion,
@@ -1801,6 +1830,7 @@ namespace Sivilab.WebApi.Controllers
                             NULL AS ConsejeroCita,
                             NULL AS ConsejeroReporte,
                             NULL AS ConsejeroObservacion,
+                            CAST(NULL AS VARCHAR(100)) AS ConsejeroGenerador,
                             CAST(NULL AS INT) AS CveAtencion,
                             CAST(NULL AS INT) AS CveVacante,
                             CAST(NULL AS DATETIME) AS FechaObservacion,
@@ -1827,6 +1857,7 @@ namespace Sivilab.WebApi.Controllers
                             ISNULL(bp.EvaluadorUser, 'Bolsa Digital') AS ConsejeroCita,
                             ISNULL(bp.EvaluadorUser, 'Bolsa Digital') AS ConsejeroReporte,
                             NULL AS ConsejeroObservacion,
+                            ISNULL(bp.EvaluadorUser, 'Bolsa Digital') AS ConsejeroGenerador,
                             CAST(NULL AS INT) AS CveAtencion,
                             CAST(NULL AS INT) AS CveVacante,
                             CAST(NULL AS DATETIME) AS FechaObservacion,
@@ -1886,5 +1917,6 @@ namespace Sivilab.WebApi.Controllers
         public DateTime? FechaObservacion { get; set; }
         public string? HoraObservacion { get; set; }
         public string? OrigenAtencion { get; set; }
+        public string? ConsejeroGenerador { get; set; }
     }
 }
