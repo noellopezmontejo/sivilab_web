@@ -33,7 +33,7 @@ import AdminView from './views/AdminView';
 import EventosView from './views/EventosView';
 import ReportesView from './views/ReportesView';
 import TalonControlPrintView from './views/TalonControlPrintView';
-import BuzonBueView from './views/BuzonBueView';
+import BuzonBuetView from './views/BuzonBuetView';
 import { AtencionCiudadanaView } from './views/AtencionCiudadanaView';
 import { BuscadorOtpLoginForm } from './components/BuscadorOtpLoginForm';
 import { AdminOtpLoginForm } from './components/AdminOtpLoginForm';
@@ -222,7 +222,8 @@ function AppContent() {
           <Route path="/eventos" element={token ? <EventosView /> : <Navigate to="/" replace />} />
           <Route path="/reportes" element={token && (hasPermission('VER_REPORTES') || hasPermission('REPORTE_ATENCION')) ? <ReportesView /> : <Navigate to="/" replace />} />
           <Route path="/admin" element={token && activeRole === 'ADMIN' ? <AdminView /> : <Navigate to="/" replace />} />
-          <Route path="/buzonbue" element={token && activeRole === 'ADMIN' ? <BuzonBueView /> : <Navigate to="/" replace />} />
+          <Route path="/buzonbuet" element={token && activeRole === 'ADMIN' ? <BuzonBuetView /> : <Navigate to="/" replace />} />
+          <Route path="/buzonbue" element={<Navigate to="/buzonbuet" replace />} />
           <Route path="/imprimir-talon/:id" element={<TalonControlPrintView />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

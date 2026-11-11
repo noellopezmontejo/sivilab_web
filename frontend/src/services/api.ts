@@ -2160,38 +2160,51 @@ export const api = {
     });
   },
 
-  // BUE BUZON
+  // ==========================================
+  // BUZÓN BUET (Microservicio & Staging)
+  // ==========================================
+  async getBuzonBuetConfig(token: string) {
+    return fetchApi<{ baseUrl: string; hasServiceToken: boolean; syncEndpoint: string; source: string }>('/buzonbuet/config', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async sincronizarBuzonBuet(token: string) {
+    return fetchApi<{ exitoso: boolean; mensaje: string; totalDescargados: number; empresasProcesadas: number; vacantesProcesadas: number; solicitantesProcesados: number; detalles: string[] }>('/buzonbuet/sincronizar', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
   async getBuzonEmpresas(token: string) {
-    return fetchApi<any[]>('/buzonbue/empresas', {
+    return fetchApi<any[]>('/buzonbuet/empresas', {
       headers: { Authorization: `Bearer ${token}` }
     });
   },
   async updateBuzonEmpresa(token: string, id: number, estatus: string) {
-    return fetchApi<any>(`/buzonbue/empresas/${id}/estatus`, {
+    return fetchApi<any>(`/buzonbuet/empresas/${id}/estatus`, {
       method: 'PUT',
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify({ estatus })
     });
   },
   async getBuzonVacantes(token: string) {
-    return fetchApi<any[]>('/buzonbue/vacantes', {
+    return fetchApi<any[]>('/buzonbuet/vacantes', {
       headers: { Authorization: `Bearer ${token}` }
     });
   },
   async updateBuzonVacante(token: string, id: number, estatus: string) {
-    return fetchApi<any>(`/buzonbue/vacantes/${id}/estatus`, {
+    return fetchApi<any>(`/buzonbuet/vacantes/${id}/estatus`, {
       method: 'PUT',
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify({ estatus })
     });
   },
   async getBuzonSolicitantes(token: string) {
-    return fetchApi<any[]>('/buzonbue/solicitantes', {
+    return fetchApi<any[]>('/buzonbuet/solicitantes', {
       headers: { Authorization: `Bearer ${token}` }
     });
   },
   async updateBuzonSolicitante(token: string, id: number, estatus: string) {
-    return fetchApi<any>(`/buzonbue/solicitantes/${id}/estatus`, {
+    return fetchApi<any>(`/buzonbuet/solicitantes/${id}/estatus`, {
       method: 'PUT',
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify({ estatus })

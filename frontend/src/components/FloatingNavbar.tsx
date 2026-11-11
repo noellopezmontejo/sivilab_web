@@ -87,7 +87,7 @@ export function FloatingNavbar() {
   const isEventosActive = location.pathname === '/eventos';
   const isReportesActive = location.pathname === '/reportes';
   const isAdminActive = location.pathname === '/admin';
-  const isBuzonActive = location.pathname === '/buzonbue';
+  const isBuzonActive = location.pathname === '/buzonbuet' || location.pathname === '/buzonbue';
   const isAtencionCiudadanaActive = location.pathname.includes('/atencion-ciudadana');
 
   return (
@@ -425,18 +425,18 @@ export function FloatingNavbar() {
             </button>
           )}
 
-          {/* Buzón BUE */}
+          {/* Buzón BUET */}
           {token && activeRole === 'ADMIN' && (
             <button
               ref={isBuzonActive ? activeBtnRef : null}
               onClick={() => {
-                navigate('/buzonbue');
+                navigate('/buzonbuet');
               }}
               className={getButtonClass(isBuzonActive)}
-              title="Buzón BUE"
+              title="Buzón BUET (Bolsa Única de Empleo del Trabajo)"
             >
               <Inbox className="w-3.5 h-3.5 shrink-0" />
-              <span>Buzón BUE</span>
+              <span>Buzón BUET</span>
             </button>
           )}
 

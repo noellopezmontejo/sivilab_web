@@ -32,7 +32,8 @@ builder.Services.AddDbContext<SivilabDbContext>(options =>
 
 // Configure Dependency Injection
 builder.Services.AddScoped<ITokenService, TokenService>();
-builder.Services.AddHttpClient<Sivilab.Core.Services.IBueIntegrationService, Sivilab.Core.Services.BueIntegrationService>();
+builder.Services.AddHttpClient<Sivilab.Core.Interfaces.IBuetIntegrationService, Sivilab.Infrastructure.Services.BuetIntegrationService>();
+builder.Services.AddScoped<Sivilab.Core.Services.IBueIntegrationService>(sp => sp.GetRequiredService<Sivilab.Core.Interfaces.IBuetIntegrationService>());
 
 // Módulo de Atención Ciudadana
 builder.Services.AddScoped<Sivilab.Core.Interfaces.IAtencionCiudadanaRepository, Sivilab.Infrastructure.Data.Repositories.AtencionCiudadanaRepository>();
