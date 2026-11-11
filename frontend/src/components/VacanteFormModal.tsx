@@ -162,10 +162,30 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
     }
   };
 
-  // Tab active states: 'generales' | 'prestaciones' | 'empresa' | 'complementaria'
-  const [activeTab, setActiveTab] = useState<'generales' | 'prestaciones' | 'empresa' | 'complementaria'>('generales');
+  // Tab active states: 'generales' | 'prestaciones' | 'empresa' | 'abriendo' | 'complementaria'
+  const [activeTab, setActiveTab] = useState<'generales' | 'prestaciones' | 'empresa' | 'abriendo' | 'complementaria'>('generales');
   const [colonias, setColonias] = useState<{ id: number; code: string; nombre: string }[]>([]);
   const [loadingCP, setLoadingCP] = useState(false);
+
+  // Abriendo Espacios Catálogos
+  const [catGruposAE, setCatGruposAE] = useState<any[]>([]);
+  const [catTiposAE, setCatTiposAE] = useState<any[]>([]);
+  const [catDiscapacidades, setCatDiscapacidades] = useState<any[]>([]);
+  const [selectedDiscapacidadId, setSelectedDiscapacidadId] = useState<number>(0);
+
+  useEffect(() => {
+    if (showNewVacancyModal && token) {
+      if (catGruposAE.length === 0) {
+        api.getGruposAE(token).then(res => setCatGruposAE(res || [])).catch(console.error);
+      }
+      if (catTiposAE.length === 0) {
+        api.getTiposAE(token).then(res => setCatTiposAE(res || [])).catch(console.error);
+      }
+      if (catDiscapacidades.length === 0) {
+        api.getDiscapacidades(token).then(res => setCatDiscapacidades(res || [])).catch(console.error);
+      }
+    }
+  }, [showNewVacancyModal, token]);
 
   // Scroll Detection & Enforcement State
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -251,21 +271,24 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
   };
 
   const handleAddDiscapacidad = () => {
-    const selected = newVacancyForm.tipoDiscapacidadSeleccionada;
-    if (selected && selected !== 'Ninguna') {
-      if (!newVacancyForm.discapacidades.includes(selected)) {
-        setNewVacancyForm({
-          ...newVacancyForm,
-          discapacidades: [...newVacancyForm.discapacidades, selected]
-        });
-      }
+    if (!selectedDiscapacidadId || selectedDiscapacidadId === 0) return;
+    const found = catDiscapacidades.find(d => d.cveDiscapacidad === selectedDiscapacidadId);
+    const discName = found ? found.descripcion : `Discapacidad ${selectedDiscapacidadId}`;
+    const currentList = newVacancyForm.discapacidades || [];
+    if (!currentList.includes(discName)) {
+      setNewVacancyForm({
+        ...newVacancyForm,
+        discapacidades: [...currentList, discName]
+      });
     }
+    setSelectedDiscapacidadId(0);
   };
 
   const handleRemoveDiscapacidad = (discapacidad: string) => {
+    const currentList = newVacancyForm.discapacidades || [];
     setNewVacancyForm({
       ...newVacancyForm,
-      discapacidades: newVacancyForm.discapacidades.filter((d: string) => d !== discapacidad)
+      discapacidades: currentList.filter((d: string) => d !== discapacidad)
     });
   };
 
@@ -393,6 +416,21 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
               >
                 <Building className={`w-4 h-4 ${activeTab === 'empresa' ? 'text-[#f5d085]' : 'text-[#bc955c]'}`} />
                 Empresa / Sucursal {scrolledTabs['empresa'] && <span className="text-[11px] text-emerald-300 ml-0.5 font-black">✓</span>}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('abriendo');
+                  scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`px-4 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
+                  activeTab === 'abriendo' 
+                    ? 'bg-gradient-to-r from-[#13322e] to-[#1e4a43] text-white border border-[#bc955c]/40 shadow-sm font-black' 
+                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+                }`}
+              >
+                <Briefcase className={`w-4 h-4 ${activeTab === 'abriendo' ? 'text-[#f5d085]' : 'text-[#bc955c]'}`} />
+                Abriendo Espacios {scrolledTabs['abriendo'] && <span className="text-[11px] text-emerald-300 ml-0.5 font-black">✓</span>}
               </button>
               <button
                 type="button"
@@ -1600,7 +1638,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                     )}
                   </div>
 
-                  {/* Botón de continuación hacia Inf. Complementaria */}
+                  {/* Botón de continuación hacia Abriendo Espacios */}
                   <div className="pt-4 border-t border-slate-200 flex justify-between items-center">
                     <button
                       type="button"
@@ -1616,6 +1654,186 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                       type="button"
                       onClick={() => {
                         setScrolledTabs(prev => ({ ...prev, empresa: true }));
+                        setActiveTab('abriendo');
+                        setTimeout(() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }), 50);
+                      }}
+                      className="bg-[#235b4e] hover:bg-[#1a473d] text-white px-5 py-2.5 rounded shadow text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer"
+                    >
+                      Continuar a Abriendo Espacios
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: ABRIENDO ESPACIOS */}
+              {activeTab === 'abriendo' && (
+                <div className="space-y-6 animate-fade-in font-sans">
+                  <div className="flex items-center justify-between border-b border-gob-border pb-1.5 flex-wrap gap-2">
+                    <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider flex items-center gap-1.5">
+                      <Briefcase className="w-4 h-4 text-[#bc955c]" />
+                      Programa Abriendo Espacios (Inclusión Laboral)
+                    </h4>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-lg border border-gob-border shadow-xs space-y-4">
+                    {/* GRUPO */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 items-center gap-2">
+                      <label className="text-slate-700 font-bold uppercase text-[10px] md:text-right">
+                        Grupo
+                      </label>
+                      <div className="md:col-span-3">
+                        <select
+                          value={Number(newVacancyForm.cveGrupoAE) || 0}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            const foundGroup = catGruposAE.find(g => g.cveGrupoAE === val);
+                            setNewVacancyForm({
+                              ...newVacancyForm,
+                              cveGrupoAE: val,
+                              cveTipoAE: foundGroup?.cveTipoAE || newVacancyForm.cveTipoAE || 0
+                            });
+                          }}
+                          className="w-full p-2.5 border border-gob-border rounded bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#4a90e2]"
+                        >
+                          <option value={0}>-- Seleccione Grupo --</option>
+                          {catGruposAE.map(g => (
+                            <option key={g.cveGrupoAE} value={g.cveGrupoAE}>
+                              {g.descripcion}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* SUBGRUPO */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 items-center gap-2">
+                      <label className="text-slate-700 font-bold uppercase text-[10px] md:text-right">
+                        Subgrupo
+                      </label>
+                      <div className="md:col-span-3">
+                        <select
+                          value={Number(newVacancyForm.cveTipoAE) || 0}
+                          onChange={(e) => setNewVacancyForm({
+                            ...newVacancyForm,
+                            cveTipoAE: Number(e.target.value)
+                          })}
+                          className="w-full p-2.5 border border-gob-border rounded bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#4a90e2]"
+                        >
+                          <option value={0}>-- Seleccione Subgrupo --</option>
+                          {catTiposAE.map(t => (
+                            <option key={t.cveTipoAE} value={t.cveTipoAE}>
+                              {t.descripcion}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* DISCAPACIDAD */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 items-center gap-2 pt-2 border-t border-slate-100">
+                      <label className="text-slate-700 font-bold uppercase text-[10px] md:text-right">
+                        Discapacidad
+                      </label>
+                      <div className="md:col-span-3 flex items-center gap-3">
+                        <select
+                          value={selectedDiscapacidadId}
+                          onChange={(e) => setSelectedDiscapacidadId(Number(e.target.value))}
+                          className="flex-1 p-2.5 border border-gob-border rounded bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#4a90e2]"
+                        >
+                          <option value={0}>-- Seleccione Discapacidad --</option>
+                          {catDiscapacidades.map(d => (
+                            <option key={d.cveDiscapacidad} value={d.cveDiscapacidad}>
+                              {d.descripcion}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button
+                          type="button"
+                          onClick={handleAddDiscapacidad}
+                          disabled={selectedDiscapacidadId === 0}
+                          className="bg-[#235b4e] hover:bg-[#1a473d] text-white font-bold px-5 py-2.5 rounded text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-sm min-w-[90px]"
+                        >
+                          Agregar
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Tabla de Discapacidades */}
+                  <div className="border border-slate-300 rounded overflow-hidden shadow-sm bg-white">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-100 border-b border-slate-300 text-slate-700 font-bold uppercase text-[10px]">
+                          <th className="p-2.5 border-r border-slate-300 w-12 text-center">#</th>
+                          <th className="p-2.5 border-r border-slate-300">DISCAPACIDAD</th>
+                          <th className="p-2.5 text-center w-24">ACCIÓN</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 bg-white">
+                        {(!newVacancyForm.discapacidades || newVacancyForm.discapacidades.length === 0) ? (
+                          <tr>
+                            <td colSpan={3} className="p-5 text-center text-slate-400 italic bg-slate-50 text-xs">
+                              No hay discapacidades agregadas a la tabla.
+                            </td>
+                          </tr>
+                        ) : (
+                          newVacancyForm.discapacidades.map((item: string, idx: number) => (
+                            <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                              <td className="p-2.5 border-r border-slate-200 text-center font-mono text-slate-500 text-xs font-bold">
+                                {idx + 1}
+                              </td>
+                              <td className="p-2.5 border-r border-slate-200 font-bold text-slate-800 text-xs uppercase">
+                                {item}
+                              </td>
+                              <td className="p-2.5 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveDiscapacidad(item)}
+                                  className="bg-red-50 hover:bg-red-100 text-red-700 font-bold px-2 py-1 rounded text-[11px] border border-red-200 transition-all cursor-pointer"
+                                  title="Eliminar"
+                                >
+                                  🗑️
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Observaciones de Inclusión */}
+                  <div className="flex flex-col gap-1">
+                    <label className="text-slate-700 font-bold uppercase text-[10px]">
+                      Observaciones de Inclusión / Adaptaciones del Puesto
+                    </label>
+                    <textarea
+                      rows={3}
+                      placeholder="Indique las adaptaciones de accesibilidad, condiciones del espacio físico o especificaciones del puesto..."
+                      className="border border-gob-border p-2.5 rounded text-slate-800 text-xs font-medium focus:outline-none focus:border-[#4a90e2]"
+                      value={newVacancyForm.observacionDiscapacidad || ''}
+                      onChange={e => setNewVacancyForm({ ...newVacancyForm, observacionDiscapacidad: e.target.value })}
+                    />
+                  </div>
+
+                  {/* Botones de navegación */}
+                  <div className="pt-4 border-t border-slate-200 flex justify-between items-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('empresa');
+                        setTimeout(() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }), 50);
+                      }}
+                      className="text-slate-600 hover:text-slate-800 px-4 py-2 text-xs font-bold uppercase tracking-wider cursor-pointer"
+                    >
+                      ← Volver a Empresa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScrolledTabs(prev => ({ ...prev, abriendo: true }));
                         setActiveTab('complementaria');
                         setTimeout(() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }), 50);
                       }}
@@ -1635,7 +1853,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                   {/* Info Complementaria inputs */}
                   <div className="space-y-4">
                     <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b border-gob-border pb-1.5">
-                      Información de Vinculación e Inclusión
+                      Información de Vinculación
                     </h4>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-semibold">
                       <div className="flex flex-col gap-1">
@@ -1653,69 +1871,6 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           <option value="Otro">Otro</option>
                         </select>
                       </div>
-                      <div className="flex flex-col gap-1">
-                        <label className="text-slate-500 uppercase text-[9px] font-bold">Tipo de Discapacidad Admitida (Inclusión)</label>
-                        <div className="flex gap-2">
-                          <select
-                            className="border border-gob-border p-2.5 rounded text-slate-800 bg-white flex-1 font-medium"
-                            value={newVacancyForm.tipoDiscapacidadSeleccionada}
-                            onChange={e => setNewVacancyForm({ ...newVacancyForm, tipoDiscapacidadSeleccionada: e.target.value })}
-                          >
-                            <option value="Ninguna">Ninguna / No aplica</option>
-                            <option value="Motriz">Motriz (Dificultad de movilidad)</option>
-                            <option value="Visual">Visual (Ceguera o debilidad visual)</option>
-                            <option value="Auditiva">Auditiva (Sordera o hipoacusia)</option>
-                            <option value="Intelectual">Intelectual</option>
-                            <option value="Mental">Mental / Psicosocial</option>
-                          </select>
-                          <button
-                            type="button"
-                            onClick={handleAddDiscapacidad}
-                            className="bg-[#13322e] hover:bg-[#0f2825] text-white font-bold text-xs uppercase px-4 py-2.5 rounded cursor-pointer transition-colors"
-                          >
-                            Agregar
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Disability Table list */}
-                  <div className="space-y-2">
-                    <span className="text-slate-500 uppercase text-[9px] font-bold block">Lista de Discapacidades Aceptadas para el Puesto</span>
-                    <div className="border border-gob-border rounded overflow-hidden bg-white max-w-lg">
-                      <table className="w-full text-left border-collapse text-xs bg-white">
-                        <thead>
-                          <tr className="bg-[#f5f5f7] border-b border-gob-border text-slate-500 font-bold">
-                            <th className="p-3">Discapacidad</th>
-                            <th className="p-3 text-right">Acciones</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 font-medium">
-                          {newVacancyForm.discapacidades && newVacancyForm.discapacidades.length > 0 ? (
-                            newVacancyForm.discapacidades.map((dis: string, index: number) => (
-                              <tr key={index} className="hover:bg-slate-50">
-                                <td className="p-3 text-slate-800">{dis}</td>
-                                <td className="p-3 text-right">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveDiscapacidad(dis)}
-                                    className="text-red-600 hover:text-red-800 p-1 rounded hover:bg-red-50 cursor-pointer"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
-                                </td>
-                              </tr>
-                            ))
-                          ) : (
-                            <tr>
-                              <td colSpan={2} className="p-4 text-center text-slate-400 italic">
-                                Ninguna discapacidad cargada. El puesto no tiene exclusiones ni adecuaciones marcadas.
-                              </td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
                     </div>
                   </div>
 
@@ -1729,6 +1884,20 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                       value={newVacancyForm.observaciones}
                       onChange={e => setNewVacancyForm({ ...newVacancyForm, observaciones: e.target.value })}
                     />
+                  </div>
+
+                  {/* Botón de navegación hacia atrás */}
+                  <div className="pt-4 border-t border-slate-200 flex justify-start items-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('abriendo');
+                        setTimeout(() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }), 50);
+                      }}
+                      className="text-slate-600 hover:text-slate-800 px-4 py-2 text-xs font-bold uppercase tracking-wider cursor-pointer"
+                    >
+                      ← Volver a Abriendo Espacios
+                    </button>
                   </div>
                 </div>
               )}

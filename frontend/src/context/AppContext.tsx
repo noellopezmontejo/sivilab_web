@@ -500,10 +500,13 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     ubicacionCorreo: 'reclutamiento@logisticademexico.com',
     ubicacionLocalidad: null as number | null,
 
-    // Inf Complementaria
+    // Inf Complementaria & Abriendo Espacios
     comoEnteroSne: 'Redes Sociales',
     discapacidades: [] as string[],
     tipoDiscapacidadSeleccionada: 'Ninguna',
+    cveGrupoAE: 0,
+    cveTipoAE: 0,
+    observacionDiscapacidad: '',
     observaciones: ''
   });
   const [showNewVacancyModal, setShowNewVacancyModal] = useState(false);
@@ -1035,6 +1038,9 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       comoEnteroSne: 'Redes Sociales',
       discapacidades: [] as string[],
       tipoDiscapacidadSeleccionada: 'Ninguna',
+      cveGrupoAE: 0,
+      cveTipoAE: 0,
+      observacionDiscapacidad: '',
       observaciones: ''
     });
   };
@@ -1156,6 +1162,9 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       ubicacionCorreo: newVacancyForm.ubicacionCorreo,
       comoEnteroSne: newVacancyForm.comoEnteroSne,
       discapacidades: newVacancyForm.discapacidades,
+      cveGrupoAE: newVacancyForm.cveGrupoAE || null,
+      cveTipoAE: newVacancyForm.cveTipoAE || null,
+      observacionDiscapacidad: newVacancyForm.observacionDiscapacidad || '',
       vigencia: newVacancyForm.vigencia,
       estatus: newVacancyForm.estatus,
       experienciaPuesto: newVacancyForm.experienciaPuesto,

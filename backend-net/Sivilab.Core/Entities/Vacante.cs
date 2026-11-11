@@ -63,6 +63,8 @@ namespace Sivilab.Core.Entities
         public short? CveInfoSEE { get; set; }
         public DateTime? Vigencia { get; set; }
         public int? CPUbicacion { get; set; }
+        public string? ObservacionDiscapacidad { get; set; }
+        public short? CapDiferentes { get; set; }
 
         // Navigation properties
         public virtual CatEmpresa? Empresa { get; set; }

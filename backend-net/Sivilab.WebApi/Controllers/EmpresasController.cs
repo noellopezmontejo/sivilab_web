@@ -82,6 +82,9 @@ namespace Sivilab.WebApi.Controllers
             public string? UbicacionCorreo { get; set; }
             public string? ComoEnteroSne { get; set; }
             public List<string> Discapacidades { get; set; } = new List<string>();
+            public string? ObservacionDiscapacidad { get; set; }
+            public int? CveGrupoAE { get; set; }
+            public int? CveTipoAE { get; set; }
             public string? Vigencia { get; set; }
             public int Estatus { get; set; }
             public string? ExperienciaPuesto { get; set; }
@@ -258,6 +261,7 @@ namespace Sivilab.WebApi.Controllers
                     vigencia = vacante.Vigencia?.ToString("yyyy-MM-dd") ?? "",
                     modalidades = vacante.VacanteModalidades.Select(vm => vm.Modalidad).ToList(),
                     discapacidades = vacante.Discapacidades.Where(d => d.CveDiscapacidad.HasValue).Select(d => MapDiscapacidadIdToString(d.CveDiscapacidad!.Value)).ToList(),
+                    observacionDiscapacidad = vacante.ObservacionDiscapacidad ?? "",
                     cpUbicacion = vacante.CPUbicacion,
                     cveLocalidad = vacante.CveLocalidad,
                     idiomas = vacante.IdiomasVacante?.Select(i => new
@@ -627,7 +631,9 @@ namespace Sivilab.WebApi.Controllers
                 CveInfoSEE = MapComoEnteroSne(request.ComoEnteroSne),
                 Vigencia = parsedVigencia,
                 CPUbicacion = request.CPUbicacion,
-                CveLocalidad = request.CveLocalidad
+                CveLocalidad = request.CveLocalidad,
+                ObservacionDiscapacidad = request.ObservacionDiscapacidad,
+                CapDiferentes = (short?)(request.Discapacidades != null && request.Discapacidades.Count > 0 ? 1 : 0)
             };
 
             _context.Vacantes.Add(vacancy);
@@ -1488,6 +1494,8 @@ namespace Sivilab.WebApi.Controllers
 
                 vacancy.CPUbicacion = request.CPUbicacion;
                 vacancy.CveLocalidad = request.CveLocalidad;
+                vacancy.ObservacionDiscapacidad = request.ObservacionDiscapacidad;
+                vacancy.CapDiferentes = (short?)(request.Discapacidades != null && request.Discapacidades.Count > 0 ? 1 : 0);
 
                 _context.Entry(vacancy).Property(v => v.Fecha_dt).IsModified = false;
                 await _context.SaveChangesAsync();
@@ -2166,6 +2174,10 @@ namespace Sivilab.WebApi.Controllers
 
         private static int MapDiscapacidadStringToId(string value)
         {
+            if (int.TryParse(value, out int id) && id > 0)
+            {
+                return id;
+            }
             var val = value.ToLower();
             if (val.Contains("auditiv")) return 2;
             if (val.Contains("visual")) return 3;
