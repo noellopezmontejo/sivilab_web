@@ -3,6 +3,7 @@ import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import { api } from '../services/api';
 import { toast } from 'sonner';
+import Swal from 'sweetalert2';
 import { useAppContext } from '../context/AppContext';
 import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, PhoneCall, Award, Sparkles, ArrowLeft, Shield , Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X, Bell, Send, AlertTriangle, Check, MessageSquare, RotateCcw, Loader2, Filter, Copy, MessageCircle, CheckSquare, Square } from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
@@ -182,6 +183,7 @@ export default function ConsejeroView() {
     origenesCitas,
     estatusCitas,
     counselorAppointments,
+    refreshAppointments,
     citasFilterOffice,
     setCitasFilterOffice,
     citasFilterConsejero,
@@ -231,6 +233,7 @@ export default function ConsejeroView() {
     isLoadingProxyBuscador,
     handleNavigateToManageBuscador,
     handleCreateCitaSubmit,
+    isCreatingCita,
     handleStartAttention,
     handleFinalizeAttention,
     citaForm,
@@ -958,6 +961,83 @@ export default function ConsejeroView() {
       }
     } catch (error: any) {
       toast.error(error.message || 'Error al actualizar observación');
+    }
+  };
+
+  const handleCancelarCita = async (citaId: number) => {
+    const { value: motivo, isConfirmed } = await Swal.fire({
+      title: '¿Cancelar Cita?',
+      text: 'Indique el motivo de la cancelación (opcional):',
+      input: 'textarea',
+      inputPlaceholder: 'Escriba aquí el motivo...',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, Cancelar Cita',
+      cancelButtonText: 'Regresar',
+      confirmButtonColor: '#e11d48',
+      cancelButtonColor: '#64748b'
+    });
+
+    if (isConfirmed) {
+      try {
+        await api.cancelarCita(token, citaId, motivo || 'Cancelada por el usuario');
+        Swal.fire({
+          icon: 'success',
+          title: 'Cita Cancelada',
+          text: 'La cita ha sido marcada como cancelada exitosamente.',
+          confirmButtonColor: '#235b4e'
+        });
+        const resp = await api.getCitas(token);
+        setCounselorAppointments(resp);
+        if (selectedCitaExpediente?.id === citaId) {
+          setShowCitaExpedienteModal(false);
+          setSelectedCitaExpediente(null);
+        }
+      } catch (err: any) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Error al cancelar',
+          text: err.message || 'No se pudo cancelar la cita',
+          confirmButtonColor: '#235b4e'
+        });
+      }
+    }
+  };
+
+  const handleEliminarCita = async (citaId: number) => {
+    const { isConfirmed } = await Swal.fire({
+      title: '¿Eliminar Cita?',
+      text: 'Esta acción dará de baja la cita del sistema. ¿Desea continuar?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, Eliminar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#64748b'
+    });
+
+    if (isConfirmed) {
+      try {
+        await api.eliminarCita(token, citaId, 'Eliminada por el usuario');
+        Swal.fire({
+          icon: 'success',
+          title: 'Cita Eliminada',
+          text: 'La cita ha sido eliminada correctamente.',
+          confirmButtonColor: '#235b4e'
+        });
+        const resp = await api.getCitas(token);
+        setCounselorAppointments(resp);
+        if (selectedCitaExpediente?.id === citaId) {
+          setShowCitaExpedienteModal(false);
+          setSelectedCitaExpediente(null);
+        }
+      } catch (err: any) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Error al eliminar',
+          text: err.message || 'No se pudo eliminar la cita',
+          confirmButtonColor: '#235b4e'
+        });
+      }
     }
   };
 
@@ -2582,9 +2662,17 @@ export default function ConsejeroView() {
                               <span className="px-3 py-1 text-[10px] sm:text-xs font-bold bg-emerald-50 text-emerald-700 rounded-full border border-emerald-200 uppercase tracking-wider shadow-sm flex items-center gap-1">
                                 <CheckCircle2 size={12} /> Atendido
                               </span>
+                            ) : app.estatus === 'Cancelado' || app.estatus === 'Cancelada' ? (
+                              <span className="px-3 py-1 text-[10px] sm:text-xs font-bold bg-rose-50 text-rose-700 rounded-full border border-rose-200 uppercase tracking-wider shadow-sm flex items-center gap-1">
+                                <XCircle size={12} /> Cancelada
+                              </span>
+                            ) : app.estatus === 'Eliminada' || app.estatus === 'Eliminado' ? (
+                              <span className="px-3 py-1 text-[10px] sm:text-xs font-bold bg-slate-100 text-slate-700 rounded-full border border-slate-300 uppercase tracking-wider shadow-sm flex items-center gap-1">
+                                <Trash2 size={12} /> Eliminada
+                              </span>
                             ) : (
                               <span className="px-3 py-1 text-[10px] sm:text-xs font-bold bg-amber-50 text-amber-700 rounded-full border border-amber-200 uppercase tracking-wider shadow-sm flex items-center gap-1">
-                                <Clock size={12} /> Pendiente
+                                <Clock size={12} /> {app.estatus || 'Pendiente'}
                               </span>
                             )}
                             <span className="text-[10px] font-bold text-[#9f2241] font-mono flex items-center gap-1 mt-0.5">
@@ -2678,12 +2766,41 @@ export default function ConsejeroView() {
                             Gestionar
                           </button>
                           
-                          {app.estatus !== 'Atendido' && (
+                          {app.estatus !== 'Atendido' && app.estatus !== 'Cancelado' && app.estatus !== 'Cancelada' && app.estatus !== 'Eliminada' && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleCancelarCita(app.id)}
+                                className="bg-white border border-rose-300 text-rose-600 hover:bg-rose-50 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-md transition-all flex items-center gap-1 shadow-xs"
+                                title="Cancelar Cita"
+                              >
+                                <XCircle size={14} /> Cancelar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleEliminarCita(app.id)}
+                                className="bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-md transition-all flex items-center gap-1 shadow-xs"
+                                title="Eliminar Cita"
+                              >
+                                <Trash2 size={14} /> Eliminar
+                              </button>
+                              <button
+                                onClick={() => handleStartAttention(app.buscador.id, app.id)}
+                                className="bg-gradient-to-r from-[#4a90e2] to-[#357abd] hover:from-[#357abd] hover:to-[#286090] text-white font-bold text-[10px] uppercase tracking-wider px-4 py-1.5 rounded-md transition-all shadow-sm flex items-center gap-1.5 border border-transparent"
+                              >
+                                Iniciar Atención <ChevronRight size={14} />
+                              </button>
+                            </>
+                          )}
+
+                          {(app.estatus === 'Cancelado' || app.estatus === 'Cancelada') && (
                             <button
-                              onClick={() => handleStartAttention(app.buscador.id, app.id)}
-                              className="bg-gradient-to-r from-[#4a90e2] to-[#357abd] hover:from-[#357abd] hover:to-[#286090] text-white font-bold text-[10px] uppercase tracking-wider px-4 py-1.5 rounded-md transition-all shadow-sm flex items-center gap-1.5 border border-transparent"
+                              type="button"
+                              onClick={() => handleEliminarCita(app.id)}
+                              className="bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-md transition-all flex items-center gap-1 shadow-xs"
+                              title="Eliminar Cita"
                             >
-                              Iniciar Atención <ChevronRight size={14} />
+                              <Trash2 size={14} /> Eliminar
                             </button>
                           )}
                         </div>
@@ -2974,9 +3091,17 @@ export default function ConsejeroView() {
                   </button>
                   <button 
                     type="submit"
-                    className="bg-[#235b4e] hover:bg-[#1a473d] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm"
+                    disabled={isCreatingCita}
+                    className="bg-[#235b4e] hover:bg-[#1a473d] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer shadow-sm flex items-center gap-2"
                   >
-                    Confirmar y Asignar Cita
+                    {isCreatingCita ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Guardando Cita...</span>
+                      </>
+                    ) : (
+                      'Confirmar y Asignar Cita'
+                    )}
                   </button>
                 </div>
               </form>

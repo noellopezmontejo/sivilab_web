@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { XCircle, Edit2, CheckCircle2, FileText, Calendar, Clock, User, Building, Send, Printer } from 'lucide-react';
+import { XCircle, Edit2, CheckCircle2, FileText, Calendar, Clock, User, Building, Send, Printer, Trash2, Loader2 } from 'lucide-react';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
+import Swal from 'sweetalert2';
 import { useAppContext } from '../context/AppContext';
 import { api } from '../services/api';
 import { FormatoAtencionModal } from './FormatoAtencionModal';
@@ -30,6 +31,11 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
   const [editCurp, setEditCurp] = useState(cita.buscador?.curp || "");
   const [isSearchingCurp, setIsSearchingCurp] = useState(false);
   const [candidateName, setCandidateName] = useState("");
+
+  const [isSavingCita, setIsSavingCita] = useState(false);
+  const [isSavingObservacion, setIsSavingObservacion] = useState(false);
+  const [isAddingObservacionLoading, setIsAddingObservacionLoading] = useState(false);
+  const [isActionLoading, setIsActionLoading] = useState(false);
 
   const [editCitaForm, setEditCitaForm] = useState({
     fecha: cita.fecha ? cita.fecha.split('T')[0] : '',
@@ -67,30 +73,111 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
   const canEditCita = true;
 
   const handleSaveObservacion = async (id: number) => {
-    if (!editObservacionText.trim()) return;
+    if (!editObservacionText.trim() || isSavingObservacion) return;
+    setIsSavingObservacion(true);
     try {
       await onUpdateObservacion(id, editObservacionText);
     } finally {
+      setIsSavingObservacion(false);
       setEditObservacionId(null);
     }
   };
 
   const handleAddObservacion = async () => {
-    if (!newObservacionText.trim()) return;
+    if (!newObservacionText.trim() || isAddingObservacionLoading) return;
+    setIsAddingObservacionLoading(true);
     try {
       await onCreateObservacion(cita.id, newObservacionText);
       setIsAddingObservacion(false);
       setNewObservacionText("");
     } catch (e) {
       console.error(e);
+    } finally {
+      setIsAddingObservacionLoading(false);
     }
   };
 
   const handleSaveCita = async () => {
+    if (isSavingCita) return;
+    setIsSavingCita(true);
     try {
       await onUpdateCita(cita.id, editCitaForm);
     } finally {
+      setIsSavingCita(false);
       setIsEditingCita(false);
+    }
+  };
+
+  const handleCancelarCitaModal = async () => {
+    const { value: motivo, isConfirmed } = await Swal.fire({
+      title: '¿Cancelar Cita?',
+      text: 'Indique el motivo de la cancelación (opcional):',
+      input: 'textarea',
+      inputPlaceholder: 'Escriba aquí el motivo...',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, Cancelar Cita',
+      cancelButtonText: 'Regresar',
+      confirmButtonColor: '#e11d48',
+      cancelButtonColor: '#64748b'
+    });
+
+    if (isConfirmed) {
+      setIsActionLoading(true);
+      try {
+        await api.cancelarCita(token, cita.id, motivo || 'Cancelada por el usuario');
+        await Swal.fire({
+          icon: 'success',
+          title: 'Cita Cancelada',
+          text: 'La cita ha sido marcada como cancelada exitosamente.',
+          confirmButtonColor: '#235b4e'
+        });
+        if (onClose) onClose();
+      } catch (err: any) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Error al cancelar',
+          text: err.message || 'No se pudo cancelar la cita',
+          confirmButtonColor: '#235b4e'
+        });
+      } finally {
+        setIsActionLoading(false);
+      }
+    }
+  };
+
+  const handleEliminarCitaModal = async () => {
+    const { isConfirmed } = await Swal.fire({
+      title: '¿Eliminar Cita?',
+      text: 'Esta acción dará de baja la cita del sistema. ¿Desea continuar?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, Eliminar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#64748b'
+    });
+
+    if (isConfirmed) {
+      setIsActionLoading(true);
+      try {
+        await api.eliminarCita(token, cita.id, 'Eliminada por el usuario');
+        await Swal.fire({
+          icon: 'success',
+          title: 'Cita Eliminada',
+          text: 'La cita ha sido eliminada correctamente.',
+          confirmButtonColor: '#235b4e'
+        });
+        if (onClose) onClose();
+      } catch (err: any) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Error al eliminar',
+          text: err.message || 'No se pudo eliminar la cita',
+          confirmButtonColor: '#235b4e'
+        });
+      } finally {
+        setIsActionLoading(false);
+      }
     }
   };
 
@@ -126,7 +213,7 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
         
         {/* Header */}
         <div className="bg-gradient-to-r from-[#bc955c] to-[#a07c4c] p-6 text-white shrink-0">
-          <div className="flex items-center gap-3 mb-2">
+          <div className="flex items-center gap-3 mb-2 flex-wrap">
             <div className="bg-white/20 p-2 rounded-lg">
               <Calendar className="text-white" size={24} />
             </div>
@@ -136,14 +223,42 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
                 {cita.buscador?.nombre} {cita.buscador?.paterno} {cita.buscador?.materno}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowFormatoAtencion(true)}
-              className="bg-white/20 hover:bg-white/30 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ml-auto mr-8"
-            >
-              <Printer size={16} />
-              <span>Formato de Atención</span>
-            </button>
+            <div className="flex items-center gap-2 ml-auto mr-8 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setShowFormatoAtencion(true)}
+                className="bg-white/20 hover:bg-white/30 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
+              >
+                <Printer size={16} />
+                <span>Formato de Atención</span>
+              </button>
+
+              {cita.estatus !== 'Cancelado' && cita.estatus !== 'Cancelada' && cita.estatus !== 'Eliminada' && (
+                <button
+                  type="button"
+                  disabled={isActionLoading}
+                  onClick={handleCancelarCitaModal}
+                  className="bg-rose-600/80 hover:bg-rose-600 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                  title="Cancelar esta cita"
+                >
+                  <XCircle size={16} />
+                  <span>Cancelar Cita</span>
+                </button>
+              )}
+
+              {cita.estatus !== 'Eliminada' && (
+                <button
+                  type="button"
+                  disabled={isActionLoading}
+                  onClick={handleEliminarCitaModal}
+                  className="bg-red-900/70 hover:bg-red-900 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                  title="Eliminar esta cita del sistema"
+                >
+                  <Trash2 size={16} />
+                  <span>Eliminar</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -240,7 +355,20 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
                   </div>
                   <div className="flex justify-end gap-2 mt-2">
                     <button onClick={() => setIsEditingCita(false)} className="px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-100 rounded">Cancelar</button>
-                    <button onClick={handleSaveCita} className="px-3 py-1.5 text-xs bg-[#bc955c] text-white rounded hover:bg-[#a07c4c]">Guardar</button>
+                    <button 
+                      onClick={handleSaveCita} 
+                      disabled={isSavingCita}
+                      className="px-3 py-1.5 text-xs bg-[#bc955c] text-white rounded hover:bg-[#a07c4c] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1 font-bold shadow-xs cursor-pointer"
+                    >
+                      {isSavingCita ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Guardando...</span>
+                        </>
+                      ) : (
+                        <span>Guardar</span>
+                      )}
+                    </button>
                   </div>
                 </div>
               ) : (
@@ -357,10 +485,20 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
                   </button>
                   <button 
                     onClick={handleAddObservacion}
-                    className="px-4 py-1.5 text-xs bg-[#235b4e] text-white rounded hover:bg-[#235b4e] font-bold transition-colors flex items-center gap-1 shadow-sm"
+                    disabled={isAddingObservacionLoading || !newObservacionText.trim()}
+                    className="px-4 py-1.5 text-xs bg-[#235b4e] text-white rounded hover:bg-[#1b463c] disabled:opacity-50 disabled:cursor-not-allowed font-bold transition-colors flex items-center gap-1 shadow-sm cursor-pointer"
                   >
-                    <Send size={14} />
-                    Guardar
+                    {isAddingObservacionLoading ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Guardando...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send size={14} />
+                        <span>Guardar</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
@@ -415,10 +553,20 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
                             </button>
                             <button 
                               onClick={() => handleSaveObservacion(obs.id)}
-                              className="px-4 py-1.5 text-xs bg-amber-600 text-white rounded hover:bg-amber-700 font-bold transition-colors flex items-center gap-1 shadow-sm"
+                              disabled={isSavingObservacion || !editObservacionText.trim()}
+                              className="px-4 py-1.5 text-xs bg-amber-600 text-white rounded hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed font-bold transition-colors flex items-center gap-1 shadow-sm cursor-pointer"
                             >
-                              <CheckCircle2 size={14} />
-                              Guardar
+                              {isSavingObservacion ? (
+                                <>
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  <span>Guardando...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <CheckCircle2 size={14} />
+                                  <span>Guardar</span>
+                                </>
+                              )}
                             </button>
                           </div>
                         </div>

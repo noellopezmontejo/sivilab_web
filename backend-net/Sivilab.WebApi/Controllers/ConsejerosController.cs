@@ -32,6 +32,12 @@ namespace Sivilab.WebApi.Controllers
         {
             public int CitaId { get; set; }
             public string Estatus { get; set; } = null!;
+            public string? Observaciones { get; set; }
+        }
+
+        public class CancelarCitaRequest
+        {
+            public string? Motivo { get; set; }
         }
 
         public class StartAttentionRequest
@@ -131,7 +137,8 @@ namespace Sivilab.WebApi.Controllers
             [FromQuery] string? fechaFin, 
             [FromQuery] int? seekerId,
             [FromQuery] int? cveConsejero,
-            [FromQuery] bool? soloCanalizadas)
+            [FromQuery] bool? soloCanalizadas,
+            [FromQuery] bool? incluirEliminadas)
         {
             var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             var userTypeClaim = User.FindFirst("UserType")?.Value;
@@ -214,6 +221,23 @@ namespace Sivilab.WebApi.Controllers
                 foreach (var r in asignadasRows)
                 {
                     int id = Convert.ToInt32(r.Id);
+                    int statusId = r.CveEstatusCita != null ? Convert.ToInt32(r.CveEstatusCita) : 1;
+                    if (statusId == 7 && !(incluirEliminadas ?? false))
+                    {
+                        continue; // No mostrar citas eliminadas en agenda normal
+                    }
+
+                    string estatusTexto = statusId switch
+                    {
+                        1 => "Pendiente",
+                        2 => "Atendido",
+                        3 => "Cancelado",
+                        4 => "En Espera",
+                        5 => "No se presentó",
+                        6 => "No contesto la llamada",
+                        7 => "Eliminada",
+                        _ => r.Estatus != null ? r.Estatus.ToString() : "Pendiente"
+                    };
                     
                     var obsText = r.Observaciones != null ? r.Observaciones.ToString() : "";
                     var obsList = new List<object>();
@@ -234,11 +258,11 @@ namespace Sivilab.WebApi.Controllers
                         fecha = r.Fecha != null ? r.Fecha.ToString() : "",
                         hora = r.Hora != null ? r.Hora.ToString() : "10:00 AM",
                         tipoCita = r.TipoCita != null ? r.TipoCita.ToString() : "Seguimiento",
-                        estatus = r.Estatus != null ? r.Estatus.ToString() : "Pendiente",
+                        estatus = estatusTexto,
                         cveUnOperativa = r.CveUnOperativa != null ? Convert.ToInt32(r.CveUnOperativa) : 1,
                         cveTipoCita = r.CveTipoCita != null ? Convert.ToInt32(r.CveTipoCita) : 1,
                         cveOrigenAtencion = r.CveOrigenAtencion != null ? Convert.ToInt32(r.CveOrigenAtencion) : 1,
-                        cveEstatusCita = r.CveEstatusCita != null ? Convert.ToInt32(r.CveEstatusCita) : 1,
+                        cveEstatusCita = statusId,
                         chkEvento = r.ChkEvento != null ? Convert.ToInt32(r.ChkEvento) : 0,
                         cveEvento = r.CveEvento != null ? Convert.ToInt32(r.CveEvento) : (int?)null,
                         fechaCanalizado = r.FechaCanalizado != null ? r.FechaCanalizado.ToString() : null,
@@ -395,21 +419,60 @@ namespace Sivilab.WebApi.Controllers
         [HttpPut("citas/status")]
         public async Task<IActionResult> UpdateCitaStatus([FromBody] UpdateCitaStatusRequest request)
         {
-            var cita = await _context.AtencionesSolicitante.FirstOrDefaultAsync(c => c.CveAtencion == request.CitaId);
-            if (cita == null)
-            {
-                return NotFound(new { error = "Cita no encontrada." });
-            }
+            var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            int? userId = int.TryParse(userIdStr, out int uid) ? uid : null;
 
             int intEstatus = 1;
-            if (request.Estatus == "Atendido" || request.Estatus == "2") intEstatus = 2;
-            else if (request.Estatus == "Cancelado" || request.Estatus == "3") intEstatus = 3;
-            else if (request.Estatus == "Pendiente" || request.Estatus == "1") intEstatus = 1;
+            string estatusUpper = (request.Estatus ?? "").ToUpperInvariant().Trim();
 
-            cita.CveEstatusCita = intEstatus;
-            await _context.SaveChangesAsync();
+            if (estatusUpper == "ATENDIDO" || estatusUpper == "ATENDIDA" || request.Estatus == "2") intEstatus = 2;
+            else if (estatusUpper == "CANCELADO" || estatusUpper == "CANCELADA" || request.Estatus == "3") intEstatus = 3;
+            else if (estatusUpper == "EN ESPERA" || request.Estatus == "4") intEstatus = 4;
+            else if (estatusUpper == "NO SE PRESENTÓ" || estatusUpper == "NO SE PRESENTO" || request.Estatus == "5") intEstatus = 5;
+            else if (estatusUpper == "NO CONTESTO" || estatusUpper == "NO CONTESTÓ LA LLAMADA" || request.Estatus == "6") intEstatus = 6;
+            else if (estatusUpper == "ELIMINADO" || estatusUpper == "ELIMINADA" || request.Estatus == "7") intEstatus = 7;
+            else if (estatusUpper == "PENDIENTE" || estatusUpper == "ACTIVA" || request.Estatus == "1") intEstatus = 1;
 
-            return Ok(new { message = "Estatus de la cita actualizado correctamente." });
+            string obs = !string.IsNullOrWhiteSpace(request.Observaciones) 
+                ? request.Observaciones 
+                : $"Cambio de estatus a {request.Estatus}";
+
+            await _context.Database.ExecuteSqlRawAsync(
+                "EXEC sp_ActualizarEstatusCita @CveAtencion = @p0, @CveEstatusCita = @p1, @Observaciones = @p2, @CveUser = @p3",
+                request.CitaId, intEstatus, obs, (object?)userId ?? DBNull.Value
+            );
+
+            return Ok(new { message = "Estatus de la cita actualizado correctamente.", estatus = intEstatus });
+        }
+
+        [HttpPut("citas/{id}/cancelar")]
+        public async Task<IActionResult> CancelarCita(int id, [FromBody] CancelarCitaRequest? request)
+        {
+            var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            int? userId = int.TryParse(userIdStr, out int uid) ? uid : null;
+            string motivo = !string.IsNullOrWhiteSpace(request?.Motivo) ? request.Motivo : "Cancelación de cita";
+
+            await _context.Database.ExecuteSqlRawAsync(
+                "EXEC sp_ActualizarEstatusCita @CveAtencion = @p0, @CveEstatusCita = @p1, @Observaciones = @p2, @CveUser = @p3",
+                id, 3, motivo, (object?)userId ?? DBNull.Value
+            );
+
+            return Ok(new { message = "Cita cancelada correctamente." });
+        }
+
+        [HttpDelete("citas/{id}")]
+        public async Task<IActionResult> EliminarCita(int id, [FromQuery] string? motivo)
+        {
+            var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            int? userId = int.TryParse(userIdStr, out int uid) ? uid : null;
+            string obs = !string.IsNullOrWhiteSpace(motivo) ? motivo : "Eliminación de cita";
+
+            await _context.Database.ExecuteSqlRawAsync(
+                "EXEC sp_ActualizarEstatusCita @CveAtencion = @p0, @CveEstatusCita = @p1, @Observaciones = @p2, @CveUser = @p3",
+                id, 7, obs, (object?)userId ?? DBNull.Value
+            );
+
+            return Ok(new { message = "Cita eliminada correctamente." });
         }
 
         [HttpPut("citas/{id}")]
@@ -1122,6 +1185,16 @@ namespace Sivilab.WebApi.Controllers
         {
             try
             {
+                // Validación contra duplicados / doble clic concurrente:
+                var existeCitaDuplicada = await _context.AtencionesSolicitante
+                    .AnyAsync(a => a.CveSolicitante == request.BuscadorId 
+                                && a.Fecha.HasValue && a.Fecha.Value.Date == request.Fecha.Date 
+                                && a.CveHorario == request.CveHorario 
+                                && a.CveEstatusCita == 1);
+                if (existeCitaDuplicada)
+                {
+                    return BadRequest(new { error = "El solicitante ya tiene una cita activa registrada para esta misma fecha y horario." });
+                }
                 var pCveSolicitante = new Microsoft.Data.SqlClient.SqlParameter("@CveSolicitante", request.BuscadorId);
                 var pCveHorario = new Microsoft.Data.SqlClient.SqlParameter("@CveHorario", request.CveHorario);
                 var pFecha = new Microsoft.Data.SqlClient.SqlParameter("@Fecha", request.Fecha);

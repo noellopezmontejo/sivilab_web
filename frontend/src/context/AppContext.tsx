@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { api } from '../services/api';
+import Swal from 'sweetalert2';
 
 const AppContext = createContext<any>(null);
 
@@ -563,6 +564,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     cveEstatus: 1,
     observaciones: ''
   });
+  const [isCreatingCita, setIsCreatingCita] = useState(false);
   const [buscadorSearch, setBuscadorSearch] = useState('');
   const [buscadorSearchResults, setBuscadorSearchResults] = useState<any[]>([]);
   const [availableCounselors, setAvailableCounselors] = useState<any[]>([]);
@@ -740,62 +742,88 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     handleSelectProxyBuscador({ id: buscadorId });
   };
 
-  const handleCreateCitaSubmit = (e: React.FormEvent) => {
+  const handleCreateCitaSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (isCreatingCita) return;
 
     const targetBuscadorId = activeRole === 'BUSCADOR'
       ? seekerProfile?.id
       : citaForm.buscadorId;
 
     if (!targetBuscadorId) {
-      alert('Por favor seleccione un buscador de empleo.');
+      Swal.fire({
+        icon: 'warning',
+        title: 'Atención',
+        text: 'Por favor seleccione un buscador de empleo.',
+        confirmButtonColor: '#235b4e'
+      });
       return;
     }
 
-    api.createCita(token, { ...citaForm, buscadorId: targetBuscadorId })
-      .then((res: any) => {
-        alert('Cita registrada exitosamente.');
-        
-        window.dispatchEvent(new CustomEvent('on_cita_created', { detail: res.id }));
-
-        if (activeRole === 'CALL_CENTER') {
-          api.registrarLlamada(token, {
-            tipoAtencion: 'Generacion Cita',
-            solicitanteId: targetBuscadorId,
-            citaId: res.id || undefined, // Asumiendo que createCita devuelve el ID
-            observaciones: 'Cita generada'
-          }).catch(err => console.error("Error registrando llamada:", err));
-        }
-
-        setShowNewCitaModal(false);
-        setBuscadorSearch('');
-        setBuscadorSearchResults([]);
-        // Reset form
-        setCitaForm({
-          buscadorId: 0,
-          cveHorario: 1,
-          fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
-          cveOrigen: 1,
-          cveUserConsejero: 0,
-          cveUnOperativa: centrosAtencion[0]?.id || 1,
-          cveTipoCita: programasCitas[0]?.id || 1,
-          chkEvento: 0,
-          cveEvento: 0,
-          cveEstatus: 1,
-          observaciones: ''
-        });
-
-        // Si estamos en modo proxy de consejero, recargamos la lista proxy
-        if (activeRole === 'CONSEJERO' && proxyBuscador) {
-          api.getCitas(token, { seekerId: proxyBuscador.id }).then(setProxyBuscadorAppointments);
-        } else {
-          api.getCitas(token).then(setCounselorAppointments);
-        }
-      })
-      .catch((err) => {
-        console.error("Error creating appointment:", err);
-        alert(err.message || 'Error al programar la cita. Verifique los datos en la consola.');
+    setIsCreatingCita(true);
+    try {
+      const res: any = await api.createCita(token, { ...citaForm, buscadorId: targetBuscadorId });
+      
+      Swal.fire({
+        icon: 'success',
+        title: 'Cita Agendada con Éxito',
+        text: 'La cita ha sido programada correctamente.',
+        timer: 2000,
+        showConfirmButton: false
       });
+
+      window.dispatchEvent(new CustomEvent('on_cita_created', { detail: res.citaId || res.id }));
+
+      if (activeRole === 'CALL_CENTER') {
+        api.registrarLlamada(token, {
+          tipoAtencion: 'Generacion Cita',
+          solicitanteId: targetBuscadorId,
+          citaId: res.citaId || res.id || undefined,
+          observaciones: 'Cita generada'
+        }).catch(err => console.error("Error registrando llamada:", err));
+      }
+
+      setShowNewCitaModal(false);
+      setBuscadorSearch('');
+      setBuscadorSearchResults([]);
+      // Reset form
+      setCitaForm({
+        buscadorId: 0,
+        cveHorario: 1,
+        fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+        cveOrigen: 1,
+        cveUserConsejero: 0,
+        cveUnOperativa: centrosAtencion[0]?.id || 1,
+        cveTipoCita: programasCitas[0]?.id || 1,
+        chkEvento: 0,
+        cveEvento: 0,
+        cveEstatus: 1,
+        observaciones: ''
+      });
+
+      // Si estamos en modo proxy de consejero, recargamos la lista proxy
+      if (activeRole === 'CONSEJERO' && proxyBuscador) {
+        api.getCitas(token, { seekerId: proxyBuscador.id }).then(setProxyBuscadorAppointments);
+      } else {
+        api.getCitas(token).then(setCounselorAppointments);
+      }
+    } catch (err: any) {
+      console.error("Error creating appointment:", err);
+      let errorMsg = err?.message || 'Error al programar la cita.';
+      try {
+        const parsed = JSON.parse(errorMsg);
+        if (parsed.error) errorMsg = parsed.error;
+      } catch {}
+      Swal.fire({
+        icon: 'error',
+        title: 'No se pudo agendar la cita',
+        text: errorMsg,
+        confirmButtonColor: '#b91c1c'
+      });
+    } finally {
+      setIsCreatingCita(false);
+    }
   };
 
   useEffect(() => {
@@ -1250,8 +1278,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     setCitasFilterDateEnd(today);
   }, [activeRole]);
 
-  // Cargar citas de forma reactiva según los filtros
-  useEffect(() => {
+  // Función para recargar citas respetando los filtros activos
+  const refreshAppointments = async () => {
     if (!token || activeRole === 'VISITOR') return;
     if (activeRole !== 'CONSEJERO' && activeRole !== 'BUSCADOR' && activeRole !== 'CALL_CENTER' && activeRole !== 'ADMIN') return;
 
@@ -1267,12 +1295,18 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       if (citasFilterDateEnd) filters.fechaFin = citasFilterDateEnd;
     }
 
-    api.getCitas(token, filters)
-      .then(setCounselorAppointments)
-      .catch(e => {
-        console.error("Error loading appointments:", e);
-        setCounselorAppointments([]);
-      });
+    try {
+      const data = await api.getCitas(token, filters);
+      setCounselorAppointments(Array.isArray(data) ? data : []);
+    } catch (e) {
+      console.error("Error loading appointments:", e);
+      setCounselorAppointments([]);
+    }
+  };
+
+  // Cargar citas de forma reactiva según los filtros
+  useEffect(() => {
+    refreshAppointments();
   }, [activeRole, token, citasFilterOffice, citasFilterConsejero, citasFilterSoloCanalizadas, citasFilterDateStart, citasFilterDateEnd, userInfo]);
 
   // Cargar datos según el rol activo
@@ -1510,6 +1544,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       newVacancyForm, setNewVacancyForm,
       showNewVacancyModal, setShowNewVacancyModal,
       counselorAppointments, setCounselorAppointments,
+      refreshAppointments,
       citasFilterOffice, setCitasFilterOffice,
       citasFilterConsejero, setCitasFilterConsejero,
       citasFilterSoloCanalizadas, setCitasFilterSoloCanalizadas,
@@ -1557,6 +1592,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       isLoadingProxyBuscador,
       handleNavigateToManageBuscador,
       handleCreateCitaSubmit,
+      isCreatingCita,
       handleUpdateProfile,
       isSavingProfile,
       appToastMessage,

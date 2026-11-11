@@ -17,7 +17,8 @@ import {
   Inbox,
   HeartHandshake,
   CheckCircle2,
-  User
+  User,
+  Loader2
 } from 'lucide-react';
 
 import { AppProvider, useAppContext } from './context/AppContext';
@@ -87,6 +88,7 @@ function AppContent() {
     handleNavigateToManageBuscador,
     empresaTab,
     setEmpresaTab,
+    isCreatingCita,
     palette
   } = useAppContext();
 
@@ -478,23 +480,34 @@ function AppContent() {
                 <div className="flex justify-end gap-3 pt-5 border-t border-slate-200 mt-2">
                   <button
                     type="button"
+                    disabled={isCreatingCita}
                     onClick={() => {
                       setShowNewCitaModal(false);
                       setBuscadorSearch('');
                       setBuscadorSearchResults([]);
                     }}
-                    className="bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 hover:text-slate-800 font-extrabold text-xs uppercase tracking-wider px-5 py-2.5 rounded-lg transition-all cursor-pointer shadow-sm"
+                    className="bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50 disabled:cursor-not-allowed font-extrabold text-xs uppercase tracking-wider px-5 py-2.5 rounded-lg transition-all cursor-pointer shadow-sm"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
-                    className="bg-[#235b4e] hover:bg-[#1a473d] text-white font-extrabold text-xs uppercase tracking-wider px-6 py-2.5 rounded-lg transition-all cursor-pointer shadow-md flex items-center gap-2"
+                    disabled={isCreatingCita}
+                    className="bg-[#235b4e] hover:bg-[#1a473d] disabled:bg-[#235b4e]/70 disabled:cursor-not-allowed text-white font-extrabold text-xs uppercase tracking-wider px-6 py-2.5 rounded-lg transition-all cursor-pointer shadow-md flex items-center gap-2"
                   >
-                    <span>Confirmar Cita</span>
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                    </svg>
+                    {isCreatingCita ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Agendando Cita...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Confirmar Cita</span>
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                        </svg>
+                      </>
+                    )}
                   </button>
                 </div>
               </form>

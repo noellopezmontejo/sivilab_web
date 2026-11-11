@@ -1056,6 +1056,37 @@ export const api = {
     return await response.json();
   },
 
+  async cancelarCita(token: string, citaId: number, motivo?: string) {
+    const response = await fetch(`${API_BASE_URL}/consejeros/citas/${citaId}/cancelar`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ motivo: motivo || 'Cancelación de cita' })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al cancelar la cita.');
+    }
+    return await response.json();
+  },
+
+  async eliminarCita(token: string, citaId: number, motivo?: string) {
+    const query = motivo ? `?motivo=${encodeURIComponent(motivo)}` : '';
+    const response = await fetch(`${API_BASE_URL}/consejeros/citas/${citaId}${query}`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Error al eliminar la cita.');
+    }
+    return await response.json();
+  },
+
   async startAttention(token: string, buscadorId: number, citaId?: number) {
     const response = await fetch(`${API_BASE_URL}/consejeros/attention/start`, {
       method: 'POST',

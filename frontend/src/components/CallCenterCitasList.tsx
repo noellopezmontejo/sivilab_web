@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
-import { Calendar, User, Search, RefreshCw, FileText, Printer } from 'lucide-react';
+import { Calendar, User, Search, RefreshCw, FileText, Printer, XCircle, Trash2 } from 'lucide-react';
+import Swal from 'sweetalert2';
 import { FormatoAtencionModal, type FormatoAtencionData } from './FormatoAtencionModal';
 
 export default function CallCenterCitasList() {
@@ -42,6 +43,75 @@ export default function CallCenterCitasList() {
       console.error('Error fetching call center citas', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCancelarCita = async (citaId: number) => {
+    const { value: motivo, isConfirmed } = await Swal.fire({
+      title: '¿Cancelar Cita?',
+      text: 'Indique el motivo de la cancelación (opcional):',
+      input: 'textarea',
+      inputPlaceholder: 'Escriba aquí el motivo...',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, Cancelar Cita',
+      cancelButtonText: 'Regresar',
+      confirmButtonColor: '#e11d48',
+      cancelButtonColor: '#64748b'
+    });
+
+    if (isConfirmed) {
+      try {
+        const token = localStorage.getItem('sivilab_token') || '';
+        await api.cancelarCita(token, citaId, motivo || 'Cancelada desde Call Center');
+        await Swal.fire({
+          icon: 'success',
+          title: 'Cita Cancelada',
+          text: 'La cita ha sido marcada como cancelada.',
+          confirmButtonColor: '#235b4e'
+        });
+        fetchCitas();
+      } catch (err: any) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: err.message || 'No se pudo cancelar la cita',
+          confirmButtonColor: '#235b4e'
+        });
+      }
+    }
+  };
+
+  const handleEliminarCita = async (citaId: number) => {
+    const { isConfirmed } = await Swal.fire({
+      title: '¿Eliminar Cita?',
+      text: 'Esta acción dará de baja la cita permanentemente. ¿Desea continuar?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, Eliminar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#64748b'
+    });
+
+    if (isConfirmed) {
+      try {
+        const token = localStorage.getItem('sivilab_token') || '';
+        await api.eliminarCita(token, citaId, 'Eliminada desde Call Center');
+        await Swal.fire({
+          icon: 'success',
+          title: 'Cita Eliminada',
+          text: 'La cita ha sido eliminada exitosamente.',
+          confirmButtonColor: '#235b4e'
+        });
+        fetchCitas();
+      } catch (err: any) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: err.message || 'No se pudo eliminar la cita',
+          confirmButtonColor: '#235b4e'
+        });
+      }
     }
   };
 
@@ -195,7 +265,15 @@ export default function CallCenterCitasList() {
                     </span>
                   ) : cita.estatus === 2 ? (
                     <span className="px-3 py-1 text-[10px] sm:text-xs font-bold bg-amber-50 text-amber-700 rounded-full border border-amber-200 uppercase tracking-wider shadow-sm flex items-center gap-1">
-                      <User size={12} /> {cita.estatusNombre}
+                      <User size={12} /> {cita.estatusNombre || 'Atendida'}
+                    </span>
+                  ) : cita.estatus === 3 ? (
+                    <span className="px-3 py-1 text-[10px] sm:text-xs font-bold bg-rose-50 text-rose-700 rounded-full border border-rose-200 uppercase tracking-wider shadow-sm flex items-center gap-1">
+                      <XCircle size={12} /> {cita.estatusNombre || 'Cancelada'}
+                    </span>
+                  ) : cita.estatus === 7 ? (
+                    <span className="px-3 py-1 text-[10px] sm:text-xs font-bold bg-slate-100 text-slate-700 rounded-full border border-slate-300 uppercase tracking-wider shadow-sm flex items-center gap-1">
+                      <Trash2 size={12} /> {cita.estatusNombre || 'Eliminada'}
                     </span>
                   ) : (
                     <span className="px-3 py-1 text-[10px] sm:text-xs font-bold bg-slate-100 text-slate-700 rounded-full border border-slate-300 uppercase tracking-wider shadow-sm flex items-center gap-1">
@@ -268,13 +346,29 @@ export default function CallCenterCitasList() {
                   <span className="text-[10px] uppercase font-bold tracking-wider">Formato Atención</span>
                 </button>
 
-                <button
-                  onClick={() => {}}
-                  className="bg-white text-[#bc955c] hover:bg-[#bc955c] hover:text-white border border-[#bc955c]/50 hover:border-[#bc955c] transition-all px-4 py-1.5 rounded-md flex items-center gap-1.5 shadow-xs"
-                >
-                  <FileText size={14} />
-                  <span className="text-[10px] uppercase font-bold tracking-wider">Expediente</span>
-                </button>
+                {cita.estatus !== 3 && cita.estatus !== 7 && (
+                  <button
+                    type="button"
+                    onClick={() => handleCancelarCita(cita.citaId || cita.CitaId)}
+                    className="bg-white border border-rose-300 text-rose-600 hover:bg-rose-50 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-md transition-all flex items-center gap-1 shadow-xs cursor-pointer"
+                    title="Cancelar Cita"
+                  >
+                    <XCircle size={14} />
+                    <span>Cancelar</span>
+                  </button>
+                )}
+
+                {cita.estatus !== 7 && (
+                  <button
+                    type="button"
+                    onClick={() => handleEliminarCita(cita.citaId || cita.CitaId)}
+                    className="bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-md transition-all flex items-center gap-1 shadow-xs cursor-pointer"
+                    title="Eliminar Cita"
+                  >
+                    <Trash2 size={14} />
+                    <span>Eliminar</span>
+                  </button>
+                )}
               </div>
             </div>
           ))
