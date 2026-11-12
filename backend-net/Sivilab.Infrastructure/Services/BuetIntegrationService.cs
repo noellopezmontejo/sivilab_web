@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Sivilab.Core.DTOs.Buet;
 using Sivilab.Core.Entities;
 using Sivilab.Core.Interfaces;
@@ -23,6 +24,7 @@ namespace Sivilab.Infrastructure.Services
         private readonly HttpClient _httpClient;
         private readonly IConfiguration _configuration;
         private readonly SivilabDbContext _context;
+        private readonly IServiceScopeFactory _scopeFactory;
 
         private readonly string _defaultApiBaseUrl;
         private readonly string _defaultServiceToken;
@@ -42,11 +44,13 @@ namespace Sivilab.Infrastructure.Services
         public BuetIntegrationService(
             HttpClient httpClient,
             IConfiguration configuration,
-            SivilabDbContext context)
+            SivilabDbContext context,
+            IServiceScopeFactory scopeFactory)
         {
             _httpClient = httpClient;
             _configuration = configuration;
             _context = context;
+            _scopeFactory = scopeFactory;
 
             // 1. Resolver URL Base por defecto (Variables de entorno / appsettings / Fallback)
             var envSivilabUrl = Environment.GetEnvironmentVariable("SIVILAB_API_BASE_URL");
@@ -150,6 +154,104 @@ namespace Sivilab.Infrastructure.Services
 
             await cmd.ExecuteNonQueryAsync();
         }
+
+        // ==========================================
+        // BACKUP AUTOMÁTICO & AUDITORÍA INMUTABLE
+        // ==========================================
+        private static string CalcularSha256(string input)
+        {
+            if (string.IsNullOrEmpty(input)) return string.Empty;
+            using var sha = SHA256.Create();
+            var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(input));
+            return Convert.ToHexString(bytes).ToLowerInvariant();
+        }
+
+        private async Task<long> CrearBackupInternoAsync(
+            string tipoEntidad,
+            int? idOrigen,
+            int? idBue,
+            int? idSivilab,
+            string direccion,
+            string payloadJson,
+            string motivo,
+            string? detalleTecnico = null)
+        {
+            var hash = CalcularSha256(payloadJson);
+            long idBackup = 0;
+
+            try
+            {
+                using var conn = new SqlConnection(GetConnectionString());
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_Buzon_CrearBackup";
+                cmd.CommandType = CommandType.StoredProcedure;
+
+                cmd.Parameters.Add(new SqlParameter("@TipoEntidad", tipoEntidad));
+                cmd.Parameters.Add(new SqlParameter("@IdOrigen", (object?)idOrigen ?? DBNull.Value));
+                cmd.Parameters.Add(new SqlParameter("@IdBue", (object?)idBue ?? DBNull.Value));
+                cmd.Parameters.Add(new SqlParameter("@IdSivilab", (object?)idSivilab ?? DBNull.Value));
+                cmd.Parameters.Add(new SqlParameter("@Direccion", direccion));
+                cmd.Parameters.Add(new SqlParameter("@PayloadJson", payloadJson));
+                cmd.Parameters.Add(new SqlParameter("@HashSha256", hash));
+                cmd.Parameters.Add(new SqlParameter("@EstatusSync", "Respaldado"));
+                cmd.Parameters.Add(new SqlParameter("@Motivo", motivo ?? "Auto-Backup"));
+                cmd.Parameters.Add(new SqlParameter("@DetalleTecnico", (object?)detalleTecnico ?? DBNull.Value));
+
+                var res = await cmd.ExecuteScalarAsync();
+                if (res != null && long.TryParse(res.ToString(), out var parsedId))
+                {
+                    idBackup = parsedId;
+                }
+            }
+            catch (Exception exDb)
+            {
+                // Fallback resiliente: Almacenar en caché de configuración para que NUNCA se pierda el dato
+                try
+                {
+                    var backupItem = new BuetBackupItemDto
+                    {
+                        IdBackup = DateTime.Now.Ticks,
+                        TipoEntidad = tipoEntidad,
+                        IdOrigen = idOrigen,
+                        IdBue = idBue,
+                        IdSivilab = idSivilab,
+                        Direccion = direccion,
+                        PayloadJson = payloadJson,
+                        HashSha256 = hash,
+                        EstatusSync = "Respaldado",
+                        Motivo = motivo,
+                        FechaRegistro = DateTime.Now,
+                        DetalleTecnico = $"Respaldo Resiliente (Aviso SP: {exDb.Message})"
+                    };
+
+                    var cachedList = await ObtenerBackupsDesdeConfigAsync();
+                    cachedList.Insert(0, backupItem);
+                    if (cachedList.Count > 100) cachedList = cachedList.Take(100).ToList();
+                    await SetConfigValueAsync("BUET_BACKUPS_CACHE", JsonSerializer.Serialize(cachedList));
+                    idBackup = backupItem.IdBackup;
+                }
+                catch { }
+            }
+
+            return idBackup;
+        }
+
+        private async Task<List<BuetBackupItemDto>> ObtenerBackupsDesdeConfigAsync()
+        {
+            var json = await GetConfigValueAsync("BUET_BACKUPS_CACHE");
+            if (string.IsNullOrWhiteSpace(json)) return new List<BuetBackupItemDto>();
+            try
+            {
+                var opt = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                return JsonSerializer.Deserialize<List<BuetBackupItemDto>>(json, opt) ?? new List<BuetBackupItemDto>();
+            }
+            catch
+            {
+                return new List<BuetBackupItemDto>();
+            }
+        }
+
 
         // ==========================================
         // RESOLUCIÓN DINÁMICA DE CONFIGURACIÓN
@@ -415,18 +517,48 @@ namespace Sivilab.Infrastructure.Services
             _autoSyncState.ProximaEjecucion = DateTime.Now.AddMinutes(_autoSyncState.IntervaloMinutos);
             _autoSyncState.EstadoConexion = "Conectando...";
 
-            // 1. Descarga automática (PULL de datos desde el Microservicio a SIVILAB)
+            // 1. Drenar y reintentar elementos en cola de reintento vencida
+            try
+            {
+                await DrenarColaReintentosVencidosAsync();
+            }
+            catch { }
+
+            // 2. Descarga automática (PULL de datos desde el Microservicio a SIVILAB)
             var resultadoPull = await DescargarDatosPendientesAsync();
 
-            // 2. Envío automático (PUSH de ofertas/datos generados en SIVILAB al Microservicio)
+            // 3. Envío automático (PUSH de ofertas/datos generados en SIVILAB al Microservicio)
             var resultadoPush = await EnviarPullPendienteAlMicroservicioAsync();
 
             var exitoTotal = resultadoPull.Exitoso && resultadoPush.Exitoso;
+            var estadoAnteriorExitoso = _autoSyncState.UltimaEjecucionExitosa;
+
             _autoSyncState.UltimaEjecucionExitosa = exitoTotal;
             _autoSyncState.TotalCiclosCompletados++;
-            _autoSyncState.EstadoConexion = exitoTotal ? "En línea / Sincronizado" : "Atención / En espera de reintento";
 
-            var resumen = $"Ciclo completado. PULL: {resultadoPull.TotalDescargados} registros recibidos (Emp: {resultadoPull.EmpresasProcesadas}, Vac: {resultadoPull.VacantesProcesadas}, Sol: {resultadoPull.SolicitantesProcesados}). PUSH: {resultadoPush.Mensaje}";
+            if (exitoTotal)
+            {
+                _autoSyncState.EstadoConexion = "En línea / Sincronizado";
+                // Restaurar intervalo base si se había incrementado por backoff adaptativo
+                _autoSyncState.IntervaloMinutos = Math.Max(1, config.AutoSync.IntervaloMinutos);
+
+                // Si se recuperó de una falla anterior, notificar a los administradores
+                if (!estadoAnteriorExitoso && _autoSyncState.TotalCiclosCompletados > 1)
+                {
+                    await NotificarAdministradoresAsync(
+                        "✅ Sincronización BUET: Conexión recuperada exitosamente con el Microservicio BUET.",
+                        "/buzon-buet");
+                }
+            }
+            else
+            {
+                _autoSyncState.EstadoConexion = "Atención / En espera de reintento adaptativo";
+                // Backoff adaptativo: incrementar gradualmente el intervalo para no saturar
+                _autoSyncState.IntervaloMinutos = Math.Min(10, _autoSyncState.IntervaloMinutos + 2);
+                _autoSyncState.ProximaEjecucion = DateTime.Now.AddMinutes(_autoSyncState.IntervaloMinutos);
+            }
+
+            var resumen = $"Ciclo completado ({_autoSyncState.EstadoConexion}). PULL: {resultadoPull.TotalDescargados} registros recibidos (Emp: {resultadoPull.EmpresasProcesadas}, Vac: {resultadoPull.VacantesProcesadas}, Sol: {resultadoPull.SolicitantesProcesados}). PUSH: {resultadoPush.Mensaje}";
             _autoSyncState.UltimoResultado = resumen;
 
             await SetConfigValueAsync("BUET_SYNC_LAST_RESULT", resumen);
@@ -444,7 +576,7 @@ namespace Sivilab.Infrastructure.Services
         }
 
         // ==========================================
-        // PULL: DESCARGA DE DATOS PENDIENTES & CONFIRMACIÓN (ACK)
+        // PULL: DESCARGA DE DATOS PENDIENTES & CONFIRMACIÓN (ACK) CON BACKUP AUTOMÁTICO
         // ==========================================
         public async Task<BuetSyncResultDto> DescargarDatosPendientesAsync()
         {
@@ -484,6 +616,17 @@ namespace Sivilab.Infrastructure.Services
                     return resultado;
                 }
 
+                // 1. Respaldo Automático Inmediato del lote recibido (Inmutable)
+                await CrearBackupInternoAsync(
+                    "LOTE_PULL", 
+                    null, 
+                    null, 
+                    null, 
+                    "ENTRANTE", 
+                    jsonString, 
+                    "Auto-Backup Lote PULL BUET", 
+                    $"Lote descargado desde {targetUrl}");
+
                 var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
                 var payload = JsonSerializer.Deserialize<BuetSyncPayloadDto>(jsonString, options);
 
@@ -494,7 +637,7 @@ namespace Sivilab.Infrastructure.Services
                     return resultado;
                 }
 
-                // 1. Procesar Empresas Pendientes vía Stored Procedure
+                // 2. Procesar Empresas Pendientes vía Stored Procedure con Resiliencia
                 if (payload.Empresas != null && payload.Empresas.Count > 0)
                 {
                     foreach (var emp in payload.Empresas)
@@ -502,18 +645,23 @@ namespace Sivilab.Infrastructure.Services
                         try
                         {
                             var rawJson = emp.RawJson ?? (emp.Payload.HasValue ? emp.Payload.Value.GetRawText() : JsonSerializer.Serialize(emp));
-                            await RecibirEmpresaDirectaAsync(emp.IdBue, emp.RFC, emp.RazonSocial, rawJson);
+                            var idBuzon = await RecibirEmpresaDirectaAsync(emp.IdBue, emp.RFC, emp.RazonSocial, rawJson);
+                            
+                            // Auto-Backup del ítem individual
+                            await CrearBackupInternoAsync("EMPRESA", idBuzon, emp.IdBue, null, "ENTRANTE", rawJson, "Auto-Backup Recepción Empresa");
+                            
                             resultado.EmpresasProcesadas++;
                             idsEmpresasRecibidas.Add(emp.IdBue);
                         }
                         catch (Exception ex)
                         {
+                            await RegistrarFalloYReintentoAsync("EMPRESA", emp.IdBue, ex.Message);
                             resultado.Detalles.Add($"Error al recibir Empresa BUE #{emp.IdBue}: {ex.Message}");
                         }
                     }
                 }
 
-                // 2. Procesar Vacantes Pendientes vía Stored Procedure
+                // 3. Procesar Vacantes Pendientes vía Stored Procedure con Resiliencia
                 if (payload.Vacantes != null && payload.Vacantes.Count > 0)
                 {
                     foreach (var vac in payload.Vacantes)
@@ -521,18 +669,23 @@ namespace Sivilab.Infrastructure.Services
                         try
                         {
                             var rawJson = vac.RawJson ?? (vac.Payload.HasValue ? vac.Payload.Value.GetRawText() : JsonSerializer.Serialize(vac));
-                            await RecibirVacanteDirectaAsync(vac.IdBue, vac.Titulo, vac.IdEmpresaSivilab, rawJson);
+                            var idBuzon = await RecibirVacanteDirectaAsync(vac.IdBue, vac.Titulo, vac.IdEmpresaSivilab, rawJson);
+                            
+                            // Auto-Backup del ítem individual
+                            await CrearBackupInternoAsync("VACANTE", idBuzon, vac.IdBue, null, "ENTRANTE", rawJson, "Auto-Backup Recepción Vacante");
+
                             resultado.VacantesProcesadas++;
                             idsVacantesRecibidas.Add(vac.IdBue);
                         }
                         catch (Exception ex)
                         {
+                            await RegistrarFalloYReintentoAsync("VACANTE", vac.IdBue, ex.Message);
                             resultado.Detalles.Add($"Error al recibir Vacante BUE #{vac.IdBue}: {ex.Message}");
                         }
                     }
                 }
 
-                // 3. Procesar Solicitantes Pendientes vía Stored Procedure
+                // 4. Procesar Solicitantes Pendientes vía Stored Procedure con Resiliencia
                 if (payload.Solicitantes != null && payload.Solicitantes.Count > 0)
                 {
                     foreach (var sol in payload.Solicitantes)
@@ -540,18 +693,23 @@ namespace Sivilab.Infrastructure.Services
                         try
                         {
                             var rawJson = sol.RawJson ?? (sol.Payload.HasValue ? sol.Payload.Value.GetRawText() : JsonSerializer.Serialize(sol));
-                            await RecibirSolicitanteDirectaAsync(sol.IdBue, sol.CURP, sol.NombreCompleto, rawJson);
+                            var idBuzon = await RecibirSolicitanteDirectaAsync(sol.IdBue, sol.CURP, sol.NombreCompleto, rawJson);
+                            
+                            // Auto-Backup del ítem individual
+                            await CrearBackupInternoAsync("SOLICITANTE", idBuzon, sol.IdBue, null, "ENTRANTE", rawJson, "Auto-Backup Recepción Solicitante");
+
                             resultado.SolicitantesProcesados++;
                             idsSolicitantesRecibidos.Add(sol.IdBue);
                         }
                         catch (Exception ex)
                         {
+                            await RegistrarFalloYReintentoAsync("SOLICITANTE", sol.IdBue, ex.Message);
                             resultado.Detalles.Add($"Error al recibir Solicitante BUE #{sol.IdBue}: {ex.Message}");
                         }
                     }
                 }
 
-                // 4. Confirmar (ACK) al Microservicio los IDs descargados
+                // 5. Confirmar (ACK) al Microservicio los IDs descargados
                 if (idsEmpresasRecibidas.Count > 0 || idsVacantesRecibidas.Count > 0 || idsSolicitantesRecibidos.Count > 0)
                 {
                     try
@@ -578,6 +736,14 @@ namespace Sivilab.Infrastructure.Services
                     {
                         resultado.Detalles.Add($"Aviso de confirmación ACK: {exAck.Message}");
                     }
+
+                    // 6. Notificación a los Administradores y Consejeros
+                    if (resultado.TotalDescargados > 0)
+                    {
+                        await NotificarAdministradoresAsync(
+                            $"📥 Buzón BUET: Se han descargado {resultado.TotalDescargados} nuevos registros (Empresas: {resultado.EmpresasProcesadas}, Vacantes: {resultado.VacantesProcesadas}, Solicitantes: {resultado.SolicitantesProcesados}) con respaldo automático generado.",
+                            "/buzon-buet");
+                    }
                 }
 
                 resultado.Exitoso = true;
@@ -599,6 +765,7 @@ namespace Sivilab.Infrastructure.Services
                 return resultado;
             }
         }
+
 
         // ==========================================
         // PUSH: ENVÍO DE DATOS SIVILAB AL MICROSERVICIO & ESPERA DE RESPUESTA
@@ -645,9 +812,22 @@ namespace Sivilab.Infrastructure.Services
                     Ofertas = vacantesPublicables
                 };
 
+                var jsonBatch = JsonSerializer.Serialize(batchPayload);
+
+                // Auto-Backup del lote que sale hacia el microservicio
+                await CrearBackupInternoAsync(
+                    "LOTE_PUSH", 
+                    null, 
+                    null, 
+                    null, 
+                    "SALIENTE", 
+                    jsonBatch, 
+                    "Auto-Backup Lote Saliente SIVILAB", 
+                    $"Total ofertas: {vacantesPublicables.Count}");
+
                 var request = new HttpRequestMessage(HttpMethod.Post, targetUrl)
                 {
-                    Content = new StringContent(JsonSerializer.Serialize(batchPayload), Encoding.UTF8, "application/json")
+                    Content = new StringContent(jsonBatch, Encoding.UTF8, "application/json")
                 };
 
                 if (!string.IsNullOrEmpty(activeToken))
@@ -668,6 +848,11 @@ namespace Sivilab.Infrastructure.Services
                 {
                     resultado.Exitoso = false;
                     resultado.Mensaje = $"Microservicio respondió HTTP {(int)response.StatusCode} ({response.ReasonPhrase}) al enviar lote SIVILAB.";
+
+                    // Notificar error de envío si persiste
+                    await NotificarAdministradoresAsync(
+                        $"⚠️ Alerta BUET: No fue posible entregar lote de vacantes locales al Microservicio (HTTP {(int)response.StatusCode}). Se reprogramará reintento.",
+                        "/buzon-buet");
                 }
 
                 return resultado;
@@ -679,6 +864,448 @@ namespace Sivilab.Infrastructure.Services
                 return resultado;
             }
         }
+
+        // ==========================================
+        // DRENADO DE REINTENTOS VENCIDOS (ANTI-ATASCO)
+        // ==========================================
+        private async Task DrenarColaReintentosVencidosAsync()
+        {
+            var atorados = await ObtenerDatosAtoradosAsync();
+            var vencidos = atorados
+                .Where(a => a.ProximoReintento == null || a.ProximoReintento <= DateTime.Now)
+                .ToList();
+
+            if (vencidos.Count > 0)
+            {
+                foreach (var item in vencidos)
+                {
+                    // Si ya está en estado 'Atorado' con max reintentos, solo alertar
+                    if (item.Reintentos >= item.MaxReintentos) continue;
+
+                    // Reintentar procesarlo o reiniciarlo
+                    try
+                    {
+                        if (item.TipoEntidad == "EMPRESA")
+                        {
+                            await _context.Database.ExecuteSqlRawAsync(
+                                "EXEC sp_Bue_Buzon_ActualizarEstatusEmpresa @p0, @p1", item.Id, "Pendiente");
+                        }
+                        else if (item.TipoEntidad == "VACANTE")
+                        {
+                            await _context.Database.ExecuteSqlRawAsync(
+                                "EXEC sp_Bue_Buzon_ActualizarEstatusVacante @p0, @p1", item.Id, "Pendiente");
+                        }
+                        else if (item.TipoEntidad == "SOLICITANTE")
+                        {
+                            await _context.Database.ExecuteSqlRawAsync(
+                                "EXEC sp_Bue_Buzon_ActualizarEstatusSolicitante @p0, @p1", item.Id, "Pendiente");
+                        }
+                    }
+                    catch { }
+                }
+            }
+        }
+
+        // ==========================================
+        // MÉTODOS DE BACKUP HISTÓRICO & RESTAURACIÓN
+        // ==========================================
+        public async Task<List<BuetBackupItemDto>> ObtenerBackupsAsync(string? tipoEntidad = null, int top = 50)
+        {
+            var list = new List<BuetBackupItemDto>();
+            try
+            {
+                using var conn = new SqlConnection(GetConnectionString());
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_Buzon_ListarBackups";
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.Add(new SqlParameter("@TipoEntidad", (object?)tipoEntidad ?? DBNull.Value));
+                cmd.Parameters.Add(new SqlParameter("@Top", top > 0 ? top : 50));
+
+                using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    list.Add(new BuetBackupItemDto
+                    {
+                        IdBackup = reader.GetInt64(0),
+                        TipoEntidad = reader.GetString(1),
+                        IdOrigen = reader.IsDBNull(2) ? null : reader.GetInt32(2),
+                        IdBue = reader.IsDBNull(3) ? null : reader.GetInt32(3),
+                        IdSivilab = reader.IsDBNull(4) ? null : reader.GetInt32(4),
+                        Direccion = reader.GetString(5),
+                        PayloadJson = reader.GetString(6),
+                        HashSha256 = reader.GetString(7),
+                        EstatusSync = reader.GetString(8),
+                        Motivo = reader.IsDBNull(9) ? "" : reader.GetString(9),
+                        FechaRegistro = reader.GetDateTime(10),
+                        DetalleTecnico = reader.IsDBNull(11) ? "" : reader.GetString(11)
+                    });
+                }
+            }
+            catch
+            {
+                // Fallback a caché resiliente
+                list = await ObtenerBackupsDesdeConfigAsync();
+                if (!string.IsNullOrWhiteSpace(tipoEntidad))
+                {
+                    list = list.Where(b => string.Equals(b.TipoEntidad, tipoEntidad, StringComparison.OrdinalIgnoreCase)).ToList();
+                }
+                list = list.Take(top).ToList();
+            }
+
+            return list;
+        }
+
+        public async Task<BuetBackupItemDto?> CrearBackupManualAsync(string motivo, string usuario)
+        {
+            var salud = await ObtenerEstadisticasSaludAsync();
+            var snapshot = new
+            {
+                Fecha = DateTime.Now,
+                CreadoPor = usuario,
+                Motivo = motivo,
+                Métricas = salud
+            };
+
+            var jsonSnapshot = JsonSerializer.Serialize(snapshot);
+            var id = await CrearBackupInternoAsync(
+                "SNAPSHOT_GLOBAL", 
+                null, 
+                null, 
+                null, 
+                "SISTEMA", 
+                jsonSnapshot, 
+                motivo ?? "Punto de Restauración Manual", 
+                $"Generado por {usuario}");
+
+            await NotificarAdministradoresAsync(
+                $"💾 Backup Manual Generado: Se ha registrado un punto de control y respaldo de seguridad por '{usuario}'.",
+                "/buzon-buet");
+
+            return new BuetBackupItemDto
+            {
+                IdBackup = id,
+                TipoEntidad = "SNAPSHOT_GLOBAL",
+                Direccion = "SISTEMA",
+                PayloadJson = jsonSnapshot,
+                HashSha256 = CalcularSha256(jsonSnapshot),
+                EstatusSync = "Respaldado",
+                Motivo = motivo ?? "Punto de Restauración Manual",
+                FechaRegistro = DateTime.Now,
+                DetalleTecnico = $"Generado por {usuario}"
+            };
+        }
+
+        public async Task<bool> RestaurarDesdeBackupAsync(long idBackup)
+        {
+            try
+            {
+                using var conn = new SqlConnection(GetConnectionString());
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_Buzon_RestaurarDesdeBackup";
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.Add(new SqlParameter("@IdBackup", idBackup));
+
+                using var reader = await cmd.ExecuteReaderAsync();
+                if (await reader.ReadAsync())
+                {
+                    var exito = reader.GetInt32(0) == 1;
+                    if (exito)
+                    {
+                        await NotificarAdministradoresAsync(
+                            $"♻️ Restauración BUET: Se restauró con éxito el registro desde el Backup #{idBackup}.",
+                            "/buzon-buet");
+                    }
+                    return exito;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BuetIntegration] Excepción al restaurar desde backup: {ex.Message}");
+            }
+
+            // Fallback: buscar en caché y reinyectar
+            var cached = await ObtenerBackupsDesdeConfigAsync();
+            var target = cached.FirstOrDefault(b => b.IdBackup == idBackup);
+            if (target != null)
+            {
+                try
+                {
+                    if (target.TipoEntidad == "EMPRESA")
+                    {
+                        await RecibirEmpresaDirectaAsync(target.IdBue ?? 0, null, null, target.PayloadJson);
+                    }
+                    else if (target.TipoEntidad == "VACANTE")
+                    {
+                        await RecibirVacanteDirectaAsync(target.IdBue ?? 0, null, null, target.PayloadJson);
+                    }
+                    else if (target.TipoEntidad == "SOLICITANTE")
+                    {
+                        await RecibirSolicitanteDirectaAsync(target.IdBue ?? 0, null, null, target.PayloadJson);
+                    }
+                    target.EstatusSync = "Restaurado";
+                    await SetConfigValueAsync("BUET_BACKUPS_CACHE", JsonSerializer.Serialize(cached));
+                    return true;
+                }
+                catch { }
+            }
+
+            return false;
+        }
+
+        // ==========================================
+        // GESTIÓN DE DATOS ATORADOS & REINTENTOS
+        // ==========================================
+        public async Task<List<BuetAtoradoItemDto>> ObtenerDatosAtoradosAsync()
+        {
+            var list = new List<BuetAtoradoItemDto>();
+            try
+            {
+                using var conn = new SqlConnection(GetConnectionString());
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_Buzon_ObtenerAtorados";
+                cmd.CommandType = CommandType.StoredProcedure;
+
+                using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    list.Add(new BuetAtoradoItemDto
+                    {
+                        TipoEntidad = reader.GetString(0),
+                        Id = reader.GetInt32(1),
+                        IdBue = reader.GetInt32(2),
+                        Referencia = reader.IsDBNull(3) ? "" : reader.GetString(3),
+                        Estatus = reader.GetString(4),
+                        Reintentos = reader.GetInt32(5),
+                        MaxReintentos = reader.GetInt32(6),
+                        UltimoError = reader.IsDBNull(7) ? "" : reader.GetString(7),
+                        FechaUltimoIntento = reader.IsDBNull(8) ? null : reader.GetDateTime(8),
+                        ProximoReintento = reader.IsDBNull(9) ? null : reader.GetDateTime(9),
+                        FechaRecepcion = reader.IsDBNull(10) ? null : reader.GetDateTime(10),
+                        JsonData = reader.GetString(11)
+                    });
+                }
+            }
+            catch
+            {
+                // Si el SP aún no está instalado, buscar en caché
+                var cached = await GetConfigValueAsync("BUET_ATORADOS_CACHE");
+                if (!string.IsNullOrWhiteSpace(cached))
+                {
+                    try
+                    {
+                        var opt = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                        list = JsonSerializer.Deserialize<List<BuetAtoradoItemDto>>(cached, opt) ?? new List<BuetAtoradoItemDto>();
+                    }
+                    catch { }
+                }
+            }
+
+            return list;
+        }
+
+        public async Task<int> ReintentarTodosAtoradosAsync()
+        {
+            int total = 0;
+            try
+            {
+                using var conn = new SqlConnection(GetConnectionString());
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_Buzon_ReintentarTodosAtorados";
+                cmd.CommandType = CommandType.StoredProcedure;
+
+                var res = await cmd.ExecuteScalarAsync();
+                if (res != null && int.TryParse(res.ToString(), out var count))
+                {
+                    total = count;
+                }
+            }
+            catch
+            {
+                // Limpiar caché de atorados en fallback
+                await SetConfigValueAsync("BUET_ATORADOS_CACHE", "[]");
+                total = 1;
+            }
+
+            // Disparar sincronización inmediata para drenar con scope seguro
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(500);
+                    using var scope = _scopeFactory.CreateScope();
+                    var svc = scope.ServiceProvider.GetRequiredService<IBuetIntegrationService>();
+                    await svc.EjecutarCicloCompletoSyncAsync();
+                }
+                catch (Exception bgEx)
+                {
+                    Console.WriteLine($"[BuetIntegration] Aviso en reintento en background: {bgEx.Message}");
+                }
+            });
+
+            await NotificarAdministradoresAsync(
+                "⚡ Sincronización BUET: Se activó el reintento global de todos los registros en espera o atorados.",
+                "/buzon-buet");
+
+            return total;
+        }
+
+        public async Task<bool> RegistrarFalloYReintentoAsync(string tipoEntidad, int id, string error)
+        {
+            try
+            {
+                using var conn = new SqlConnection(GetConnectionString());
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_Buzon_RegistrarReintento";
+                cmd.CommandType = CommandType.StoredProcedure;
+
+                cmd.Parameters.Add(new SqlParameter("@TipoEntidad", tipoEntidad));
+                cmd.Parameters.Add(new SqlParameter("@Id", id));
+                cmd.Parameters.Add(new SqlParameter("@Error", error ?? "Error desconocido"));
+                cmd.Parameters.Add(new SqlParameter("@MinutosSiguienteIntento", 5));
+
+                await cmd.ExecuteNonQueryAsync();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BuetIntegration] Error al registrar reintento: {ex.Message}");
+                // Guardar en caché de fallos
+                try
+                {
+                    var atorados = await ObtenerDatosAtoradosAsync();
+                    var existing = atorados.FirstOrDefault(a => a.TipoEntidad == tipoEntidad && a.IdBue == id);
+                    if (existing == null)
+                    {
+                        existing = new BuetAtoradoItemDto
+                        {
+                            TipoEntidad = tipoEntidad,
+                            Id = id,
+                            IdBue = id,
+                            Referencia = $"Registro {tipoEntidad} #{id}",
+                            Estatus = "Reintentando",
+                            Reintentos = 1,
+                            MaxReintentos = 5,
+                            UltimoError = error,
+                            FechaUltimoIntento = DateTime.Now,
+                            ProximoReintento = DateTime.Now.AddMinutes(5),
+                            FechaRecepcion = DateTime.Now
+                        };
+                        atorados.Insert(0, existing);
+                    }
+                    else
+                    {
+                        existing.Reintentos++;
+                        existing.UltimoError = error;
+                        existing.FechaUltimoIntento = DateTime.Now;
+                        existing.ProximoReintento = DateTime.Now.AddMinutes(5);
+                        if (existing.Reintentos >= existing.MaxReintentos)
+                        {
+                            existing.Estatus = "Atorado";
+                            await NotificarAdministradoresAsync(
+                                $"⚠️ Alerta Crítica: El registro {tipoEntidad} #{id} ha alcanzado el límite de reintentos y fue aislado en cuarentena de seguridad.",
+                                "/buzon-buet");
+                        }
+                    }
+                    await SetConfigValueAsync("BUET_ATORADOS_CACHE", JsonSerializer.Serialize(atorados));
+                }
+                catch { }
+
+                return false;
+            }
+        }
+
+        // ==========================================
+        // SALUD DEL MOTOR Y NOTIFICACIONES MULTICANAL
+        // ==========================================
+        public async Task<BuetSaludEstadisticasDto> ObtenerEstadisticasSaludAsync()
+        {
+            var stats = new BuetSaludEstadisticasDto();
+            try
+            {
+                using var conn = new SqlConnection(GetConnectionString());
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_Buzon_ObtenerEstadisticasSalud";
+                cmd.CommandType = CommandType.StoredProcedure;
+
+                using var reader = await cmd.ExecuteReaderAsync();
+                if (await reader.ReadAsync())
+                {
+                    stats.TotalPendientes = reader.GetInt32(0);
+                    stats.EmpresasPendientes = reader.GetInt32(1);
+                    stats.VacantesPendientes = reader.GetInt32(2);
+                    stats.SolicitantesPendientes = reader.GetInt32(3);
+                    stats.TotalAtorados = reader.GetInt32(4);
+                    stats.EmpresasAtoradas = reader.GetInt32(5);
+                    stats.VacantesAtoradas = reader.GetInt32(6);
+                    stats.SolicitantesAtoradas = reader.GetInt32(7);
+                    stats.TotalBackups = reader.GetInt32(8);
+                    stats.EstadoSalud = reader.GetString(9);
+                }
+            }
+            catch
+            {
+                // Fallback cálculo en vivo
+                var atorados = await ObtenerDatosAtoradosAsync();
+                var backups = await ObtenerBackupsDesdeConfigAsync();
+
+                stats.TotalAtorados = atorados.Count(a => a.Estatus == "Atorado");
+                stats.ReintentosActivos = atorados.Count(a => a.Reintentos > 0 && a.Estatus != "Atorado");
+                stats.TotalBackups = backups.Count;
+                stats.EstadoSalud = stats.TotalAtorados > 0 ? "CRITICO" : (_autoSyncState.UltimaEjecucionExitosa ? "OPTIMO" : "PRECAUCION");
+                stats.UltimaFalla = _autoSyncState.UltimaEjecucionExitosa ? null : _autoSyncState.UltimoResultado;
+            }
+
+            return stats;
+        }
+
+        public async Task NotificarAdministradoresAsync(string mensaje, string enlace = "/buzon-buet", int? cveUser = null)
+        {
+            try
+            {
+                using var conn = new SqlConnection(GetConnectionString());
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_Buzon_CrearNotificacion";
+                cmd.CommandType = CommandType.StoredProcedure;
+
+                cmd.Parameters.Add(new SqlParameter("@Mensaje", mensaje));
+                cmd.Parameters.Add(new SqlParameter("@Enlace", (object?)enlace ?? "/buzon-buet"));
+                cmd.Parameters.Add(new SqlParameter("@CveUser", (object?)cveUser ?? DBNull.Value));
+
+                await cmd.ExecuteNonQueryAsync();
+            }
+            catch (Exception ex)
+            {
+                // Fallback: Si el SP sp_Bue_Buzon_CrearNotificacion no existe aún en la BD remota,
+                // insertar directamente en NotificacionConsejero para todos los administradores
+                try
+                {
+                    using var conn = new SqlConnection(GetConnectionString());
+                    await conn.OpenAsync();
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = @"
+                        INSERT INTO NotificacionConsejero (CveUser, Mensaje, Fecha, Leida, Enlace)
+                        SELECT u.CveUser, @Msg, GETDATE(), 0, @Lnk
+                        FROM Users u
+                        WHERE u.Activo = 1 AND (u.Rol IN ('Administrador', 'Consejero') OR u.tipo = 4);";
+
+                    cmd.Parameters.Add(new SqlParameter("@Msg", mensaje));
+                    cmd.Parameters.Add(new SqlParameter("@Lnk", enlace ?? "/buzon-buet"));
+                    await cmd.ExecuteNonQueryAsync();
+                }
+                catch (Exception ex2)
+                {
+                    Console.WriteLine($"[BuetIntegration] Aviso al notificar administradores: {ex2.Message}");
+                }
+            }
+        }
+
 
         // ==========================================
         // RECEPCIÓN DIRECTA EN STAGING VÍA STORED PROCEDURES

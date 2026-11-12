@@ -28,7 +28,15 @@ import {
   Radio,
   Sliders,
   Settings,
-  X
+  X,
+  Database,
+  AlertTriangle,
+  History,
+  RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  CheckCheck,
+  HardDrive
 } from 'lucide-react';
 
 interface SecurityTokenItem {
@@ -64,29 +72,87 @@ interface BuetConfigInfo {
   autoSync?: BuetAutoSyncStatus;
 }
 
+interface BuetSalud {
+  totalPendientes: number;
+  empresasPendientes: number;
+  vacantesPendientes: number;
+  solicitantesPendientes: number;
+  totalAtorados: number;
+  empresasAtoradas: number;
+  vacantesAtoradas: number;
+  solicitantesAtoradas: number;
+  totalBackups: number;
+  estadoSalud: string;
+  reintentosActivos: number;
+  ultimaFalla?: string;
+  fechaConsulta: string;
+}
+
+interface BuetBackupItem {
+  idBackup: number;
+  tipoEntidad: string;
+  idOrigen?: number;
+  idBue?: number;
+  idSivilab?: number;
+  direccion: string;
+  payloadJson: string;
+  hashSha256: string;
+  estatusSync: string;
+  motivo?: string;
+  fechaRegistro: string;
+  detalleTecnico?: string;
+}
+
+interface BuetAtoradoItem {
+  tipoEntidad: string;
+  id: number;
+  idBue: number;
+  referencia: string;
+  estatus: string;
+  reintentos: number;
+  maxReintentos: number;
+  ultimoError?: string;
+  fechaUltimoIntento?: string;
+  proximoReintento?: string;
+  fechaRecepcion?: string;
+  jsonData: string;
+}
+
 interface ItemPendiente {
   id: number;
   idBue: number;
   referencia: string;
   jsonData: string;
   estatus: string;
+  fechaRecepcion?: string;
+  reintentos?: number;
+  maxReintentos?: number;
+  ultimoError?: string;
+  proximoReintento?: string;
+  hashIntegridad?: string;
 }
 
 export default function BuzonBuetView() {
   const { token } = useAppContext();
-  const [activeTab, setActiveTab] = useState<'empresas' | 'vacantes' | 'solicitantes'>('empresas');
+  const [activeTab, setActiveTab] = useState<'empresas' | 'vacantes' | 'solicitantes' | 'atorados' | 'backups'>('empresas');
 
   const [empresas, setEmpresas] = useState<ItemPendiente[]>([]);
   const [vacantes, setVacantes] = useState<ItemPendiente[]>([]);
   const [solicitantes, setSolicitantes] = useState<ItemPendiente[]>([]);
+  const [atorados, setAtorados] = useState<BuetAtoradoItem[]>([]);
+  const [backups, setBackups] = useState<BuetBackupItem[]>([]);
+  const [salud, setSalud] = useState<BuetSalud | null>(null);
 
   const [loading, setLoading] = useState<boolean>(false);
   const [syncing, setSyncing] = useState<boolean>(false);
+  const [retryingAll, setRetryingAll] = useState<boolean>(false);
+  const [creatingBackup, setCreatingBackup] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const [filtroBackupTipo, setFiltroBackupTipo] = useState<string>('TODOS');
   const [config, setConfig] = useState<BuetConfigInfo | null>(null);
 
   // Modal para ver JSON Payload
-  const [modalItem, setModalItem] = useState<ItemPendiente | null>(null);
+  const [modalItem, setModalItem] = useState<{ id: number; idBue?: number; titulo?: string; jsonData: string } | null>(null);
 
   // Modal de Gestión de Tokens y Configuración
   const [showTokensModal, setShowTokensModal] = useState<boolean>(false);
@@ -102,6 +168,7 @@ export default function BuzonBuetView() {
   // Estados de conectividad
   const [editBaseUrl, setEditBaseUrl] = useState<string>('');
   const [isSavingConfig, setIsSavingConfig] = useState<boolean>(false);
+
 
   useEffect(() => {
     loadConfig();
@@ -137,6 +204,13 @@ export default function BuzonBuetView() {
   const loadData = async () => {
     setLoading(true);
     try {
+      // 1. Consultar siempre la salud global del motor
+      try {
+        const stats = await api.getBuzonBuetSalud(token!);
+        setSalud(stats);
+      } catch {}
+
+      // 2. Consultar pestaña activa
       if (activeTab === 'empresas') {
         const data = await api.getBuzonEmpresas(token!);
         setEmpresas(data || []);
@@ -146,6 +220,12 @@ export default function BuzonBuetView() {
       } else if (activeTab === 'solicitantes') {
         const data = await api.getBuzonSolicitantes(token!);
         setSolicitantes(data || []);
+      } else if (activeTab === 'atorados') {
+        const data = await api.getBuzonBuetAtorados(token!);
+        setAtorados(data || []);
+      } else if (activeTab === 'backups') {
+        const data = await api.getBuzonBuetBackups(token!, filtroBackupTipo === 'TODOS' ? undefined : filtroBackupTipo);
+        setBackups(data || []);
       }
     } catch (err: any) {
       console.error("Error cargando buzón BUET:", err);
@@ -159,6 +239,89 @@ export default function BuzonBuetView() {
       setLoading(false);
     }
   };
+
+  // Crear Punto de Restauración Manual / Backup
+  const handleCreateManualBackup = async () => {
+    const { value: motivo } = await Swal.fire({
+      title: 'Crear Backup Preventivo Inmediato',
+      text: 'Se generará una instantánea inmutable y auditada del estado actual del buzón.',
+      input: 'text',
+      inputPlaceholder: 'Ej. Respaldo previo a actualización / Auditoría semanal',
+      inputValue: `Respaldo Preventivo ${new Date().toLocaleDateString('es-MX')} ${new Date().toLocaleTimeString('es-MX')}`,
+      showCancelButton: true,
+      confirmButtonText: 'Generar Backup',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#009887'
+    });
+
+    if (motivo) {
+      setCreatingBackup(true);
+      try {
+        await api.crearBuzonBuetBackupManual(token!, motivo);
+        Swal.fire({
+          icon: 'success',
+          title: 'Respaldo Generado',
+          text: 'Punto de restauración creado con éxito con firma SHA-256 inmutable.',
+          confirmButtonColor: '#009887'
+        });
+        await loadData();
+      } catch (err: any) {
+        Swal.fire('Error', err?.message || 'No se pudo generar el backup manual.', 'error');
+      } finally {
+        setCreatingBackup(false);
+      }
+    }
+  };
+
+  // Restaurar registro desde Backup
+  const handleRestoreBackup = async (idBackup: number) => {
+    const confirm = await Swal.fire({
+      title: `¿Restaurar Backup #${idBackup}?`,
+      text: 'El registro volverá a ingresar en la cola de procesamiento en estado "Pendiente" con reintentos reseteados.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, Restaurar a Cola',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#009887'
+    });
+
+    if (confirm.isConfirmed) {
+      try {
+        await api.restaurarBuzonBuetBackup(token!, idBackup);
+        Swal.fire({
+          icon: 'success',
+          title: 'Registro Restaurado',
+          text: 'El elemento se encuentra nuevamente activo en la cola pendiente.',
+          timer: 2000,
+          showConfirmButton: false
+        });
+        await loadData();
+      } catch (err: any) {
+        Swal.fire('Error', err?.message || 'No se pudo restaurar el registro.', 'error');
+      }
+    }
+  };
+
+  // Reintentar todos los registros atorados / aislados
+  const handleRetryAllAtorados = async () => {
+    setRetryingAll(true);
+    try {
+      const res = await api.reintentarBuzonBuetAtorados(token!);
+      Swal.fire({
+        icon: 'success',
+        title: 'Reintento Masivo Disparado',
+        text: res.message || 'Los registros atorados han sido desbloqueados y el ciclo de reintento automático se encuentra en marcha.',
+        confirmButtonColor: '#009887'
+      });
+      await loadData();
+      await loadConfig();
+    } catch (err: any) {
+      Swal.fire('Error', err?.message || 'No se pudo ejecutar el reintento de los datos atorados.', 'error');
+    } finally {
+      setRetryingAll(false);
+    }
+  };
+
 
   // Generador de Token aleatorio en el cliente con respaldo criptográfico
   const handleGenerateRandomToken = () => {
@@ -397,11 +560,37 @@ export default function BuzonBuetView() {
     );
   }, [activeTab, empresas, vacantes, solicitantes, searchTerm]);
 
+  const filteredAtorados = useMemo(() => {
+    if (!searchTerm.trim()) return atorados;
+    const term = searchTerm.toLowerCase();
+    return atorados.filter(item =>
+      item.idBue.toString().includes(term) ||
+      item.referencia.toLowerCase().includes(term) ||
+      item.tipoEntidad.toLowerCase().includes(term) ||
+      (item.ultimoError && item.ultimoError.toLowerCase().includes(term))
+    );
+  }, [atorados, searchTerm]);
+
+  const filteredBackups = useMemo(() => {
+    let list = backups;
+    if (filtroBackupTipo !== 'TODOS') {
+      list = list.filter(b => b.tipoEntidad.toUpperCase() === filtroBackupTipo.toUpperCase());
+    }
+    if (!searchTerm.trim()) return list;
+    const term = searchTerm.toLowerCase();
+    return list.filter(b =>
+      b.idBackup.toString().includes(term) ||
+      b.tipoEntidad.toLowerCase().includes(term) ||
+      (b.motivo && b.motivo.toLowerCase().includes(term)) ||
+      b.hashSha256.toLowerCase().includes(term)
+    );
+  }, [backups, filtroBackupTipo, searchTerm]);
+
   return (
     <div className="min-h-screen bg-slate-50/60 pb-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
 
-        {/* ── 1. ENCABEZADO PRINCIPAL CON ACCIÓN DE TOKENS Y ESTADO ── */}
+        {/* ── 1. ENCABEZADO PRINCIPAL CON ACCIÓN DE TOKENS, BACKUP Y ESTADO ── */}
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -420,13 +609,13 @@ export default function BuzonBuetView() {
                   </span>
                 </div>
                 <p className="text-sm text-slate-500 mt-0.5">
-                  Recepción automática, validación e integración continua de entidades con el Microservicio BUET.
+                  Autogestión, respaldo inmutable, reintentos adaptativos y notificaciones en tiempo real vía Stored Procedures.
                 </p>
               </div>
             </div>
 
             {/* Botones de Acción */}
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               {/* Botón Gestor de Tokens */}
               <button
                 type="button"
@@ -434,11 +623,11 @@ export default function BuzonBuetView() {
                   setShowTokensModal(true);
                   if (!generatedToken) handleGenerateRandomToken();
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 shadow-xs cursor-pointer transition-all active:scale-[0.98]"
+                className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 shadow-2xs cursor-pointer transition-all active:scale-[0.98]"
                 title="Generar y administrar tokens de seguridad de servicio"
               >
                 <Key className="w-4 h-4 text-amber-600" />
-                <span>Tokens de Seguridad</span>
+                <span>Tokens</span>
                 {config?.tokens && (
                   <span className="px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-800 text-[11px] font-mono font-black">
                     {config.tokens.length}
@@ -446,12 +635,38 @@ export default function BuzonBuetView() {
                 )}
               </button>
 
+              {/* Botón Backup Manual Preventivo */}
+              <button
+                type="button"
+                onClick={handleCreateManualBackup}
+                disabled={creatingBackup}
+                className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 shadow-2xs cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50"
+                title="Crear un punto de restauración y auditoría manual"
+              >
+                <HardDrive className={`w-4 h-4 text-teal-600 ${creatingBackup ? 'animate-spin' : ''}`} />
+                <span>{creatingBackup ? 'Respaldando...' : 'Crear Backup'}</span>
+              </button>
+
+              {/* Botón Reintentar Todo (Si hay atorados) */}
+              {(salud?.totalAtorados || 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={handleRetryAllAtorados}
+                  disabled={retryingAll}
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-white bg-rose-600 hover:bg-rose-700 border border-rose-700 shadow-md shadow-rose-600/20 cursor-pointer transition-all active:scale-[0.98] animate-pulse"
+                  title="Desbloquear y forzar reintento de todos los datos en cuarentena"
+                >
+                  <RotateCcw className={`w-4 h-4 ${retryingAll ? 'animate-spin' : ''}`} />
+                  <span>Reintentar Atorados ({salud?.totalAtorados})</span>
+                </button>
+              )}
+
               {/* Botón Sincronizar Manual */}
               <button
                 type="button"
                 onClick={handleSincronizarMicroservicio}
                 disabled={syncing}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-white bg-gradient-to-r from-[#009887] to-teal-600 hover:from-[#008374] hover:to-teal-700 shadow-md shadow-[#009887]/20 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-white bg-gradient-to-r from-[#009887] to-teal-600 hover:from-[#008374] hover:to-teal-700 shadow-md shadow-[#009887]/20 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 title="Ejecutar ciclo completo de Pull & Push bajo demanda"
               >
                 <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
@@ -459,6 +674,7 @@ export default function BuzonBuetView() {
               </button>
             </div>
           </div>
+
 
           {/* ── 2. MONITOR DEL SINCRONIZADOR AUTOMÁTICO EN SEGUNDO PLANO ── */}
           <div className="mt-5 p-4 rounded-xl bg-gradient-to-r from-slate-50 via-teal-50/20 to-slate-50 border border-slate-200">
@@ -548,23 +764,95 @@ export default function BuzonBuetView() {
               <div>
                 <span className="font-semibold text-slate-500 block">Persistencia en BD:</span>
                 <span className="text-slate-800 font-medium">
-                  Stored Procedures de Staging Activos
+                  Stored Procedures de Staging & Backups Activos
                 </span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* ── 3. BARRA DE FILTROS Y TABS DE PENDIENTES ── */}
+        {/* ── 2.5 BANNER DE SALUD DEL MOTOR & KPIS DE RESILIENCIA ── */}
+        <div className={`rounded-2xl p-4 border shadow-sm transition-all ${
+          (salud?.totalAtorados || 0) > 0
+            ? 'bg-rose-50/70 border-rose-200 text-rose-900'
+            : (salud?.estadoSalud === 'PRECAUCION' || !config?.autoSync?.ultimaEjecucionExitosa)
+              ? 'bg-amber-50/70 border-amber-200 text-amber-900'
+              : 'bg-emerald-50/60 border-emerald-200 text-emerald-950'
+        }`}>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className={`p-2.5 rounded-xl text-white shrink-0 shadow-sm ${
+                (salud?.totalAtorados || 0) > 0
+                  ? 'bg-rose-600'
+                  : (salud?.estadoSalud === 'PRECAUCION' || !config?.autoSync?.ultimaEjecucionExitosa)
+                    ? 'bg-amber-600'
+                    : 'bg-emerald-600'
+              }`}>
+                {(salud?.totalAtorados || 0) > 0 ? (
+                  <ShieldAlert className="w-5 h-5 animate-bounce" />
+                ) : (salud?.estadoSalud === 'PRECAUCION' || !config?.autoSync?.ultimaEjecucionExitosa) ? (
+                  <AlertTriangle className="w-5 h-5 animate-pulse" />
+                ) : (
+                  <CheckCheck className="w-5 h-5" />
+                )}
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-black text-sm uppercase tracking-wide">
+                    Salud Global del Motor: {salud?.estadoSalud || (config?.autoSync?.ultimaEjecucionExitosa ? 'ÓPTIMO' : 'PRECAUCIÓN')}
+                  </span>
+                  <span className="text-[11px] px-2 py-0.5 rounded-full font-bold bg-white/80 border border-current shadow-2xs">
+                    Autogestión Adaptativa Activa
+                  </span>
+                </div>
+                <p className="text-xs opacity-80 mt-0.5">
+                  {(salud?.totalAtorados || 0) > 0 
+                    ? `Hay ${salud?.totalAtorados} dato(s) aislados en cuarentena tras agotar los reintentos para no frenar la sincronización.`
+                    : 'El motor no reporta registros bloqueados; todos los flujos operan con respaldo y tolerancia a fallas.'}
+                </p>
+              </div>
+            </div>
+
+            {/* Rejilla de Métricas Rápidas */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+              <div className="px-3 py-1.5 rounded-lg bg-white/90 border border-slate-200 shadow-2xs">
+                <span className="text-[10px] uppercase font-bold text-slate-500 block">En Cola</span>
+                <span className="text-base font-black text-slate-800 font-mono">
+                  {salud?.totalPendientes ?? (empresas.length + vacantes.length + solicitantes.length)}
+                </span>
+              </div>
+              <div className="px-3 py-1.5 rounded-lg bg-white/90 border border-slate-200 shadow-2xs">
+                <span className="text-[10px] uppercase font-bold text-slate-500 block">Cuarentena</span>
+                <span className={`text-base font-black font-mono ${(salud?.totalAtorados || 0) > 0 ? 'text-rose-600' : 'text-slate-800'}`}>
+                  {salud?.totalAtorados ?? atorados.length}
+                </span>
+              </div>
+              <div className="px-3 py-1.5 rounded-lg bg-white/90 border border-slate-200 shadow-2xs">
+                <span className="text-[10px] uppercase font-bold text-slate-500 block">Reintentando</span>
+                <span className="text-base font-black text-amber-700 font-mono">
+                  {salud?.reintentosActivos ?? 0}
+                </span>
+              </div>
+              <div className="px-3 py-1.5 rounded-lg bg-white/90 border border-slate-200 shadow-2xs">
+                <span className="text-[10px] uppercase font-bold text-slate-500 block">Backups</span>
+                <span className="text-base font-black text-teal-800 font-mono">
+                  {salud?.totalBackups ?? backups.length}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ── 3. BARRA DE FILTROS Y TABS MULTIFUNCIÓN ── */}
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             
             {/* Tabs */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+            <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl">
               <button
                 type="button"
                 onClick={() => { setActiveTab('empresas'); setSearchTerm(''); }}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
                   activeTab === 'empresas' 
                     ? 'bg-white text-slate-800 shadow-sm' 
                     : 'text-slate-600 hover:text-slate-900'
@@ -580,7 +868,7 @@ export default function BuzonBuetView() {
               <button
                 type="button"
                 onClick={() => { setActiveTab('vacantes'); setSearchTerm(''); }}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
                   activeTab === 'vacantes' 
                     ? 'bg-white text-slate-800 shadow-sm' 
                     : 'text-slate-600 hover:text-slate-900'
@@ -596,7 +884,7 @@ export default function BuzonBuetView() {
               <button
                 type="button"
                 onClick={() => { setActiveTab('solicitantes'); setSearchTerm(''); }}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
                   activeTab === 'solicitantes' 
                     ? 'bg-white text-slate-800 shadow-sm' 
                     : 'text-slate-600 hover:text-slate-900'
@@ -608,85 +896,353 @@ export default function BuzonBuetView() {
                   {solicitantes.length}
                 </span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => { setActiveTab('atorados'); setSearchTerm(''); }}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
+                  activeTab === 'atorados' 
+                    ? 'bg-white text-rose-800 shadow-sm' 
+                    : (salud?.totalAtorados || 0) > 0 
+                      ? 'text-rose-600 hover:text-rose-800' 
+                      : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <ShieldAlert className="w-4 h-4 text-rose-600" />
+                <span>Atorados / Resiliencia</span>
+                <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-black ${
+                  (salud?.totalAtorados || 0) > 0 
+                    ? 'bg-rose-100 text-rose-800 animate-pulse' 
+                    : 'bg-slate-200 text-slate-600'
+                }`}>
+                  {salud?.totalAtorados ?? atorados.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { setActiveTab('backups'); setSearchTerm(''); }}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
+                  activeTab === 'backups' 
+                    ? 'bg-white text-teal-800 shadow-sm' 
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Database className="w-4 h-4 text-teal-600" />
+                <span>Historial de Backups</span>
+                <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-black ${activeTab === 'backups' ? 'bg-teal-100 text-teal-800' : 'bg-slate-200 text-slate-600'}`}>
+                  {salud?.totalBackups ?? backups.length}
+                </span>
+              </button>
             </div>
 
-            {/* Buscador de texto */}
-            <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Buscar por ID, folio o referencia..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#009887]/20 focus:border-[#009887]"
-              />
+            {/* Buscador de texto y filtros */}
+            <div className="flex items-center gap-2 w-full lg:w-auto">
+              {activeTab === 'backups' && (
+                <select
+                  value={filtroBackupTipo}
+                  onChange={(e) => setFiltroBackupTipo(e.target.value)}
+                  className="px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#009887]/20"
+                >
+                  <option value="TODOS">Todos los Backups</option>
+                  <option value="LOTE_PULL">Lotes PULL</option>
+                  <option value="LOTE_PUSH">Lotes PUSH</option>
+                  <option value="EMPRESA">Empresas</option>
+                  <option value="VACANTE">Vacantes</option>
+                  <option value="SOLICITANTE">Solicitantes</option>
+                  <option value="SNAPSHOT_GLOBAL">Snapshots Manuales</option>
+                </select>
+              )}
+
+              <div className="relative w-full sm:w-72">
+                <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Buscar por ID, folio o detalle..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#009887]/20 focus:border-[#009887]"
+                />
+              </div>
             </div>
           </div>
         </div>
 
-        {/* ── 4. LISTA DE REGISTROS DE STAGING ── */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          {loading ? (
-            <div className="p-12 text-center text-slate-500">
-              <RefreshCw className="w-8 h-8 animate-spin mx-auto text-[#009887] mb-2" />
-              <p className="text-sm">Consultando registros del Buzón BUET...</p>
-            </div>
-          ) : currentList.length === 0 ? (
-            <div className="p-12 text-center text-slate-500">
-              <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-2 opacity-80" />
-              <p className="text-base font-semibold text-slate-700">Sin registros pendientes de procesamiento</p>
-              <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
-                Los datos recibidos han sido integrados a SIVILAB o no hay nuevos registros reportados por el Microservicio BUET.
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm text-slate-600">
-                <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] font-black border-b border-slate-200">
-                  <tr>
-                    <th className="px-6 py-4">ID BUET</th>
-                    <th className="px-6 py-4">Referencia / Identificador</th>
-                    <th className="px-6 py-4">Estatus Staging</th>
-                    <th className="px-6 py-4 text-center">Payload JSON</th>
-                    <th className="px-6 py-4 text-right">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {currentList.map((item) => (
-                    <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-6 py-4 font-mono font-bold text-slate-800">
-                        #{item.idBue}
-                      </td>
-                      <td className="px-6 py-4 font-medium text-slate-700">
-                        {item.referencia || 'Sin referencia'}
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                          {item.estatus || 'PENDIENTE'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <button
-                          type="button"
-                          onClick={() => setModalItem(item)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
-                        >
-                          <Code className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Ver JSON</span>
-                        </button>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <span className="text-xs text-slate-400 italic">
-                          Procesado por Stored Procedure
-                        </span>
-                      </td>
+        {/* ── 4. CONTENIDO SEGÚN LA PESTAÑA ACTIVA ── */}
+
+        {/* ── TAB: ATORADOS / CUARENTENA ── */}
+        {activeTab === 'atorados' && (
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            {loading ? (
+              <div className="p-12 text-center text-slate-500">
+                <RefreshCw className="w-8 h-8 animate-spin mx-auto text-[#009887] mb-2" />
+                <p className="text-sm">Consultando registros en cuarentena...</p>
+              </div>
+            ) : filteredAtorados.length === 0 ? (
+              <div className="p-12 text-center text-slate-500">
+                <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-2 opacity-80" />
+                <p className="text-base font-semibold text-slate-700">Sin registros atorados ni aislados</p>
+                <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+                  El motor autogestionado ha integrado o reintentado con éxito todos los paquetes de datos. Ningún dato se encuentra atrapado.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm text-slate-600">
+                  <thead className="bg-rose-50/60 text-rose-900 uppercase text-[11px] font-black border-b border-rose-200">
+                    <tr>
+                      <th className="px-6 py-4">Tipo & ID</th>
+                      <th className="px-6 py-4">Referencia / Identificador</th>
+                      <th className="px-6 py-4">Reintentos</th>
+                      <th className="px-6 py-4">Último Error Registrado</th>
+                      <th className="px-6 py-4">Próximo Reintento</th>
+                      <th className="px-6 py-4 text-right">Acciones de Rescate</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredAtorados.map((item) => (
+                      <tr key={`${item.tipoEntidad}-${item.id}`} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-6 py-4 font-mono">
+                          <span className="font-bold text-slate-900">#{item.idBue}</span>
+                          <span className="block text-[11px] font-bold text-rose-700">
+                            {item.tipoEntidad}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 font-medium text-slate-800">
+                          {item.referencia || 'Sin referencia'}
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200 font-mono">
+                              {item.reintentos} / {item.maxReintentos}
+                            </span>
+                            <span className="text-[11px] font-semibold text-slate-500">
+                              {item.estatus}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 max-w-xs">
+                          <div className="p-2 rounded bg-slate-50 border border-slate-200 text-xs font-mono text-slate-700 max-h-16 overflow-y-auto" title={item.ultimoError || 'Sin detalle de error'}>
+                            {item.ultimoError || 'Fallo durante el ciclo de sincronización.'}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-xs font-mono text-slate-500">
+                          {item.proximoReintento ? new Date(item.proximoReintento).toLocaleTimeString('es-MX') : 'Inmediato'}
+                        </td>
+                        <td className="px-6 py-4 text-right space-x-2">
+                          <button
+                            type="button"
+                            onClick={() => setModalItem({ id: item.id, idBue: item.idBue, titulo: `ATORK_${item.tipoEntidad}`, jsonData: item.jsonData })}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                          >
+                            <Code className="w-3.5 h-3.5 text-slate-500" />
+                            <span>JSON</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                if (item.tipoEntidad === 'EMPRESA') await api.updateBuzonEmpresa(token!, item.id, 'Pendiente');
+                                else if (item.tipoEntidad === 'VACANTE') await api.updateBuzonVacante(token!, item.id, 'Pendiente');
+                                else if (item.tipoEntidad === 'SOLICITANTE') await api.updateBuzonSolicitante(token!, item.id, 'Pendiente');
+                                Swal.fire('Reintento Programado', 'El registro volverá a evaluarse de inmediato.', 'success');
+                                await loadData();
+                              } catch (e: any) {
+                                Swal.fire('Error', e?.message, 'error');
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 shadow-xs cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Desbloquear</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── TAB: HISTORIAL DE BACKUPS INMUTABLES ── */}
+        {activeTab === 'backups' && (
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            {loading ? (
+              <div className="p-12 text-center text-slate-500">
+                <RefreshCw className="w-8 h-8 animate-spin mx-auto text-[#009887] mb-2" />
+                <p className="text-sm">Consultando registros históricos de backup...</p>
+              </div>
+            ) : filteredBackups.length === 0 ? (
+              <div className="p-12 text-center text-slate-500">
+                <Database className="w-12 h-12 text-slate-400 mx-auto mb-2 opacity-60" />
+                <p className="text-base font-semibold text-slate-700">Sin respaldos para el filtro seleccionado</p>
+                <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+                  Cada evento de recepción (PULL / Webhooks) y envío (PUSH) se archiva automáticamente con hash SHA-256 inmutable.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm text-slate-600">
+                  <thead className="bg-teal-50/60 text-teal-950 uppercase text-[11px] font-black border-b border-teal-200">
+                    <tr>
+                      <th className="px-6 py-4">ID Backup</th>
+                      <th className="px-6 py-4">Tipo & Flujo</th>
+                      <th className="px-6 py-4">Motivo / Auditoría</th>
+                      <th className="px-6 py-4">Firma SHA-256</th>
+                      <th className="px-6 py-4">Fecha</th>
+                      <th className="px-6 py-4 text-center">Estatus</th>
+                      <th className="px-6 py-4 text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredBackups.map((b) => (
+                      <tr key={b.idBackup} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-6 py-4 font-mono font-bold text-slate-900">
+                          #{b.idBackup}
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="font-bold text-slate-800 block text-xs">{b.tipoEntidad}</span>
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full inline-block mt-0.5 ${
+                            b.direccion === 'ENTRANTE' 
+                              ? 'bg-emerald-100 text-emerald-800' 
+                              : b.direccion === 'SALIENTE'
+                                ? 'bg-blue-100 text-blue-800'
+                                : 'bg-purple-100 text-purple-800'
+                          }`}>
+                            {b.direccion}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-xs font-medium text-slate-700 max-w-xs truncate" title={b.motivo || ''}>
+                          {b.motivo || 'Auto-Backup de Seguridad'}
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-1 font-mono text-[11px] text-slate-500">
+                            <span className="truncate max-w-[120px]">{b.hashSha256}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyText(b.hashSha256, 'Hash SHA-256')}
+                              className="p-1 hover:bg-slate-200 rounded cursor-pointer"
+                              title="Copiar Hash SHA-256"
+                            >
+                              <Copy className="w-3 h-3 text-slate-400" />
+                            </button>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-xs font-mono text-slate-500 whitespace-nowrap">
+                          {new Date(b.fechaRegistro).toLocaleString('es-MX')}
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                            b.estatusSync === 'Restaurado'
+                              ? 'bg-purple-100 text-purple-800'
+                              : 'bg-emerald-100 text-emerald-800'
+                          }`}>
+                            {b.estatusSync}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-right space-x-2">
+                          <button
+                            type="button"
+                            onClick={() => setModalItem({ id: Number(b.idBackup), titulo: `BACKUP_${b.tipoEntidad}_#${b.idBackup}`, jsonData: b.payloadJson })}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                          >
+                            <Code className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Ver Payload</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRestoreBackup(b.idBackup)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-xs cursor-pointer"
+                            title="Restaurar este elemento a la cola de pendientes"
+                          >
+                            <History className="w-3.5 h-3.5" />
+                            <span>Restaurar</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── TAB: PENDIENTES DE STAGING (EMPRESAS, VACANTES, SOLICITANTES) ── */}
+        {(activeTab === 'empresas' || activeTab === 'vacantes' || activeTab === 'solicitantes') && (
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            {loading ? (
+              <div className="p-12 text-center text-slate-500">
+                <RefreshCw className="w-8 h-8 animate-spin mx-auto text-[#009887] mb-2" />
+                <p className="text-sm">Consultando registros del Buzón BUET...</p>
+              </div>
+            ) : currentList.length === 0 ? (
+              <div className="p-12 text-center text-slate-500">
+                <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-2 opacity-80" />
+                <p className="text-base font-semibold text-slate-700">Sin registros pendientes de procesamiento</p>
+                <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+                  Los datos recibidos han sido integrados a SIVILAB o no hay nuevos registros reportados por el Microservicio BUET.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm text-slate-600">
+                  <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] font-black border-b border-slate-200">
+                    <tr>
+                      <th className="px-6 py-4">ID BUET</th>
+                      <th className="px-6 py-4">Referencia / Identificador</th>
+                      <th className="px-6 py-4">Estatus Staging</th>
+                      <th className="px-6 py-4 text-center">Payload JSON</th>
+                      <th className="px-6 py-4 text-right">Auditoría & Respaldo</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {currentList.map((item) => (
+                      <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-6 py-4 font-mono font-bold text-slate-800">
+                          #{item.idBue}
+                        </td>
+                        <td className="px-6 py-4 font-medium text-slate-700">
+                          {item.referencia || 'Sin referencia'}
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                              {item.estatus || 'PENDIENTE'}
+                            </span>
+                            {(item.reintentos || 0) > 0 && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 font-mono">
+                                Reintentos: {item.reintentos}/{item.maxReintentos || 5}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          <button
+                            type="button"
+                            onClick={() => setModalItem({ id: item.id, idBue: item.idBue, titulo: `${activeTab.toUpperCase()}_#${item.id}`, jsonData: item.jsonData })}
+                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                          >
+                            <Code className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Ver JSON</span>
+                          </button>
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <span className="text-xs text-slate-400 font-mono">
+                            {item.fechaRecepcion ? new Date(item.fechaRecepcion).toLocaleString('es-MX') : 'Respaldado vía SP'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
 
       </div>
 

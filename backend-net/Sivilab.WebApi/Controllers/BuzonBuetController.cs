@@ -120,6 +120,59 @@ namespace Sivilab.WebApi.Controllers
         }
 
         // ==========================================
+        // SALUD DEL MOTOR, RESILIENCIA Y MÉTRICAS
+        // ==========================================
+        [HttpGet("salud")]
+        public async Task<IActionResult> GetSaludMotor()
+        {
+            var stats = await _buetService.ObtenerEstadisticasSaludAsync();
+            return Ok(stats);
+        }
+
+        // ==========================================
+        // BACKUP AUTOMÁTICO & AUDITORÍA HISTÓRICA
+        // ==========================================
+        [HttpGet("backups")]
+        public async Task<IActionResult> GetBackups([FromQuery] string? tipoEntidad = null, [FromQuery] int top = 50)
+        {
+            var backups = await _buetService.ObtenerBackupsAsync(tipoEntidad, top);
+            return Ok(backups);
+        }
+
+        [HttpPost("backups/manual")]
+        public async Task<IActionResult> CrearBackupManual([FromBody] CrearBackupManualRequest? request)
+        {
+            var user = User?.Identity?.Name ?? "Administrador";
+            var backup = await _buetService.CrearBackupManualAsync(request?.Motivo ?? "Respaldo Manual Preventivo", user);
+            return Ok(new { success = true, backup });
+        }
+
+        [HttpPost("backups/{id}/restaurar")]
+        public async Task<IActionResult> RestaurarBackup(long id)
+        {
+            var ok = await _buetService.RestaurarDesdeBackupAsync(id);
+            if (!ok) return BadRequest(new { message = "No fue posible restaurar desde el backup seleccionado." });
+            return Ok(new { success = true, message = $"Registro #{id} restaurado con éxito a la cola de pendientes." });
+        }
+
+        // ==========================================
+        // GESTIÓN DE DATOS ATORADOS & REINTENTOS
+        // ==========================================
+        [HttpGet("atorados")]
+        public async Task<IActionResult> GetDatosAtorados()
+        {
+            var list = await _buetService.ObtenerDatosAtoradosAsync();
+            return Ok(list);
+        }
+
+        [HttpPost("atorados/reintentar")]
+        public async Task<IActionResult> ReintentarTodosAtorados()
+        {
+            var total = await _buetService.ReintentarTodosAtoradosAsync();
+            return Ok(new { success = true, message = $"Se iniciaron {total} reintentos automáticos.", total });
+        }
+
+        // ==========================================
         // CONSULTAS DE PENDIENTES (STORED PROCEDURES)
         // ==========================================
         [HttpGet("empresas")]
@@ -138,14 +191,21 @@ namespace Sivilab.WebApi.Controllers
                 {
                     while (await reader.ReadAsync())
                     {
-                        results.Add(new BuetPendienteItemDto
+                        var item = new BuetPendienteItemDto
                         {
                             Id = reader.GetInt32(0),
                             IdBue = reader.GetInt32(1),
                             Referencia = reader.IsDBNull(3) ? (reader.IsDBNull(2) ? "" : reader.GetString(2)) : reader.GetString(3),
                             JsonData = reader.GetString(4),
                             Estatus = reader.GetString(5)
-                        });
+                        };
+                        if (reader.FieldCount > 6 && !reader.IsDBNull(6)) item.FechaRecepcion = reader.GetDateTime(6);
+                        if (reader.FieldCount > 7 && !reader.IsDBNull(7)) item.Reintentos = reader.GetInt32(7);
+                        if (reader.FieldCount > 8 && !reader.IsDBNull(8)) item.MaxReintentos = reader.GetInt32(8);
+                        if (reader.FieldCount > 9 && !reader.IsDBNull(9)) item.UltimoError = reader.GetString(9);
+                        if (reader.FieldCount > 10 && !reader.IsDBNull(10)) item.ProximoReintento = reader.GetDateTime(10);
+                        if (reader.FieldCount > 11 && !reader.IsDBNull(11)) item.HashIntegridad = reader.GetString(11);
+                        results.Add(item);
                     }
                 }
             }
@@ -177,14 +237,21 @@ namespace Sivilab.WebApi.Controllers
                 {
                     while (await reader.ReadAsync())
                     {
-                        results.Add(new BuetPendienteItemDto
+                        var item = new BuetPendienteItemDto
                         {
                             Id = reader.GetInt32(0),
                             IdBue = reader.GetInt32(1),
                             Referencia = reader.IsDBNull(2) ? "" : reader.GetString(2),
                             JsonData = reader.GetString(4),
                             Estatus = reader.GetString(5)
-                        });
+                        };
+                        if (reader.FieldCount > 6 && !reader.IsDBNull(6)) item.FechaRecepcion = reader.GetDateTime(6);
+                        if (reader.FieldCount > 7 && !reader.IsDBNull(7)) item.Reintentos = reader.GetInt32(7);
+                        if (reader.FieldCount > 8 && !reader.IsDBNull(8)) item.MaxReintentos = reader.GetInt32(8);
+                        if (reader.FieldCount > 9 && !reader.IsDBNull(9)) item.UltimoError = reader.GetString(9);
+                        if (reader.FieldCount > 10 && !reader.IsDBNull(10)) item.ProximoReintento = reader.GetDateTime(10);
+                        if (reader.FieldCount > 11 && !reader.IsDBNull(11)) item.HashIntegridad = reader.GetString(11);
+                        results.Add(item);
                     }
                 }
             }
@@ -216,14 +283,21 @@ namespace Sivilab.WebApi.Controllers
                 {
                     while (await reader.ReadAsync())
                     {
-                        results.Add(new BuetPendienteItemDto
+                        var item = new BuetPendienteItemDto
                         {
                             Id = reader.GetInt32(0),
                             IdBue = reader.GetInt32(1),
                             Referencia = reader.IsDBNull(3) ? (reader.IsDBNull(2) ? "" : reader.GetString(2)) : reader.GetString(3),
                             JsonData = reader.GetString(4),
                             Estatus = reader.GetString(5)
-                        });
+                        };
+                        if (reader.FieldCount > 6 && !reader.IsDBNull(6)) item.FechaRecepcion = reader.GetDateTime(6);
+                        if (reader.FieldCount > 7 && !reader.IsDBNull(7)) item.Reintentos = reader.GetInt32(7);
+                        if (reader.FieldCount > 8 && !reader.IsDBNull(8)) item.MaxReintentos = reader.GetInt32(8);
+                        if (reader.FieldCount > 9 && !reader.IsDBNull(9)) item.UltimoError = reader.GetString(9);
+                        if (reader.FieldCount > 10 && !reader.IsDBNull(10)) item.ProximoReintento = reader.GetDateTime(10);
+                        if (reader.FieldCount > 11 && !reader.IsDBNull(11)) item.HashIntegridad = reader.GetString(11);
+                        results.Add(item);
                     }
                 }
             }
@@ -238,6 +312,7 @@ namespace Sivilab.WebApi.Controllers
                 id, request.Estatus);
             return Ok(new { message = "Estatus actualizado" });
         }
+
 
         // ==========================================
         // WEBHOOKS MÁQUINA A MÁQUINA (PUSH)

@@ -2318,6 +2318,59 @@ export const api = {
       body: JSON.stringify({ estatus })
     });
   },
+  async getBuzonBuetSalud(token: string) {
+    return fetchApi<{
+      totalPendientes: number;
+      empresasPendientes: number;
+      vacantesPendientes: number;
+      solicitantesPendientes: number;
+      totalAtorados: number;
+      empresasAtoradas: number;
+      vacantesAtoradas: number;
+      solicitantesAtoradas: number;
+      totalBackups: number;
+      estadoSalud: string;
+      reintentosActivos: number;
+      ultimaFalla?: string;
+      fechaConsulta: string;
+    }>('/buzonbuet/salud', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async getBuzonBuetBackups(token: string, tipoEntidad?: string, top: number = 50) {
+    const qs = new URLSearchParams();
+    if (tipoEntidad) qs.append('tipoEntidad', tipoEntidad);
+    if (top) qs.append('top', top.toString());
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    return fetchApi<any[]>(`/buzonbuet/backups${query}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async crearBuzonBuetBackupManual(token: string, motivo?: string) {
+    return fetchApi<any>('/buzonbuet/backups/manual', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ motivo: motivo || 'Respaldo manual preventivo' })
+    });
+  },
+  async restaurarBuzonBuetBackup(token: string, idBackup: number | string) {
+    return fetchApi<any>(`/buzonbuet/backups/${idBackup}/restaurar`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async getBuzonBuetAtorados(token: string) {
+    return fetchApi<any[]>('/buzonbuet/atorados', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async reintentarBuzonBuetAtorados(token: string) {
+    return fetchApi<{ success: boolean; message: string; total: number }>('/buzonbuet/atorados/reintentar', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
 
   // ==========================================
   // API endpoints para Funcionarios (Admin)

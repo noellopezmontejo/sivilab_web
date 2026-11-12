@@ -24,5 +24,20 @@ namespace Sivilab.Core.Interfaces
         Task<bool> ConfigurarAutoSyncAsync(bool habilitado, int intervaloMinutos);
         Task<BuetSyncResultDto> EnviarPullPendienteAlMicroservicioAsync();
         Task<BuetSyncResultDto> EjecutarCicloCompletoSyncAsync();
+
+        // Backup automático y Auditoría
+        Task<List<BuetBackupItemDto>> ObtenerBackupsAsync(string? tipoEntidad = null, int top = 50);
+        Task<BuetBackupItemDto?> CrearBackupManualAsync(string motivo, string usuario);
+        Task<bool> RestaurarDesdeBackupAsync(long idBackup);
+
+        // Reintentos y Prevención de Datos Atorados / Aislados
+        Task<List<BuetAtoradoItemDto>> ObtenerDatosAtoradosAsync();
+        Task<int> ReintentarTodosAtoradosAsync();
+        Task<bool> RegistrarFalloYReintentoAsync(string tipoEntidad, int id, string error);
+
+        // Salud Global del Motor y Notificaciones Multicanal
+        Task<BuetSaludEstadisticasDto> ObtenerEstadisticasSaludAsync();
+        Task NotificarAdministradoresAsync(string mensaje, string enlace = "/buzon-buet", int? cveUser = null);
     }
 }
+

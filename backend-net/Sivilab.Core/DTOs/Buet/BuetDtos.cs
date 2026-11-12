@@ -117,5 +117,72 @@ namespace Sivilab.Core.DTOs.Buet
         public string Referencia { get; set; } = null!;
         public string JsonData { get; set; } = null!;
         public string Estatus { get; set; } = null!;
+        public DateTime? FechaRecepcion { get; set; }
+        public int Reintentos { get; set; }
+        public int MaxReintentos { get; set; } = 5;
+        public string? UltimoError { get; set; }
+        public DateTime? ProximoReintento { get; set; }
+        public string? HashIntegridad { get; set; }
+    }
+
+    public class BuetBackupItemDto
+    {
+        public long IdBackup { get; set; }
+        public string TipoEntidad { get; set; } = string.Empty;
+        public int? IdOrigen { get; set; }
+        public int? IdBue { get; set; }
+        public int? IdSivilab { get; set; }
+        public string Direccion { get; set; } = string.Empty;
+        public string PayloadJson { get; set; } = string.Empty;
+        public string HashSha256 { get; set; } = string.Empty;
+        public string EstatusSync { get; set; } = "Respaldado";
+        public string? Motivo { get; set; }
+        public DateTime FechaRegistro { get; set; } = DateTime.Now;
+        public string? DetalleTecnico { get; set; }
+    }
+
+    public class BuetAtoradoItemDto
+    {
+        public string TipoEntidad { get; set; } = string.Empty;
+        public int Id { get; set; }
+        public int IdBue { get; set; }
+        public string Referencia { get; set; } = string.Empty;
+        public string Estatus { get; set; } = "Atorado";
+        public int Reintentos { get; set; }
+        public int MaxReintentos { get; set; } = 5;
+        public string? UltimoError { get; set; }
+        public DateTime? FechaUltimoIntento { get; set; }
+        public DateTime? ProximoReintento { get; set; }
+        public DateTime? FechaRecepcion { get; set; }
+        public string JsonData { get; set; } = string.Empty;
+    }
+
+    public class BuetSaludEstadisticasDto
+    {
+        public int TotalPendientes { get; set; }
+        public int EmpresasPendientes { get; set; }
+        public int VacantesPendientes { get; set; }
+        public int SolicitantesPendientes { get; set; }
+        public int TotalAtorados { get; set; }
+        public int EmpresasAtoradas { get; set; }
+        public int VacantesAtoradas { get; set; }
+        public int SolicitantesAtoradas { get; set; }
+        public int TotalBackups { get; set; }
+        public string EstadoSalud { get; set; } = "OPTIMO";
+        public int ReintentosActivos { get; set; }
+        public string? UltimaFalla { get; set; }
+        public DateTime FechaConsulta { get; set; } = DateTime.Now;
+    }
+
+    public class CrearBackupManualRequest
+    {
+        public string? Motivo { get; set; }
+    }
+
+    public class ReintentarAtoradosRequest
+    {
+        public string? TipoEntidad { get; set; }
+        public int? Id { get; set; }
     }
 }
+
