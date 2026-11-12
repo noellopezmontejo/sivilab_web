@@ -335,7 +335,14 @@ namespace Sivilab.WebApi.Controllers
                 return Unauthorized(new { message = "Token de seguridad Servicio a Servicio no válido o ausente." });
             }
 
-            var rawJson = dto.RawJson ?? (dto.Payload.HasValue ? dto.Payload.Value.GetRawText() : System.Text.Json.JsonSerializer.Serialize(dto));
+            var rawJson = dto.RawJson;
+            if (string.IsNullOrWhiteSpace(rawJson) && dto.Payload.HasValue)
+            {
+                try { rawJson = dto.Payload.Value.GetRawText(); }
+                catch { rawJson = System.Text.Json.JsonSerializer.Serialize(dto); }
+            }
+            if (string.IsNullOrWhiteSpace(rawJson)) rawJson = System.Text.Json.JsonSerializer.Serialize(dto);
+
             var idBuzon = await _buetService.RecibirEmpresaDirectaAsync(dto.IdBue, dto.RFC, dto.RazonSocial, rawJson);
 
             return Ok(new { message = "Empresa recibida correctamente en Buzón BUET", idBuzon });
@@ -349,7 +356,14 @@ namespace Sivilab.WebApi.Controllers
                 return Unauthorized(new { message = "Token de seguridad Servicio a Servicio no válido o ausente." });
             }
 
-            var rawJson = dto.RawJson ?? (dto.Payload.HasValue ? dto.Payload.Value.GetRawText() : System.Text.Json.JsonSerializer.Serialize(dto));
+            var rawJson = dto.RawJson;
+            if (string.IsNullOrWhiteSpace(rawJson) && dto.Payload.HasValue)
+            {
+                try { rawJson = dto.Payload.Value.GetRawText(); }
+                catch { rawJson = System.Text.Json.JsonSerializer.Serialize(dto); }
+            }
+            if (string.IsNullOrWhiteSpace(rawJson)) rawJson = System.Text.Json.JsonSerializer.Serialize(dto);
+
             var idBuzon = await _buetService.RecibirVacanteDirectaAsync(dto.IdBue, dto.Titulo, dto.IdEmpresaSivilab, rawJson);
 
             return Ok(new { message = "Vacante recibida correctamente en Buzón BUET", idBuzon });
@@ -363,7 +377,14 @@ namespace Sivilab.WebApi.Controllers
                 return Unauthorized(new { message = "Token de seguridad Servicio a Servicio no válido o ausente." });
             }
 
-            var rawJson = dto.RawJson ?? (dto.Payload.HasValue ? dto.Payload.Value.GetRawText() : System.Text.Json.JsonSerializer.Serialize(dto));
+            var rawJson = dto.RawJson;
+            if (string.IsNullOrWhiteSpace(rawJson) && dto.Payload.HasValue)
+            {
+                try { rawJson = dto.Payload.Value.GetRawText(); }
+                catch { rawJson = System.Text.Json.JsonSerializer.Serialize(dto); }
+            }
+            if (string.IsNullOrWhiteSpace(rawJson)) rawJson = System.Text.Json.JsonSerializer.Serialize(dto);
+
             var idBuzon = await _buetService.RecibirSolicitanteDirectaAsync(dto.IdBue, dto.CURP, dto.NombreCompleto, rawJson);
 
             return Ok(new { message = "Solicitante recibido correctamente en Buzón BUET", idBuzon });

@@ -1254,6 +1254,40 @@ namespace Sivilab.Infrastructure.Services
                 var atorados = await ObtenerDatosAtoradosAsync();
                 var backups = await ObtenerBackupsDesdeConfigAsync();
 
+                // Contar pendientes desde los Stored Procedures existentes
+                try
+                {
+                    using var connP = new SqlConnection(GetConnectionString());
+                    await connP.OpenAsync();
+
+                    using (var cmdEmp = connP.CreateCommand())
+                    {
+                        cmdEmp.CommandText = "sp_Bue_Buzon_ListarEmpresas";
+                        cmdEmp.CommandType = CommandType.StoredProcedure;
+                        using var r = await cmdEmp.ExecuteReaderAsync();
+                        while (await r.ReadAsync()) stats.EmpresasPendientes++;
+                    }
+
+                    using (var cmdVac = connP.CreateCommand())
+                    {
+                        cmdVac.CommandText = "sp_Bue_Buzon_ListarVacantes";
+                        cmdVac.CommandType = CommandType.StoredProcedure;
+                        using var r = await cmdVac.ExecuteReaderAsync();
+                        while (await r.ReadAsync()) stats.VacantesPendientes++;
+                    }
+
+                    using (var cmdSol = connP.CreateCommand())
+                    {
+                        cmdSol.CommandText = "sp_Bue_Buzon_ListarSolicitantes";
+                        cmdSol.CommandType = CommandType.StoredProcedure;
+                        using var r = await cmdSol.ExecuteReaderAsync();
+                        while (await r.ReadAsync()) stats.SolicitantesPendientes++;
+                    }
+
+                    stats.TotalPendientes = stats.EmpresasPendientes + stats.VacantesPendientes + stats.SolicitantesPendientes;
+                }
+                catch { }
+
                 stats.TotalAtorados = atorados.Count(a => a.Estatus == "Atorado");
                 stats.ReintentosActivos = atorados.Count(a => a.Reintentos > 0 && a.Estatus != "Atorado");
                 stats.TotalBackups = backups.Count;
