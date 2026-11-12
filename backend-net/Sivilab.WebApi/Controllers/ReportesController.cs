@@ -252,6 +252,18 @@ namespace Sivilab.WebApi.Controllers
                 AND (@CveUnOperativa IS NULL OR u.CveUnOperativa = @CveUnOperativa)",
                 parameters);
 
+            // Postulados Sin Seguimiento (Postulados que NO están Colocados ni Rechazados)
+            var totalSinSeguimiento = await connection.ExecuteScalarAsync<int>(@"
+                SELECT COUNT(*) 
+                FROM dbo.EnvioSeguimiento es 
+                LEFT JOIN dbo.Users u ON TRY_CAST(es.CveUserEnvio AS INT) = u.CveUser
+                WHERE (CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+                AND (es.Status NOT IN (3, 4) OR es.Status IS NULL)
+                AND (es.Colocado IS NULL OR es.Colocado <> 'S')
+                AND (es.Rechazado IS NULL OR es.Rechazado <> 'S')
+                AND (@CveUnOperativa IS NULL OR u.CveUnOperativa = @CveUnOperativa)",
+                parameters);
+
             // Citas: AtencionSolicitante.CveUnOperativa directo
             var totalCitas = await connection.ExecuteScalarAsync<int>(@"
                 SELECT COUNT(*) 
@@ -293,6 +305,7 @@ namespace Sivilab.WebApi.Controllers
                 TotalPostulaciones = totalPostulaciones,
                 TotalColocaciones = totalColocaciones,
                 TotalRechazados = totalRechazados,
+                TotalSinSeguimiento = totalSinSeguimiento,
                 TasaColocacion = tasa,
                 TotalCitas = totalCitas,
                 TotalEventos = totalEventos
@@ -806,6 +819,88 @@ namespace Sivilab.WebApi.Controllers
             return Ok(dataFallback);
         }
 
+        // 7b. Reporte Postulados Sin Seguimiento (Postulados que NO están colocados ni rechazados)
+        [HttpGet("sin-seguimiento")]
+        public async Task<IActionResult> GetSinSeguimiento(
+            [FromQuery] DateTime? fechaInicio = null,
+            [FromQuery] DateTime? fechaFin = null,
+            [FromQuery] int? cveEmpresa = null,
+            [FromQuery] int? cveUnOperativa = null,
+            [FromQuery] string? busqueda = null)
+        {
+            if (!await HasTaskPermissionAsync("VER_REPORTES")) return Forbid();
+
+            var fInicio = fechaInicio?.Date ?? new DateTime(DateTime.Now.Year, 1, 1);
+            var fFin = fechaFin?.Date ?? DateTime.Today;
+
+            using var connection = new SqlConnection(_connectionString);
+            var p = new DynamicParameters();
+            p.Add("@FechaInicio", fInicio);
+            p.Add("@FechaFin", fFin);
+            p.Add("@CveEmpresa", cveEmpresa);
+            p.Add("@CveUnOperativa", cveUnOperativa > 0 ? cveUnOperativa : null);
+            p.Add("@Busqueda", string.IsNullOrWhiteSpace(busqueda) ? null : busqueda.Trim());
+
+            try
+            {
+                var data = await connection.QueryAsync("dbo.sp_Reporte_SinSeguimiento", p, commandType: CommandType.StoredProcedure);
+                if (data != null && data.Any())
+                {
+                    return Ok(data);
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            var sql = @"
+                SELECT TOP 1000
+                    es.CveEnvio AS IdPostulacion,
+                    ISNULL(v.NoVacante, CONCAT('VAC-', es.CveVacante)) AS NoVacante,
+                    ISNULL(v.PuestoOfrecido, 'Oferta General') AS PuestoOfrecido,
+                    ISNULL(emp.Nombre, 'Empresa General') AS EmpresaNombre,
+                    ISNULL(uo.Nombre, 'Sin Asignar') AS UnidadOperativa,
+                    ISNULL(uo.Nombre, 'Sin Asignar') AS NombreOficina,
+                    s.CveSolicitante,
+                    ISNULL(s.Curp, 'SIN CURP') AS Curp,
+                    RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS BuscadorNombre,
+                    ISNULL(s.Telefono, 'N/A') AS TelefonoBuscador,
+                    ISNULL(s.Email, 'N/A') AS CorreoBuscador,
+                    CAST(es.FechaEnvio AS DATE) AS FechaEnvio,
+                    DATEDIFF(DAY, es.FechaEnvio, GETDATE()) AS DiasSinSeguimiento,
+                    CASE 
+                        WHEN es.Status = 2 THEN 'En Proceso'
+                        ELSE 'Enviado / Pendiente'
+                    END AS EstatusPostulacion,
+                    ISNULL(es.Observacion, 'Pendiente de seguimiento') AS MotivoOObservacion,
+                    ISNULL(es.CveConsejeroEnvio, 'Sistema') AS ConsejeroEnvio
+                FROM dbo.EnvioSeguimiento es
+                LEFT JOIN dbo.Solicitante s ON es.CveSolicitante = s.CveSolicitante
+                LEFT JOIN dbo.Vacantes v ON es.CveVacante = v.CveVacante
+                LEFT JOIN dbo.CatEmpresa emp ON v.CveEmpresa = emp.CveEmpresa
+                LEFT JOIN dbo.Users u ON TRY_CAST(es.CveUserEnvio AS INT) = u.CveUser
+                LEFT JOIN dbo.CatUnOperativa uo ON u.CveUnOperativa = uo.CveUnOperativa
+                WHERE (CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+                AND (es.Status NOT IN (3, 4) OR es.Status IS NULL)
+                AND (es.Colocado IS NULL OR es.Colocado <> 'S')
+                AND (es.Rechazado IS NULL OR es.Rechazado <> 'S')
+                AND (@CveEmpresa IS NULL OR v.CveEmpresa = @CveEmpresa)
+                AND (@CveUnOperativa IS NULL OR u.CveUnOperativa = @CveUnOperativa)
+                AND (
+                    @Busqueda IS NULL 
+                    OR s.Curp LIKE '%' + @Busqueda + '%'
+                    OR s.Nombre LIKE '%' + @Busqueda + '%'
+                    OR s.Paterno LIKE '%' + @Busqueda + '%'
+                    OR s.Materno LIKE '%' + @Busqueda + '%'
+                    OR v.PuestoOfrecido LIKE '%' + @Busqueda + '%'
+                    OR emp.Nombre LIKE '%' + @Busqueda + '%'
+                    OR es.CveConsejeroEnvio LIKE '%' + @Busqueda + '%'
+                )
+                ORDER BY es.FechaEnvio ASC;";
+            var dataFallback = await connection.QueryAsync(sql, p);
+            return Ok(dataFallback);
+        }
+
         // 8. Reporte Citas (directo AtencionSolicitante.CveUnOperativa)
         [HttpGet("citas")]
         public async Task<IActionResult> GetCitas(
@@ -1210,14 +1305,20 @@ namespace Sivilab.WebApi.Controllers
             await PopulateRechazadosSheet(ws6, fInicio, fFin, null, cveUnOperativa, 5, wineColor);
             ws6.Cells.AutoFitColumns();
 
-            // 7. Citas
-            var ws7 = package.Workbook.Worksheets.Add("7. Citas y Atenciones");
+            // 7. Postulados Sin Seguimiento
+            var wsSinSeg = package.Workbook.Worksheets.Add("7. Sin Seguimiento");
+            AddSheetHeader(wsSinSeg, "Postulados Sin Seguimiento (Pendientes de Resolución)", fInicio, fFin, nombreOficina);
+            await PopulateSinSeguimientoSheet(wsSinSeg, fInicio, fFin, null, cveUnOperativa, 5, wineColor);
+            wsSinSeg.Cells.AutoFitColumns();
+
+            // 8. Citas
+            var ws7 = package.Workbook.Worksheets.Add("8. Citas y Atenciones");
             AddSheetHeader(ws7, "Citas y Atención Ciudadana", fInicio, fFin, nombreOficina);
             await PopulateCitasSheet(ws7, fInicio, fFin, null, cveUnOperativa, 5, wineColor);
             ws7.Cells.AutoFitColumns();
 
-            // 8. Eventos
-            var ws8 = package.Workbook.Worksheets.Add("8. Eventos SNE");
+            // 9. Eventos
+            var ws8 = package.Workbook.Worksheets.Add("9. Eventos SNE");
             AddSheetHeader(ws8, "Eventos y Ferias de Empleo", fInicio, fFin, nombreOficina);
             await PopulateEventosSheet(ws8, fInicio, fFin, null, cveUnOperativa, 5, wineColor);
             ws8.Cells.AutoFitColumns();
@@ -1272,6 +1373,7 @@ namespace Sivilab.WebApi.Controllers
                 "postulaciones" => "Postulaciones",
                 "colocaciones" => "Colocados",
                 "rechazados" => "Rechazados",
+                "sin-seguimiento" => "Sin Seguimiento",
                 "citas" => "Citas y Atención",
                 "eventos" => "Eventos",
                 "seguimiento" => "Seguimiento",
@@ -1679,6 +1781,87 @@ namespace Sivilab.WebApi.Controllers
                 ws.Cells[r, 7].Value = item.FechaRechazo != null ? ((DateTime)item.FechaRechazo).ToString("dd/MM/yyyy") : "";
                 ws.Cells[r, 8].Value = item.MotivoRechazo;
                 ws.Cells[r, 9].Value = item.ConsejeroResponsable;
+                r++;
+            }
+        }
+
+        private async Task PopulateSinSeguimientoSheet(ExcelWorksheet ws, DateTime fInicio, DateTime fFin, string? busqueda, int? cveUnOperativa, int startRow, Color headerBg)
+        {
+            var headers = new[] { "Folio", "Candidato Postulado", "CURP", "Teléfono", "Correo", "Vacante / Puesto", "Empresa", "Unidad Operativa", "Fecha Postulación", "Días Sin Seguimiento", "Estatus", "Consejero Responsable", "Observaciones" };
+            for (int i = 0; i < headers.Length; i++)
+            {
+                ws.Cells[startRow, i + 1].Value = headers[i];
+                ws.Cells[startRow, i + 1].Style.Font.Bold = true;
+                ws.Cells[startRow, i + 1].Style.Font.Color.SetColor(Color.White);
+                ws.Cells[startRow, i + 1].Style.Fill.PatternType = ExcelFillStyle.Solid;
+                ws.Cells[startRow, i + 1].Style.Fill.BackgroundColor.SetColor(headerBg);
+            }
+            ws.Row(startRow).Height = 22;
+
+            using var connection = new SqlConnection(_connectionString);
+            var p = new DynamicParameters();
+            p.Add("@FechaInicio", fInicio);
+            p.Add("@FechaFin", fFin);
+            p.Add("@CveUnOperativa", cveUnOperativa > 0 ? cveUnOperativa : null);
+            p.Add("@Busqueda", busqueda);
+
+            var items = await connection.QueryAsync(@"
+                SELECT TOP 1000
+                    es.CveEnvio AS IdPostulacion,
+                    ISNULL(v.NoVacante, CONCAT('VAC-', es.CveVacante)) AS NoVacante,
+                    ISNULL(v.PuestoOfrecido, 'Oferta General') AS PuestoOfrecido,
+                    ISNULL(emp.Nombre, 'Empresa General') AS EmpresaNombre,
+                    ISNULL(uo.Nombre, 'Sin Asignar') AS UnidadOperativa,
+                    ISNULL(s.Curp, 'SIN CURP') AS Curp,
+                    RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS BuscadorNombre,
+                    ISNULL(s.Telefono, 'N/A') AS TelefonoBuscador,
+                    ISNULL(s.Email, 'N/A') AS CorreoBuscador,
+                    CAST(es.FechaEnvio AS DATE) AS FechaEnvio,
+                    DATEDIFF(DAY, es.FechaEnvio, GETDATE()) AS DiasSinSeguimiento,
+                    CASE 
+                        WHEN es.Status = 2 THEN 'En Proceso'
+                        ELSE 'Enviado / Pendiente'
+                    END AS EstatusPostulacion,
+                    ISNULL(es.Observacion, 'Pendiente de seguimiento') AS MotivoOObservacion,
+                    ISNULL(es.CveConsejeroEnvio, 'Sistema') AS ConsejeroEnvio
+                FROM dbo.EnvioSeguimiento es
+                LEFT JOIN dbo.Solicitante s ON es.CveSolicitante = s.CveSolicitante
+                LEFT JOIN dbo.Vacantes v ON es.CveVacante = v.CveVacante
+                LEFT JOIN dbo.CatEmpresa emp ON v.CveEmpresa = emp.CveEmpresa
+                LEFT JOIN dbo.Users u ON TRY_CAST(es.CveUserEnvio AS INT) = u.CveUser
+                LEFT JOIN dbo.CatUnOperativa uo ON u.CveUnOperativa = uo.CveUnOperativa
+                WHERE (CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+                AND (es.Status NOT IN (3, 4) OR es.Status IS NULL)
+                AND (es.Colocado IS NULL OR es.Colocado <> 'S')
+                AND (es.Rechazado IS NULL OR es.Rechazado <> 'S')
+                AND (@CveUnOperativa IS NULL OR u.CveUnOperativa = @CveUnOperativa)
+                AND (
+                    @Busqueda IS NULL 
+                    OR s.Curp LIKE '%' + @Busqueda + '%'
+                    OR s.Nombre LIKE '%' + @Busqueda + '%'
+                    OR s.Paterno LIKE '%' + @Busqueda + '%'
+                    OR v.PuestoOfrecido LIKE '%' + @Busqueda + '%'
+                    OR emp.Nombre LIKE '%' + @Busqueda + '%'
+                    OR es.CveConsejeroEnvio LIKE '%' + @Busqueda + '%'
+                )
+                ORDER BY es.FechaEnvio ASC;", p);
+
+            int r = startRow + 1;
+            foreach (var item in items)
+            {
+                ws.Cells[r, 1].Value = $"POST-{item.IdPostulacion}";
+                ws.Cells[r, 2].Value = item.BuscadorNombre;
+                ws.Cells[r, 3].Value = item.Curp;
+                ws.Cells[r, 4].Value = item.TelefonoBuscador;
+                ws.Cells[r, 5].Value = item.CorreoBuscador;
+                ws.Cells[r, 6].Value = $"{item.NoVacante} - {item.PuestoOfrecido}";
+                ws.Cells[r, 7].Value = item.EmpresaNombre;
+                ws.Cells[r, 8].Value = item.UnidadOperativa;
+                ws.Cells[r, 9].Value = item.FechaEnvio != null ? ((DateTime)item.FechaEnvio).ToString("dd/MM/yyyy") : "";
+                ws.Cells[r, 10].Value = item.DiasSinSeguimiento;
+                ws.Cells[r, 11].Value = item.EstatusPostulacion;
+                ws.Cells[r, 12].Value = item.ConsejeroEnvio;
+                ws.Cells[r, 13].Value = item.MotivoOObservacion;
                 r++;
             }
         }

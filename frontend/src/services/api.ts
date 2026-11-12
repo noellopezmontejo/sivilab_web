@@ -2547,6 +2547,16 @@ export const api = {
     });
   },
 
+  async getReporteSinSeguimiento(token: string, params: any = {}) {
+    const q = new URLSearchParams();
+    Object.keys(params).forEach(k => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') q.append(k, params[k].toString());
+    });
+    return fetchApi<any[]>(`/reportes/sin-seguimiento?${q.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
   async getReporteCitas(token: string, params: any = {}) {
     const q = new URLSearchParams();
     Object.keys(params).forEach(k => {

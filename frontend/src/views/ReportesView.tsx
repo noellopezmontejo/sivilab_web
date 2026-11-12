@@ -37,6 +37,7 @@ type ReportType =
   | 'postulaciones'
   | 'colocaciones'
   | 'rechazados'
+  | 'sin-seguimiento'
   | 'citas'
   | 'eventos'
   | 'seguimiento';
@@ -93,6 +94,7 @@ export default function ReportesView() {
     totalPostulaciones: 0,
     totalColocaciones: 0,
     totalRechazados: 0,
+    totalSinSeguimiento: 0,
     tasaColocacion: 0,
     totalCitas: 0,
     totalEventos: 0
@@ -114,7 +116,8 @@ export default function ReportesView() {
         { id: 'vacantes', label: 'Ofertas / Vacantes', icon: Briefcase, count: resumen.totalVacantes },
         { id: 'postulaciones', label: 'Postulaciones', icon: Send, count: resumen.totalPostulaciones },
         { id: 'colocaciones', label: 'Colocaciones', icon: Award, count: resumen.totalColocaciones },
-        { id: 'rechazados', label: 'Rechazados', icon: XCircle, count: resumen.totalRechazados }
+        { id: 'rechazados', label: 'Rechazados', icon: XCircle, count: resumen.totalRechazados },
+        { id: 'sin-seguimiento', label: 'Sin Seguimiento', icon: Clock, count: resumen.totalSinSeguimiento }
       );
     }
     if (canSeeAtencion) {
@@ -146,7 +149,8 @@ export default function ReportesView() {
         { label: 'Ofertas Totales', value: resumen.totalVacantes, icon: Briefcase, color: 'text-[#545454]', bg: 'bg-[#d3c2b4]/30', border: 'border-[#d3c2b4]' },
         { label: 'Postulaciones', value: resumen.totalPostulaciones, icon: Send, color: 'text-[#009887]', bg: 'bg-[#009887]/10', border: 'border-[#009887]/30' },
         { label: 'Colocaciones', value: resumen.totalColocaciones, icon: Award, color: 'text-[#c90166]', bg: 'bg-[#c90166]/15', border: 'border-[#c90166]/40', badge: `${resumen.tasaColocacion || 0}% tasa` },
-        { label: 'Rechazados', value: resumen.totalRechazados, icon: XCircle, color: 'text-[#ae1922]', bg: 'bg-[#ae1922]/10', border: 'border-[#ae1922]/30' }
+        { label: 'Rechazados', value: resumen.totalRechazados, icon: XCircle, color: 'text-[#ae1922]', bg: 'bg-[#ae1922]/10', border: 'border-[#ae1922]/30' },
+        { label: 'Sin Seguimiento', value: resumen.totalSinSeguimiento, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-500/10', border: 'border-amber-500/30', badge: 'Pendientes' }
       );
     }
     if (canSeeAtencion) {
@@ -254,6 +258,9 @@ export default function ReportesView() {
           break;
         case 'rechazados':
           data = await api.getReporteRechazados(token, params);
+          break;
+        case 'sin-seguimiento':
+          data = await api.getReporteSinSeguimiento(token, params);
           break;
         case 'citas':
           data = await api.getReporteCitas(token, params);
@@ -416,7 +423,7 @@ export default function ReportesView() {
       </div>
 
       {/* ── 2. TARJETAS DE KPIS EJECUTIVOS DEL PERIODO ── */}
-      <div className={`grid gap-3 ${availableKpis.length <= 4 ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-4' : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-8'}`}>
+      <div className={`grid gap-3 ${availableKpis.length <= 4 ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9'}`}>
         {availableKpis.map((kpi, idx) => (
           <div
             key={idx}
@@ -823,6 +830,21 @@ function renderTableHeaders(tab: ReportType) {
           <th className="p-3">Consejero</th>
         </>
       );
+    case 'sin-seguimiento':
+      return (
+        <>
+          <th className="p-3">Folio</th>
+          <th className="p-3">Candidato Postulado</th>
+          <th className="p-3">Puesto / Vacante</th>
+          <th className="p-3">Empresa</th>
+          <th className="p-3">Unidad Operativa</th>
+          <th className="p-3">Fecha Postulación</th>
+          <th className="p-3 text-center">Días Sin Seguimiento</th>
+          <th className="p-3">Estatus</th>
+          <th className="p-3">Consejero</th>
+          <th className="p-3">Observaciones</th>
+        </>
+      );
     case 'citas':
       return (
         <>
@@ -1030,6 +1052,45 @@ function renderTableRow(tab: ReportType, row: any, onVerFormato?: (row: any) => 
             {row.motivoRechazo}
           </td>
           <td className="p-3 text-slate-600 text-[11px]">{row.consejeroResponsable}</td>
+        </>
+      );
+    case 'sin-seguimiento':
+      const dias = Number(row.diasSinSeguimiento) || 0;
+      return (
+        <>
+          <td className="p-3 font-mono text-[10px] font-bold text-amber-700">POST-{row.idPostulacion}</td>
+          <td className="p-3">
+            <p className="font-bold text-slate-800">{row.buscadorNombre}</p>
+            <p className="font-mono text-[10px] text-slate-400">{row.curp}</p>
+          </td>
+          <td className="p-3 text-slate-700">
+            <p className="font-semibold">{row.puestoOfrecido}</p>
+            <p className="font-mono text-[10px] text-slate-400">{row.noVacante}</p>
+          </td>
+          <td className="p-3 text-slate-600">{row.empresaNombre}</td>
+          <td className="p-3 text-[11px] font-semibold text-[#235b4e]">{row.unidadOperativa || 'Oficina SNE'}</td>
+          <td className="p-3 font-mono text-[11px]">{formatDate(row.fechaEnvio)}</td>
+          <td className="p-3 text-center">
+            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold font-mono inline-flex items-center gap-1 ${
+              dias > 15
+                ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                : dias > 7
+                ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+            }`}>
+              <Clock size={10} />
+              {dias} {dias === 1 ? 'día' : 'días'}
+            </span>
+          </td>
+          <td className="p-3">
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
+              {row.estatusPostulacion || 'Enviado / Pendiente'}
+            </span>
+          </td>
+          <td className="p-3 text-[11px] text-slate-600">{row.consejeroEnvio}</td>
+          <td className="p-3 text-[11px] text-slate-500 max-w-xs truncate" title={row.motivoOObservacion}>
+            {row.motivoOObservacion}
+          </td>
         </>
       );
     case 'citas':
