@@ -109,6 +109,11 @@ export default function ReportesView() {
   // Pestañas disponibles según los permisos del usuario
   const availableTabs = useMemo(() => {
     const tabs: { id: ReportType; label: string; icon: any; count?: number }[] = [];
+    const countSinSeguimiento = 
+      resumen.totalSinSeguimiento !== undefined && resumen.totalSinSeguimiento !== null
+        ? Number(resumen.totalSinSeguimiento)
+        : Math.max(0, (Number(resumen.totalPostulaciones) || 0) - (Number(resumen.totalColocaciones) || 0) - (Number(resumen.totalRechazados) || 0));
+
     if (canSeeGeneral) {
       tabs.push(
         { id: 'buscadores', label: 'Buscadores de Empleo', icon: Users, count: resumen.totalBuscadores },
@@ -117,7 +122,7 @@ export default function ReportesView() {
         { id: 'postulaciones', label: 'Postulaciones', icon: Send, count: resumen.totalPostulaciones },
         { id: 'colocaciones', label: 'Colocaciones', icon: Award, count: resumen.totalColocaciones },
         { id: 'rechazados', label: 'Rechazados', icon: XCircle, count: resumen.totalRechazados },
-        { id: 'sin-seguimiento', label: 'Sin Seguimiento', icon: Clock, count: resumen.totalSinSeguimiento }
+        { id: 'sin-seguimiento', label: 'Sin Seguimiento', icon: Clock, count: countSinSeguimiento }
       );
     }
     if (canSeeAtencion) {
@@ -568,7 +573,13 @@ export default function ReportesView() {
               <span>{tab.label}</span>
               {tab.count !== undefined && (
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold shrink-0 ${
-                  isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                  tab.id === 'sin-seguimiento'
+                    ? isActive
+                      ? 'bg-amber-300 text-amber-950 shadow-xs'
+                      : 'bg-amber-100 text-amber-800 border border-amber-300/80 shadow-2xs'
+                    : isActive 
+                    ? 'bg-white/20 text-white' 
+                    : 'bg-slate-100 text-slate-600'
                 }`}>
                   {tab.count}
                 </span>

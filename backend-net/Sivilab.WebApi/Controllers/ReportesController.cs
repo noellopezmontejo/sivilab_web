@@ -172,7 +172,28 @@ namespace Sivilab.WebApi.Controllers
                 );
                 if (resumen != null)
                 {
-                    return Ok(resumen);
+                    var dict = new Dictionary<string, object>(
+                        (IDictionary<string, object>)resumen, 
+                        StringComparer.OrdinalIgnoreCase
+                    );
+
+                    // Si el SP remoto aún no tiene la columna TotalSinSeguimiento, calcularla
+                    if (!dict.ContainsKey("TotalSinSeguimiento") || dict["TotalSinSeguimiento"] == null)
+                    {
+                        var sinSeg = await connection.ExecuteScalarAsync<int>(@"
+                            SELECT COUNT(*) 
+                            FROM dbo.EnvioSeguimiento es 
+                            LEFT JOIN dbo.Users u ON TRY_CAST(es.CveUserEnvio AS INT) = u.CveUser
+                            WHERE (CAST(es.FechaEnvio AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+                            AND (es.Status NOT IN (3, 4) OR es.Status IS NULL)
+                            AND (es.Colocado IS NULL OR es.Colocado <> 'S')
+                            AND (es.Rechazado IS NULL OR es.Rechazado <> 'S')
+                            AND (@CveUnOperativa IS NULL OR u.CveUnOperativa = @CveUnOperativa)",
+                            parameters);
+                        dict["TotalSinSeguimiento"] = sinSeg;
+                    }
+
+                    return Ok(dict);
                 }
             }
             catch (Exception)
