@@ -2195,8 +2195,85 @@ export const api = {
   // BUZÓN BUET (Microservicio & Staging)
   // ==========================================
   async getBuzonBuetConfig(token: string) {
-    return fetchApi<{ baseUrl: string; hasServiceToken: boolean; syncEndpoint: string; source: string }>('/buzonbuet/config', {
+    return fetchApi<{ 
+      baseUrl: string; 
+      hasServiceToken: boolean; 
+      activeTokenMasked: string; 
+      activeToken: string; 
+      syncEndpoint: string; 
+      source: string;
+      tokens: Array<{
+        id: string;
+        nombre: string;
+        token: string;
+        prefijo: string;
+        fechaCreacion: string;
+        activo: boolean;
+        creadoPor: string;
+        ultimoUso?: string;
+      }>;
+      autoSync: {
+        autoSyncHabilitado: boolean;
+        intervaloMinutos: number;
+        ultimaEjecucion?: string;
+        proximaEjecucion?: string;
+        ultimoResultado: string;
+        ultimaEjecucionExitosa: boolean;
+        totalCiclosCompletados: number;
+        estadoConexion: string;
+      };
+    }>('/buzonbuet/config', {
       headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async updateBuzonBuetConfig(token: string, data: { baseUrl?: string; activeToken?: string }) {
+    return fetchApi<any>('/buzonbuet/config', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data)
+    });
+  },
+  async getBuzonBuetTokens(token: string) {
+    return fetchApi<any[]>('/buzonbuet/tokens', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async generarBuzonBuetToken(token: string, data: { nombre?: string; establecerComoActivo?: boolean }) {
+    return fetchApi<any>('/buzonbuet/tokens/generar', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data)
+    });
+  },
+  async guardarBuzonBuetToken(token: string, data: { id?: string; nombre: string; token: string; activo: boolean; establecerComoActivo: boolean }) {
+    return fetchApi<any>('/buzonbuet/tokens', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data)
+    });
+  },
+  async activarBuzonBuetToken(token: string, id: string) {
+    return fetchApi<any>(`/buzonbuet/tokens/${id}/activar`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async eliminarBuzonBuetToken(token: string, id: string) {
+    return fetchApi<any>(`/buzonbuet/tokens/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async getBuzonBuetAutoSyncStatus(token: string) {
+    return fetchApi<any>('/buzonbuet/autosync/status', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+  async configurarBuzonBuetAutoSync(token: string, data: { habilitado: boolean; intervaloMinutos: number }) {
+    return fetchApi<any>('/buzonbuet/autosync/config', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data)
     });
   },
   async sincronizarBuzonBuet(token: string) {

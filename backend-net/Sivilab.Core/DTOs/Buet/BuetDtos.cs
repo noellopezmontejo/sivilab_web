@@ -52,8 +52,57 @@ namespace Sivilab.Core.DTOs.Buet
     {
         public string BaseUrl { get; set; } = string.Empty;
         public bool HasServiceToken { get; set; }
+        public string ActiveTokenMasked { get; set; } = string.Empty;
+        public string ActiveToken { get; set; } = string.Empty;
         public string SyncEndpoint { get; set; } = string.Empty;
         public string Source { get; set; } = string.Empty;
+        public List<BuetSecurityTokenDto> Tokens { get; set; } = new();
+        public BuetAutoSyncStatusDto AutoSync { get; set; } = new();
+    }
+
+    public class BuetAutoSyncStatusDto
+    {
+        public bool AutoSyncHabilitado { get; set; } = true;
+        public int IntervaloMinutos { get; set; } = 3;
+        public DateTime? UltimaEjecucion { get; set; }
+        public DateTime? ProximaEjecucion { get; set; }
+        public string UltimoResultado { get; set; } = "En espera del primer ciclo automático";
+        public bool UltimaEjecucionExitosa { get; set; } = true;
+        public int TotalCiclosCompletados { get; set; }
+        public string EstadoConexion { get; set; } = "En espera";
+    }
+
+    public class BuetSecurityTokenDto
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString("N");
+        public string Nombre { get; set; } = string.Empty;
+        public string Token { get; set; } = string.Empty;
+        public string Prefijo { get; set; } = string.Empty;
+        public DateTime FechaCreacion { get; set; } = DateTime.Now;
+        public bool Activo { get; set; } = true;
+        public string CreadoPor { get; set; } = "Administrador";
+        public DateTime? UltimoUso { get; set; }
+    }
+
+    public class GenerarTokenRequest
+    {
+        public string? Nombre { get; set; }
+        public bool EstablecerComoActivo { get; set; } = false;
+    }
+
+    public class GuardarTokenRequest
+    {
+        public string? Id { get; set; }
+        public string? Nombre { get; set; }
+        public string? Token { get; set; }
+        public bool Activo { get; set; } = true;
+        public bool EstablecerComoActivo { get; set; } = true;
+    }
+
+    public class GuardarBuetConfigRequest
+    {
+        public string? BaseUrl { get; set; }
+        public string? ActiveToken { get; set; }
     }
 
     public class UpdateBuetEstatusRequest

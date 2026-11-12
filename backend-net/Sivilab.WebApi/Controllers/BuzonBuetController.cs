@@ -29,19 +29,93 @@ namespace Sivilab.WebApi.Controllers
         // CONFIGURACIÓN & ESTADO DEL MICROSERVICIO
         // ==========================================
         [HttpGet("config")]
-        public IActionResult GetConfigInfo()
+        public async Task<IActionResult> GetConfigInfo()
         {
-            var config = _buetService.ObtenerConfigInfo();
+            var config = await _buetService.ObtenerConfigInfoAsync();
             return Ok(config);
         }
 
+        [HttpPut("config")]
+        public async Task<IActionResult> UpdateConfig([FromBody] GuardarBuetConfigRequest request)
+        {
+            var result = await _buetService.ActualizarConfiguracionAsync(request);
+            var updated = await _buetService.ObtenerConfigInfoAsync();
+            return Ok(new { success = result, config = updated });
+        }
+
         // ==========================================
-        // SINCRONIZACIÓN / DESCARGA (PULL) DESDE MICROSERVICIO
+        // GENERADOR & GESTOR DE TOKENS DE SEGURIDAD
+        // ==========================================
+        [HttpGet("tokens")]
+        public async Task<IActionResult> GetTokens()
+        {
+            var tokens = await _buetService.ObtenerTokensAsync();
+            return Ok(tokens);
+        }
+
+        [HttpPost("tokens/generar")]
+        public async Task<IActionResult> GenerarToken([FromBody] GenerarTokenRequest? request)
+        {
+            var user = User?.Identity?.Name ?? "Administrador";
+            var tokenDto = await _buetService.GenerarNuevoTokenAsync(request?.Nombre ?? "", request?.EstablecerComoActivo ?? false, user);
+            return Ok(tokenDto);
+        }
+
+        [HttpPost("tokens")]
+        public async Task<IActionResult> GuardarToken([FromBody] GuardarTokenRequest request)
+        {
+            var user = User?.Identity?.Name ?? "Administrador";
+            var tokenDto = await _buetService.GuardarTokenAsync(request, user);
+            return Ok(tokenDto);
+        }
+
+        [HttpPut("tokens/{id}/activar")]
+        public async Task<IActionResult> ActivarToken(string id)
+        {
+            var ok = await _buetService.ActivarTokenAsync(id);
+            if (!ok) return NotFound(new { message = "Token no encontrado." });
+            return Ok(new { success = true, message = "Token activado como principal." });
+        }
+
+        [HttpDelete("tokens/{id}")]
+        public async Task<IActionResult> EliminarToken(string id)
+        {
+            var ok = await _buetService.EliminarTokenAsync(id);
+            if (!ok) return NotFound(new { message = "Token no encontrado." });
+            return Ok(new { success = true, message = "Token eliminado." });
+        }
+
+        // ==========================================
+        // ESTADO Y CONFIGURACIÓN DEL SERVICIO AUTOMÁTICO
+        // ==========================================
+        [HttpGet("autosync/status")]
+        public async Task<IActionResult> GetAutoSyncStatus()
+        {
+            var status = await _buetService.ObtenerEstadoAutoSyncAsync();
+            return Ok(status);
+        }
+
+        public class ConfigAutoSyncRequest
+        {
+            public bool Habilitado { get; set; } = true;
+            public int IntervaloMinutos { get; set; } = 3;
+        }
+
+        [HttpPut("autosync/config")]
+        public async Task<IActionResult> ConfigurarAutoSync([FromBody] ConfigAutoSyncRequest request)
+        {
+            await _buetService.ConfigurarAutoSyncAsync(request.Habilitado, request.IntervaloMinutos);
+            var updated = await _buetService.ObtenerEstadoAutoSyncAsync();
+            return Ok(updated);
+        }
+
+        // ==========================================
+        // SINCRONIZACIÓN MANUAL / BAJO DEMANDA (PULL & PUSH)
         // ==========================================
         [HttpPost("sincronizar")]
         public async Task<IActionResult> SincronizarDesdeMicroservicio()
         {
-            var resultado = await _buetService.DescargarDatosPendientesAsync();
+            var resultado = await _buetService.EjecutarCicloCompletoSyncAsync();
             return Ok(resultado);
         }
 
