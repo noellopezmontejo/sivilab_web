@@ -555,6 +555,51 @@ export default function ReportesView() {
       <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-200">
         {availableTabs.map((tab) => {
           const isActive = activeTab === tab.id;
+          const count = Number(tab.count) || 0;
+
+          // Clases dinámicas para hacer resaltar el número con fuerza y contraste
+          let badgeStyle = '';
+          if (isActive) {
+            badgeStyle = tab.id === 'sin-seguimiento'
+              ? 'bg-amber-300 text-amber-950 ring-1 ring-amber-400 font-black shadow-xs'
+              : 'bg-white text-[#006f62] ring-1 ring-black/10 font-black shadow-sm';
+          } else if (count === 0) {
+            badgeStyle = 'bg-slate-100 text-slate-500 border border-slate-200/90 font-bold';
+          } else {
+            switch (tab.id) {
+              case 'buscadores':
+                badgeStyle = 'bg-teal-100/90 text-teal-900 border border-teal-300 font-black shadow-2xs';
+                break;
+              case 'empresas':
+                badgeStyle = 'bg-pink-100/90 text-pink-900 border border-pink-300 font-black shadow-2xs';
+                break;
+              case 'vacantes':
+                badgeStyle = 'bg-slate-200 text-slate-900 border border-slate-300 font-black shadow-2xs';
+                break;
+              case 'postulaciones':
+                badgeStyle = 'bg-emerald-100/90 text-emerald-950 border border-emerald-400 font-black shadow-2xs';
+                break;
+              case 'colocaciones':
+                badgeStyle = 'bg-emerald-100 text-emerald-900 border border-emerald-400 font-black shadow-2xs';
+                break;
+              case 'rechazados':
+                badgeStyle = 'bg-rose-100 text-rose-900 border border-rose-300 font-black shadow-2xs';
+                break;
+              case 'sin-seguimiento':
+                badgeStyle = 'bg-amber-200 text-amber-950 border border-amber-400 font-black shadow-xs ring-1 ring-amber-300/80';
+                break;
+              case 'citas':
+                badgeStyle = 'bg-blue-100 text-blue-900 border border-blue-300 font-black shadow-2xs';
+                break;
+              case 'eventos':
+                badgeStyle = 'bg-purple-100 text-purple-900 border border-purple-300 font-black shadow-2xs';
+                break;
+              default:
+                badgeStyle = 'bg-slate-200 text-slate-900 border border-slate-300 font-black';
+                break;
+            }
+          }
+
           return (
             <button
               key={tab.id}
@@ -572,15 +617,7 @@ export default function ReportesView() {
               <tab.icon size={15} className={isActive ? 'text-amber-200 shrink-0' : 'text-slate-400 shrink-0'} />
               <span>{tab.label}</span>
               {tab.count !== undefined && (
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold shrink-0 ${
-                  tab.id === 'sin-seguimiento'
-                    ? isActive
-                      ? 'bg-amber-300 text-amber-950 shadow-xs'
-                      : 'bg-amber-100 text-amber-800 border border-amber-300/80 shadow-2xs'
-                    : isActive 
-                    ? 'bg-white/20 text-white' 
-                    : 'bg-slate-100 text-slate-600'
-                }`}>
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-mono shrink-0 tracking-tight min-w-[24px] text-center ${badgeStyle}`}>
                   {tab.count}
                 </span>
               )}
