@@ -204,23 +204,22 @@ export default function BuzonBuetView() {
   const loadData = async () => {
     setLoading(true);
     try {
-      // 1. Consultar siempre la salud global del motor
+      // 1. Consultar en paralelo la salud global del motor y todas las listas principales
       try {
-        const stats = await api.getBuzonBuetSalud(token!);
-        setSalud(stats);
+        const [stats, empData, vacData, solData] = await Promise.all([
+          api.getBuzonBuetSalud(token!).catch(() => null),
+          api.getBuzonEmpresas(token!).catch(() => []),
+          api.getBuzonVacantes(token!).catch(() => []),
+          api.getBuzonSolicitantes(token!).catch(() => [])
+        ]);
+        if (stats) setSalud(stats);
+        if (empData) setEmpresas(empData);
+        if (vacData) setVacantes(vacData);
+        if (solData) setSolicitantes(solData);
       } catch {}
 
-      // 2. Consultar pestaña activa
-      if (activeTab === 'empresas') {
-        const data = await api.getBuzonEmpresas(token!);
-        setEmpresas(data || []);
-      } else if (activeTab === 'vacantes') {
-        const data = await api.getBuzonVacantes(token!);
-        setVacantes(data || []);
-      } else if (activeTab === 'solicitantes') {
-        const data = await api.getBuzonSolicitantes(token!);
-        setSolicitantes(data || []);
-      } else if (activeTab === 'atorados') {
+      // 2. Si la pestaña activa es atorados o backups, consultarlas
+      if (activeTab === 'atorados') {
         const data = await api.getBuzonBuetAtorados(token!);
         setAtorados(data || []);
       } else if (activeTab === 'backups') {
@@ -1205,7 +1204,18 @@ export default function BuzonBuetView() {
                           #{item.idBue}
                         </td>
                         <td className="px-6 py-4 font-medium text-slate-700">
-                          {item.referencia || 'Sin referencia'}
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span>{item.referencia || 'Sin referencia'}</span>
+                            {item.jsonData?.includes('SIVILAB_BUET') ? (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                SIVILAB → BUET
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                                BUET → SIVILAB
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-2">

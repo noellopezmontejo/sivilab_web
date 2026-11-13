@@ -1,0 +1,2 @@
+EXEC sp_Bue_Buzon_ListarSolicitantes;
+GO

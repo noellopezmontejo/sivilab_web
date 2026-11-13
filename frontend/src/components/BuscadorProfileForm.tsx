@@ -1057,6 +1057,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
             </div>
 
           </div>
+            </div>
         )}
 
         {/* ESTUDIOS */}

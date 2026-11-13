@@ -432,6 +432,7 @@ namespace Sivilab.WebApi.Controllers
 
             if (seeker.PublicarBUE)
             {
+                _ = _bueIntegrationService.RegistrarSolicitanteEnBuzonAsync(seeker);
                 _ = _bueIntegrationService.PublicarSolicitanteAsync(seeker);
             }
 
@@ -498,6 +499,7 @@ namespace Sivilab.WebApi.Controllers
                     {
                         seeker.PublicarBUE = true;
                         await _context.SaveChangesAsync();
+                        _ = _bueIntegrationService.RegistrarSolicitanteEnBuzonAsync(seeker);
                         _ = _bueIntegrationService.PublicarSolicitanteAsync(seeker);
                     }
                 }
@@ -518,6 +520,7 @@ namespace Sivilab.WebApi.Controllers
                     {
                         seeker.PublicarBUE = true;
                         await _context.SaveChangesAsync();
+                        _ = _bueIntegrationService.RegistrarSolicitanteEnBuzonAsync(seeker);
                         _ = _bueIntegrationService.PublicarSolicitanteAsync(seeker);
                     }
                 }
@@ -641,6 +644,7 @@ namespace Sivilab.WebApi.Controllers
 
             if (seeker.PublicarBUE)
             {
+                _ = _bueIntegrationService.RegistrarSolicitanteEnBuzonAsync(seeker);
                 _ = _bueIntegrationService.PublicarSolicitanteAsync(seeker);
             }
 
@@ -717,6 +721,7 @@ namespace Sivilab.WebApi.Controllers
                 seeker.PublicarBUE = request.PublicarBUE.Value;
                 if (seeker.PublicarBUE)
                 {
+                    _ = _bueIntegrationService.RegistrarSolicitanteEnBuzonAsync(seeker);
                     _ = _bueIntegrationService.PublicarSolicitanteAsync(seeker);
                 }
             }
@@ -790,6 +795,7 @@ namespace Sivilab.WebApi.Controllers
                     seeker.PublicarBUE = request.PublicarBUE.Value;
                     if (seeker.PublicarBUE)
                     {
+                        _ = _bueIntegrationService.RegistrarSolicitanteEnBuzonAsync(seeker);
                         _ = _bueIntegrationService.PublicarSolicitanteAsync(seeker);
                     }
                 }

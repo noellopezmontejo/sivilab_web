@@ -13,6 +13,7 @@ namespace Sivilab.Core.Services
         Task PublicarEmpresaAsync(CatEmpresa empresa);
         Task PublicarVacanteAsync(Vacante vacante);
         Task PublicarSolicitanteAsync(Solicitante solicitante);
+        Task<int> RegistrarSolicitanteEnBuzonAsync(Solicitante solicitante);
     }
 
     public class BueIntegrationService : IBueIntegrationService
@@ -132,6 +133,11 @@ namespace Sivilab.Core.Services
             {
                 Console.WriteLine($"Excepción al publicar Solicitante en BUE: {ex.Message}");
             }
+        }
+
+        public Task<int> RegistrarSolicitanteEnBuzonAsync(Solicitante solicitante)
+        {
+            return Task.FromResult(0);
         }
     }
 }

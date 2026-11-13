@@ -797,7 +797,24 @@ namespace Sivilab.Infrastructure.Services
                     })
                     .ToListAsync();
 
-                if (vacantesPublicables.Count == 0)
+                // Consultar solicitantes de SIVILAB con PublicarBUE = true
+                var solicitantesPublicables = await _context.Solicitantes
+                    .AsNoTracking()
+                    .Where(s => s.PublicarBUE == true)
+                    .OrderByDescending(s => s.CveSolicitante)
+                    .Take(25)
+                    .Select(s => new
+                    {
+                        IdSivilab = s.CveSolicitante,
+                        Curp = s.Curp,
+                        Nombre = (s.Nombre + " " + (s.Paterno ?? "") + " " + (s.Materno ?? "")).Trim(),
+                        Email = s.Email,
+                        Telefono = s.Telefono,
+                        FechaRegistro = s.Fecha_Alta
+                    })
+                    .ToListAsync();
+
+                if (vacantesPublicables.Count == 0 && solicitantesPublicables.Count == 0)
                 {
                     resultado.Exitoso = true;
                     resultado.Mensaje = "No hay datos locales pendientes de enviar al microservicio.";
@@ -809,7 +826,9 @@ namespace Sivilab.Infrastructure.Services
                     Origen = "SIVILAB_CHIAPAS",
                     FechaEnvio = DateTime.Now,
                     TotalOfertas = vacantesPublicables.Count,
-                    Ofertas = vacantesPublicables
+                    TotalCandidatos = solicitantesPublicables.Count,
+                    Ofertas = vacantesPublicables,
+                    Candidatos = solicitantesPublicables
                 };
 
                 var jsonBatch = JsonSerializer.Serialize(batchPayload);
@@ -823,7 +842,7 @@ namespace Sivilab.Infrastructure.Services
                     "SALIENTE", 
                     jsonBatch, 
                     "Auto-Backup Lote Saliente SIVILAB", 
-                    $"Total ofertas: {vacantesPublicables.Count}");
+                    $"Ofertas: {vacantesPublicables.Count}, Candidatos: {solicitantesPublicables.Count}");
 
                 var request = new HttpRequestMessage(HttpMethod.Post, targetUrl)
                 {
@@ -842,7 +861,7 @@ namespace Sivilab.Infrastructure.Services
                 if (response.IsSuccessStatusCode)
                 {
                     resultado.Exitoso = true;
-                    resultado.Mensaje = $"Lote de {vacantesPublicables.Count} ofertas enviado exitosamente. Microservicio respondió HTTP {(int)response.StatusCode} OK.";
+                    resultado.Mensaje = $"Lote saliente enviado: {vacantesPublicables.Count} vacantes y {solicitantesPublicables.Count} solicitantes. Microservicio respondió HTTP {(int)response.StatusCode} OK.";
                 }
                 else
                 {
@@ -851,7 +870,7 @@ namespace Sivilab.Infrastructure.Services
 
                     // Notificar error de envío si persiste
                     await NotificarAdministradoresAsync(
-                        $"⚠️ Alerta BUET: No fue posible entregar lote de vacantes locales al Microservicio (HTTP {(int)response.StatusCode}). Se reprogramará reintento.",
+                        $"⚠️ Alerta BUET: No fue posible entregar lote de ofertas/candidatos locales al Microservicio (HTTP {(int)response.StatusCode}). Se reprogramará reintento.",
                         "/buzon-buet");
                 }
 
@@ -1468,6 +1487,57 @@ namespace Sivilab.Infrastructure.Services
             catch (Exception ex)
             {
                 Console.WriteLine($"[BuetIntegration] Excepción al publicar Solicitante: {ex.Message}");
+            }
+        }
+
+        public async Task<int> RegistrarSolicitanteEnBuzonAsync(Solicitante solicitante)
+        {
+            if (solicitante == null || !solicitante.PublicarBUE) return 0;
+            try
+            {
+                var fullName = $"{solicitante.Nombre} {solicitante.Paterno} {solicitante.Materno}".Trim();
+                var payload = new
+                {
+                    idSivilab = solicitante.CveSolicitante,
+                    curp = solicitante.Curp,
+                    nombre = fullName,
+                    email = solicitante.Email,
+                    telefono = solicitante.Telefono,
+                    fechaRegistro = solicitante.Fecha_Alta ?? DateTime.Now,
+                    origen = "SIVILAB_BUET"
+                };
+                var json = JsonSerializer.Serialize(payload);
+
+                using var conn = new SqlConnection(GetConnectionString());
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_RecibirSolicitante";
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("@IdBue", solicitante.CveSolicitante);
+                cmd.Parameters.AddWithValue("@CURP", (object?)solicitante.Curp ?? DBNull.Value);
+                cmd.Parameters.AddWithValue("@NombreCompleto", string.IsNullOrWhiteSpace(fullName) ? "Candidato SIVILAB" : fullName);
+                cmd.Parameters.AddWithValue("@JsonData", json);
+
+                var result = await cmd.ExecuteScalarAsync();
+                int idBuzon = result != null && int.TryParse(result.ToString(), out var parsedId) ? parsedId : 0;
+
+                // Auto-backup inmutable del solicitante para auditoría y resiliencia
+                await CrearBackupInternoAsync(
+                    "SOLICITANTE", 
+                    solicitante.CveSolicitante, 
+                    solicitante.CveSolicitante, 
+                    solicitante.CveSolicitante, 
+                    "SALIENTE", 
+                    json, 
+                    "Registro de Candidato para BUET", 
+                    $"CURP: {solicitante.Curp}");
+
+                return idBuzon;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BuetIntegration] Error registrando solicitante en buzón: {ex.Message}");
+                return 0;
             }
         }
     }
