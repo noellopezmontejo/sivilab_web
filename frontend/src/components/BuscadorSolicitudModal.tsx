@@ -109,7 +109,8 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
     cveExperiencia: 1,
     fechaDisponible: new Date().toISOString().split('T')[0],
     cveClasificacionOcupacion: 0 as number,
-    cveOcupacion: undefined as number | undefined
+    cveOcupacion: undefined as number | undefined,
+    publicarBUE: false
   });
 
   // Competencias y Habilidades State
@@ -277,7 +278,8 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
       cveExperiencia: sol.cveExperiencia ?? sol.CveExperiencia ?? 1,
       fechaDisponible: sol.fechaDisponible ? String(sol.fechaDisponible).split('T')[0] : new Date().toISOString().split('T')[0],
       cveClasificacionOcupacion: clasifId,
-      cveOcupacion: ocupId
+      cveOcupacion: ocupId,
+      publicarBUE: Boolean(sol.publicarBUE ?? sol.PublicarBUE ?? false)
     });
 
     setValidacionSugeridosPendiente(false);
@@ -297,6 +299,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
     setPuestoValidado(false);
     setConocimientosValidados(false);
     setSugerenciaActividades('');
+    const activeSol = solicitudes.find(s => s.estatus === 1 || s.Estatus === 1);
     setFormState({
       puestoSol: '',
       conocimientoyHabilidades: '',
@@ -308,7 +311,8 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
       cveExperiencia: 1,
       fechaDisponible: new Date().toISOString().split('T')[0],
       cveClasificacionOcupacion: 0,
-      cveOcupacion: undefined
+      cveOcupacion: undefined,
+      publicarBUE: Boolean(activeSol?.publicarBUE ?? activeSol?.PublicarBUE ?? false)
     });
   };
 
@@ -352,7 +356,8 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
         cveExperiencia: Number(formState.cveExperiencia),
         cveClasificacionOcupacion: formState.cveClasificacionOcupacion ? Number(formState.cveClasificacionOcupacion) : null,
         cveOcupacion: formState.cveOcupacion ? Number(formState.cveOcupacion) : null,
-        fechaDisponible: formState.fechaDisponible ? new Date(formState.fechaDisponible).toISOString() : null
+        fechaDisponible: formState.fechaDisponible ? new Date(formState.fechaDisponible).toISOString() : null,
+        publicarBUE: Boolean(formState.publicarBUE)
       };
 
       if (isCreatingNew || !selectedSol) {
@@ -1172,19 +1177,24 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
                   </button>
                 )}
                 
-                {/* Sección BUE */}
+                {/* Sección BUET */}
                 {!isBuscadorView && !isSelectedClosed && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2.5 bg-amber-50/80 border border-amber-200/90 rounded-lg px-3 py-1.5 shadow-xs">
                     <input
                       type="checkbox"
-                      id="publicarBUEBuscador"
-                      className="h-4 w-4 rounded border-gray-300 text-[#bc955c] focus:ring-[#bc955c] cursor-pointer"
+                      id="publicarBUETBuscador"
+                      className="h-4 w-4 rounded border-amber-400 text-[#bc955c] focus:ring-[#bc955c] cursor-pointer"
                       checked={formState.publicarBUE || false}
-                      onChange={e => setFormState({ ...formState, publicarBUE: e.target.checked })}
+                      onChange={e => setFormState(prev => ({ ...prev, publicarBUE: e.target.checked }))}
                     />
-                    <label htmlFor="publicarBUEBuscador" className="text-xs font-bold text-slate-700 cursor-pointer flex flex-col">
-                      Publicar Candidato en BUE
-                      <span className="text-[9px] font-normal text-slate-500 font-mono">Envío automático a Bolsa Única</span>
+                    <label htmlFor="publicarBUETBuscador" className="text-xs font-bold text-slate-800 cursor-pointer flex items-center gap-1.5">
+                      <span>Publicar en BUET</span>
+                      <span className="text-[10px] bg-[#691C32] text-white px-1.5 py-0.2 rounded font-semibold tracking-wide">
+                        BUET
+                      </span>
+                      <span className="text-[10px] font-normal text-slate-500 hidden sm:inline ml-0.5">
+                        (Bolsa Única de Empleo)
+                      </span>
                     </label>
                   </div>
                 )}

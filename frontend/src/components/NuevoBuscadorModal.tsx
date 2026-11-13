@@ -41,7 +41,8 @@ export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose,
     cveSexo: initialData?.cveSexo || '',
     cveEscolaridad: initialData?.cveEscolaridad || '',
     email: initialData?.email || initialData?.correo || '',
-    telefono: initialData?.telefono || ''
+    telefono: initialData?.telefono || '',
+    publicarBUE: initialData?.publicarBUE ?? false
   });
 
   useEffect(() => {
@@ -53,7 +54,8 @@ export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose,
         materno: initialData.materno ?? prev.materno,
         nombre: initialData.nombre ?? prev.nombre,
         email: initialData.email ?? initialData.correo ?? prev.email,
-        telefono: initialData.telefono ?? prev.telefono
+        telefono: initialData.telefono ?? prev.telefono,
+        publicarBUE: initialData.publicarBUE ?? prev.publicarBUE
       }));
     }
   }, [initialData]);
@@ -474,6 +476,34 @@ export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose,
                   </div>
                 </div>
               </div>
+            </section>
+            
+            {/* Sección: Integración Bolsa Digital BUET */}
+            <section className="bg-emerald-50/70 p-4 rounded-xl border border-emerald-200/90 shadow-xs flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-[#235b4e] flex items-center justify-center text-[#f5d085] font-black text-xs shrink-0 shadow-sm">
+                  BUET
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                    Publicar en BUET (Bolsa Única de Empleo)
+                  </h4>
+                  <p className="text-[11px] text-slate-600 mt-0.5">
+                    Habilita la sincronización y visibilidad inmediata del candidato en la plataforma estatal de vinculación laboral.
+                  </p>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  name="publicarBUE"
+                  id="nuevoPublicarBUE"
+                  checked={formData.publicarBUE || false}
+                  onChange={(e) => setFormData({ ...formData, publicarBUE: e.target.checked })}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#235b4e]"></div>
+              </label>
             </section>
             
           </div>

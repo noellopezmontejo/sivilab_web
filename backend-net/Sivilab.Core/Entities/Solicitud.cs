@@ -32,6 +32,9 @@ namespace Sivilab.Core.Entities
         [NotMapped]
         public string? OcupacionDesc { get; set; }
         
+        [NotMapped]
+        public bool PublicarBUE { get; set; }
+        
         public DateTime? FechaDisponible { get; set; }
         
         public int? Estatus { get; set; }

@@ -52,6 +52,7 @@ namespace Sivilab.WebApi.Controllers
             public string Nombre { get; set; } = null!;
             public string? Paterno { get; set; }
             public string? Materno { get; set; }
+            public bool PublicarBUE { get; set; } = false;
         }
 
         public class UpdateProfileRequest
@@ -312,6 +313,7 @@ namespace Sivilab.WebApi.Controllers
                 cveGrupoAE = seeker.CveGrupoAE,
                 cvePerfilamiento = seeker.CvePerfilamiento,
                 cveEstatusPerfilamiento = seeker.CveEstatusPerfilamiento,
+                publicarBUE = seeker.PublicarBUE,
                 
                 lat = GeoLocationService.GetCoordinates((int?)seeker.CveMunicipio, municipioNombre).Lat,
                 lng = GeoLocationService.GetCoordinates((int?)seeker.CveMunicipio, municipioNombre).Lng,
@@ -488,6 +490,18 @@ namespace Sivilab.WebApi.Controllers
             {
                 parameters.Add("@CveSolicitante", request.Id.Value);
                 await connection.ExecuteAsync("sp_UpdateSolicitantePreRegistro", parameters, commandType: System.Data.CommandType.StoredProcedure);
+                
+                if (request.PublicarBUE)
+                {
+                    var seeker = await _context.Solicitantes.FindAsync(request.Id.Value);
+                    if (seeker != null)
+                    {
+                        seeker.PublicarBUE = true;
+                        await _context.SaveChangesAsync();
+                        _ = _bueIntegrationService.PublicarSolicitanteAsync(seeker);
+                    }
+                }
+
                 return Ok(new { success = true, id = request.Id.Value, message = "Candidato actualizado correctamente." });
             }
             else
@@ -496,6 +510,18 @@ namespace Sivilab.WebApi.Controllers
                 parameters.Add("@NewId", dbType: System.Data.DbType.Int32, direction: System.Data.ParameterDirection.Output);
                 await connection.ExecuteAsync("sp_InsertSolicitantePreRegistro", parameters, commandType: System.Data.CommandType.StoredProcedure);
                 int newId = parameters.Get<int>("@NewId");
+
+                if (request.PublicarBUE)
+                {
+                    var seeker = await _context.Solicitantes.FindAsync(newId);
+                    if (seeker != null)
+                    {
+                        seeker.PublicarBUE = true;
+                        await _context.SaveChangesAsync();
+                        _ = _bueIntegrationService.PublicarSolicitanteAsync(seeker);
+                    }
+                }
+
                 return Ok(new { success = true, id = newId, message = "Candidato registrado correctamente." });
             }
         }
@@ -637,6 +663,7 @@ namespace Sivilab.WebApi.Controllers
             public int? CveClasificacionOcupacion { get; set; }
             public int? CveOcupacion { get; set; }
             public DateTime? FechaDisponible { get; set; }
+            public bool? PublicarBUE { get; set; }
         }
 
         [HttpPost("{id}/solicitudes")]
@@ -685,6 +712,14 @@ namespace Sivilab.WebApi.Controllers
             };
 
             _context.Solicitudes.Add(nuevaSolicitud);
+            if (request.PublicarBUE.HasValue)
+            {
+                seeker.PublicarBUE = request.PublicarBUE.Value;
+                if (seeker.PublicarBUE)
+                {
+                    _ = _bueIntegrationService.PublicarSolicitanteAsync(seeker);
+                }
+            }
             await _context.SaveChangesAsync();
 
             return Ok(new { message = "Solicitud generada exitosamente.", idSolicitud = nuevaSolicitud.CveSolicitud });
@@ -704,8 +739,12 @@ namespace Sivilab.WebApi.Controllers
                 .Where(o => ocupacionesIds.Contains(o.CveDetalleClasificacion))
                 .ToDictionaryAsync(o => o.CveDetalleClasificacion, o => o.Descripcion);
 
+            var seeker = await _context.Solicitantes.AsNoTracking().FirstOrDefaultAsync(s => s.CveSolicitante == id);
+            var publicarBUE = seeker?.PublicarBUE ?? false;
+
             foreach (var sol in solicitudes)
             {
+                sol.PublicarBUE = publicarBUE;
                 if (sol.CveOcupacion.HasValue && ocupacionesDict.TryGetValue((int)sol.CveOcupacion.Value, out var desc))
                 {
                     sol.OcupacionDesc = desc;
@@ -742,6 +781,19 @@ namespace Sivilab.WebApi.Controllers
             sol.CveClasificacionOcupacion = request.CveClasificacionOcupacion;
             sol.CveOcupacion = request.CveOcupacion;
             sol.FechaDisponible = request.FechaDisponible;
+
+            if (request.PublicarBUE.HasValue)
+            {
+                var seeker = await _context.Solicitantes.FindAsync(id);
+                if (seeker != null)
+                {
+                    seeker.PublicarBUE = request.PublicarBUE.Value;
+                    if (seeker.PublicarBUE)
+                    {
+                        _ = _bueIntegrationService.PublicarSolicitanteAsync(seeker);
+                    }
+                }
+            }
 
             await _context.SaveChangesAsync();
             return Ok(new { message = "Solicitud actualizada exitosamente.", solicitud = sol });

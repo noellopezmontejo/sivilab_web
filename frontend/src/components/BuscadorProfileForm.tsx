@@ -744,16 +744,49 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
 
         {/* DATOS PERSONALES */}
         {activeTab === 'datos' && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="flex flex-col gap-1 md:col-span-1">
-              <label className="text-slate-500 uppercase text-[10px]">Folio SIISNE</label>
-              <input
-                type="text"
-                value={formData.folioSiisne || ''}
-                onChange={(e) => handleInputChange('folioSiisne', e.target.value)}
-                className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
-              />
+          <div className="flex flex-col gap-4">
+            {/* Banner Institucional BUET en Datos Personales */}
+            <div className="bg-emerald-50/70 border border-emerald-200/90 rounded-xl p-4 flex items-center justify-between gap-4 shadow-xs">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-[#235b4e] flex items-center justify-center text-[#f5d085] font-black text-xs shrink-0 shadow-sm">
+                  BUET
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-2">
+                    Publicar en BUET (Bolsa Única de Empleo)
+                    {formData.publicarBUE && (
+                      <span className="px-2 py-0.5 text-[9px] bg-emerald-700 text-white font-bold rounded-full">
+                        Activo para Sincronización
+                      </span>
+                    )}
+                  </h4>
+                  <p className="text-[11px] text-slate-600 mt-0.5 font-normal">
+                    Permite difundir el perfil del candidato en la Bolsa Única de Empleo y habilitar el intercambio digital de talento.
+                  </p>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  id="perfilPublicarBUET"
+                  checked={Boolean(formData.publicarBUE)}
+                  onChange={(e) => handleInputChange('publicarBUE', e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#235b4e]"></div>
+              </label>
             </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="flex flex-col gap-1 md:col-span-1">
+                <label className="text-slate-500 uppercase text-[10px]">Folio SIISNE</label>
+                <input
+                  type="text"
+                  value={formData.folioSiisne || ''}
+                  onChange={(e) => handleInputChange('folioSiisne', e.target.value)}
+                  className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]"
+                />
+              </div>
             <div className="flex flex-col gap-1 md:col-span-1">
               <label className="text-slate-500 uppercase text-[10px]">CURP</label>
               <input

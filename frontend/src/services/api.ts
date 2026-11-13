@@ -488,6 +488,7 @@ export const api = {
 
     const sanitizedData = {
       ...data,
+      publicarBUE: data.publicarBUE !== undefined ? Boolean(data.publicarBUE) : false,
       cveEstado: sanitizeNum(data.cveEstado),
       cveMunicipio: sanitizeNum(data.cveMunicipio),
       cveEscolaridad: sanitizeNum(data.cveEscolaridad),
@@ -539,6 +540,7 @@ export const api = {
 
     const payload = {
       ...data,
+      publicarBUE: data.publicarBUE !== undefined ? Boolean(data.publicarBUE) : false,
       cveNacionalidad: sanitizeNum(data.cveNacionalidad),
       cvePaisOrigen: sanitizeNum(data.cvePaisOrigen),
       cveSituacionMigratoria: sanitizeNum(data.cveSituacionMigratoria),
@@ -570,6 +572,7 @@ export const api = {
 
     const sanitizedData = {
       ...data,
+      publicarBUE: data.publicarBUE !== undefined ? Boolean(data.publicarBUE) : false,
       cveEstado: sanitizeNum(data.cveEstado),
       cveMunicipio: sanitizeNum(data.cveMunicipio),
       cveEscolaridad: sanitizeNum(data.cveEscolaridad),
