@@ -32,7 +32,11 @@ builder.Services.AddDbContext<SivilabDbContext>(options =>
 
 // Configure Dependency Injection
 builder.Services.AddScoped<ITokenService, TokenService>();
-builder.Services.AddHttpClient<Sivilab.Core.Interfaces.IBuetIntegrationService, Sivilab.Infrastructure.Services.BuetIntegrationService>();
+builder.Services.AddHttpClient<Sivilab.Core.Interfaces.IBuetIntegrationService, Sivilab.Infrastructure.Services.BuetIntegrationService>()
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+    {
+        ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+    });
 builder.Services.AddScoped<Sivilab.Core.Services.IBueIntegrationService>(sp => sp.GetRequiredService<Sivilab.Core.Interfaces.IBuetIntegrationService>());
 builder.Services.AddHostedService<Sivilab.WebApi.Services.BuetAutoSyncBackgroundService>();
 

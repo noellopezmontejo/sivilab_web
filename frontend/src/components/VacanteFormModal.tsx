@@ -13,7 +13,8 @@ import {
   Users,
   ArrowDown,
   ArrowRight,
-  CheckCircle2
+  CheckCircle2,
+  Award
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAppContext } from '../context/AppContext';
@@ -319,14 +320,28 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
           maxWidth="5xl"
           maxHeight="max-h-[92vh]"
           headerExtra={
-            (newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id) ? (
-              <span className="bg-emerald-950/70 border border-[#bc955c]/40 text-[#f5d085] text-xs font-black px-3 py-1 rounded-full shadow-xs uppercase tracking-wider flex items-center gap-1.5">
-                <span className="opacity-90">Folio:</span>
-                <span className="font-mono text-sm underline decoration-[#bc955c]/60 font-black">
-                  #{newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id}
+            <div className="flex items-center gap-2 flex-wrap">
+              {Number(newVacancyForm.estatus) === 8 && (
+                <span className="bg-gradient-to-r from-amber-500 to-amber-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-xs uppercase tracking-wider flex items-center gap-1">
+                  <Award className="w-3.5 h-3.5 text-amber-200 fill-amber-200" />
+                  Sello Oficial Verificada
                 </span>
-              </span>
-            ) : null
+              )}
+              {Number(newVacancyForm.estatus) === 7 && (
+                <span className="bg-indigo-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-xs uppercase tracking-wider flex items-center gap-1">
+                  <Users className="w-3.5 h-3.5" />
+                  Solo Colocación
+                </span>
+              )}
+              {(newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id) ? (
+                <span className="bg-emerald-950/70 border border-[#bc955c]/40 text-[#f5d085] text-xs font-black px-3 py-1 rounded-full shadow-xs uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="opacity-90">Folio:</span>
+                  <span className="font-mono text-sm underline decoration-[#bc955c]/60 font-black">
+                    #{newVacancyForm.cveVacante || editingVacancyId || newVacancyForm.id}
+                  </span>
+                </span>
+              ) : null}
+            </div>
           }
           footer={
             <div className="flex flex-wrap justify-between items-center w-full gap-3">
@@ -336,12 +351,19 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                     type="checkbox"
                     id="publicarBUEVacante"
                     className="h-4 w-4 rounded border-gray-300 text-[#13322e] focus:ring-[#bc955c] cursor-pointer"
-                    checked={newVacancyForm.publicarBUE || false}
+                    checked={Boolean(newVacancyForm.publicarBUE)}
                     onChange={e => setNewVacancyForm({ ...newVacancyForm, publicarBUE: e.target.checked })}
                   />
                   <label htmlFor="publicarBUEVacante" className="text-xs font-bold text-slate-700 cursor-pointer flex flex-col">
-                    <span>Publicar Oferta en BUE</span>
-                    <span className="text-[10px] font-normal text-slate-500 font-mono">Envío automático a Bolsa Única</span>
+                    <span className="flex items-center gap-1">
+                      <span>Publicar Oferta en BUET</span>
+                      {Number(newVacancyForm.estatus) === 8 && (
+                        <Award className="w-3.5 h-3.5 text-amber-500 fill-amber-500 inline" />
+                      )}
+                    </span>
+                    <span className="text-[10px] font-normal text-slate-500 font-mono">
+                      {Number(newVacancyForm.estatus) === 8 ? 'Oferta verificada y certificada para difusión federal' : 'Envío automático a Bolsa Única'}
+                    </span>
                   </label>
                 </div>
               )}

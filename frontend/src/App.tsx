@@ -35,6 +35,7 @@ import EventosView from './views/EventosView';
 import ReportesView from './views/ReportesView';
 import TalonControlPrintView from './views/TalonControlPrintView';
 import BuzonBuetView from './views/BuzonBuetView';
+import ValidacionView from './views/ValidacionView';
 import { AtencionCiudadanaView } from './views/AtencionCiudadanaView';
 import { BuscadorOtpLoginForm } from './components/BuscadorOtpLoginForm';
 import { AdminOtpLoginForm } from './components/AdminOtpLoginForm';
@@ -226,6 +227,7 @@ function AppContent() {
           <Route path="/admin" element={token && activeRole === 'ADMIN' ? <AdminView /> : <Navigate to="/" replace />} />
           <Route path="/buzonbuet" element={token && activeRole === 'ADMIN' ? <BuzonBuetView /> : <Navigate to="/" replace />} />
           <Route path="/buzonbue" element={<Navigate to="/buzonbuet" replace />} />
+          <Route path="/validacion" element={token && (activeRole === 'ADMIN' || activeRole === 'CONSEJERO' || hasPermission('ADMIN_EMPRESAS') || hasPermission('ADMIN_OFERTAS')) ? <ValidacionView /> : <Navigate to="/" replace />} />
           <Route path="/imprimir-talon/:id" element={<TalonControlPrintView />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

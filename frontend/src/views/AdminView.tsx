@@ -142,8 +142,22 @@ export default function AdminView() {
         </div>
 
         <div className="bg-[#f5f5f7] p-6 rounded border border-gob-border space-y-4">
-          <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider border-b border-gob-border pb-1">Catálogos de Parámetros</h3>
+          <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider border-b border-gob-border pb-1">Catálogos de Parámetros y Validación</h3>
           <div className="grid grid-cols-2 gap-3">
+            <button
+              onClick={() => navigate('/validacion')}
+              className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white p-4 rounded border border-amber-600 transition-all text-xs font-bold uppercase tracking-wider text-left cursor-pointer col-span-2 flex items-center justify-between shadow-md"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="text-lg">🎖️</span>
+                <div>
+                  <div className="font-black text-[11px] tracking-wide">Módulo de Validación Institucional (BUET)</div>
+                  <div className="text-[10px] text-amber-100 font-medium normal-case">Auditoría de empresas, sello oficial a vacantes y verificación de candidatos</div>
+                </div>
+              </div>
+              <span className="text-[10px] bg-white/25 text-white px-2.5 py-1 rounded-md font-mono font-extrabold uppercase tracking-wider">ACCEDER</span>
+            </button>
+
             {hasPermission('ADMIN_CATALOGOS') && (
               <button
                 onClick={() => setShowEscuelasModal(true)}

@@ -15,7 +15,8 @@ import {
   CheckCircle2,
   User,
   LogOut,
-  Briefcase
+  Briefcase,
+  Award
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { NotificacionesWidget } from './NotificacionesWidget';
@@ -88,6 +89,7 @@ export function FloatingNavbar() {
   const isReportesActive = location.pathname === '/reportes';
   const isAdminActive = location.pathname === '/admin';
   const isBuzonActive = location.pathname === '/buzonbuet' || location.pathname === '/buzonbue';
+  const isValidacionActive = location.pathname === '/validacion';
   const isAtencionCiudadanaActive = location.pathname.includes('/atencion-ciudadana');
 
   return (
@@ -439,6 +441,28 @@ export function FloatingNavbar() {
               <span>Buzón BUET</span>
             </button>
           )}
+
+          {/* Validación BUET */}
+          {token &&
+            (userInfo?.idRol === 1 ||
+              userInfo?.rol === 'ADMINISTRADOR' ||
+              userInfo?.rol === 'ADMIN' ||
+              userInfo?.rol?.includes('CONSEJERO') ||
+              hasPermission('ADMIN_EMPRESAS') ||
+              hasPermission('ADMIN_OFERTAS')) && (
+              <button
+                ref={isValidacionActive ? activeBtnRef : null}
+                onClick={() => {
+                  navigate('/validacion');
+                }}
+                className={getButtonClass(isValidacionActive)}
+                title="Módulo de Validación Institucional (Empresas, Ofertas y Candidatos BUET)"
+              >
+                {renderActiveIndicator(isValidacionActive)}
+                <Award className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                <span>Validación BUET</span>
+              </button>
+            )}
 
           {/* Atención Ciudadana */}
           {token &&

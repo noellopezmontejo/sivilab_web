@@ -9,13 +9,16 @@ import {
   Building,
   CheckCircle,
   FileText,
-  Info,
   Clock,
+  Info,
   Zap,
-  Users
+  Users,
+  Award,
+  CheckCircle2
 } from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
 import { VacanteFormModal } from '../components/VacanteFormModal';
+import { EmpresaModal } from '../components/EmpresaModal';
 import { parseVacancyToForm } from '../utils/vacancyUtils';
 
 
@@ -54,6 +57,7 @@ export default function OfertasView() {
   const [matchingCandidatesList, setMatchingCandidatesList] = useState<any[]>([]);
   const [isLoadingMatchingCandidates, setIsLoadingMatchingCandidates] = useState(false);
   const [linkingCandidateId, setLinkingCandidateId] = useState<number | null>(null);
+  const [showEditEmpresaModal, setShowEditEmpresaModal] = useState(false);
 
   const handleOpenMatchingCandidatesModal = async (vacante: any) => {
     setMatchingVacancyModal(vacante);
@@ -139,13 +143,24 @@ export default function OfertasView() {
             Razón Social: {companyProfile.nombre} | RFC: {companyProfile.rfc} | Folio SNE: {companyProfile.folioSne}
           </p>
         </div>
-        <button 
-          onClick={handleOpenModal}
-          className="bg-[#4a90e2] hover:bg-[#357abd] text-white font-bold text-xs uppercase tracking-wider px-5 py-3 rounded transition-all cursor-pointer shadow-sm hover:shadow-md flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          Registrar Nueva Vacante
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button 
+            type="button"
+            onClick={() => setShowEditEmpresaModal(true)}
+            className="bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs uppercase tracking-wider px-4 py-3 rounded-lg border border-slate-300 transition-all cursor-pointer shadow-2xs flex items-center gap-2"
+            title="Modificar los datos generales, fiscales y de reclutamiento de la empresa"
+          >
+            <Building className="w-4 h-4 text-[#bc955c]" />
+            <span>Modificar Empresa</span>
+          </button>
+          <button 
+            onClick={handleOpenModal}
+            className="bg-[#4a90e2] hover:bg-[#357abd] text-white font-bold text-xs uppercase tracking-wider px-5 py-3 rounded-lg transition-all cursor-pointer shadow-sm hover:shadow-md flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Registrar Nueva Vacante</span>
+          </button>
+        </div>
       </div>
 
       {/* Vacancy lists table */}
@@ -173,13 +188,44 @@ export default function OfertasView() {
                   return (
                     <tr key={vacante.id} className="hover:bg-slate-50/50 transition-colors">
                       <td className="p-4 text-slate-450 font-mono">{vacante.noVacante}</td>
-                      <td className="p-4 text-slate-800 font-sans font-bold">{vacante.puestoOfrecido}</td>
+                      <td className="p-4 text-slate-800 font-sans font-bold">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span>{vacante.puestoOfrecido}</span>
+                          {(vacante.estatus === 8 || vacante.publicarBUE) && (
+                            <span 
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-white text-[9px] font-black uppercase tracking-wider shadow-xs"
+                              title="Oferta Verificada ante el SNE / BUET con Sello Oficial"
+                            >
+                              <Award className="w-3 h-3 text-amber-200 fill-amber-200" />
+                              <span>Sello Oficial</span>
+                            </span>
+                          )}
+                          {vacante.estatus === 7 && (
+                            <span 
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[9px] font-bold uppercase tracking-wider"
+                              title="Oferta exclusiva para vinculación interna por el consejero SNE"
+                            >
+                              <span>Solo Colocación</span>
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td className="p-4 text-slate-600 font-mono">{vacante.noPlazas || 1}</td>
                       <td className="p-4 text-[#9f2241] font-bold font-mono">${vacante.salario?.toLocaleString()}</td>
                       <td className="p-4 text-slate-600 font-mono">{vinculadosCount}</td>
                       <td className="p-4 text-emerald-600 font-bold font-mono">{colocadosCount}</td>
                       <td className="p-4 font-sans">
-                        {vacante.estatus === 1 ? (
+                        {vacante.estatus === 8 ? (
+                          <span className="px-2.5 py-0.5 text-[9px] font-black bg-gradient-to-r from-amber-50 to-amber-100 text-amber-950 rounded-full border border-amber-300 uppercase tracking-wide inline-flex items-center gap-1 shadow-xs ring-1 ring-amber-400/40">
+                            <Award className="w-3.5 h-3.5 text-amber-600 fill-amber-500" />
+                            <span>Verificada</span>
+                          </span>
+                        ) : vacante.estatus === 7 ? (
+                          <span className="px-2.5 py-0.5 text-[9px] font-black bg-indigo-100 text-indigo-800 rounded-full border border-indigo-300 uppercase tracking-wide inline-flex items-center gap-1 shadow-2xs">
+                            <Users className="w-3 h-3 text-indigo-600" />
+                            <span>Solo Colocación</span>
+                          </span>
+                        ) : vacante.estatus === 1 ? (
                           <span className="px-2.5 py-0.5 text-[9px] font-bold bg-emerald-100 text-emerald-700 rounded border border-emerald-300 uppercase">Vigente</span>
                         ) : vacante.estatus === 3 ? (
                           <button
@@ -802,6 +848,20 @@ export default function OfertasView() {
           </div>
         </div>
       )}
+
+      {/* Modal para Modificar Datos de Empresa */}
+      <EmpresaModal
+        isOpen={showEditEmpresaModal}
+        onClose={() => setShowEditEmpresaModal(false)}
+        empresaToEdit={companyProfile}
+        onSuccess={(saved) => {
+          if (token) {
+            api.getCompanyProfile(token).then((res) => {
+              if (res) Object.assign(companyProfile, res);
+            }).catch(e => console.error(e));
+          }
+        }}
+      />
     </div>
   );
 }

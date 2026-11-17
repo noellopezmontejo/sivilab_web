@@ -65,6 +65,7 @@ namespace Sivilab.WebApi.Controllers
                     folioSIISNE = e.FolioSIISNE ?? "",
                     publicarBUE = e.PublicarBUE,
                     totalVacantes = e.Vacantes.Count,
+                    totalVacantesVigentes = e.Vacantes.Count(v => v.Estatus == 1 || v.Estatus == 8 || v.Estatus == 7),
                     totalVacantesVerificadas = e.Vacantes.Count(v => v.Estatus == 8 || v.PublicarBUE)
                 })
                 .ToListAsync();
@@ -73,20 +74,27 @@ namespace Sivilab.WebApi.Controllers
             var vacantes = await _context.Vacantes
                 .Include(v => v.Empresa)
                 .OrderByDescending(v => v.CveVacante)
-                .Take(200)
+                .Take(250)
                 .Select(v => new
                 {
                     id = v.CveVacante,
                     cveVacante = v.CveVacante,
                     noVacante = v.NoVacante ?? $"VAC-{v.CveVacante}",
-                    puestoOfrecido = v.PuestoOfrecido,
+                    folioSIISNE = v.FolioSIISNE ?? v.NoVacante ?? "",
+                    puestoOfrecido = v.PuestoOfrecido ?? "",
                     salario = v.Salario ?? 0,
                     noPlazas = v.NoPlazas ?? 1,
+                    cveEscolaridadMin = v.CveEscolaridadMin,
+                    actividades = v.Actividades ?? "",
+                    habilidades = v.Habilidades ?? "",
+                    diasLaboralesTipo = v.DiasLaboralesTipo ?? "",
+                    aclaracionesHorario = v.AclaracionesHorario ?? "",
                     estatus = v.Estatus ?? 1,
                     publicarBUE = v.PublicarBUE,
                     cveEmpresa = v.CveEmpresa,
                     empresaNombre = v.Empresa != null ? (v.Empresa.Nombre ?? "") : "",
                     empresaRfc = v.Empresa != null ? (v.Empresa.RFC ?? "") : "",
+                    empresaFolioSIISNE = v.Empresa != null ? (v.Empresa.FolioSIISNE ?? "") : "",
                     empresaVerificada = v.Empresa != null && v.Empresa.PublicarBUE,
                     prestacionesLey = v.PrestacionesLey == 1,
                     fecha = v.Fecha ?? v.Fecha_dt
@@ -96,11 +104,12 @@ namespace Sivilab.WebApi.Controllers
             // Candidatos (Solicitantes)
             var candidatos = await _context.Solicitantes
                 .OrderByDescending(s => s.CveSolicitante)
-                .Take(200)
+                .Take(250)
                 .Select(s => new
                 {
                     id = s.CveSolicitante,
                     cveSolicitante = s.CveSolicitante,
+                    folioSILAP = s.FolioSiisne ?? s.Folio ?? "",
                     nombre = s.Nombre ?? "",
                     paterno = s.Paterno ?? "",
                     materno = s.Materno ?? "",
@@ -109,9 +118,12 @@ namespace Sivilab.WebApi.Controllers
                     rfc = s.Rfc ?? "",
                     email = s.Email ?? "",
                     telefono = s.Telefono ?? "",
+                    direccion = s.Direccion ?? "",
+                    cp = s.Cp,
+                    cveOcupacion = s.CveOcupacion ?? "",
+                    cveEscolaridad = s.CveEscolaridad,
                     publicarBUE = s.PublicarBUE,
                     estatus = s.Estatus ?? "A",
-                    cveEscolaridad = s.CveEscolaridad,
                     fechaAlta = s.Fecha_Alta
                 })
                 .ToListAsync();
