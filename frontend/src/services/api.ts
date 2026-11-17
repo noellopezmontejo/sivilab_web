@@ -2842,6 +2842,46 @@ export const api = {
     return fetchApi<{ totalNoLeidos: number; ultimosMensajes: any[] }>('/chat/resumen-no-leidos', {
       headers: { Authorization: `Bearer ${token}` }
     });
+  },
+
+  // 12. Módulo de Validación Institucional y BUET
+  async getValidacionResumen(token: string) {
+    return fetchApi<any>('/validacion/resumen', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async verificarEmpresa(token: string, id: number, verificada: boolean) {
+    return fetchApi<any>(`/validacion/empresa/${id}/verificar`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ verificada })
+    });
+  },
+
+  async updateOfertaEstatus(token: string, id: number, estatus: number, publicarBUE?: boolean) {
+    return fetchApi<any>(`/validacion/vacante/${id}/estatus`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ estatus, publicarBUE })
+    });
+  },
+
+  async verificarCandidato(token: string, id: number, verificada: boolean) {
+    return fetchApi<any>(`/validacion/candidato/${id}/verificar`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ verificada })
+    });
   }
 };
 

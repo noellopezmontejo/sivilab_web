@@ -414,7 +414,8 @@ namespace Sivilab.WebApi.Controllers
                         modalidades = v.VacanteModalidades.Select(vm => vm.Modalidad).ToList(),
                         discapacidades = v.Discapacidades.Where(d => d.CveDiscapacidad.HasValue).Select(d => MapDiscapacidadIdToString(d.CveDiscapacidad!.Value)).ToList(),
                         cpUbicacion = v.CPUbicacion,
-                        cveLocalidad = v.CveLocalidad
+                        cveLocalidad = v.CveLocalidad,
+                        publicarBUE = v.PublicarBUE
                     });
                 }
                 return Ok(resultAll);
@@ -530,7 +531,8 @@ namespace Sivilab.WebApi.Controllers
                     modalidades = v.VacanteModalidades.Select(vm => vm.Modalidad).ToList(),
                     discapacidades = v.Discapacidades.Where(d => d.CveDiscapacidad.HasValue).Select(d => MapDiscapacidadIdToString(d.CveDiscapacidad!.Value)).ToList(),
                     cpUbicacion = v.CPUbicacion,
-                    cveLocalidad = v.CveLocalidad
+                    cveLocalidad = v.CveLocalidad,
+                    publicarBUE = v.PublicarBUE
                 });
             }
 
@@ -1256,7 +1258,8 @@ namespace Sivilab.WebApi.Controllers
                 horarioEntr = e.HorarioEntr ?? "",
                 diaEntr = e.DiaEntr ?? "",
                 folioSIISNE = e.FolioSIISNE ?? "",
-                password = e.Password ?? ""
+                password = e.Password ?? "",
+                publicarBUE = e.PublicarBUE
             };
         }
 
@@ -1453,6 +1456,7 @@ namespace Sivilab.WebApi.Controllers
                 vacancy.Competencias = (request.CompetenciasList != null && request.CompetenciasList.Count > 0) ? string.Join(", ", request.CompetenciasList) : request.Competencias;
                 vacancy.DiasLaboralesTipo = TruncateStr(request.DiasLaboralesTipo, 50);
                 vacancy.Estatus = request.Estatus > 0 ? request.Estatus : vacancy.Estatus;
+                vacancy.PublicarBUE = request.PublicarBUE;
 
                 // New fields mapping
                 vacancy.FolioSIISNE = TruncateStr(request.FolioSilap, 20);
