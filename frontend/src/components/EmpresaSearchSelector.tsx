@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Loader2, X, Building2, ArrowRight, Phone, Mail, Hash, Clock, Sparkles, MapPin, Building } from 'lucide-react';
+import { Search, Loader2, X, Building2, ArrowRight, Phone, Mail, Hash, Clock, Sparkles, MapPin, Building, Plus, Edit3 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { api } from '../services/api';
+import { EmpresaModal } from './EmpresaModal';
 
 interface EmpresaSearchSelectorProps {
   onSelect?: (empresa: any) => void;
@@ -31,6 +32,8 @@ export const EmpresaSearchSelector: React.FC<EmpresaSearchSelectorProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState<number>(-1);
+  const [showEmpresaModal, setShowEmpresaModal] = useState(false);
+  const [modalEmpresa, setModalEmpresa] = useState<any | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -173,49 +176,64 @@ export const EmpresaSearchSelector: React.FC<EmpresaSearchSelectorProps> = ({
 
   return (
     <div ref={containerRef} className={`relative w-full ${className}`}>
-      {/* ── Search Input Box ── */}
-      <div className="relative group">
-        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none transition-colors group-focus-within:text-[#0284c7] text-slate-400">
-          {isLoading ? (
-            <Loader2 className="w-4 h-4 animate-spin text-[#0284c7]" />
-          ) : (
-            <Building2 className="w-4 h-4" />
+      {/* ── Search Input & Action Box ── */}
+      <div className="flex items-center gap-2">
+        <div className="relative group flex-1">
+          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none transition-colors group-focus-within:text-[#0284c7] text-slate-400">
+            {isLoading ? (
+              <Loader2 className="w-4 h-4 animate-spin text-[#0284c7]" />
+            ) : (
+              <Building2 className="w-4 h-4" />
+            )}
+          </div>
+
+          <input
+            id={id}
+            ref={inputRef}
+            type="text"
+            value={query}
+            autoFocus={autoFocus}
+            placeholder={placeholder}
+            onFocus={() => {
+              if (query.trim().length >= 2 || recentEmpresas.length > 0) {
+                setIsOpen(true);
+              }
+            }}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (!isOpen) setIsOpen(true);
+            }}
+            onKeyDown={handleKeyDown}
+            autoComplete="off"
+            className="w-full pl-10 pr-10 py-3 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/10 rounded-xl text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 shadow-xs transition-all outline-none"
+          />
+
+          {query && (
+            <button
+              type="button"
+              onClick={handleClear}
+              className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 transition-colors"
+              title="Limpiar búsqueda"
+            >
+              <div className="p-1 rounded-full hover:bg-slate-100">
+                <X className="w-4 h-4" />
+              </div>
+            </button>
           )}
         </div>
 
-        <input
-          id={id}
-          ref={inputRef}
-          type="text"
-          value={query}
-          autoFocus={autoFocus}
-          placeholder={placeholder}
-          onFocus={() => {
-            if (query.trim().length >= 2 || recentEmpresas.length > 0) {
-              setIsOpen(true);
-            }
+        <button
+          type="button"
+          onClick={() => {
+            setModalEmpresa(null);
+            setShowEmpresaModal(true);
           }}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            if (!isOpen) setIsOpen(true);
-          }}
-          onKeyDown={handleKeyDown}
-          autoComplete="off"
-          className="w-full pl-10 pr-10 py-3 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/10 rounded-xl text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 shadow-xs transition-all outline-none"
-        />
-
-        {query && (
-          <button
-            type="button"
-            onClick={handleClear}
-            className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 transition-colors"
-            title="Limpiar búsqueda"
-          >
-            <div className="p-1 rounded-full hover:bg-slate-100">
-              <X className="w-4 h-4" />
-            </div>
-          </button>
-        )}
+          className="bg-gradient-to-r from-[#13322e] to-[#1e4a43] hover:from-[#0d2320] hover:to-[#173d37] text-white font-bold text-xs uppercase tracking-wider px-3.5 py-3 rounded-xl transition-all shadow-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
+          title="Registrar una nueva empresa ante el SNE"
+        >
+          <Plus className="w-4 h-4 text-[#f5d085]" />
+          <span className="hidden sm:inline">Nueva Empresa</span>
+        </button>
       </div>
 
       {/* ── Dropdown Popover ── */}
@@ -318,8 +336,20 @@ export const EmpresaSearchSelector: React.FC<EmpresaSearchSelectorProps> = ({
                         </div>
                       </div>
 
-                      {/* Action Pill */}
-                      <div className="shrink-0 pl-2">
+                      {/* Action Buttons */}
+                      <div className="shrink-0 pl-2 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setModalEmpresa(empresa);
+                            setShowEmpresaModal(true);
+                          }}
+                          className="p-1.5 rounded-lg border border-slate-200 hover:border-[#13322e] hover:bg-slate-100 text-slate-500 hover:text-[#13322e] transition-colors cursor-pointer"
+                          title="Modificar datos de esta empresa en modal"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
                         <button
                           type="button"
                           className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
@@ -348,6 +378,19 @@ export const EmpresaSearchSelector: React.FC<EmpresaSearchSelectorProps> = ({
                     <p className="text-[11px] text-slate-400 mt-1 max-w-sm mx-auto">
                       Intente buscando únicamente por una palabra de la Razón Social, Nombre Comercial o los caracteres del RFC.
                     </p>
+                    <div className="pt-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModalEmpresa({ nombre: query.trim() });
+                          setShowEmpresaModal(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#13322e] hover:bg-[#1e4a43] text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5 text-[#f5d085]" />
+                        <span>Registrar como Nueva Empresa</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -439,6 +482,16 @@ export const EmpresaSearchSelector: React.FC<EmpresaSearchSelectorProps> = ({
           ))}
         </div>
       )}
+
+      {/* Modal Institucional para Crear o Modificar Empresa */}
+      <EmpresaModal
+        isOpen={showEmpresaModal}
+        onClose={() => setShowEmpresaModal(false)}
+        empresaToEdit={modalEmpresa}
+        onSuccess={(savedEmpresa) => {
+          handleSelect(savedEmpresa);
+        }}
+      />
     </div>
   );
 };
