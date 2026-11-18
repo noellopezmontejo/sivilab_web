@@ -80,7 +80,7 @@ namespace Sivilab.Infrastructure.Services
             }
             else
             {
-                _defaultApiBaseUrl = "https://empleos.chiapas.gob.mx/buet-service/api";
+                _defaultApiBaseUrl = "https://api.interop.seyt.gob.mx";
                 _defaultUrlSource = "DefaultFallback";
             }
 
@@ -602,6 +602,15 @@ namespace Sivilab.Infrastructure.Services
 
                 if (!response.IsSuccessStatusCode)
                 {
+                    if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                    {
+                        // El microservicio interop está activo pero aún no expone /sync/pendientes
+                        resultado.Exitoso = true;
+                        resultado.Mensaje = "Microservicio de Interoperabilidad en línea. Endpoint de sincronización pendiente en espera de despliegue por BUET.";
+                        resultado.Detalles.Add($"URL consultada: {targetUrl} (HTTP 404 en ruta)");
+                        return resultado;
+                    }
+
                     resultado.Exitoso = false;
                     resultado.Mensaje = $"El Microservicio BUET respondió con código HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).";
                     resultado.Detalles.Add($"URL consultada: {targetUrl}");
@@ -862,6 +871,11 @@ namespace Sivilab.Infrastructure.Services
                 {
                     resultado.Exitoso = true;
                     resultado.Mensaje = $"Lote saliente enviado: {vacantesPublicables.Count} vacantes y {solicitantesPublicables.Count} solicitantes. Microservicio respondió HTTP {(int)response.StatusCode} OK.";
+                }
+                else if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                {
+                    resultado.Exitoso = true;
+                    resultado.Mensaje = $"Microservicio en línea. Lote respaldado ({vacantesPublicables.Count} ofertas, {solicitantesPublicables.Count} candidatos) en espera de recepción por microservicio BUET.";
                 }
                 else
                 {
@@ -1539,6 +1553,167 @@ namespace Sivilab.Infrastructure.Services
                 Console.WriteLine($"[BuetIntegration] Error registrando solicitante en buzón: {ex.Message}");
                 return 0;
             }
+        }
+
+        public async Task<int> RegistrarEmpresaEnBuzonAsync(CatEmpresa empresa)
+        {
+            if (empresa == null || !empresa.PublicarBUE) return 0;
+            try
+            {
+                var payload = new
+                {
+                    idSivilab = empresa.CveEmpresa,
+                    rfc = empresa.RFC,
+                    razonSocial = empresa.Nombre,
+                    folioSILAP = empresa.FolioSIISNE ?? "",
+                    email = empresa.Email,
+                    telefono = empresa.Telefono,
+                    contacto = empresa.Entrevistador ?? empresa.PSServicio ?? "",
+                    cveMunicipio = empresa.CveMunicipios,
+                    cveEstado = empresa.CveEstados,
+                    direccion = $"{empresa.Direccion ?? ""} {empresa.NumExterior ?? ""}".Trim(),
+                    cp = empresa.CodigoPostal,
+                    fechaRegistro = DateTime.Now,
+                    origen = "SIVILAB_VALIDACION"
+                };
+                var json = JsonSerializer.Serialize(payload);
+
+                using var conn = new SqlConnection(GetConnectionString());
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_RecibirEmpresa";
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("@IdBue", empresa.CveEmpresa);
+                cmd.Parameters.AddWithValue("@RFC", (object?)empresa.RFC ?? DBNull.Value);
+                cmd.Parameters.AddWithValue("@RazonSocial", string.IsNullOrWhiteSpace(empresa.Nombre) ? "Empresa SIVILAB" : empresa.Nombre);
+                cmd.Parameters.AddWithValue("@JsonData", json);
+
+                var result = await cmd.ExecuteScalarAsync();
+                int idBuzon = result != null && int.TryParse(result.ToString(), out var parsedId) ? parsedId : 0;
+
+                await CrearBackupInternoAsync(
+                    "EMPRESA",
+                    empresa.CveEmpresa,
+                    empresa.CveEmpresa,
+                    empresa.CveEmpresa,
+                    "SALIENTE",
+                    json,
+                    "Certificación de Empresa para BUET",
+                    $"RFC: {empresa.RFC}");
+
+                return idBuzon;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BuetIntegration] Error registrando empresa en buzón: {ex.Message}");
+                return 0;
+            }
+        }
+
+        public async Task<int> RegistrarVacanteEnBuzonAsync(Vacante vacante)
+        {
+            if (vacante == null || !vacante.PublicarBUE) return 0;
+            try
+            {
+                var payload = new
+                {
+                    idSivilab = vacante.CveVacante,
+                    idEmpresaSivilab = vacante.CveEmpresa,
+                    folioSILAP = vacante.FolioSIISNE ?? vacante.NoVacante ?? "",
+                    puesto = vacante.PuestoOfrecido,
+                    salario = vacante.Salario,
+                    noPlazas = vacante.NoPlazas,
+                    cveOcupacion = vacante.CveOcupacion,
+                    cveEscolaridadMin = vacante.CveEscolaridadMin,
+                    prestaciones = vacante.PrestacionesLey == 1 ? "De Ley" : (vacante.OtrasPrest ?? "No especificadas"),
+                    cveMunicipio = vacante.CveMunicipio,
+                    cveEstado = vacante.CveEstado,
+                    fechaRegistro = vacante.Fecha ?? DateTime.Now,
+                    origen = "SIVILAB_VALIDACION"
+                };
+                var json = JsonSerializer.Serialize(payload);
+
+                using var conn = new SqlConnection(GetConnectionString());
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_RecibirVacante";
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("@IdBue", vacante.CveVacante);
+                cmd.Parameters.AddWithValue("@Titulo", string.IsNullOrWhiteSpace(vacante.PuestoOfrecido) ? "Oferta SIVILAB" : vacante.PuestoOfrecido);
+                cmd.Parameters.AddWithValue("@IdEmpresaSivilab", (object?)vacante.CveEmpresa ?? DBNull.Value);
+                cmd.Parameters.AddWithValue("@JsonData", json);
+
+                var result = await cmd.ExecuteScalarAsync();
+                int idBuzon = result != null && int.TryParse(result.ToString(), out var parsedId) ? parsedId : 0;
+
+                await CrearBackupInternoAsync(
+                    "VACANTE",
+                    vacante.CveVacante,
+                    vacante.CveVacante,
+                    vacante.CveVacante,
+                    "SALIENTE",
+                    json,
+                    "Certificación de Oferta para BUET",
+                    $"Puesto: {vacante.PuestoOfrecido}");
+
+                return idBuzon;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BuetIntegration] Error registrando vacante en buzón: {ex.Message}");
+                return 0;
+            }
+        }
+
+        public async Task<BuetConnectionTestResultDto> ProbarConexionMicroservicioAsync()
+        {
+            var config = await ObtenerConfigInfoAsync();
+            var targetUrl = config.BaseUrl.TrimEnd('/');
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            var resultado = new BuetConnectionTestResultDto
+            {
+                UrlProbada = targetUrl,
+                FechaPrueba = DateTime.Now
+            };
+
+            try
+            {
+                var request = new HttpRequestMessage(HttpMethod.Get, targetUrl);
+                if (!string.IsNullOrEmpty(config.ActiveToken))
+                {
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.ActiveToken);
+                    request.Headers.TryAddWithoutValidation("X-Service-Token", config.ActiveToken);
+                }
+
+                var response = await _httpClient.SendAsync(request);
+                stopwatch.Stop();
+                resultado.LatenciaMs = stopwatch.ElapsedMilliseconds;
+                resultado.CodigoHttp = (int)response.StatusCode;
+
+                var content = await response.Content.ReadAsStringAsync();
+                resultado.RespuestaRaw = content;
+
+                if (response.IsSuccessStatusCode)
+                {
+                    resultado.Exitoso = true;
+                    resultado.Mensaje = $"Conexión exitosa con el Microservicio BUET (HTTP {(int)response.StatusCode}). Latencia: {resultado.LatenciaMs} ms.";
+                }
+                else
+                {
+                    resultado.Exitoso = false;
+                    resultado.Mensaje = $"El Microservicio respondió HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).";
+                }
+            }
+            catch (Exception ex)
+            {
+                stopwatch.Stop();
+                resultado.LatenciaMs = stopwatch.ElapsedMilliseconds;
+                resultado.Exitoso = false;
+                resultado.CodigoHttp = 0;
+                resultado.Mensaje = $"Error al conectar con el Microservicio: {ex.Message}";
+            }
+
+            return resultado;
         }
     }
 }

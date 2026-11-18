@@ -184,5 +184,16 @@ namespace Sivilab.Core.DTOs.Buet
         public string? TipoEntidad { get; set; }
         public int? Id { get; set; }
     }
+
+    public class BuetConnectionTestResultDto
+    {
+        public bool Exitoso { get; set; }
+        public string UrlProbada { get; set; } = string.Empty;
+        public int CodigoHttp { get; set; }
+        public string Mensaje { get; set; } = string.Empty;
+        public string? RespuestaRaw { get; set; }
+        public long LatenciaMs { get; set; }
+        public DateTime FechaPrueba { get; set; } = DateTime.Now;
+    }
 }
 

@@ -11,21 +11,35 @@ import {
   RefreshCw, 
   AlertTriangle, 
   Edit3, 
-  Eye, 
   Sparkles, 
   Check, 
   X, 
   Sliders, 
-  ExternalLink,
-  Target,
-  FileText,
-  BadgeCheck
+  Target, 
+  BadgeCheck,
+  LayoutGrid,
+  List,
+  Phone,
+  Mail,
+  MapPin,
+  DollarSign,
+  AlertCircle,
+  FileCheck2,
+  ChevronDown,
+  ChevronUp,
+  GraduationCap,
+  Calendar,
+  Copy,
+  UserCheck
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { api } from '../services/api';
 import { EmpresaModal } from '../components/EmpresaModal';
 import { VacanteFormModal } from '../components/VacanteFormModal';
 import { parseVacancyToForm } from '../utils/vacancyUtils';
+
+// Salario Mínimo General Vigente para México (30 días a $248.93 = $7,468 MXN)
+const SALARIO_MINIMO_MENSUAL_MEXICO = 7468;
 
 export default function ValidacionView() {
   const { 
@@ -37,7 +51,9 @@ export default function ValidacionView() {
     showNewVacancyModal 
   } = useAppContext();
 
-  const [activeTab, setActiveTab] = useState<'empresas' | 'vacantes' | 'candidatos'>('empresas');
+  const [activeTab, setActiveTab] = useState<'empresas' | 'vacantes' | 'candidatos'>('vacantes');
+  const [ofertasViewMode, setOfertasViewMode] = useState<'tarjetas_empresa' | 'tabla'>('tarjetas_empresa');
+  const [candidatosViewMode, setCandidatosViewMode] = useState<'tarjetas' | 'tabla'>('tarjetas');
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<any>({
     empresas: [],
@@ -63,12 +79,14 @@ export default function ValidacionView() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filtroVerificacion, setFiltroVerificacion] = useState<'TODOS' | 'VERIFICADOS' | 'PENDIENTES'>('TODOS');
+  const [expandedEmpresas, setExpandedEmpresas] = useState<Record<number, boolean>>({});
   
   // Modales
   const [showEmpresaModal, setShowEmpresaModal] = useState(false);
   const [selectedEmpresaToEdit, setSelectedEmpresaToEdit] = useState<any | null>(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<number | null>(null);
+  const [copiedCurp, setCopiedCurp] = useState<string | null>(null);
 
   const fetchResumen = async () => {
     setLoading(true);
@@ -95,6 +113,14 @@ export default function ValidacionView() {
     setTimeout(() => setActionSuccessMsg(null), 4000);
   };
 
+  const handleCopyCurp = (curp: string) => {
+    if (!curp) return;
+    navigator.clipboard.writeText(curp);
+    setCopiedCurp(curp);
+    showToast(`CURP "${curp}" copiada al portapapeles.`);
+    setTimeout(() => setCopiedCurp(null), 2500);
+  };
+
   // Toggle verificación Empresa
   const handleToggleVerificarEmpresa = async (empresa: any) => {
     const nextStatus = !empresa.publicarBUE;
@@ -102,10 +128,10 @@ export default function ValidacionView() {
     try {
       await api.verificarEmpresa(token, empresa.id, nextStatus);
       showToast(nextStatus ? `Empresa "${empresa.nombre}" verificada con éxito para BUET.` : `Verificación de "${empresa.nombre}" revocada.`);
-      // Actualizar localmente de forma reactiva
       setData((prev: any) => ({
         ...prev,
         empresas: prev.empresas.map((e: any) => e.id === empresa.id ? { ...e, publicarBUE: nextStatus } : e),
+        vacantes: prev.vacantes.map((v: any) => v.cveEmpresa === empresa.id ? { ...v, empresaVerificada: nextStatus } : v),
         metricas: {
           ...prev.metricas,
           empresasVerificadas: prev.metricas.empresasVerificadas + (nextStatus ? 1 : -1),
@@ -136,7 +162,6 @@ export default function ValidacionView() {
           publicarBUE: newStatus === 8 ? true : v.publicarBUE 
         } : v)
       }));
-      // Refrescar métricas
       fetchResumen();
     } catch (err: any) {
       alert(err.message || 'Error al actualizar estatus de la oferta.');
@@ -169,11 +194,172 @@ export default function ValidacionView() {
     }
   };
 
+  // Abrir modal de edición de vacante trayendo TODOS los datos completos desde la BD
+  const handleOpenEditVacante = async (vacanteSummary: any) => {
+    const vacanteId = vacanteSummary.id || vacanteSummary.cveVacante;
+    setProcessingId(vacanteId);
+    try {
+      // 1. Obtener la vacante completa desde la API
+      const fullVacante = await api.getVacanteById(token, vacanteId);
+      // 2. Mapear al formulario con auto-clasificación inteligente
+      const parsed = parseVacancyToForm(fullVacante || vacanteSummary);
+      setNewVacancyForm(parsed);
+      setEditingVacancyId(vacanteId);
+      setShowNewVacancyModal(true);
+    } catch (err) {
+      console.warn('Fallback al resumen de vacante:', err);
+      const parsed = parseVacancyToForm(vacanteSummary);
+      setNewVacancyForm(parsed);
+      setEditingVacancyId(vacanteId);
+      setShowNewVacancyModal(true);
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  // =========================================================================
+  // CRITERIOS DE AUDITORÍA Y VALIDACIÓN DEFINIDOS POR EL USUARIO
+  // =========================================================================
+
+  // 1. EMPRESAS:
+  const validateEmpresa = (e: any) => {
+    const hasFolioSilap = Boolean((e.folioSIISNE && e.folioSIISNE.trim().length > 0) || (e.id && e.id > 0));
+    const rfcClean = (e.rfc || '').trim().toUpperCase();
+    const isRfcValido = Boolean(rfcClean && /^[A-Z&Ñ]{3,4}\d{6}[A-V1-9][A-Z1-9][0-9A]$/i.test(rfcClean));
+    
+    const hasNombre = Boolean(e.nombre && e.nombre.trim().length >= 3);
+    const cleanPhone = (e.telefono || '').replace(/\D/g, '');
+    const hasTelefono = cleanPhone.length === 10;
+    const hasEmail = Boolean(e.email && /\S+@\S+\.\S+/.test(e.email.trim()));
+    const hasDomicilio = Boolean((e.direccion && e.direccion.trim().length > 3) && (e.codigoPostal && e.codigoPostal.length === 5));
+    const hasContacto = Boolean((e.entrevistador && e.entrevistador.trim().length > 2) || (e.psServicio && e.psServicio.trim().length > 2));
+    const isCamposCompletos = hasNombre && hasTelefono && hasEmail && hasDomicilio && hasContacto;
+
+    const puntosCubiertos = (hasFolioSilap ? 1 : 0) + (isRfcValido ? 1 : 0) + (isCamposCompletos ? 1 : 0);
+    const cumpleTodos = puntosCubiertos === 3;
+
+    return {
+      hasFolioSilap,
+      isRfcValido,
+      isCamposCompletos,
+      detalles: {
+        hasNombre,
+        hasTelefono,
+        hasEmail,
+        hasDomicilio,
+        hasContacto
+      },
+      puntosCubiertos,
+      totalPuntos: 3,
+      cumpleTodos
+    };
+  };
+
+  // 2. OFERTAS:
+  const validateOferta = (v: any) => {
+    const hasFolioSilap = Boolean((v.folioSIISNE && v.folioSIISNE.trim().length > 0) || (v.noVacante && v.noVacante.trim().length > 0));
+    const salarioNum = Number(v.salario || 0);
+    const isSalarioMayorMinimo = salarioNum >= SALARIO_MINIMO_MENSUAL_MEXICO;
+    const hasPrestacionesLey = Boolean(v.prestacionesLey);
+
+    const hasPuesto = Boolean(v.puestoOfrecido && v.puestoOfrecido.trim().length >= 3);
+    const hasPlazas = Boolean(v.noPlazas && v.noPlazas >= 1);
+    const hasEscolaridad = Boolean(v.cveEscolaridadMin && Number(v.cveEscolaridadMin) > 0);
+    const hasEmpresa = Boolean(v.empresaNombre && v.empresaNombre.trim().length > 0);
+    const hasClasificacion = Boolean((v.idClasificacionOcupacion && v.idClasificacionOcupacion > 0) || (v.cveOcupacion && v.cveOcupacion > 0) || (v.puestoOfrecido && v.puestoOfrecido.length > 2));
+    const hasDetalleActividades = Boolean(
+      (v.actividades && v.actividades.trim().length > 3) || 
+      (v.habilidades && v.habilidades.trim().length > 3) ||
+      (v.diasLaboralesTipo && v.diasLaboralesTipo.trim().length > 0)
+    );
+    const isCamposCompletos = hasPuesto && hasPlazas && hasEscolaridad && hasEmpresa && hasClasificacion && hasDetalleActividades;
+
+    const puntosCubiertos = (hasFolioSilap ? 1 : 0) + 
+                            (isSalarioMayorMinimo ? 1 : 0) + 
+                            (hasPrestacionesLey ? 1 : 0) + 
+                            (isCamposCompletos ? 1 : 0);
+    const cumpleTodos = puntosCubiertos === 4;
+
+    return {
+      hasFolioSilap,
+      isSalarioMayorMinimo,
+      hasPrestacionesLey,
+      isCamposCompletos,
+      salarioNum,
+      detalles: {
+        hasPuesto,
+        hasPlazas,
+        hasEscolaridad,
+        hasEmpresa,
+        hasClasificacion,
+        hasDetalleActividades
+      },
+      puntosCubiertos,
+      totalPuntos: 4,
+      cumpleTodos
+    };
+  };
+
+  // 3. CANDIDATOS:
+  const validateCandidato = (c: any) => {
+    const hasFolioSilap = Boolean((c.folioSILAP && c.folioSILAP.trim().length > 0) || (c.id && c.id > 0));
+    const cleanPhone = (c.telefono || '').replace(/\D/g, '');
+    const isTelefonoValido = cleanPhone.length === 10;
+    const isEmailValido = Boolean(c.email && /\S+@\S+\.\S+/.test(c.email.trim()));
+    
+    const curpClean = (c.curp || '').trim().toUpperCase();
+    const isCurpValido = Boolean(curpClean && /^[A-Z]{4}\d{6}[HM][A-Z]{2}[B-DF-HJ-NP-TV-Z]{3}[A-Z\d]\d$/i.test(curpClean));
+    const hasNombreCompleto = Boolean(c.nombre && c.nombre.trim().length > 1 && c.paterno && c.paterno.trim().length > 1);
+    const hasEscolaridad = Boolean(c.cveEscolaridad && Number(c.cveEscolaridad) > 0);
+    const isPerfilCompleto = isCurpValido && hasNombreCompleto && hasEscolaridad;
+
+    const puntosCubiertos = (hasFolioSilap ? 1 : 0) + 
+                            (isTelefonoValido ? 1 : 0) + 
+                            (isEmailValido ? 1 : 0) + 
+                            (isPerfilCompleto ? 1 : 0);
+    const cumpleTodos = puntosCubiertos === 4;
+
+    return {
+      hasFolioSilap,
+      isTelefonoValido,
+      isEmailValido,
+      isPerfilCompleto,
+      cleanPhone,
+      detalles: {
+        isCurpValido,
+        hasNombreCompleto,
+        hasEscolaridad
+      },
+      puntosCubiertos,
+      totalPuntos: 4,
+      cumpleTodos
+    };
+  };
+
+  // Helper de nombre de escolaridad
+  const getEscolaridadLabel = (cve: number | null | undefined) => {
+    switch (Number(cve)) {
+      case 1: return 'SABER LEER Y ESCRIBIR';
+      case 2: return 'PRIMARIA';
+      case 3: return 'SECUNDARIA';
+      case 4: return 'CARRERA TÉCNICA / COMERCIAL';
+      case 5: return 'BACHILLERATO / PREPARATORIA';
+      case 6: return 'TÉCNICO SUPERIOR UNIVERSITARIO';
+      case 7: return 'LICENCIATURA / INGENIERÍA';
+      case 8: return 'MAESTRÍA';
+      case 9: return 'DOCTORADO';
+      default: return 'MEDIA SUPERIOR / PROFESIONAL';
+    }
+  };
+
   // Filtros de listas
   const filteredEmpresas = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     return (data.empresas || []).filter((e: any) => {
-      const matchesSearch = !q || (e.nombre && e.nombre.toLowerCase().includes(q)) || (e.rfc && e.rfc.toLowerCase().includes(q));
+      const matchesSearch = !q || 
+        (e.nombre && e.nombre.toLowerCase().includes(q)) || 
+        (e.rfc && e.rfc.toLowerCase().includes(q)) ||
+        (e.folioSIISNE && e.folioSIISNE.toLowerCase().includes(q));
       const matchesFilter = filtroVerificacion === 'TODOS' 
         ? true 
         : filtroVerificacion === 'VERIFICADOS' 
@@ -189,6 +375,7 @@ export default function ValidacionView() {
       const matchesSearch = !q || 
         (v.puestoOfrecido && v.puestoOfrecido.toLowerCase().includes(q)) || 
         (v.noVacante && v.noVacante.toLowerCase().includes(q)) ||
+        (v.folioSIISNE && v.folioSIISNE.toLowerCase().includes(q)) ||
         (v.empresaNombre && v.empresaNombre.toLowerCase().includes(q));
       const isVerificada = v.estatus === 8 || Boolean(v.publicarBUE);
       const matchesFilter = filtroVerificacion === 'TODOS' 
@@ -205,7 +392,10 @@ export default function ValidacionView() {
     return (data.candidatos || []).filter((c: any) => {
       const matchesSearch = !q || 
         (c.nombreCompleto && c.nombreCompleto.toLowerCase().includes(q)) || 
-        (c.curp && c.curp.toLowerCase().includes(q));
+        (c.curp && c.curp.toLowerCase().includes(q)) ||
+        (c.email && c.email.toLowerCase().includes(q)) ||
+        (c.telefono && c.telefono.includes(q)) ||
+        (c.folioSILAP && c.folioSILAP.toLowerCase().includes(q));
       const matchesFilter = filtroVerificacion === 'TODOS' 
         ? true 
         : filtroVerificacion === 'VERIFICADOS' 
@@ -215,20 +405,53 @@ export default function ValidacionView() {
     });
   }, [data.candidatos, searchQuery, filtroVerificacion]);
 
+  // Agrupación de Empresas que tienen vacantes vigentes para la vista de tarjetas en ofertas
+  const empresasConVacantes = useMemo(() => {
+    const map = new Map<number, { empresa: any; vacantes: any[] }>();
+
+    filteredVacantes.forEach((v: any) => {
+      const empId = v.cveEmpresa || 0;
+      if (!map.has(empId)) {
+        const empOriginal = data.empresas.find((e: any) => e.id === empId);
+        const empData = empOriginal || {
+          id: empId,
+          nombre: v.empresaNombre || 'Empresa No Registrada',
+          rfc: v.empresaRfc || '—',
+          folioSIISNE: v.empresaFolioSIISNE || '',
+          publicarBUE: v.empresaVerificada,
+          direccion: '',
+          telefono: '',
+          email: ''
+        };
+        map.set(empId, { empresa: empData, vacantes: [] });
+      }
+      map.get(empId)!.vacantes.push(v);
+    });
+
+    return Array.from(map.values()).sort((a, b) => b.vacantes.length - a.vacantes.length);
+  }, [filteredVacantes, data.empresas]);
+
+  const toggleEmpresaExpand = (empresaId: number) => {
+    setExpandedEmpresas(prev => ({
+      ...prev,
+      [empresaId]: prev[empresaId] === undefined ? false : !prev[empresaId]
+    }));
+  };
+
   return (
-    <div className="space-y-6 animate-fade-in text-slate-800 text-left font-sans">
+    <div className="space-y-6 animate-fade-in text-slate-800 text-left font-sans pb-16">
       {/* 1. Header Institucional */}
       <div className="bg-gradient-to-r from-[#13322e] via-[#1e4a43] to-[#285c54] rounded-2xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden border border-[#bc955c]/30">
         <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-radial from-white/10 to-transparent pointer-events-none" />
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative z-10">
           <div>
-            <div className="flex items-center gap-2 mb-2">
+            <div className="flex items-center gap-2 mb-2 flex-wrap">
               <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-[#bc955c] text-slate-950 flex items-center gap-1 shadow-sm">
                 <Award className="w-3.5 h-3.5" />
-                Certificación Institucional
+                Certificación Institucional BUET
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/15 text-slate-100 border border-white/20">
-                SIVILAB / BUET 2026
+                SIVILAB • SNE Chiapas
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white flex items-center gap-3">
@@ -236,7 +459,7 @@ export default function ValidacionView() {
               Módulo de Validación Institucional
             </h1>
             <p className="text-xs sm:text-sm text-slate-200 mt-1 max-w-3xl leading-relaxed">
-              Auditoría y certificación de certeza laboral. Para que las empresas, sus ofertas de empleo y los candidatos puedan sincronizarse con la <strong>Bolsa Única de Empleo (BUET)</strong>, deben contar con su sello oficial de verificación.
+              Auditoría y certificación con puntos clave de calidad. Para que las empresas, sus ofertas y los candidatos cuenten con el <strong>Sello Oficial de Verificación</strong> y puedan sincronizarse con la <strong>Bolsa Única de Empleo (BUET)</strong>.
             </p>
           </div>
 
@@ -314,7 +537,7 @@ export default function ValidacionView() {
           </div>
           <p className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
             <Check className="w-3 h-3 text-emerald-600" />
-            Estatus 8: Verificadas y listas para BUET
+            Estatus 8: Verificadas y con difusión federal
           </p>
         </div>
 
@@ -368,29 +591,65 @@ export default function ValidacionView() {
           </div>
           <p className="text-[10px] text-slate-500 font-semibold flex items-center gap-1">
             <Sparkles className="w-3 h-3 text-[#bc955c]" />
-            CURP validada y perfil completo
+            Folio SILAP, contacto y perfil completo
           </p>
         </div>
       </div>
 
-      {/* 3. Controles y Pestañas de Navegación */}
+      {/* 3. Panel de Guía de Criterios Clave */}
+      <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 sm:p-5 text-xs text-slate-700">
+        <div className="flex items-center gap-2 mb-3">
+          <FileCheck2 className="w-4 h-4 text-[#13322e]" />
+          <h3 className="font-black uppercase tracking-wider text-slate-900 text-[11px]">
+            Directrices Oficiales de Validación para Certificación BUET
+          </h3>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs space-y-1.5">
+            <div className="font-extrabold text-[#13322e] flex items-center gap-1.5">
+              <Building2 className="w-3.5 h-3.5 text-[#bc955c]" />
+              <span>Puntos Clave para Empresas:</span>
+            </div>
+            <ul className="space-y-1 text-[11px] text-slate-600 pl-1">
+              <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">1.</span> <span>Folio SILAP registrado.</span></li>
+              <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">2.</span> <span>RFC Válido (SAT).</span></li>
+              <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">3.</span> <span>Todos los campos completos con datos válidos (Contacto, Domicilio, Teléfono, Correo).</span></li>
+            </ul>
+          </div>
+
+          <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs space-y-1.5">
+            <div className="font-extrabold text-[#13322e] flex items-center gap-1.5">
+              <Briefcase className="w-3.5 h-3.5 text-amber-500" />
+              <span>Puntos Clave para Ofertas:</span>
+            </div>
+            <ul className="space-y-1 text-[11px] text-slate-600 pl-1">
+              <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">1.</span> <span>Folio SILAP / SIISNE activo.</span></li>
+              <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">2.</span> <span>Salario mayor al mínimo legal en México (${SALARIO_MINIMO_MENSUAL_MEXICO.toLocaleString()} MXN).</span></li>
+              <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">3.</span> <span>Prestaciones de Ley otorgadas.</span></li>
+              <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">4.</span> <span>Campos completos con datos válidos (Plazas, Escolaridad, Clasificación y Actividades).</span></li>
+            </ul>
+          </div>
+
+          <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs space-y-1.5">
+            <div className="font-extrabold text-[#13322e] flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Puntos Clave para Candidatos:</span>
+            </div>
+            <ul className="space-y-1 text-[11px] text-slate-600 pl-1">
+              <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">1.</span> <span>Folio SILAP registrado.</span></li>
+              <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">2.</span> <span>Teléfono local o móvil válido (10 dígitos).</span></li>
+              <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">3.</span> <span>Correo electrónico válido.</span></li>
+              <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">4.</span> <span>Perfil completo con datos válidos (CURP verificada, Escolaridad).</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Controles y Pestañas de Navegación */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
           {/* Pestañas Principales */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab('empresas')}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shadow-2xs ${
-                activeTab === 'empresas'
-                  ? 'bg-gradient-to-r from-[#13322e] to-[#1e4a43] text-white shadow-sm font-black'
-                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              <Building2 className="w-4 h-4 text-[#f5d085]" />
-              <span>1. Empresas ({filteredEmpresas.length})</span>
-            </button>
-
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={() => setActiveTab('vacantes')}
@@ -401,7 +660,7 @@ export default function ValidacionView() {
               }`}
             >
               <Briefcase className="w-4 h-4 text-[#f5d085]" />
-              <span>2. Ofertas de Empleo ({filteredVacantes.length})</span>
+              <span>1. Validación de Ofertas ({filteredVacantes.length})</span>
             </button>
 
             <button
@@ -414,30 +673,107 @@ export default function ValidacionView() {
               }`}
             >
               <Users className="w-4 h-4 text-[#f5d085]" />
-              <span>3. Candidatos ({filteredCandidatos.length})</span>
+              <span>2. Candidatos ({filteredCandidatos.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('empresas')}
+              className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shadow-2xs ${
+                activeTab === 'empresas'
+                  ? 'bg-gradient-to-r from-[#13322e] to-[#1e4a43] text-white shadow-sm font-black'
+                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <Building2 className="w-4 h-4 text-[#f5d085]" />
+              <span>3. Empresas ({filteredEmpresas.length})</span>
             </button>
           </div>
 
-          {activeTab === 'empresas' && (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedEmpresaToEdit(null);
-                setShowEmpresaModal(true);
-              }}
-              className="bg-[#13322e] hover:bg-[#1e4a43] text-white text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer ml-auto"
-            >
-              <span>+ Registrar Empresa</span>
-            </button>
-          )}
+          <div className="flex items-center gap-2 ml-auto">
+            {activeTab === 'vacantes' && (
+              <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setOfertasViewMode('tarjetas_empresa')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                    ofertasViewMode === 'tarjetas_empresa'
+                      ? 'bg-white text-[#13322e] shadow-xs font-black'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                  title="Ver ofertas agrupadas bajo la tarjeta institucional de su empresa"
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span>Tarjetas de Empresa</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOfertasViewMode('tabla')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                    ofertasViewMode === 'tabla'
+                      ? 'bg-white text-[#13322e] shadow-xs font-black'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                  title="Ver lista tabular plana de vacantes"
+                >
+                  <List className="w-3.5 h-3.5" />
+                  <span>Tabla</span>
+                </button>
+              </div>
+            )}
+
+            {activeTab === 'candidatos' && (
+              <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setCandidatosViewMode('tarjetas')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                    candidatosViewMode === 'tarjetas'
+                      ? 'bg-white text-[#13322e] shadow-xs font-black'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                  title="Ver candidatos en formato de credencial ejecutiva para descanso visual"
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span>Tarjetas Ejecutivas</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCandidatosViewMode('tabla')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                    candidatosViewMode === 'tabla'
+                      ? 'bg-white text-[#13322e] shadow-xs font-black'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                  title="Ver candidatos en tabla condensada"
+                >
+                  <List className="w-3.5 h-3.5" />
+                  <span>Tabla</span>
+                </button>
+              </div>
+            )}
+
+            {activeTab === 'empresas' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedEmpresaToEdit(null);
+                  setShowEmpresaModal(true);
+                }}
+                className="bg-[#13322e] hover:bg-[#1e4a43] text-white text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>+ Registrar Empresa</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Barra de Filtros y Búsqueda */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
-          <div className="relative w-full sm:w-80">
+          <div className="relative w-full sm:w-96">
             <input
               type="text"
-              placeholder={`Buscar en ${activeTab}...`}
+              placeholder={`Buscar en ${activeTab === 'vacantes' ? 'ofertas o empresas...' : activeTab === 'candidatos' ? 'candidatos por nombre, CURP, teléfono...' : 'empresas...'}`}
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#13322e] focus:ring-1 focus:ring-[#13322e]/20 text-slate-800 font-medium"
@@ -448,7 +784,7 @@ export default function ValidacionView() {
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
               <Sliders className="w-3 h-3" />
-              Filtrar:
+              Filtrar Certificación:
             </span>
             <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs">
               <button
@@ -483,20 +819,885 @@ export default function ValidacionView() {
         </div>
       </div>
 
-      {/* 4. Tablas de Auditoría y Certificación */}
+      {/* ========================================================================= */}
+      {/* SECCIÓN 1: VALIDACIÓN DE OFERTAS CON TARJETAS DE EMPRESA                  */}
+      {/* ========================================================================= */}
+      {activeTab === 'vacantes' && (
+        <div className="space-y-6">
+          {ofertasViewMode === 'tarjetas_empresa' ? (
+            /* MODO 1: TARJETAS DE EMPRESA CON SUS OFERTAS VIGENTES */
+            empresasConVacantes.length > 0 ? (
+              <div className="space-y-6">
+                {empresasConVacantes.map(({ empresa, vacantes }) => {
+                  const checkEmpresa = validateEmpresa(empresa);
+                  const isEmpresaVerificada = Boolean(empresa.publicarBUE);
+                  const isExpanded = expandedEmpresas[empresa.id] !== false;
+                  const vacantesVerificadasCount = vacantes.filter(v => v.estatus === 8 || v.publicarBUE).length;
+                  const totalPlazas = vacantes.reduce((acc, v) => acc + (v.noPlazas || 1), 0);
 
-      {/* TABLA 1: EMPRESAS */}
+                  return (
+                    <div 
+                      key={empresa.id} 
+                      className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition-all hover:shadow-md"
+                    >
+                      {/* Cabecera / Tarjeta de la Empresa */}
+                      <div className="p-5 sm:p-6 bg-gradient-to-r from-slate-50 via-white to-slate-50/50 border-b border-slate-200">
+                        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                          <div className="space-y-2 flex-1">
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                              <div className="h-9 w-9 rounded-xl bg-[#13322e] text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                                <Building2 className="w-5 h-5 text-[#f5d085]" />
+                              </div>
+                              <div>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <h3 className="text-base sm:text-lg font-black text-slate-900 uppercase tracking-tight">
+                                    {empresa.nombre}
+                                  </h3>
+                                  {isEmpresaVerificada ? (
+                                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1 shadow-2xs">
+                                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                      Empresa Verificada BUET
+                                    </span>
+                                  ) : (
+                                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200 inline-flex items-center gap-1">
+                                      <AlertTriangle className="w-3 h-3 text-amber-600" />
+                                      Empresa Pendiente de Sello
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-3 text-xs text-slate-500 font-medium flex-wrap mt-0.5">
+                                  <span className="font-mono font-bold text-slate-700">RFC: {empresa.rfc || 'Sin RFC'}</span>
+                                  <span>•</span>
+                                  <span className="font-mono text-slate-600">
+                                    Folio SILAP: <strong className="text-slate-800">{empresa.folioSIISNE || `EMP-${empresa.id}`}</strong>
+                                  </span>
+                                  {empresa.telefono && (
+                                    <>
+                                      <span>•</span>
+                                      <span className="flex items-center gap-1"><Phone className="w-3 h-3" /> {empresa.telefono}</span>
+                                    </>
+                                  )}
+                                  {empresa.email && (
+                                    <>
+                                      <span>•</span>
+                                      <span className="flex items-center gap-1"><Mail className="w-3 h-3" /> {empresa.email}</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Checklist de la Empresa: Los 3 Puntos Clave */}
+                            <div className="pt-2 flex items-center gap-2 flex-wrap text-[11px]">
+                              <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+                                Checklist Empresa:
+                              </span>
+
+                              {/* 1. Folio SILAP */}
+                              <span className={`px-2 py-0.5 rounded-lg border font-bold flex items-center gap-1 ${
+                                checkEmpresa.hasFolioSilap 
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
+                                  : 'bg-rose-50 text-rose-700 border-rose-200'
+                              }`}>
+                                {checkEmpresa.hasFolioSilap ? <Check className="w-3 h-3 text-emerald-600" /> : <X className="w-3 h-3 text-rose-600" />}
+                                1. Folio SILAP
+                              </span>
+
+                              {/* 2. RFC Válido */}
+                              <span className={`px-2 py-0.5 rounded-lg border font-bold flex items-center gap-1 ${
+                                checkEmpresa.isRfcValido 
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
+                                  : 'bg-rose-50 text-rose-700 border-rose-200'
+                              }`}>
+                                {checkEmpresa.isRfcValido ? <Check className="w-3 h-3 text-emerald-600" /> : <X className="w-3 h-3 text-rose-600" />}
+                                2. RFC Válido (SAT)
+                              </span>
+
+                              {/* 3. Datos Completos */}
+                              <span className={`px-2 py-0.5 rounded-lg border font-bold flex items-center gap-1 ${
+                                checkEmpresa.isCamposCompletos 
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                              }`} title={checkEmpresa.isCamposCompletos ? 'Razón Social, Teléfono, Email, Domicilio y Contacto completos' : 'Faltan campos obligatorios de contacto o domicilio'}>
+                                {checkEmpresa.isCamposCompletos ? <Check className="w-3 h-3 text-emerald-600" /> : <AlertCircle className="w-3 h-3 text-amber-600" />}
+                                3. Datos Completos ({checkEmpresa.isCamposCompletos ? '100%' : 'Incompletos'})
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Acciones de la Empresa */}
+                          <div className="flex items-center gap-2 self-stretch lg:self-center justify-between lg:justify-end pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleVerificarEmpresa(empresa)}
+                              disabled={processingId === empresa.id}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5 ${
+                                isEmpresaVerificada
+                                  ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+                                  : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                              }`}
+                            >
+                              {isEmpresaVerificada ? (
+                                <>
+                                  <X className="w-3.5 h-3.5" />
+                                  <span>Revocar Empresa</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Award className="w-3.5 h-3.5 text-[#f5d085]" />
+                                  <span>Verificar Empresa</span>
+                                </>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedEmpresaToEdit(empresa);
+                                setShowEmpresaModal(true);
+                              }}
+                              className="px-3 py-1.5 rounded-xl border border-slate-200 hover:border-[#13322e] hover:bg-slate-100 text-slate-700 hover:text-[#13322e] transition-colors cursor-pointer text-xs font-bold inline-flex items-center gap-1"
+                              title="Modificar datos fiscales y de atención de la empresa"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                              <span>Editar</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => toggleEmpresaExpand(empresa.id)}
+                              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                              title={isExpanded ? 'Colapsar ofertas' : 'Expandir ofertas'}
+                            >
+                              {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Lista de Ofertas Vigentes de Esta Empresa */}
+                      {isExpanded && (
+                        <div className="p-4 sm:p-6 bg-white space-y-4">
+                          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                              <Briefcase className="w-4 h-4 text-[#13322e]" />
+                              Ofertas Registradas ({vacantes.length}) • {totalPlazas} plazas disponibles
+                            </span>
+                            <span className="text-[11px] font-bold text-slate-400">
+                              {vacantesVerificadasCount} de {vacantes.length} verificadas oficialmente
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-3">
+                            {vacantes.map((v: any) => {
+                              const checkOferta = validateOferta(v);
+                              const isVerificada = v.estatus === 8 || Boolean(v.publicarBUE);
+                              const isSoloColocacion = v.estatus === 7;
+                              const isWorking = processingId === v.id;
+
+                              return (
+                                <div 
+                                  key={v.id}
+                                  className={`p-4 rounded-xl border transition-all ${
+                                    isVerificada 
+                                      ? 'border-amber-300/80 bg-gradient-to-r from-amber-50/30 to-white' 
+                                      : isSoloColocacion
+                                        ? 'border-indigo-200 bg-indigo-50/20'
+                                        : 'border-slate-200 bg-white hover:border-slate-300'
+                                  }`}
+                                >
+                                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                                    <div className="space-y-1.5 flex-1">
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="font-mono text-xs font-bold text-slate-400">{v.noVacante}</span>
+                                        <h4 className="text-sm font-black text-slate-900 uppercase">
+                                          {v.puestoOfrecido}
+                                        </h4>
+
+                                        {isVerificada && (
+                                          <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-white text-[9px] font-black uppercase tracking-wider shadow-xs inline-flex items-center gap-1">
+                                            <Award className="w-3 h-3 text-amber-200 fill-amber-200" />
+                                            Sello Oficial Verificada (8)
+                                          </span>
+                                        )}
+
+                                        {isSoloColocacion && (
+                                          <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[9px] font-black uppercase tracking-wider inline-flex items-center gap-1">
+                                            <Users className="w-3 h-3 text-indigo-600" />
+                                            Solo Colocación SNE (7)
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      <div className="flex items-center gap-4 text-xs font-medium text-slate-600 flex-wrap">
+                                        <span className="font-bold text-[#9f2241] font-mono text-sm">
+                                          ${v.salario ? Number(v.salario).toLocaleString() : '0.00'} MXN/mes
+                                        </span>
+                                        <span>•</span>
+                                        <span>{v.noPlazas || 1} plaza(s)</span>
+                                        {v.folioSIISNE && (
+                                          <>
+                                            <span>•</span>
+                                            <span className="font-mono text-slate-500">Folio SILAP: {v.folioSIISNE}</span>
+                                          </>
+                                        )}
+                                      </div>
+
+                                      {/* Checklist de Calidad de la Oferta: Los 4 Puntos Clave */}
+                                      <div className="pt-1 flex items-center gap-2 flex-wrap text-[10.5px]">
+                                        <span className="text-[9.5px] font-extrabold text-slate-400 uppercase tracking-wider">
+                                          Puntos Clave Oferta:
+                                        </span>
+
+                                        {/* 1. Folio SILAP */}
+                                        <span className={`px-2 py-0.5 rounded border font-semibold flex items-center gap-1 ${
+                                          checkOferta.hasFolioSilap 
+                                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
+                                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                                        }`}>
+                                          {checkOferta.hasFolioSilap ? <Check className="w-2.5 h-2.5 text-emerald-600" /> : <X className="w-2.5 h-2.5 text-rose-600" />}
+                                          1. Folio SILAP
+                                        </span>
+
+                                        {/* 2. Salario Mayor al Mínimo */}
+                                        <span className={`px-2 py-0.5 rounded border font-semibold flex items-center gap-1 ${
+                                          checkOferta.isSalarioMayorMinimo 
+                                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
+                                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                                        }`} title={checkOferta.isSalarioMayorMinimo ? 'Salario igual o mayor al mínimo ($7,468 MXN)' : '¡Alerta! Salario por debajo del mínimo legal en México'}>
+                                          {checkOferta.isSalarioMayorMinimo ? <Check className="w-2.5 h-2.5 text-emerald-600" /> : <AlertTriangle className="w-2.5 h-2.5 text-rose-600" />}
+                                          2. Salario &gt; Mínimo
+                                        </span>
+
+                                        {/* 3. Prestaciones de Ley */}
+                                        <span className={`px-2 py-0.5 rounded border font-semibold flex items-center gap-1 ${
+                                          checkOferta.hasPrestacionesLey 
+                                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
+                                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                                        }`}>
+                                          {checkOferta.hasPrestacionesLey ? <Check className="w-2.5 h-2.5 text-emerald-600" /> : <X className="w-2.5 h-2.5 text-amber-600" />}
+                                          3. Prestaciones de Ley
+                                        </span>
+
+                                        {/* 4. Datos Completos */}
+                                        <span className={`px-2 py-0.5 rounded border font-semibold flex items-center gap-1 ${
+                                          checkOferta.isCamposCompletos 
+                                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
+                                            : 'bg-slate-100 text-slate-600 border-slate-200'
+                                        }`}>
+                                          {checkOferta.isCamposCompletos ? <Check className="w-2.5 h-2.5 text-emerald-600" /> : <AlertCircle className="w-2.5 h-2.5 text-slate-400" />}
+                                          4. Datos y Clasificación OK
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    {/* Botones de Acción para la Oferta */}
+                                    <div className="flex items-center gap-2 self-end md:self-center shrink-0">
+                                      {v.estatus !== 8 && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleUpdateOfertaStatus(v, 8)}
+                                          disabled={isWorking}
+                                          className="px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white transition-all cursor-pointer shadow-xs inline-flex items-center gap-1"
+                                          title="Asignar Estatus 8 y Sello Oficial Verificada"
+                                        >
+                                          <Award className="w-3.5 h-3.5 text-amber-100 fill-amber-100" />
+                                          <span>Otorgar Sello (8)</span>
+                                        </button>
+                                      )}
+
+                                      {v.estatus !== 7 && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleUpdateOfertaStatus(v, 7)}
+                                          disabled={isWorking}
+                                          className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold uppercase tracking-wider bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition-all cursor-pointer inline-flex items-center gap-1"
+                                          title="Marcar como Solo para Colocación interna SNE"
+                                        >
+                                          <Users className="w-3 h-3 text-indigo-600" />
+                                          <span>Solo Colocación (7)</span>
+                                        </button>
+                                      )}
+
+                                      {v.estatus === 8 && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleUpdateOfertaStatus(v, 1)}
+                                          disabled={isWorking}
+                                          className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all cursor-pointer"
+                                          title="Regresar a estatus 1 Vigente"
+                                        >
+                                          Revocar Sello
+                                        </button>
+                                      )}
+
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenEditVacante(v)}
+                                        disabled={isWorking}
+                                        className="p-2 rounded-xl border border-slate-200 hover:border-[#13322e] hover:bg-slate-100 text-slate-600 hover:text-[#13322e] transition-colors cursor-pointer inline-flex items-center"
+                                        title="Editar vacante completa y completar datos faltantes"
+                                      >
+                                        <Edit3 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400 italic">
+                No se encontraron empresas con ofertas vigentes bajo los criterios seleccionados.
+              </div>
+            )
+          ) : (
+            /* MODO 2: TABLA GENERAL DE OFERTAS */
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 text-slate-600 font-extrabold uppercase tracking-wider border-b border-slate-200">
+                      <th className="p-4">Folio</th>
+                      <th className="p-4">Puesto Ofrecido</th>
+                      <th className="p-4">Empresa Oferente</th>
+                      <th className="p-4">Salario</th>
+                      <th className="p-4">Plazas</th>
+                      <th className="p-4">Auditoría 4 Puntos</th>
+                      <th className="p-4">Estatus Oferta</th>
+                      <th className="p-4 text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                    {filteredVacantes.length > 0 ? (
+                      filteredVacantes.map((v: any) => {
+                        const checkOferta = validateOferta(v);
+                        const isVerificada = v.estatus === 8 || Boolean(v.publicarBUE);
+                        const isSoloColocacion = v.estatus === 7;
+                        const isWorking = processingId === v.id;
+
+                        return (
+                          <tr key={v.id} className="hover:bg-slate-50/70 transition-colors">
+                            <td className="p-4 font-mono text-slate-400">{v.noVacante}</td>
+                            <td className="p-4 font-bold text-slate-900">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span>{v.puestoOfrecido}</span>
+                                {isVerificada && (
+                                  <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-white text-[9px] font-black uppercase tracking-wider shadow-xs inline-flex items-center gap-1">
+                                    <Award className="w-3 h-3 text-amber-200 fill-amber-200" />
+                                    Sello Oficial
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="p-4">
+                              <p className="font-bold text-slate-800">{v.empresaNombre || 'Empresa Confidencial'}</p>
+                              <div className="flex items-center gap-1.5 mt-0.5">
+                                <span className="text-[10px] text-slate-400 font-mono">RFC: {v.empresaRfc || '—'}</span>
+                                {v.empresaVerificada ? (
+                                  <span className="px-1.5 py-0.2 rounded text-[8px] font-black bg-emerald-100 text-emerald-800 uppercase">
+                                    Empresa OK
+                                  </span>
+                                ) : (
+                                  <span className="px-1.5 py-0.2 rounded text-[8px] font-bold bg-amber-100 text-amber-800 uppercase">
+                                    Empresa Pendiente
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="p-4 font-mono font-bold text-[#9f2241]">
+                              ${v.salario ? Number(v.salario).toLocaleString() : '0.00'}
+                            </td>
+                            <td className="p-4 font-mono">{v.noPlazas || 1}</td>
+                            <td className="p-4">
+                              <div className="flex items-center gap-1">
+                                <span className={`w-2.5 h-2.5 rounded-full ${checkOferta.hasFolioSilap ? 'bg-emerald-500' : 'bg-rose-500'}`} title="1. Folio SILAP" />
+                                <span className={`w-2.5 h-2.5 rounded-full ${checkOferta.isSalarioMayorMinimo ? 'bg-emerald-500' : 'bg-rose-500'}`} title="2. Salario Mayor al Mínimo" />
+                                <span className={`w-2.5 h-2.5 rounded-full ${checkOferta.hasPrestacionesLey ? 'bg-emerald-500' : 'bg-amber-500'}`} title="3. Prestaciones de Ley" />
+                                <span className={`w-2.5 h-2.5 rounded-full ${checkOferta.isCamposCompletos ? 'bg-emerald-500' : 'bg-slate-300'}`} title="4. Datos y Clasificación OK" />
+                                <span className="text-[10px] font-bold text-slate-500 ml-1">
+                                  {checkOferta.puntosCubiertos}/4
+                                </span>
+                              </div>
+                            </td>
+                            <td className="p-4 font-sans">
+                              {v.estatus === 8 ? (
+                                <span className="px-2.5 py-0.5 text-[9px] font-black bg-amber-100 text-amber-950 rounded-full border border-amber-300 uppercase">
+                                  8 - Verificada
+                                </span>
+                              ) : v.estatus === 7 ? (
+                                <span className="px-2.5 py-0.5 text-[9px] font-black bg-indigo-100 text-indigo-800 rounded-full border border-indigo-300 uppercase">
+                                  7 - Solo Colocación
+                                </span>
+                              ) : v.estatus === 1 ? (
+                                <span className="px-2.5 py-0.5 text-[9px] font-bold bg-emerald-100 text-emerald-700 rounded border border-emerald-300 uppercase">
+                                  1 - Vigente
+                                </span>
+                              ) : (
+                                <span className="px-2.5 py-0.5 text-[9px] font-bold bg-slate-100 text-slate-600 rounded uppercase">
+                                  {v.estatus} - Otro
+                                </span>
+                              )}
+                            </td>
+                            <td className="p-4 text-right space-x-1.5">
+                              {v.estatus !== 8 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateOfertaStatus(v, 8)}
+                                  disabled={isWorking}
+                                  className="px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white transition-all cursor-pointer shadow-xs inline-flex items-center gap-1"
+                                >
+                                  <Award className="w-3 h-3 text-amber-100 fill-amber-100" />
+                                  <span>Sello (8)</span>
+                                </button>
+                              )}
+
+                              {v.estatus !== 7 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateOfertaStatus(v, 7)}
+                                  disabled={isWorking}
+                                  className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition-all cursor-pointer"
+                                >
+                                  Colocación (7)
+                                </button>
+                              )}
+
+                              {v.estatus === 8 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateOfertaStatus(v, 1)}
+                                  disabled={isWorking}
+                                  className="px-2 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all cursor-pointer"
+                                >
+                                  Revocar
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditVacante(v)}
+                                disabled={isWorking}
+                                className="p-1.5 rounded-lg border border-slate-200 hover:border-[#13322e] hover:bg-slate-100 text-slate-600 hover:text-[#13322e] transition-colors cursor-pointer inline-flex items-center"
+                                title="Editar vacante completa"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    ) : (
+                      <tr>
+                        <td colSpan={8} className="p-8 text-center text-slate-400 italic">
+                          No se encontraron vacantes con los criterios seleccionados.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* SECCIÓN 2: CANDIDATOS - TARJETAS EJECUTIVAS PROFESIONALES (DESCANSADAS)    */}
+      {/* ========================================================================= */}
+      {activeTab === 'candidatos' && (
+        <div className="space-y-6">
+          {candidatosViewMode === 'tarjetas' ? (
+            /* MODO TARJETAS EJECUTIVAS: DISEÑO PROFESIONAL Y DESCANSADO */
+            filteredCandidatos.length > 0 ? (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                {filteredCandidatos.map((c: any) => {
+                  const checkCandidato = validateCandidato(c);
+                  const isVerificado = Boolean(c.publicarBUE);
+                  const isWorking = processingId === c.id;
+
+                  // Iniciales para el avatar
+                  const initials = (c.nombreCompleto || 'Buscador')
+                    .split(' ')
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((n: string) => n[0].toUpperCase())
+                    .join('');
+
+                  return (
+                    <div 
+                      key={c.id}
+                      className={`bg-white rounded-2xl border transition-all duration-200 shadow-sm hover:shadow-md overflow-hidden flex flex-col justify-between ${
+                        isVerificado 
+                          ? 'border-emerald-300 ring-1 ring-emerald-200/50 bg-gradient-to-b from-emerald-50/20 via-white to-white' 
+                          : 'border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      {/* Cabecera de la Credencial */}
+                      <div className="p-5 border-b border-slate-100 bg-slate-50/40">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3.5">
+                            {/* Avatar con Iniciales */}
+                            <div className={`h-12 w-12 rounded-2xl flex items-center justify-center font-black text-sm tracking-wider shadow-sm ring-2 shrink-0 ${
+                              isVerificado
+                                ? 'bg-gradient-to-tr from-[#13322e] to-[#285c54] text-[#f5d085] ring-emerald-300'
+                                : 'bg-gradient-to-tr from-slate-700 to-slate-800 text-white ring-slate-200'
+                            }`}>
+                              {initials}
+                            </div>
+
+                            <div className="space-y-0.5">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h3 className="text-base font-black text-slate-900 tracking-tight leading-snug">
+                                  {c.nombreCompleto}
+                                </h3>
+                                {isVerificado && (
+                                  <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1 shadow-2xs">
+                                    <BadgeCheck className="w-3 h-3 text-emerald-600" />
+                                    Certificado BUET
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-2 text-xs font-medium text-slate-500 flex-wrap">
+                                <span className="font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                                  Folio SILAP: {c.folioSILAP || `SOL-${c.id}`}
+                                </span>
+                                {c.fechaAlta && (
+                                  <span className="flex items-center gap-1 text-[11px] text-slate-400">
+                                    <Calendar className="w-3 h-3" />
+                                    Alta: {new Date(c.fechaAlta).toLocaleDateString()}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="shrink-0 text-right">
+                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1 ${
+                              checkCandidato.cumpleTodos 
+                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
+                                : 'bg-amber-100 text-amber-800 border border-amber-300'
+                            }`}>
+                              {checkCandidato.cumpleTodos ? (
+                                <>
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                  <span>4/4 Puntos</span>
+                                </>
+                              ) : (
+                                <>
+                                  <AlertTriangle className="w-3 h-3 text-amber-600" />
+                                  <span>{checkCandidato.puntosCubiertos}/4 Puntos</span>
+                                </>
+                              )}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Checklist de Diagnóstico: Los 4 Puntos Clave */}
+                        <div className="mt-3.5 pt-3 border-t border-slate-200/60 flex items-center gap-2 flex-wrap text-[11px]">
+                          <span className={`px-2.5 py-0.5 rounded-lg border font-bold flex items-center gap-1 ${
+                            checkCandidato.hasFolioSilap 
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
+                          }`}>
+                            {checkCandidato.hasFolioSilap ? <Check className="w-3 h-3 text-emerald-600" /> : <X className="w-3 h-3 text-rose-600" />}
+                            1. Folio SILAP
+                          </span>
+
+                          <span className={`px-2.5 py-0.5 rounded-lg border font-bold flex items-center gap-1 ${
+                            checkCandidato.isTelefonoValido 
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
+                          }`} title={checkCandidato.isTelefonoValido ? 'Teléfono válido a 10 dígitos' : 'Número telefónico incompleto o inválido'}>
+                            {checkCandidato.isTelefonoValido ? <Check className="w-3 h-3 text-emerald-600" /> : <X className="w-3 h-3 text-rose-600" />}
+                            2. Teléfono Válido
+                          </span>
+
+                          <span className={`px-2.5 py-0.5 rounded-lg border font-bold flex items-center gap-1 ${
+                            checkCandidato.isEmailValido 
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
+                          }`}>
+                            {checkCandidato.isEmailValido ? <Check className="w-3 h-3 text-emerald-600" /> : <X className="w-3 h-3 text-rose-600" />}
+                            3. Correo Electrónico
+                          </span>
+
+                          <span className={`px-2.5 py-0.5 rounded-lg border font-bold flex items-center gap-1 ${
+                            checkCandidato.isPerfilCompleto 
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`} title={checkCandidato.isPerfilCompleto ? 'CURP de 18 caracteres y Escolaridad completa' : 'Perfil incompleto'}>
+                            {checkCandidato.isPerfilCompleto ? <Check className="w-3 h-3 text-emerald-600" /> : <AlertCircle className="w-3 h-3 text-amber-600" />}
+                            4. Perfil Completo
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Cuerpo de Datos Ejecutivos (Limpio y Amigable a la Vista) */}
+                      <div className="p-5 space-y-3.5 text-xs text-slate-700">
+                        {/* Fila 1: CURP con botón de copiado rápido */}
+                        <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">CURP:</span>
+                            <span className="font-mono font-bold text-slate-900 tracking-wider">
+                              {c.curp || 'No registrada'}
+                            </span>
+                          </div>
+                          {c.curp && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyCurp(c.curp)}
+                              className="p-1 hover:bg-slate-200 rounded text-slate-500 hover:text-slate-800 transition-colors"
+                              title="Copiar CURP"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Fila 2: Contacto y Escolaridad */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                          <div className="space-y-1">
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                              <Phone className="w-3 h-3 text-emerald-600" />
+                              Teléfono Contacto:
+                            </span>
+                            <p className="font-mono font-bold text-slate-900 pl-4">
+                              {c.telefono ? (
+                                <a href={`tel:${c.telefono}`} className="hover:underline text-emerald-700">
+                                  {c.telefono}
+                                </a>
+                              ) : (
+                                <span className="text-slate-400 italic font-sans font-normal">Sin teléfono</span>
+                              )}
+                            </p>
+                          </div>
+
+                          <div className="space-y-1">
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                              <Mail className="w-3 h-3 text-indigo-600" />
+                              Correo Electrónico:
+                            </span>
+                            <p className="font-sans font-bold text-slate-900 pl-4 truncate" title={c.email}>
+                              {c.email ? (
+                                <a href={`mailto:${c.email}`} className="hover:underline text-indigo-700">
+                                  {c.email}
+                                </a>
+                              ) : (
+                                <span className="text-slate-400 italic font-sans font-normal">Sin correo</span>
+                              )}
+                            </p>
+                          </div>
+
+                          <div className="space-y-1 sm:col-span-2">
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                              <GraduationCap className="w-3.5 h-3.5 text-[#bc955c]" />
+                              Nivel de Escolaridad:
+                            </span>
+                            <div className="pl-4.5 flex items-center gap-2">
+                              <span className="px-2.5 py-0.5 rounded-md font-bold text-[11px] bg-amber-50 text-amber-900 border border-amber-200">
+                                {getEscolaridadLabel(c.cveEscolaridad)}
+                              </span>
+                              {c.direccion && (
+                                <span className="text-[11px] text-slate-500 truncate flex items-center gap-1">
+                                  <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                                  {c.direccion}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Pie de Tarjeta con Acción Destacada */}
+                      <div className="p-4 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-between gap-3">
+                        <div className="text-[11px] text-slate-500 font-medium">
+                          {isVerificado ? (
+                            <span className="text-emerald-700 font-bold flex items-center gap-1">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Elegible para sincronización BUET
+                            </span>
+                          ) : (
+                            <span className="text-amber-800 font-medium flex items-center gap-1">
+                              <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                              Requiere validación institucional
+                            </span>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleToggleVerificarCandidato(c)}
+                          disabled={isWorking}
+                          className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5 ${
+                            isVerificado
+                              ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+                              : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+                          }`}
+                        >
+                          {isVerificado ? (
+                            <>
+                              <X className="w-3.5 h-3.5" />
+                              <span>Revocar Sello</span>
+                            </>
+                          ) : (
+                            <>
+                              <BadgeCheck className="w-4 h-4 text-[#f5d085]" />
+                              <span>Certificar para BUET</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400 italic">
+                No se encontraron candidatos con los criterios seleccionados.
+              </div>
+            )
+          ) : (
+            /* MODO TABLA CONDENSADA */
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 text-slate-600 font-extrabold uppercase tracking-wider border-b border-slate-200">
+                      <th className="p-4">Folio SILAP</th>
+                      <th className="p-4">Nombre Completo</th>
+                      <th className="p-4">CURP</th>
+                      <th className="p-4">Contacto</th>
+                      <th className="p-4">Auditoría 4 Puntos</th>
+                      <th className="p-4">Fecha Alta</th>
+                      <th className="p-4">Certificación BUET</th>
+                      <th className="p-4 text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                    {filteredCandidatos.length > 0 ? (
+                      filteredCandidatos.map((c: any) => {
+                        const checkCandidato = validateCandidato(c);
+                        const isVerificado = Boolean(c.publicarBUE);
+                        const isWorking = processingId === c.id;
+
+                        return (
+                          <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
+                            <td className="p-4 font-mono font-bold text-slate-700">
+                              {c.folioSILAP || `SOL-${c.id}`}
+                            </td>
+                            <td className="p-4 font-bold text-slate-900">
+                              <div className="flex items-center gap-1.5">
+                                <span>{c.nombreCompleto}</span>
+                                {isVerificado && (
+                                  <BadgeCheck className="w-4 h-4 text-emerald-600 shrink-0" title="Candidato Certificado BUET" />
+                                )}
+                              </div>
+                            </td>
+                            <td className="p-4 font-mono font-bold text-slate-700">{c.curp || '—'}</td>
+                            <td className="p-4">
+                              <p className="text-slate-800">{c.email || 'Sin correo'}</p>
+                              <p className="text-[10px] text-slate-400 font-mono">{c.telefono || 'Sin teléfono'}</p>
+                            </td>
+                            <td className="p-4">
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-1 flex-wrap">
+                                  <span className={`px-1.5 py-0.5 rounded text-[8.5px] font-bold ${checkCandidato.hasFolioSilap ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                                    1. Folio
+                                  </span>
+                                  <span className={`px-1.5 py-0.5 rounded text-[8.5px] font-bold ${checkCandidato.isTelefonoValido ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                                    2. Teléfono
+                                  </span>
+                                  <span className={`px-1.5 py-0.5 rounded text-[8.5px] font-bold ${checkCandidato.isEmailValido ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                                    3. Email
+                                  </span>
+                                  <span className={`px-1.5 py-0.5 rounded text-[8.5px] font-bold ${checkCandidato.isPerfilCompleto ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                                    4. Perfil
+                                  </span>
+                                </div>
+                                <span className="text-[10px] text-slate-400 font-medium block">
+                                  Cumplimiento: {checkCandidato.puntosCubiertos}/4 puntos
+                                </span>
+                              </div>
+                            </td>
+                            <td className="p-4 font-mono text-slate-500">
+                              {c.fechaAlta ? new Date(c.fechaAlta).toLocaleDateString() : '—'}
+                            </td>
+                            <td className="p-4">
+                              {isVerificado ? (
+                                <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1 shadow-2xs">
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                  Verificado BUET
+                                </span>
+                              ) : (
+                                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200 inline-flex items-center gap-1">
+                                  Pendiente
+                                </span>
+                              )}
+                            </td>
+                            <td className="p-4 text-right">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleVerificarCandidato(c)}
+                                disabled={isWorking}
+                                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs inline-flex items-center gap-1 ${
+                                  isVerificado
+                                    ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+                                    : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                                }`}
+                              >
+                                {isVerificado ? (
+                                  <>
+                                    <X className="w-3 h-3" />
+                                    <span>Revocar</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <BadgeCheck className="w-3.5 h-3.5 text-[#f5d085]" />
+                                    <span>Certificar BUET</span>
+                                  </>
+                                )}
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    ) : (
+                      <tr>
+                        <td colSpan={8} className="p-8 text-center text-slate-400 italic">
+                          No se encontraron candidatos con los criterios seleccionados.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* SECCIÓN 3: AUDITORÍA DE EMPRESAS (3 PUNTOS CLAVE)                         */}
+      {/* ========================================================================= */}
       {activeTab === 'empresas' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 text-slate-600 font-extrabold uppercase tracking-wider border-b border-slate-200">
-                  <th className="p-4">ID</th>
+                  <th className="p-4">Folio SILAP</th>
                   <th className="p-4">Razón Social</th>
-                  <th className="p-4">RFC</th>
+                  <th className="p-4">RFC (SAT)</th>
                   <th className="p-4">Contacto</th>
-                  <th className="p-4">Ubicación</th>
+                  <th className="p-4">Auditoría 3 Puntos</th>
                   <th className="p-4">Ofertas</th>
                   <th className="p-4">Certificación BUET</th>
                   <th className="p-4 text-right">Acciones</th>
@@ -505,12 +1706,15 @@ export default function ValidacionView() {
               <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
                 {filteredEmpresas.length > 0 ? (
                   filteredEmpresas.map((e: any) => {
+                    const checkEmpresa = validateEmpresa(e);
                     const isVerificada = Boolean(e.publicarBUE);
                     const isWorking = processingId === e.id;
 
                     return (
                       <tr key={e.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="p-4 font-mono text-slate-400">#{e.id}</td>
+                        <td className="p-4 font-mono font-bold text-slate-700">
+                          {e.folioSIISNE || `EMP-${e.id}`}
+                        </td>
                         <td className="p-4 font-bold text-slate-900">
                           <div className="flex items-center gap-2">
                             <span>{e.nombre}</span>
@@ -519,14 +1723,32 @@ export default function ValidacionView() {
                             )}
                           </div>
                         </td>
-                        <td className="p-4 font-mono font-bold text-slate-700">{e.rfc || '—'}</td>
+                        <td className="p-4 font-mono">
+                          <span className={checkEmpresa.isRfcValido ? 'text-slate-800 font-bold' : 'text-rose-600 font-bold'}>
+                            {e.rfc || 'Sin RFC'}
+                          </span>
+                        </td>
                         <td className="p-4">
                           <p className="text-slate-800">{e.email || 'Sin correo'}</p>
                           <p className="text-[10px] text-slate-400 font-mono">{e.telefono || 'Sin teléfono'}</p>
                         </td>
                         <td className="p-4">
-                          <p className="text-slate-700">{e.direccion || 'Sin dirección'}</p>
-                          <p className="text-[10px] text-slate-400 font-mono">CP: {e.codigoPostal || '—'}</p>
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${checkEmpresa.hasFolioSilap ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                                1. Folio
+                              </span>
+                              <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${checkEmpresa.isRfcValido ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                                2. RFC
+                              </span>
+                              <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${checkEmpresa.isCamposCompletos ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                                3. Datos
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-slate-400 font-medium block">
+                              Cumplimiento: {checkEmpresa.puntosCubiertos}/3 puntos
+                            </span>
+                          </div>
                         </td>
                         <td className="p-4 font-mono">
                           <span className="font-bold text-slate-900">{e.totalVacantes}</span>
@@ -588,261 +1810,6 @@ export default function ValidacionView() {
                   <tr>
                     <td colSpan={8} className="p-8 text-center text-slate-400 italic">
                       No se encontraron empresas con los criterios seleccionados.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* TABLA 2: VACANTES */}
-      {activeTab === 'vacantes' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 text-slate-600 font-extrabold uppercase tracking-wider border-b border-slate-200">
-                  <th className="p-4">Folio</th>
-                  <th className="p-4">Puesto Ofrecido</th>
-                  <th className="p-4">Empresa Oferente</th>
-                  <th className="p-4">Salario</th>
-                  <th className="p-4">Plazas</th>
-                  <th className="p-4">Estatus Oferta</th>
-                  <th className="p-4">Integridad BUET</th>
-                  <th className="p-4 text-right">Acciones de Certificación</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {filteredVacantes.length > 0 ? (
-                  filteredVacantes.map((v: any) => {
-                    const isVerificada = v.estatus === 8 || Boolean(v.publicarBUE);
-                    const isSoloColocacion = v.estatus === 7;
-                    const isWorking = processingId === v.id;
-
-                    return (
-                      <tr key={v.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="p-4 font-mono text-slate-400">{v.noVacante}</td>
-                        <td className="p-4 font-bold text-slate-900">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span>{v.puestoOfrecido}</span>
-                            {isVerificada && (
-                              <span 
-                                className="px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-white text-[9px] font-black uppercase tracking-wider shadow-xs inline-flex items-center gap-1"
-                                title="Oferta Verificada ante el SNE / BUET"
-                              >
-                                <Award className="w-3 h-3 text-amber-200 fill-amber-200" />
-                                Sello Oficial
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="p-4">
-                          <p className="font-bold text-slate-800">{v.empresaNombre || 'Empresa Confidencial'}</p>
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <span className="text-[10px] text-slate-400 font-mono">RFC: {v.empresaRfc || '—'}</span>
-                            {v.empresaVerificada ? (
-                              <span className="px-1.5 py-0.2 rounded text-[8px] font-black bg-emerald-100 text-emerald-800 uppercase">
-                                Empresa OK
-                              </span>
-                            ) : (
-                              <span className="px-1.5 py-0.2 rounded text-[8px] font-bold bg-amber-100 text-amber-800 uppercase" title="La empresa requiere validación">
-                                Empresa Pendiente
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="p-4 font-mono font-bold text-[#9f2241]">
-                          ${v.salario ? Number(v.salario).toLocaleString() : '0.00'}
-                        </td>
-                        <td className="p-4 font-mono">{v.noPlazas || 1}</td>
-                        <td className="p-4 font-sans">
-                          {v.estatus === 8 ? (
-                            <span className="px-2.5 py-0.5 text-[9px] font-black bg-gradient-to-r from-amber-50 to-amber-100 text-amber-950 rounded-full border border-amber-300 uppercase tracking-wide inline-flex items-center gap-1 shadow-xs ring-1 ring-amber-400/40">
-                              <Award className="w-3.5 h-3.5 text-amber-600 fill-amber-500" />
-                              <span>8 - Verificada</span>
-                            </span>
-                          ) : v.estatus === 7 ? (
-                            <span className="px-2.5 py-0.5 text-[9px] font-black bg-indigo-100 text-indigo-800 rounded-full border border-indigo-300 uppercase tracking-wide inline-flex items-center gap-1 shadow-2xs">
-                              <Users className="w-3 h-3 text-indigo-600" />
-                              <span>7 - Solo Colocación</span>
-                            </span>
-                          ) : v.estatus === 1 ? (
-                            <span className="px-2.5 py-0.5 text-[9px] font-bold bg-emerald-100 text-emerald-700 rounded border border-emerald-300 uppercase">
-                              1 - Vigente
-                            </span>
-                          ) : (
-                            <span className="px-2.5 py-0.5 text-[9px] font-bold bg-slate-100 text-slate-600 rounded border border-slate-300 uppercase">
-                              {v.estatus} - Otro
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-4">
-                          {isVerificada ? (
-                            <span className="text-[10px] font-extrabold text-emerald-700 flex items-center gap-1">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                              Publicable en BUET
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-slate-400 font-medium">
-                              Requiere certificación
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-4 text-right space-x-1.5">
-                          {v.estatus !== 8 && (
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateOfertaStatus(v, 8)}
-                              disabled={isWorking}
-                              className="px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white transition-all cursor-pointer shadow-xs inline-flex items-center gap-1"
-                              title="Asignar Estatus 8 y Sello Oficial Verificada"
-                            >
-                              <Award className="w-3 h-3 text-amber-100 fill-amber-100" />
-                              <span>Verificar Sello</span>
-                            </button>
-                          )}
-
-                          {v.estatus !== 7 && (
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateOfertaStatus(v, 7)}
-                              disabled={isWorking}
-                              className="px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition-all cursor-pointer inline-flex items-center gap-1"
-                              title="Marcar como Solo para Colocación interna"
-                            >
-                              <Users className="w-3 h-3 text-indigo-600" />
-                              <span>Solo Colocación</span>
-                            </button>
-                          )}
-
-                          {v.estatus === 8 && (
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateOfertaStatus(v, 1)}
-                              disabled={isWorking}
-                              className="px-2 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all cursor-pointer"
-                              title="Regresar a estatus 1 Vigente regular"
-                            >
-                              Revocar Sello
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const parsed = parseVacancyToForm(v);
-                              setNewVacancyForm(parsed);
-                              setEditingVacancyId(v.id || v.cveVacante);
-                              setShowNewVacancyModal(true);
-                            }}
-                            className="p-1.5 rounded-lg border border-slate-200 hover:border-[#13322e] hover:bg-slate-100 text-slate-600 hover:text-[#13322e] transition-colors cursor-pointer inline-flex items-center"
-                            title="Editar vacante completa"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                ) : (
-                  <tr>
-                    <td colSpan={8} className="p-8 text-center text-slate-400 italic">
-                      No se encontraron vacantes con los criterios seleccionados.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* TABLA 3: CANDIDATOS */}
-      {activeTab === 'candidatos' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 text-slate-600 font-extrabold uppercase tracking-wider border-b border-slate-200">
-                  <th className="p-4">Folio</th>
-                  <th className="p-4">Nombre Completo</th>
-                  <th className="p-4">CURP</th>
-                  <th className="p-4">Contacto</th>
-                  <th className="p-4">Fecha Alta</th>
-                  <th className="p-4">Certificación BUET</th>
-                  <th className="p-4 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {filteredCandidatos.length > 0 ? (
-                  filteredCandidatos.map((c: any) => {
-                    const isVerificado = Boolean(c.publicarBUE);
-                    const isWorking = processingId === c.id;
-
-                    return (
-                      <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="p-4 font-mono text-slate-400">#{c.id}</td>
-                        <td className="p-4 font-bold text-slate-900">
-                          <div className="flex items-center gap-1.5">
-                            <span>{c.nombreCompleto}</span>
-                            {isVerificado && (
-                              <BadgeCheck className="w-4 h-4 text-emerald-600 shrink-0" title="Candidato Certificado BUET" />
-                            )}
-                          </div>
-                        </td>
-                        <td className="p-4 font-mono font-bold text-slate-700">{c.curp || '—'}</td>
-                        <td className="p-4">
-                          <p className="text-slate-800">{c.email || 'Sin correo'}</p>
-                          <p className="text-[10px] text-slate-400 font-mono">{c.telefono || 'Sin teléfono'}</p>
-                        </td>
-                        <td className="p-4 font-mono text-slate-500">
-                          {c.fechaAlta ? new Date(c.fechaAlta).toLocaleDateString() : '—'}
-                        </td>
-                        <td className="p-4">
-                          {isVerificado ? (
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1 shadow-2xs">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                              Verificado BUET
-                            </span>
-                          ) : (
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200 inline-flex items-center gap-1">
-                              Pendiente
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleVerificarCandidato(c)}
-                            disabled={isWorking}
-                            className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs inline-flex items-center gap-1 ${
-                              isVerificado
-                                ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
-                                : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                            }`}
-                          >
-                            {isVerificado ? (
-                              <>
-                                <X className="w-3 h-3" />
-                                <span>Revocar</span>
-                              </>
-                            ) : (
-                              <>
-                                <BadgeCheck className="w-3.5 h-3.5 text-[#f5d085]" />
-                                <span>Certificar BUET</span>
-                              </>
-                            )}
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                ) : (
-                  <tr>
-                    <td colSpan={7} className="p-8 text-center text-slate-400 italic">
-                      No se encontraron candidatos con los criterios seleccionados.
                     </td>
                   </tr>
                 )}

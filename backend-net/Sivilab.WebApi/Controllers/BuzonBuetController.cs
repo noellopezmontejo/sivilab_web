@@ -43,6 +43,14 @@ namespace Sivilab.WebApi.Controllers
             return Ok(new { success = result, config = updated });
         }
 
+        [HttpGet("probar-conexion")]
+        [HttpPost("probar-conexion")]
+        public async Task<IActionResult> ProbarConexionMicroservicio()
+        {
+            var testResult = await _buetService.ProbarConexionMicroservicioAsync();
+            return Ok(testResult);
+        }
+
         // ==========================================
         // GENERADOR & GESTOR DE TOKENS DE SEGURIDAD
         // ==========================================

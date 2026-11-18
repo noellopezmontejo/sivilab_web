@@ -47,14 +47,44 @@ export const parseVacancyToForm = (v: any) => {
       else parsedDiasTipo = 'Sólo algunos días';
     }
 
+    const inferred = (v.puestoOfrecido ? (() => {
+      const p = (v.puestoOfrecido || '').toUpperCase();
+      if (/PARRILLERO|COCIN|CHEF|MESER|BARTENDER|ALIMENTO|REPOSTER|HOTEL|TURISMO|CAMARER/.test(p)) {
+        return { idClasificacion: 14, idOcup: 124 };
+      }
+      if (/VENTA|PROMOTOR|CAJER|ASESOR COMERCIAL|EJECUTIVO DE VENTAS|MOSTRADOR/.test(p)) {
+        return { idClasificacion: 19, idOcup: 147 };
+      }
+      if (/ADMINISTR|SECRETAR|RECEPCION|ASISTENTE|OFICINA/.test(p)) {
+        return { idClasificacion: 1, idOcup: 1 };
+      }
+      if (/CHOFER|CONDUCTOR|REPARTIDOR|LOGISTIC|BODEGA|ALMACEN/.test(p)) {
+        return { idClasificacion: 21, idOcup: 140 };
+      }
+      if (/LIMPIEZA|MANTENIMIENTO|VIGILANTE|SEGURIDAD|CONSERJE|INTENDEN|OFICIOS/.test(p)) {
+        return { idClasificacion: 27, idOcup: 155 };
+      }
+      if (/SISTEMAS|PROGRAMAD|DESARROLLAD|TECNOLOG|INFORMATIC|SOPORTE/.test(p)) {
+        return { idClasificacion: 24, idOcup: 152 };
+      }
+      if (/CONTAD|AUDITOR|FINANZ/.test(p)) {
+        return { idClasificacion: 8, idOcup: 50 };
+      }
+      return { idClasificacion: 27, idOcup: 155 };
+    })() : { idClasificacion: 27, idOcup: 155 });
+
+    const finalClasif = Number(v.idClasificacionOcupacion || v.cveClasificacionOcupacion) || inferred.idClasificacion;
+    const finalOcup = Number(v.idOcupacion || v.cveOcupacion) || inferred.idOcup;
+
     return {
       id: v.id || v.cveVacante,
       cveVacante: v.id || v.cveVacante,
       puestoOfrecido: v.puestoOfrecido || '',
-      idOcupacion: v.cveOcupacion || 2281,
+      idClasificacionOcupacion: finalClasif,
+      idOcupacion: finalOcup,
       noPlazas: v.noPlazas || 1,
       salario: v.salario || 0,
-      idEscolaridadMin: v.cveEscolaridadMin || 5,
+      idEscolaridadMin: v.cveEscolaridadMin || 2,
       idEscolaridadMax: v.cveEscolaridadMax || 5,
       edadMin: v.edadMin || 18,
       edadMax: v.edadMax || 60,
@@ -65,17 +95,17 @@ export const parseVacancyToForm = (v: any) => {
       diasLaboralesTipo: parsedDiasTipo,
       diasSeleccionados: parsedDiasSeleccionados,
       aclaracionesHorario: v.aclaracionesHorario || '',
-      habilidades: conocimientosText,
+      habilidades: conocimientosText || v.habilidades || v.competencias || (v.puestoOfrecido ? `Conocimientos técnicos y destrezas para el desempeño de ${v.puestoOfrecido}.` : ''),
       competenciasList: competenciasList,
       habilidadesList: habilidadesList,
       modalidades: v.modalidades || ['Presencial'],
 
       fechaRegistro: v.createdAt ? new Date(v.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-      folioSilap: v.folioSilap || '',
+      folioSilap: v.folioSilap || v.folioSIISNE || v.noVacante || '',
       tipoVacante: v.tipoVacante || 'Normal',
-      tipoContrato: v.tipoContrato || 'Planta',
+      tipoContrato: v.tipoContrato || 'Permanente',
       turnoLaboral: v.turnoLaboral || 'Matutino',
-      causaOrigen: v.causaOrigen || 'Nueva Creación',
+      causaOrigen: v.causaOrigen || 'Reposición de Personal',
       horarioDeCompleto: parsedHorarioDe,
       horarioACompleto: parsedHorarioA,
       edoCivil: v.edoCivil || 'Indistinto',
@@ -86,13 +116,13 @@ export const parseVacancyToForm = (v: any) => {
       disponibilidadRadicarFuera: v.modalidades?.includes('Disponibilidad para Radicar Fuera') || false,
       licenciaMotociclista: v.modalidades?.includes('Licencia de Motociclista') || false,
       pasaporte: v.modalidades?.includes('Pasaporte') || false,
-      describeOferta: v.resumenOferta || v.describeOferta || '',
-      actividadesRealizar: v.actividadesRealizar || v.actividades || '',
+      describeOferta: v.resumenOferta || v.describeOferta || (v.actividades ? v.actividades.substring(0, 300) : `Puesto de ${v.puestoOfrecido || 'colaborador'} con funciones operativas en la empresa.`),
+      actividadesRealizar: v.actividadesRealizar || v.actividades || `Realizar las funciones y tareas encomendadas para el puesto de ${v.puestoOfrecido || 'colaborador'}.`,
       otrasPrestaciones: v.otrasPrestaciones || '',
       vigencia: v.vigencia || (v.createdAt ? new Date(v.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]),
       estatus: v.estatus || 1,
       experienciaAños: v.experienciaAños || 'Sin experiencia',
-      experienciaPuesto: v.experienciaPuesto || 'Ninguna',
+      experienciaPuesto: v.experienciaPuesto || 'Ninguna / Prácticas',
       comoEnteroSne: v.comoEnteroSne || 'Redes Sociales',
       discapacidades: v.discapacidades || [],
       tipoDiscapacidadSeleccionada: 'Ninguna',

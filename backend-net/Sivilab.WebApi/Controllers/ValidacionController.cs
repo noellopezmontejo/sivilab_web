@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sivilab.Core.Entities;
+using Sivilab.Core.Interfaces;
 using Sivilab.Infrastructure.Data;
 
 namespace Sivilab.WebApi.Controllers
@@ -16,10 +17,12 @@ namespace Sivilab.WebApi.Controllers
     public class ValidacionController : ControllerBase
     {
         private readonly SivilabDbContext _context;
+        private readonly IBuetIntegrationService _buetService;
 
-        public ValidacionController(SivilabDbContext context)
+        public ValidacionController(SivilabDbContext context, IBuetIntegrationService buetService)
         {
             _context = context;
+            _buetService = buetService;
         }
 
         public class ToggleVerificacionRequest
@@ -171,7 +174,22 @@ namespace Sivilab.WebApi.Controllers
 
             empresa.PublicarBUE = request.Verificada;
             await _context.SaveChangesAsync();
-            return Ok(new { success = true, verificada = empresa.PublicarBUE, message = request.Verificada ? "Empresa verificada oficialmente para BUET." : "Verificación de empresa revocada." });
+
+            int idBuzon = 0;
+            if (request.Verificada)
+            {
+                idBuzon = await _buetService.RegistrarEmpresaEnBuzonAsync(empresa);
+            }
+
+            return Ok(new 
+            { 
+                success = true, 
+                verificada = empresa.PublicarBUE, 
+                idBuzon,
+                message = request.Verificada 
+                    ? "Empresa verificada oficialmente y enviada al Buzón BUET para interoperabilidad." 
+                    : "Verificación de empresa revocada." 
+            });
         }
 
         [HttpPut("vacante/{id}/estatus")]
@@ -180,9 +198,12 @@ namespace Sivilab.WebApi.Controllers
             var vacante = await _context.Vacantes.Include(v => v.Empresa).FirstOrDefaultAsync(v => v.CveVacante == id);
             if (vacante == null) return NotFound(new { error = "Oferta de empleo no encontrada." });
 
-            if ((request.Estatus == 8 || (request.PublicarBUE.HasValue && request.PublicarBUE.Value)) && vacante.Empresa != null && !vacante.Empresa.PublicarBUE)
+            bool debePublicarBUE = request.Estatus == 8 || (request.PublicarBUE.HasValue && request.PublicarBUE.Value);
+
+            if (debePublicarBUE && vacante.Empresa != null && !vacante.Empresa.PublicarBUE)
             {
                 vacante.Empresa.PublicarBUE = true;
+                await _buetService.RegistrarEmpresaEnBuzonAsync(vacante.Empresa);
             }
 
             vacante.Estatus = request.Estatus;
@@ -196,13 +217,21 @@ namespace Sivilab.WebApi.Controllers
             }
 
             await _context.SaveChangesAsync();
+
+            int idBuzon = 0;
+            if (vacante.PublicarBUE)
+            {
+                idBuzon = await _buetService.RegistrarVacanteEnBuzonAsync(vacante);
+            }
+
             return Ok(new
             {
                 success = true,
                 estatus = vacante.Estatus,
                 publicarBUE = vacante.PublicarBUE,
+                idBuzon,
                 message = request.Estatus == 8 
-                    ? "Oferta de empleo Verificada con Sello Oficial Institucional." 
+                    ? "Oferta de empleo Verificada con Sello Oficial y enviada al Buzón BUET." 
                     : request.Estatus == 7 
                         ? "Oferta marcada como Solo para Colocación." 
                         : "Estatus de oferta actualizado."
@@ -217,7 +246,22 @@ namespace Sivilab.WebApi.Controllers
 
             solicitante.PublicarBUE = request.Verificada;
             await _context.SaveChangesAsync();
-            return Ok(new { success = true, verificada = solicitante.PublicarBUE, message = request.Verificada ? "Candidato verificado oficialmente para BUET." : "Verificación de candidato revocada." });
+
+            int idBuzon = 0;
+            if (request.Verificada)
+            {
+                idBuzon = await _buetService.RegistrarSolicitanteEnBuzonAsync(solicitante);
+            }
+
+            return Ok(new 
+            { 
+                success = true, 
+                verificada = solicitante.PublicarBUE, 
+                idBuzon,
+                message = request.Verificada 
+                    ? "Candidato verificado oficialmente y enviado al Buzón BUET para interoperabilidad." 
+                    : "Verificación de candidato revocada." 
+            });
         }
     }
 }

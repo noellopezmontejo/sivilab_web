@@ -123,11 +123,12 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
       const clasifId = newVacancyForm.idClasificacionOcupacion || 0;
       api.getDetalleClasificacionOcupacion(token, clasifId)
         .then(res => {
-          setCatDetalleOcupaciones(res || []);
-          if (!newVacancyForm.idClasificacionOcupacion && newVacancyForm.idOcupacion && res && res.length > 0) {
-            const found = res.find((item: any) => item.id === newVacancyForm.idOcupacion);
-            if (found && found.cveClasificacion) {
-              setNewVacancyForm((prev: any) => ({ ...prev, idClasificacionOcupacion: found.cveClasificacion }));
+          const list = res || [];
+          setCatDetalleOcupaciones(list);
+          if (list.length > 0) {
+            const exists = list.some((item: any) => item.id === newVacancyForm.idOcupacion);
+            if (!exists) {
+              setNewVacancyForm((prev: any) => ({ ...prev, idOcupacion: list[0].id }));
             }
           }
         })
@@ -135,7 +136,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
     } else {
       setCatDetalleOcupaciones([]);
     }
-  }, [showNewVacancyModal, token, newVacancyForm.idClasificacionOcupacion, newVacancyForm.idOcupacion]);
+  }, [showNewVacancyModal, token, newVacancyForm.idClasificacionOcupacion]);
 
   const handleSetMismoDomicilio = (isSame: boolean) => {
     setEsMismoDomicilio(isSame);
