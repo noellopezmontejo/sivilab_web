@@ -2391,6 +2391,12 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` }
     });
   },
+  async limpiarBuzonBuetEnviados(token: string) {
+    return fetchApi<{ success: boolean; message: string }>('/buzonbuet/enviados/limpiar', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
 
   // ==========================================
   // API endpoints para Funcionarios (Admin)

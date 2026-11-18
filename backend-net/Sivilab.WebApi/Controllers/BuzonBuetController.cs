@@ -190,6 +190,14 @@ namespace Sivilab.WebApi.Controllers
             return Ok(enviados);
         }
 
+        [HttpPost("enviados/limpiar")]
+        [HttpDelete("enviados")]
+        public async Task<IActionResult> LimpiarEventosEnviados()
+        {
+            var ok = await _buetService.LimpiarEventosEnviadosAsync();
+            return Ok(new { success = ok, message = "Historial de eventos enviados de prueba limpiado correctamente." });
+        }
+
         // ==========================================
         // CONSULTAS DE PENDIENTES (STORED PROCEDURES)
         // ==========================================

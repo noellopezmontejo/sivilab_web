@@ -1134,6 +1134,48 @@ namespace Sivilab.Infrastructure.Services
             return list;
         }
 
+        public async Task<bool> LimpiarEventosEnviadosAsync()
+        {
+            try
+            {
+                // 1. Limpiar en caché los backups salientes
+                var cached = await ObtenerBackupsDesdeConfigAsync();
+                var filtrados = cached.Where(b => b.Direccion != "SALIENTE").ToList();
+                await SetConfigValueAsync("BUET_BACKUPS_CACHE", JsonSerializer.Serialize(filtrados));
+
+                // 2. Si existe tabla de auditoría, limpiar registros salientes
+                try
+                {
+                    using var conn = new SqlConnection(GetConnectionString());
+                    await conn.OpenAsync();
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "IF OBJECT_ID('Bue_Backups_Historial', 'U') IS NOT NULL DELETE FROM Bue_Backups_Historial WHERE Direccion = 'SALIENTE'";
+                    cmd.CommandType = CommandType.Text;
+                    await cmd.ExecuteNonQueryAsync();
+                }
+                catch { }
+
+                // 3. Restablecer empresas de prueba para que vuelvan a estar pendientes de validar
+                try
+                {
+                    var empresasPrueba = await _context.Empresas.Where(e => e.CveEmpresa == 115 || e.CveEmpresa == 30391).ToListAsync();
+                    foreach (var emp in empresasPrueba)
+                    {
+                        emp.PublicarBUE = false;
+                    }
+                    await _context.SaveChangesAsync();
+                }
+                catch { }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BuetIntegration] Error al limpiar eventos enviados: {ex.Message}");
+                return false;
+            }
+        }
+
         // ==========================================
         // DRENADO DE REINTENTOS VENCIDOS (ANTI-ATASCO)
         // ==========================================

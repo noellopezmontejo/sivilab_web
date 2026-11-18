@@ -161,6 +161,7 @@ export default function BuzonBuetView() {
   const [backups, setBackups] = useState<BuetBackupItem[]>([]);
   const [salud, setSalud] = useState<BuetSalud | null>(null);
   const [reenviandoId, setReenviandoId] = useState<number | null>(null);
+  const [limpiandoEnviados, setLimpiandoEnviados] = useState<boolean>(false);
 
   const [loading, setLoading] = useState<boolean>(false);
   const [syncing, setSyncing] = useState<boolean>(false);
@@ -727,6 +728,51 @@ export default function BuzonBuetView() {
       setReenviandoId(null);
     }
   };
+
+  const handleLimpiarEnviados = async () => {
+    const confirm = await Swal.fire({
+      title: '¿Limpiar Historial de Pruebas?',
+      html: `Se vaciará el historial de eventos enviados hacia BUET y se reiniciará el estado de las empresas de prueba para que puedas volver a probar el flujo de validación y despacho desde cero.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#e11d48',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Sí, limpiar historial de prueba',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!confirm.isConfirmed) return;
+
+    setLimpiandoEnviados(true);
+    try {
+      const res = await api.limpiarBuzonBuetEnviados(token!);
+      if (res.success) {
+        Swal.fire({
+          icon: 'success',
+          title: 'Historial Limpio',
+          text: res.message,
+          confirmButtonColor: '#009887'
+        });
+        loadData();
+      } else {
+        Swal.fire({
+          icon: 'error',
+          title: 'Error al limpiar',
+          text: 'No se pudo vaciar el historial de pruebas.',
+          confirmButtonColor: '#009887'
+        });
+      }
+    } catch (err: any) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Error de comunicación',
+        text: err?.message || 'Error desconocido al limpiar.',
+        confirmButtonColor: '#009887'
+      });
+    } finally {
+      setLimpiandoEnviados(false);
+    }
+  };
+
 
   return (
     <div className="min-h-screen bg-slate-50/60 pb-16">
@@ -1448,16 +1494,31 @@ export default function BuzonBuetView() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 bg-white/5 p-2.5 rounded-xl border border-white/10 shrink-0">
-                  <div className="text-right">
-                    <span className="text-[10px] uppercase font-bold text-indigo-300 block">Total Despachos</span>
-                    <span className="text-lg font-black font-mono text-white">{enviados.length}</span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-3 bg-white/5 p-2.5 rounded-xl border border-white/10 shrink-0">
+                    <div className="text-right">
+                      <span className="text-[10px] uppercase font-bold text-indigo-300 block">Total Despachos</span>
+                      <span className="text-lg font-black font-mono text-white">{enviados.length}</span>
+                    </div>
+                    <div className="w-px h-8 bg-white/20"></div>
+                    <div className="text-right">
+                      <span className="text-[10px] uppercase font-bold text-indigo-300 block">Estatus Remoto</span>
+                      <span className="text-xs font-bold text-emerald-400 block font-mono">201 Created</span>
+                    </div>
                   </div>
-                  <div className="w-px h-8 bg-white/20"></div>
-                  <div className="text-right">
-                    <span className="text-[10px] uppercase font-bold text-indigo-300 block">Estatus Remoto</span>
-                    <span className="text-xs font-bold text-emerald-400 block font-mono">201 Created</span>
-                  </div>
+
+                  {enviados.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleLimpiarEnviados}
+                      disabled={limpiandoEnviados}
+                      className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-rose-200 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 cursor-pointer transition-all active:scale-95 disabled:opacity-50"
+                      title="Limpiar los registros de prueba enviados y reiniciar estado para volver a probar desde cero"
+                    >
+                      <Trash2 className="w-4 h-4 text-rose-300" />
+                      <span>{limpiandoEnviados ? 'Limpiando...' : 'Limpiar Pruebas'}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
