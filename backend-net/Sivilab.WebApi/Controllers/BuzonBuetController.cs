@@ -181,6 +181,16 @@ namespace Sivilab.WebApi.Controllers
         }
 
         // ==========================================
+        // HISTORIAL DE EVENTOS ENVIADOS A BUET (OUTBOX)
+        // ==========================================
+        [HttpGet("enviados")]
+        public async Task<IActionResult> GetEventosEnviados([FromQuery] int top = 100)
+        {
+            var enviados = await _buetService.ObtenerEventosEnviadosAsync(top);
+            return Ok(enviados);
+        }
+
+        // ==========================================
         // CONSULTAS DE PENDIENTES (STORED PROCEDURES)
         // ==========================================
         [HttpGet("empresas")]

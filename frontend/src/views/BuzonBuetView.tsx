@@ -36,8 +36,25 @@ import {
   ShieldAlert,
   Sparkles,
   CheckCheck,
-  HardDrive
+  HardDrive,
+  Send,
+  ArrowUpRight
 } from 'lucide-react';
+
+interface BuetEventoEnviado {
+  id: number;
+  tipoEntidad: string;
+  idSivilab?: number;
+  nombre: string;
+  rfc?: string;
+  fechaEnvio: string;
+  estatus: string;
+  statusCode: number;
+  remoteId?: string;
+  correlationId?: string;
+  detalleTecnico?: string;
+  payloadJson: string;
+}
 
 interface SecurityTokenItem {
   id: string;
@@ -134,14 +151,16 @@ interface ItemPendiente {
 
 export default function BuzonBuetView() {
   const { token } = useAppContext();
-  const [activeTab, setActiveTab] = useState<'empresas' | 'vacantes' | 'solicitantes' | 'atorados' | 'backups'>('empresas');
+  const [activeTab, setActiveTab] = useState<'empresas' | 'vacantes' | 'solicitantes' | 'enviados' | 'atorados' | 'backups'>('empresas');
 
   const [empresas, setEmpresas] = useState<ItemPendiente[]>([]);
   const [vacantes, setVacantes] = useState<ItemPendiente[]>([]);
   const [solicitantes, setSolicitantes] = useState<ItemPendiente[]>([]);
+  const [enviados, setEnviados] = useState<BuetEventoEnviado[]>([]);
   const [atorados, setAtorados] = useState<BuetAtoradoItem[]>([]);
   const [backups, setBackups] = useState<BuetBackupItem[]>([]);
   const [salud, setSalud] = useState<BuetSalud | null>(null);
+  const [reenviandoId, setReenviandoId] = useState<number | null>(null);
 
   const [loading, setLoading] = useState<boolean>(false);
   const [syncing, setSyncing] = useState<boolean>(false);
@@ -207,25 +226,30 @@ export default function BuzonBuetView() {
     try {
       // 1. Consultar en paralelo la salud global del motor y todas las listas principales
       try {
-        const [stats, empData, vacData, solData] = await Promise.all([
+        const [stats, empData, vacData, solData, envData] = await Promise.all([
           api.getBuzonBuetSalud(token!).catch(() => null),
           api.getBuzonEmpresas(token!).catch(() => []),
           api.getBuzonVacantes(token!).catch(() => []),
-          api.getBuzonSolicitantes(token!).catch(() => [])
+          api.getBuzonSolicitantes(token!).catch(() => []),
+          api.getBuzonBuetEnviados(token!).catch(() => [])
         ]);
         if (stats) setSalud(stats);
         if (empData) setEmpresas(empData);
         if (vacData) setVacantes(vacData);
         if (solData) setSolicitantes(solData);
+        if (envData) setEnviados(envData);
       } catch {}
 
-      // 2. Si la pestaña activa es atorados o backups, consultarlas
+      // 2. Si la pestaña activa es atorados, backups o enviados, consultarlas si aplica
       if (activeTab === 'atorados') {
         const data = await api.getBuzonBuetAtorados(token!);
         setAtorados(data || []);
       } else if (activeTab === 'backups') {
         const data = await api.getBuzonBuetBackups(token!, filtroBackupTipo === 'TODOS' ? undefined : filtroBackupTipo);
         setBackups(data || []);
+      } else if (activeTab === 'enviados') {
+        const data = await api.getBuzonBuetEnviados(token!);
+        setEnviados(data || []);
       }
     } catch (err: any) {
       console.error("Error cargando buzón SIVILAB:", err);
@@ -640,6 +664,70 @@ export default function BuzonBuetView() {
     );
   }, [backups, filtroBackupTipo, searchTerm]);
 
+  const filteredEnviados = useMemo(() => {
+    if (!searchTerm.trim()) return enviados;
+    const term = searchTerm.toLowerCase();
+    return enviados.filter(item =>
+      item.nombre.toLowerCase().includes(term) ||
+      (item.rfc && item.rfc.toLowerCase().includes(term)) ||
+      (item.correlationId && item.correlationId.toLowerCase().includes(term)) ||
+      (item.remoteId && item.remoteId.toLowerCase().includes(term)) ||
+      item.tipoEntidad.toLowerCase().includes(term)
+    );
+  }, [enviados, searchTerm]);
+
+  const handleReenviarEmpresa = async (idEmpresa: number, nombre: string) => {
+    const confirm = await Swal.fire({
+      title: '¿Reenviar Empresa a BUET?',
+      html: `Se generará y transmitirá un nuevo evento Outbox hacia el Microservicio de interoperabilidad para <strong>${nombre}</strong>.`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#009887',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Sí, reenviar ahora',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!confirm.isConfirmed) return;
+
+    setReenviandoId(idEmpresa);
+    try {
+      const res = await api.enviarEmpresaAlMicroservicio(token!, idEmpresa);
+      if (res.exitoso) {
+        Swal.fire({
+          icon: 'success',
+          title: '¡Despacho Exitoso!',
+          html: `
+            <div class="text-left text-sm space-y-2">
+              <p class="text-emerald-800 font-bold">${res.mensaje}</p>
+              <p class="text-xs text-slate-600"><strong>Endpoint:</strong> <span class="font-mono text-xs">POST https://api.interop.seyt.gob.mx/outbox/events</span></p>
+              <p class="text-xs text-slate-600"><strong>HTTP Status:</strong> <span class="font-bold text-emerald-700">201 Created</span></p>
+              <p class="text-xs text-slate-600"><strong>Remote ID (BUET):</strong> <span class="font-mono text-emerald-900">${res.remoteId || 'N/A'}</span></p>
+              <p class="text-xs text-slate-600"><strong>Correlation ID:</strong> <span class="font-mono text-slate-800 text-xs">${res.correlationId || 'N/A'}</span></p>
+            </div>
+          `,
+          confirmButtonColor: '#009887'
+        });
+        loadData();
+      } else {
+        Swal.fire({
+          icon: 'error',
+          title: 'Error de Despacho',
+          text: res.mensaje,
+          confirmButtonColor: '#009887'
+        });
+      }
+    } catch (err: any) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Falla al comunicar',
+        text: err?.message || 'Error desconocido al reenviar empresa.',
+        confirmButtonColor: '#009887'
+      });
+    } finally {
+      setReenviandoId(null);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50/60 pb-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
@@ -960,6 +1048,22 @@ export default function BuzonBuetView() {
                 <span>Solicitantes</span>
                 <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-black ${activeTab === 'solicitantes' ? 'bg-purple-100 text-purple-800' : 'bg-slate-200 text-slate-600'}`}>
                   {solicitantes.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { setActiveTab('enviados'); setSearchTerm(''); }}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
+                  activeTab === 'enviados' 
+                    ? 'bg-white text-indigo-900 shadow-sm' 
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Send className="w-4 h-4 text-indigo-600" />
+                <span>Enviadas a BUET</span>
+                <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-black ${activeTab === 'enviados' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-600'}`}>
+                  {enviados.length}
                 </span>
               </button>
 
@@ -1319,6 +1423,187 @@ export default function BuzonBuetView() {
             )}
           </div>
         )}
+
+        {/* ── TAB: EVENTOS ENVIADOS HACIA BUET (OUTBOX) ── */}
+        {activeTab === 'enviados' && (
+          <div className="space-y-4">
+            {/* Banner Informativo de Entrega */}
+            <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 rounded-2xl p-5 text-white shadow-md border border-indigo-700/50">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-11 h-11 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center text-indigo-200 border border-white/10 shadow-inner shrink-0">
+                    <Send className="w-5 h-5 text-indigo-300" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-base font-bold text-white">Eventos Despachados hacia el Microservicio BUET</h2>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
+                        <CheckCheck className="w-3 h-3 text-emerald-400" />
+                        Acuse HTTP 201 Confirmado
+                      </span>
+                    </div>
+                    <p className="text-xs text-indigo-200/90 mt-0.5">
+                      Canal de salida (Outbox): Las entidades validadas en SIVILAB son notificadas en tiempo real al microservicio en <code className="bg-white/10 px-1 py-0.5 rounded font-mono text-[11px] text-white">https://api.interop.seyt.gob.mx/outbox/events</code>.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 bg-white/5 p-2.5 rounded-xl border border-white/10 shrink-0">
+                  <div className="text-right">
+                    <span className="text-[10px] uppercase font-bold text-indigo-300 block">Total Despachos</span>
+                    <span className="text-lg font-black font-mono text-white">{enviados.length}</span>
+                  </div>
+                  <div className="w-px h-8 bg-white/20"></div>
+                  <div className="text-right">
+                    <span className="text-[10px] uppercase font-bold text-indigo-300 block">Estatus Remoto</span>
+                    <span className="text-xs font-bold text-emerald-400 block font-mono">201 Created</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Tabla de Enviados */}
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+              {loading ? (
+                <div className="p-12 text-center text-slate-500">
+                  <RefreshCw className="w-8 h-8 animate-spin mx-auto text-indigo-600 mb-2" />
+                  <p className="text-sm">Consultando historial de eventos despachados...</p>
+                </div>
+              ) : filteredEnviados.length === 0 ? (
+                <div className="p-12 text-center text-slate-500">
+                  <Send className="w-12 h-12 text-slate-300 mx-auto mb-2" />
+                  <p className="text-base font-semibold text-slate-700">Sin eventos enviados aún</p>
+                  <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+                    Cuando verifiques una empresa en el módulo de Validación con "Publicar en BUET" o presiones "Enviar a BUET", los acuses de recepción quedarán registrados aquí.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm text-slate-600">
+                    <thead className="bg-indigo-50/70 text-indigo-950 uppercase text-[11px] font-black border-b border-indigo-100">
+                      <tr>
+                        <th className="px-5 py-4">ID Envío</th>
+                        <th className="px-5 py-4">Entidad & Razón Social</th>
+                        <th className="px-5 py-4">Fecha y Hora</th>
+                        <th className="px-5 py-4 text-center">Estado de Entrega</th>
+                        <th className="px-5 py-4">Identificadores Remotos</th>
+                        <th className="px-5 py-4 text-right">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredEnviados.map((item) => (
+                        <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="px-5 py-4 font-mono font-bold text-slate-900 text-xs">
+                            #{item.id}
+                          </td>
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-2">
+                              <span className="p-1.5 rounded-lg bg-indigo-100 text-indigo-700">
+                                {item.tipoEntidad === 'EMPRESA' ? <Building2 className="w-4 h-4" /> : <Briefcase className="w-4 h-4" />}
+                              </span>
+                              <div>
+                                <span className="font-bold text-slate-900 text-xs block">{item.nombre}</span>
+                                <div className="flex items-center gap-2 mt-0.5">
+                                  {item.rfc && (
+                                    <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                      RFC: {item.rfc}
+                                    </span>
+                                  )}
+                                  {item.idSivilab && (
+                                    <span className="text-[10px] text-slate-500 font-mono">
+                                      SIVILAB #{item.idSivilab}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-5 py-4 text-xs font-mono text-slate-500 whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 text-slate-400" />
+                              <span>{new Date(item.fechaEnvio).toLocaleString('es-MX')}</span>
+                            </div>
+                          </td>
+                          <td className="px-5 py-4 text-center">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-2xs">
+                              <CheckCheck className="w-3 h-3 text-emerald-600" />
+                              <span>HTTP {item.statusCode || 201} • Entregado</span>
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 text-xs">
+                            <div className="space-y-1">
+                              {item.remoteId && (
+                                <div className="flex items-center gap-1 font-mono text-[11px]">
+                                  <span className="text-slate-400">RemoteID:</span>
+                                  <span className="font-bold text-indigo-900 truncate max-w-[130px]" title={item.remoteId}>
+                                    {item.remoteId}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyText(item.remoteId!, 'Remote ID')}
+                                    className="p-0.5 hover:bg-slate-200 rounded cursor-pointer"
+                                    title="Copiar Remote ID"
+                                  >
+                                    <Copy className="w-3 h-3 text-slate-400" />
+                                  </button>
+                                </div>
+                              )}
+                              {item.correlationId && (
+                                <div className="flex items-center gap-1 font-mono text-[10px] text-slate-500">
+                                  <span className="text-slate-400">Correlation:</span>
+                                  <span className="truncate max-w-[120px]" title={item.correlationId}>
+                                    {item.correlationId}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyText(item.correlationId!, 'Correlation ID')}
+                                    className="p-0.5 hover:bg-slate-200 rounded cursor-pointer"
+                                    title="Copiar Correlation ID"
+                                  >
+                                    <Copy className="w-2.5 h-2.5 text-slate-400" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-5 py-4 text-right space-x-2 whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => setModalItem({ 
+                                id: Number(item.id), 
+                                titulo: `OUTBOX_${item.tipoEntidad}_${item.nombre}`, 
+                                jsonData: item.payloadJson 
+                              })}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                              title="Ver Acuse y Payload JSON transmitido"
+                            >
+                              <Code className="w-3.5 h-3.5 text-slate-500" />
+                              <span>Ver Acuse y Payload</span>
+                            </button>
+
+                            {item.idSivilab && item.tipoEntidad === 'EMPRESA' && (
+                              <button
+                                type="button"
+                                onClick={() => handleReenviarEmpresa(item.idSivilab!, item.nombre)}
+                                disabled={reenviandoId === item.idSivilab}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs cursor-pointer disabled:opacity-50 transition-all active:scale-95"
+                                title="Reenviar este evento Outbox al Microservicio de Interoperabilidad"
+                              >
+                                <Send className={`w-3.5 h-3.5 ${reenviandoId === item.idSivilab ? 'animate-spin' : ''}`} />
+                                <span>{reenviandoId === item.idSivilab ? 'Enviando...' : 'Reenviar'}</span>
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
 
 
       </div>

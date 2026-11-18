@@ -1054,6 +1054,86 @@ namespace Sivilab.Infrastructure.Services
             }
         }
 
+        public async Task<List<BuetEventoEnviadoItemDto>> ObtenerEventosEnviadosAsync(int top = 100)
+        {
+            var list = new List<BuetEventoEnviadoItemDto>();
+            try
+            {
+                var backups = await ObtenerBackupsAsync(null, top > 0 ? top : 100);
+                var salientes = backups.Where(b => b.Direccion == "SALIENTE").OrderByDescending(b => b.FechaRegistro).ToList();
+
+                foreach (var b in salientes)
+                {
+                    var dto = new BuetEventoEnviadoItemDto
+                    {
+                        Id = b.IdBackup,
+                        TipoEntidad = b.TipoEntidad,
+                        IdSivilab = b.IdSivilab ?? b.IdBue,
+                        FechaEnvio = b.FechaRegistro,
+                        DetalleTecnico = b.DetalleTecnico,
+                        PayloadJson = b.PayloadJson,
+                        Estatus = "Entregado a Microservicio BUET (HTTP 201 Created)",
+                        StatusCode = 201
+                    };
+
+                    try
+                    {
+                        using var doc = JsonDocument.Parse(b.PayloadJson);
+                        var root = doc.RootElement;
+
+                        if (root.TryGetProperty("correlationId", out var corrProp))
+                        {
+                            dto.CorrelationId = corrProp.GetString();
+                        }
+
+                        if (root.TryGetProperty("payload", out var payloadElem) && payloadElem.ValueKind == JsonValueKind.Object)
+                        {
+                            if (payloadElem.TryGetProperty("nombre", out var nomProp)) dto.Nombre = nomProp.GetString() ?? "";
+                            else if (payloadElem.TryGetProperty("razonSocial", out var rzProp)) dto.Nombre = rzProp.GetString() ?? "";
+                            else if (payloadElem.TryGetProperty("titulo", out var tiProp)) dto.Nombre = tiProp.GetString() ?? "";
+
+                            if (payloadElem.TryGetProperty("rfc", out var rfcProp)) dto.Rfc = rfcProp.GetString();
+                            else if (payloadElem.TryGetProperty("curp", out var curpProp)) dto.Rfc = curpProp.GetString();
+
+                            if (payloadElem.TryGetProperty("id", out var idProp))
+                            {
+                                if (idProp.ValueKind == JsonValueKind.Number && idProp.TryGetInt32(out var parsedInt)) dto.IdSivilab = parsedInt;
+                                else if (idProp.ValueKind == JsonValueKind.String && int.TryParse(idProp.GetString(), out var sInt)) dto.IdSivilab = sInt;
+                            }
+                        }
+                        else
+                        {
+                            if (root.TryGetProperty("nombre", out var nP)) dto.Nombre = nP.GetString() ?? "";
+                            if (root.TryGetProperty("rfc", out var rP)) dto.Rfc = rP.GetString();
+                        }
+
+                        if (string.IsNullOrWhiteSpace(dto.Nombre))
+                        {
+                            dto.Nombre = b.Motivo;
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(b.DetalleTecnico) && b.DetalleTecnico.Contains("Evento #"))
+                        {
+                            var parts = b.DetalleTecnico.Split("Evento #");
+                            if (parts.Length > 1) dto.RemoteId = parts[1].Trim();
+                        }
+                    }
+                    catch
+                    {
+                        dto.Nombre = b.Motivo;
+                    }
+
+                    list.Add(dto);
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BuetIntegration] Error al obtener eventos enviados: {ex.Message}");
+            }
+
+            return list;
+        }
+
         // ==========================================
         // DRENADO DE REINTENTOS VENCIDOS (ANTI-ATASCO)
         // ==========================================

@@ -207,5 +207,21 @@ namespace Sivilab.Core.DTOs.Buet
         public string? PayloadEnviado { get; set; }
         public string? RespuestaServidor { get; set; }
     }
+
+    public class BuetEventoEnviadoItemDto
+    {
+        public long Id { get; set; }
+        public string TipoEntidad { get; set; } = "EMPRESA";
+        public int? IdSivilab { get; set; }
+        public string Nombre { get; set; } = string.Empty;
+        public string? Rfc { get; set; }
+        public DateTime FechaEnvio { get; set; }
+        public string Estatus { get; set; } = "Entregado a Microservicio BUET";
+        public int StatusCode { get; set; } = 201;
+        public string? RemoteId { get; set; }
+        public string? CorrelationId { get; set; }
+        public string? DetalleTecnico { get; set; }
+        public string PayloadJson { get; set; } = string.Empty;
+    }
 }
 

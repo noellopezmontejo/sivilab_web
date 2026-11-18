@@ -2386,7 +2386,11 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` }
     });
   },
-
+  async getBuzonBuetEnviados(token: string, top: number = 100) {
+    return fetchApi<any[]>(`/buzonbuet/enviados?top=${top}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
 
   // ==========================================
   // API endpoints para Funcionarios (Admin)
