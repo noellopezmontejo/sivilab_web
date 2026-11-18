@@ -788,6 +788,26 @@ namespace Sivilab.Infrastructure.Services
 
             try
             {
+                // Consultar empresas de SIVILAB con PublicarBUE = true
+                var empresasPublicables = await _context.Empresas
+                    .AsNoTracking()
+                    .Where(e => e.PublicarBUE == true)
+                    .OrderByDescending(e => e.CveEmpresa)
+                    .Take(25)
+                    .Select(e => new
+                    {
+                        IdSivilab = e.CveEmpresa,
+                        Rfc = e.RFC,
+                        Nombre = e.Nombre,
+                        Email = e.Email,
+                        Telefono = e.Telefono,
+                        Direccion = e.Direccion,
+                        CodigoPostal = e.CodigoPostal,
+                        FolioSIISNE = e.FolioSIISNE,
+                        Contacto = e.Entrevistador
+                    })
+                    .ToListAsync();
+
                 // Consultar vacantes de SIVILAB con PublicarBUE = true
                 var vacantesPublicables = await _context.Vacantes
                     .AsNoTracking()
@@ -823,7 +843,7 @@ namespace Sivilab.Infrastructure.Services
                     })
                     .ToListAsync();
 
-                if (vacantesPublicables.Count == 0 && solicitantesPublicables.Count == 0)
+                if (empresasPublicables.Count == 0 && vacantesPublicables.Count == 0 && solicitantesPublicables.Count == 0)
                 {
                     resultado.Exitoso = true;
                     resultado.Mensaje = "No hay datos locales pendientes de enviar al microservicio.";
@@ -834,8 +854,10 @@ namespace Sivilab.Infrastructure.Services
                 {
                     Origen = "SIVILAB_CHIAPAS",
                     FechaEnvio = DateTime.Now,
+                    TotalEmpresas = empresasPublicables.Count,
                     TotalOfertas = vacantesPublicables.Count,
                     TotalCandidatos = solicitantesPublicables.Count,
+                    Empresas = empresasPublicables,
                     Ofertas = vacantesPublicables,
                     Candidatos = solicitantesPublicables
                 };
@@ -851,7 +873,7 @@ namespace Sivilab.Infrastructure.Services
                     "SALIENTE", 
                     jsonBatch, 
                     "Auto-Backup Lote Saliente SIVILAB", 
-                    $"Ofertas: {vacantesPublicables.Count}, Candidatos: {solicitantesPublicables.Count}");
+                    $"Empresas: {empresasPublicables.Count}, Ofertas: {vacantesPublicables.Count}, Candidatos: {solicitantesPublicables.Count}");
 
                 var request = new HttpRequestMessage(HttpMethod.Post, targetUrl)
                 {
@@ -870,12 +892,12 @@ namespace Sivilab.Infrastructure.Services
                 if (response.IsSuccessStatusCode)
                 {
                     resultado.Exitoso = true;
-                    resultado.Mensaje = $"Lote saliente enviado: {vacantesPublicables.Count} vacantes y {solicitantesPublicables.Count} solicitantes. Microservicio respondió HTTP {(int)response.StatusCode} OK.";
+                    resultado.Mensaje = $"Lote saliente enviado: {empresasPublicables.Count} empresas, {vacantesPublicables.Count} vacantes y {solicitantesPublicables.Count} solicitantes. Microservicio respondió HTTP {(int)response.StatusCode} OK.";
                 }
                 else if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
                 {
                     resultado.Exitoso = true;
-                    resultado.Mensaje = $"Microservicio en línea. Lote respaldado ({vacantesPublicables.Count} ofertas, {solicitantesPublicables.Count} candidatos) en espera de recepción por microservicio BUET.";
+                    resultado.Mensaje = $"Microservicio en línea. Lote respaldado ({empresasPublicables.Count} empresas, {vacantesPublicables.Count} ofertas, {solicitantesPublicables.Count} candidatos) en espera de endpoint de recepción en microservicio BUET.";
                 }
                 else
                 {

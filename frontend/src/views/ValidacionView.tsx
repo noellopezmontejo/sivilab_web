@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import Swal from 'sweetalert2';
 import { 
   ShieldCheck, 
   Building2, 
@@ -30,7 +31,19 @@ import {
   GraduationCap,
   Calendar,
   Copy,
-  UserCheck
+  UserCheck,
+  Inbox,
+  Download,
+  Share2,
+  Terminal,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Trash2,
+  Key,
+  Info,
+  CheckCircle,
+  Code
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { api } from '../services/api';
@@ -51,7 +64,7 @@ export default function ValidacionView() {
     showNewVacancyModal 
   } = useAppContext();
 
-  const [activeTab, setActiveTab] = useState<'empresas' | 'vacantes' | 'candidatos'>('vacantes');
+  const [activeTab, setActiveTab] = useState<'empresas' | 'vacantes' | 'candidatos' | 'entrantes_buet'>('vacantes');
   const [ofertasViewMode, setOfertasViewMode] = useState<'tarjetas_empresa' | 'tabla'>('tarjetas_empresa');
   const [candidatosViewMode, setCandidatosViewMode] = useState<'tarjetas' | 'tabla'>('tarjetas');
   const [loading, setLoading] = useState(false);
@@ -81,6 +94,15 @@ export default function ValidacionView() {
   const [filtroVerificacion, setFiltroVerificacion] = useState<'TODOS' | 'VERIFICADOS' | 'PENDIENTES'>('TODOS');
   const [expandedEmpresas, setExpandedEmpresas] = useState<Record<number, boolean>>({});
   
+  // Estados para Entrantes BUET (Buzón Inbound Webhook)
+  const [entrantesBuet, setEntrantesBuet] = useState<any[]>([]);
+  const [loadingEntrantes, setLoadingEntrantes] = useState(false);
+  const [filtroTipoEntrante, setFiltroTipoEntrante] = useState<'TODOS' | 'SOLICITANTE' | 'VACANTE' | 'EMPRESA'>('TODOS');
+  const [expandedJsonItems, setExpandedJsonItems] = useState<Record<string, boolean>>({});
+  const [showApiDocModal, setShowApiDocModal] = useState(false);
+  const [webhookPingStatus, setWebhookPingStatus] = useState<any | null>(null);
+  const [testingPing, setTestingPing] = useState(false);
+
   // Modales
   const [showEmpresaModal, setShowEmpresaModal] = useState(false);
   const [selectedEmpresaToEdit, setSelectedEmpresaToEdit] = useState<any | null>(null);
@@ -102,15 +124,130 @@ export default function ValidacionView() {
     }
   };
 
+  const fetchEntrantesBuet = async () => {
+    setLoadingEntrantes(true);
+    try {
+      const res = await api.getPendientesIncorporacion(token);
+      if (Array.isArray(res)) {
+        setEntrantesBuet(res);
+      } else if (res && Array.isArray((res as any).value)) {
+        setEntrantesBuet((res as any).value);
+      } else {
+        setEntrantesBuet([]);
+      }
+    } catch (err) {
+      console.error('Error al cargar pendientes de incorporación:', err);
+    } finally {
+      setLoadingEntrantes(false);
+    }
+  };
+
   useEffect(() => {
     if (token) {
       fetchResumen();
+      fetchEntrantesBuet();
     }
   }, [token]);
 
   const showToast = (msg: string) => {
     setActionSuccessMsg(msg);
     setTimeout(() => setActionSuccessMsg(null), 4000);
+  };
+
+  const toggleExpandJson = (key: string) => {
+    setExpandedJsonItems(prev => ({
+      ...prev,
+      [key]: !prev[key]
+    }));
+  };
+
+  const handleTestWebhookPing = async () => {
+    setTestingPing(true);
+    try {
+      const res = await api.probarWebhookPing();
+      setWebhookPingStatus(res);
+      Swal.fire({
+        title: 'Webhook BUET Activo',
+        html: `<div class="text-left text-xs font-mono bg-slate-50 p-3 rounded border">
+          <p class="text-emerald-700 font-bold mb-1">✓ Receptor de Notificaciones Online</p>
+          <p><strong>Servicio:</strong> ${res.servicio || 'Operativo'}</p>
+          <p><strong>Estado:</strong> ${res.estado || 'OK'}</p>
+          <p><strong>Timestamp:</strong> ${res.timestamp || ''}</p>
+        </div>`,
+        icon: 'success',
+        confirmButtonColor: '#13322e'
+      });
+    } catch (err: any) {
+      Swal.fire('Error', err?.message || 'No se pudo comunicar con el webhook de SIVILAB.', 'error');
+    } finally {
+      setTestingPing(false);
+    }
+  };
+
+  const handleIncorporarItem = async (item: any) => {
+    const confirmRes = await Swal.fire({
+      title: '¿Incorporar a SIVILAB?',
+      html: `<div class="text-left text-sm text-slate-700 space-y-2">
+        <p>Se incorporará formalmente al catálogo maestro de SIVILAB con <strong>Sello Oficial para BUET</strong>:</p>
+        <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-mono space-y-1">
+          <p><strong class="text-emerald-900">Entidad:</strong> <span class="font-bold uppercase">${item.tipoEntidad}</span></p>
+          <p><strong class="text-emerald-900">Referencia:</strong> ${item.referencia}</p>
+          <p><strong class="text-emerald-900">ID Origen BUET:</strong> ${item.idBue}</p>
+        </div>
+        <p class="text-[11px] text-slate-500 italic">El registro se marcará como <strong>Incorporado</strong> en el buzón y quedará sincronizado bidireccionalmente.</p>
+      </div>`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, Incorporar a SIVILAB',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#13322e',
+      cancelButtonColor: '#64748b'
+    });
+
+    if (!confirmRes.isConfirmed) return;
+
+    setProcessingId(item.id);
+    try {
+      const res = await api.incorporarItemBuet(token, item.tipoEntidad, item.id);
+      await Swal.fire({
+        title: '¡Incorporación Exitosa!',
+        text: res?.mensaje || `El elemento "${item.referencia}" ha sido registrado en SIVILAB con Sello Oficial para BUET.`,
+        icon: 'success',
+        confirmButtonColor: '#13322e'
+      });
+      fetchEntrantesBuet();
+      fetchResumen();
+    } catch (err: any) {
+      Swal.fire('Error al incorporar', err?.message || 'Ocurrió un error al procesar la incorporación.', 'error');
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleDescartarItem = async (item: any) => {
+    const confirmRes = await Swal.fire({
+      title: '¿Descartar este Registro?',
+      text: `¿Confirma que desea marcar como descartado el registro "${item.referencia}"? No se insertará en el catálogo de SIVILAB.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, Descartar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#64748b'
+    });
+
+    if (!confirmRes.isConfirmed) return;
+
+    setProcessingId(item.id);
+    try {
+      await api.descartarItemBuet(token, item.tipoEntidad, item.id);
+      showToast(`Registro "${item.referencia}" descartado del buzón.`);
+      fetchEntrantesBuet();
+    } catch (err: any) {
+      Swal.fire('Error al descartar', err?.message || 'Ocurrió un error al descartar el elemento.', 'error');
+    } finally {
+      setProcessingId(null);
+    }
   };
 
   const handleCopyCurp = (curp: string) => {
@@ -405,6 +542,19 @@ export default function ValidacionView() {
     });
   }, [data.candidatos, searchQuery, filtroVerificacion]);
 
+  const filteredEntrantes = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return (entrantesBuet || []).filter((item: any) => {
+      const matchesTipo = filtroTipoEntrante === 'TODOS' || item.tipoEntidad === filtroTipoEntrante;
+      const matchesSearch = !q || 
+        (item.referencia && item.referencia.toLowerCase().includes(q)) || 
+        (item.tipoEntidad && item.tipoEntidad.toLowerCase().includes(q)) ||
+        (item.idBue && item.idBue.toString().includes(q)) ||
+        (item.jsonData && item.jsonData.toLowerCase().includes(q));
+      return matchesTipo && matchesSearch;
+    });
+  }, [entrantesBuet, filtroTipoEntrante, searchQuery]);
+
   // Agrupación de Empresas que tienen vacantes vigentes para la vista de tarjetas en ofertas
   const empresasConVacantes = useMemo(() => {
     const map = new Map<number, { empresa: any; vacantes: any[] }>();
@@ -463,14 +613,27 @@ export default function ValidacionView() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
-              onClick={fetchResumen}
-              disabled={loading}
+              onClick={() => setShowApiDocModal(true)}
+              className="bg-[#bc955c] hover:bg-[#d4ac6e] text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shadow-md hover:shadow-lg"
+              title="Especificación técnica de endpoints y tokens para el microservicio de BUET"
+            >
+              <Share2 className="w-4 h-4 text-slate-900" />
+              <span>API Webhook BUET</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                fetchResumen();
+                fetchEntrantesBuet();
+              }}
+              disabled={loading || loadingEntrantes}
               className="bg-white/15 hover:bg-white/25 text-white border border-white/30 px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loading || loadingEntrantes ? 'animate-spin' : ''}`} />
               <span>Actualizar Auditoría</span>
             </button>
           </div>
@@ -486,7 +649,7 @@ export default function ValidacionView() {
       )}
 
       {/* 2. Tarjetas Métricas KPI */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {/* Empresas */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 relative overflow-hidden">
           <div className="flex items-center justify-between">
@@ -594,6 +757,36 @@ export default function ValidacionView() {
             Folio SILAP, contacto y perfil completo
           </p>
         </div>
+
+        {/* 5. Buzón Entrante BUET */}
+        <div 
+          onClick={() => setActiveTab('entrantes_buet')}
+          className="bg-gradient-to-br from-indigo-50 to-purple-50 p-5 rounded-2xl border-2 border-indigo-200 shadow-sm space-y-3 relative overflow-hidden cursor-pointer hover:border-indigo-400 transition-all group"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-black uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
+              <Inbox className="w-4 h-4 text-indigo-600 group-hover:scale-110 transition-transform" />
+              Buzón Entrante BUET
+            </span>
+            <span className="text-xs font-black font-mono px-2 py-0.5 rounded-full bg-indigo-600 text-white">
+              {entrantesBuet.length}
+            </span>
+          </div>
+          <div className="flex items-baseline justify-between">
+            <p className="text-3xl font-black text-indigo-950">{entrantesBuet.length}</p>
+            <p className="text-xs text-indigo-700 font-medium">por incorporar</p>
+          </div>
+          <div className="w-full bg-indigo-100 h-2 rounded-full overflow-hidden">
+            <div 
+              className="bg-indigo-600 h-full transition-all duration-500 rounded-full" 
+              style={{ width: `${Math.min(100, entrantesBuet.length * 20)}%` }} 
+            />
+          </div>
+          <p className="text-[10px] text-indigo-800 font-bold flex items-center justify-between">
+            <span>📥 Eventos vía Webhook</span>
+            <span className="text-[9px] underline group-hover:text-indigo-900">Ver pendientes →</span>
+          </p>
+        </div>
       </div>
 
       {/* 3. Panel de Guía de Criterios Clave */}
@@ -688,6 +881,24 @@ export default function ValidacionView() {
               <Building2 className="w-4 h-4 text-[#f5d085]" />
               <span>3. Empresas ({filteredEmpresas.length})</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('entrantes_buet')}
+              className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shadow-2xs relative ${
+                activeTab === 'entrantes_buet'
+                  ? 'bg-gradient-to-r from-indigo-900 to-indigo-800 text-white shadow-sm font-black'
+                  : 'bg-indigo-50/80 text-indigo-900 hover:bg-indigo-100 border border-indigo-200'
+              }`}
+            >
+              <Inbox className="w-4 h-4 text-amber-300" />
+              <span>4. 📥 Entrantes BUET ({entrantesBuet.length})</span>
+              {entrantesBuet.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 ml-1">
+                  {entrantesBuet.length}
+                </span>
+              )}
+            </button>
           </div>
 
           <div className="flex items-center gap-2 ml-auto">
@@ -765,6 +976,30 @@ export default function ValidacionView() {
                 <span>+ Registrar Empresa</span>
               </button>
             )}
+
+            {activeTab === 'entrantes_buet' && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={fetchEntrantesBuet}
+                  disabled={loadingEntrantes}
+                  className="bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 px-3 py-1.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  title="Refrescar buzón de eventos entrantes"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingEntrantes ? 'animate-spin' : ''}`} />
+                  <span>Refrescar Buzón</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowApiDocModal(true)}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  title="Consultar o compartir documentación técnica del Webhook BUET"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>API Webhook</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -773,7 +1008,15 @@ export default function ValidacionView() {
           <div className="relative w-full sm:w-96">
             <input
               type="text"
-              placeholder={`Buscar en ${activeTab === 'vacantes' ? 'ofertas o empresas...' : activeTab === 'candidatos' ? 'candidatos por nombre, CURP, teléfono...' : 'empresas...'}`}
+              placeholder={`Buscar en ${
+                activeTab === 'vacantes' 
+                  ? 'ofertas o empresas...' 
+                  : activeTab === 'candidatos' 
+                    ? 'candidatos por nombre, CURP, teléfono...' 
+                    : activeTab === 'empresas' 
+                      ? 'empresas...' 
+                      : 'entrantes del buzón por referencia, ID BUET...'
+              }`}
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#13322e] focus:ring-1 focus:ring-[#13322e]/20 text-slate-800 font-medium"
@@ -781,41 +1024,64 @@ export default function ValidacionView() {
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-              <Sliders className="w-3 h-3" />
-              Filtrar Certificación:
-            </span>
-            <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs">
-              <button
-                type="button"
-                onClick={() => setFiltroVerificacion('TODOS')}
-                className={`px-3 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
-                  filtroVerificacion === 'TODOS' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Todos
-              </button>
-              <button
-                type="button"
-                onClick={() => setFiltroVerificacion('VERIFICADOS')}
-                className={`px-3 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
-                  filtroVerificacion === 'VERIFICADOS' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Verificados
-              </button>
-              <button
-                type="button"
-                onClick={() => setFiltroVerificacion('PENDIENTES')}
-                className={`px-3 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
-                  filtroVerificacion === 'PENDIENTES' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Pendientes
-              </button>
+          {activeTab === 'entrantes_buet' ? (
+            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                <Sliders className="w-3 h-3" />
+                Tipo de Entidad:
+              </span>
+              <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs">
+                {(['TODOS', 'SOLICITANTE', 'VACANTE', 'EMPRESA'] as const).map(tipo => (
+                  <button
+                    key={tipo}
+                    type="button"
+                    onClick={() => setFiltroTipoEntrante(tipo)}
+                    className={`px-3 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                      filtroTipoEntrante === tipo ? 'bg-indigo-700 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    {tipo === 'TODOS' ? 'Todos' : tipo === 'SOLICITANTE' ? 'Candidatos' : tipo === 'VACANTE' ? 'Vacantes' : 'Empresas'}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                <Sliders className="w-3 h-3" />
+                Filtrar Certificación:
+              </span>
+              <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setFiltroVerificacion('TODOS')}
+                  className={`px-3 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                    filtroVerificacion === 'TODOS' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Todos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFiltroVerificacion('VERIFICADOS')}
+                  className={`px-3 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                    filtroVerificacion === 'VERIFICADOS' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Verificados
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFiltroVerificacion('PENDIENTES')}
+                  className={`px-3 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                    filtroVerificacion === 'PENDIENTES' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Pendientes
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1815,6 +2081,546 @@ export default function ValidacionView() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* SECCIÓN 4: ENTRANTES BUET (BUZÓN INBOUND Y VALIDACIÓN DE INCORPORACIÓN)  */}
+      {/* ========================================================================= */}
+      {activeTab === 'entrantes_buet' && (
+        <div className="space-y-4">
+          {/* Banner Informativo */}
+          <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-purple-900 rounded-2xl p-5 text-white shadow-md border border-indigo-500/30 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-400 text-slate-950 flex items-center gap-1 shadow-xs">
+                  <Inbox className="w-3 h-3" />
+                  Buzón Inbound • Microservicio BUET
+                </span>
+                <span className="text-[11px] font-mono text-indigo-200">
+                  Total en cola: <strong>{entrantesBuet.length}</strong>
+                </span>
+              </div>
+              <h2 className="text-lg font-black text-white flex items-center gap-2">
+                Eventos Entrantes para Incorporación a SIVILAB
+              </h2>
+              <p className="text-xs text-indigo-200 max-w-2xl leading-relaxed">
+                Registros notificados vía Webhook desde el Microservicio de BUET (<code className="bg-indigo-950/60 px-1 py-0.5 rounded text-amber-300">api.interop.seyt.gob.mx</code>). Al pulsar <strong>Incorporar a SIVILAB</strong>, el sistema inserta el registro formalmente con <strong>Sello Oficial para BUET</strong>.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowApiDocModal(true)}
+                className="bg-white hover:bg-slate-100 text-indigo-900 font-black px-4 py-2 rounded-xl text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <Share2 className="w-4 h-4 text-indigo-700" />
+                <span>Ver API Webhook</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Listado de Entrantes */}
+          {loadingEntrantes ? (
+            <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <RefreshCw className="w-8 h-8 text-indigo-600 animate-spin mx-auto" />
+              <p className="text-sm font-bold text-slate-700">Consultando eventos entrantes del buzón...</p>
+            </div>
+          ) : filteredEntrantes.length === 0 ? (
+            <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <div className="w-16 h-16 rounded-full bg-indigo-50 border border-indigo-200 flex items-center justify-center mx-auto text-indigo-600">
+                <CheckCircle2 className="w-8 h-8" />
+              </div>
+              <h3 className="text-base font-bold text-slate-800">No hay eventos pendientes en el buzón</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Todos los eventos notificados desde BUET han sido incorporados a SIVILAB o no hay nuevos registros recibidos vía Webhook.
+              </p>
+              <div className="pt-2 flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={fetchEntrantesBuet}
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
+                >
+                  Refrescar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowApiDocModal(true)}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Especificación de Integración</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {filteredEntrantes.map((item: any) => {
+                const isWorking = processingId === item.id;
+                const isEmpresa = item.tipoEntidad === 'EMPRESA';
+                const isVacante = item.tipoEntidad === 'VACANTE';
+                const isSolicitante = item.tipoEntidad === 'SOLICITANTE';
+                const jsonKey = `${item.tipoEntidad}-${item.id}`;
+                const isJsonExpanded = Boolean(expandedJsonItems[jsonKey]);
+
+                let parsedJson: any = null;
+                try {
+                  parsedJson = item.jsonData ? JSON.parse(item.jsonData) : null;
+                } catch {
+                  parsedJson = item.jsonData;
+                }
+
+                return (
+                  <div 
+                    key={jsonKey}
+                    className={`bg-white rounded-2xl border transition-all duration-200 shadow-sm hover:shadow-md flex flex-col justify-between overflow-hidden ${
+                      isEmpresa 
+                        ? 'border-purple-200 hover:border-purple-300' 
+                        : isVacante 
+                          ? 'border-amber-200 hover:border-amber-300' 
+                          : 'border-emerald-200 hover:border-emerald-300'
+                    }`}
+                  >
+                    {/* Header de Tarjeta */}
+                    <div className={`p-4 border-b flex items-center justify-between ${
+                      isEmpresa 
+                        ? 'bg-purple-50/70 border-purple-100' 
+                        : isVacante 
+                          ? 'bg-amber-50/70 border-amber-100' 
+                          : 'bg-emerald-50/70 border-emerald-100'
+                    }`}>
+                      <div className="flex items-center gap-2">
+                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-white shadow-xs ${
+                          isEmpresa ? 'bg-purple-700' : isVacante ? 'bg-amber-600' : 'bg-emerald-700'
+                        }`}>
+                          {isEmpresa ? <Building2 className="w-4 h-4" /> : isVacante ? <Briefcase className="w-4 h-4" /> : <Users className="w-4 h-4" />}
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
+                            {isEmpresa ? 'Empresa BUET' : isVacante ? 'Oferta de Empleo' : 'Candidato BUET'}
+                          </span>
+                          <span className="text-xs font-mono font-bold text-slate-800">
+                            ID BUE: #{item.idBue || '—'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+                        {item.estatus || 'Pendiente'}
+                      </span>
+                    </div>
+
+                    {/* Cuerpo de la Tarjeta */}
+                    <div className="p-4 space-y-3 flex-1 text-xs">
+                      <div>
+                        <h4 className="font-black text-slate-900 text-sm leading-snug line-clamp-2" title={item.referencia}>
+                          {item.referencia || 'Sin Referencia'}
+                        </h4>
+                        <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1 font-mono">
+                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Recibido: {item.fechaRecepcion ? new Date(item.fechaRecepcion).toLocaleString('es-MX') : 'Reciente'}</span>
+                        </p>
+                      </div>
+
+                      {/* Detalles Rápidos del Payload */}
+                      {parsedJson && typeof parsedJson === 'object' && (
+                        <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 text-[11px] space-y-1 font-mono">
+                          {parsedJson.curp && (
+                            <p className="truncate"><span className="text-slate-400 font-bold">CURP:</span> <strong className="text-slate-800">{parsedJson.curp}</strong></p>
+                          )}
+                          {parsedJson.rfc && (
+                            <p className="truncate"><span className="text-slate-400 font-bold">RFC:</span> <strong className="text-slate-800">{parsedJson.rfc}</strong></p>
+                          )}
+                          {parsedJson.salario && (
+                            <p className="truncate"><span className="text-slate-400 font-bold">Salario:</span> <strong className="text-slate-800">${Number(parsedJson.salario).toLocaleString()} MXN</strong></p>
+                          )}
+                          {parsedJson.email && (
+                            <p className="truncate"><span className="text-slate-400 font-bold">Email:</span> <span className="text-slate-700">{parsedJson.email}</span></p>
+                          )}
+                          {parsedJson.telefono && (
+                            <p className="truncate"><span className="text-slate-400 font-bold">Tel:</span> <span className="text-slate-700">{parsedJson.telefono}</span></p>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Visor Plegable de JSON */}
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => toggleExpandJson(jsonKey)}
+                          className="w-full text-left text-[11px] font-bold text-indigo-700 hover:text-indigo-900 flex items-center justify-between p-1.5 rounded-lg hover:bg-indigo-50/60 transition-colors cursor-pointer"
+                        >
+                          <span className="flex items-center gap-1">
+                            {isJsonExpanded ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            <span>{isJsonExpanded ? 'Ocultar Payload JSON' : 'Ver Payload Completo (JSON)'}</span>
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-400">{isJsonExpanded ? '▲' : '▼'}</span>
+                        </button>
+
+                        {isJsonExpanded && (
+                          <div className="mt-2 relative">
+                            <pre className="bg-slate-900 text-emerald-400 p-3 rounded-xl font-mono text-[10px] max-h-48 overflow-auto border border-slate-700">
+                              {typeof parsedJson === 'object' ? JSON.stringify(parsedJson, null, 2) : item.jsonData}
+                            </pre>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(typeof parsedJson === 'object' ? JSON.stringify(parsedJson, null, 2) : item.jsonData);
+                                showToast('Payload copiado al portapapeles.');
+                              }}
+                              className="absolute top-2 right-2 bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1 rounded text-[10px] font-mono flex items-center gap-1 border border-slate-600 cursor-pointer"
+                            >
+                              <Copy className="w-3 h-3" />
+                              <span>Copiar</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Acciones de la Tarjeta */}
+                    <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleIncorporarItem(item)}
+                        disabled={isWorking}
+                        className="flex-1 bg-gradient-to-r from-[#13322e] to-[#1e4a43] hover:from-[#1b443e] hover:to-[#285c54] text-white py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                      >
+                        {isWorking ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5 text-[#f5d085]" />
+                        )}
+                        <span>Incorporar a SIVILAB</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDescartarItem(item)}
+                        disabled={isWorking}
+                        className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 transition-colors cursor-pointer"
+                        title="Descartar este evento del buzón"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL INSTITUCIONAL: ESPECIFICACIÓN Y CONEXIÓN API WEBHOOK BUET           */}
+      {/* ========================================================================= */}
+      {showApiDocModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white w-full max-w-4xl max-h-[90vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-slate-200">
+            {/* Header del Modal */}
+            <div className="p-5 sm:p-6 bg-gradient-to-r from-[#13322e] via-[#1e4a43] to-[#285c54] text-white flex justify-between items-start border-b border-[#bc955c]/30">
+              <div>
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-[#bc955c] text-slate-950 flex items-center gap-1 shadow-sm">
+                    <Share2 className="w-3 h-3" />
+                    Integración S2S Webhook
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/15 text-slate-200 border border-white/20">
+                    SIVILAB Inbound Receptor
+                  </span>
+                </div>
+                <h3 className="text-xl font-black text-white flex items-center gap-2">
+                  Especificación de API Webhook: BUET ➔ SIVILAB
+                </h3>
+                <p className="text-xs text-slate-200 mt-1 max-w-2xl leading-relaxed">
+                  Para que el microservicio de BUET (<code className="text-[#f5d085]">api.interop.seyt.gob.mx</code>) notifique en tiempo real a SIVILAB los eventos de empresas, vacantes y solicitantes, encolándolos en el Buzón para su validación e incorporación.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowApiDocModal(false)}
+                className="text-slate-300 hover:text-white p-2 rounded-xl hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            {/* Contenido Scrolleable */}
+            <div className="p-6 overflow-y-auto space-y-6 text-slate-700 text-xs text-left">
+              {/* Bloque 1: Estado y Ping en Vivo */}
+              <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                    Salud del Webhook Receptor
+                  </span>
+                  <p className="text-sm font-bold text-slate-800 flex items-center gap-2 mt-0.5">
+                    <CheckCircle className="w-4 h-4 text-emerald-600" />
+                    <span>Receptor Activo y Listo en SIVILAB</span>
+                  </p>
+                  <p className="text-[11px] text-slate-500 font-mono mt-0.5">
+                    Endpoint: <code className="bg-slate-200 px-1 py-0.5 rounded">GET /api/buzonbuet/webhook/ping</code>
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleTestWebhookPing}
+                  disabled={testingPing}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-black px-4 py-2 rounded-xl text-xs uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${testingPing ? 'animate-spin' : ''}`} />
+                  <span>Probar Ping en Vivo</span>
+                </button>
+              </div>
+
+              {/* Bloque 2: Credenciales de Seguridad (Token S2S) */}
+              <div className="space-y-2">
+                <h4 className="font-black uppercase tracking-wider text-[#13322e] text-xs flex items-center gap-1.5">
+                  <Key className="w-4 h-4 text-[#bc955c]" />
+                  <span>1. Token de Servicio (Shared Service Token)</span>
+                </h4>
+                <p className="text-slate-600">
+                  Todas las peticiones del microservicio BUET hacia este webhook deben incluir el token en cualquiera de estos dos encabezados HTTP:
+                </p>
+                <div className="bg-slate-900 text-slate-100 p-3.5 rounded-2xl font-mono text-[11px] flex items-center justify-between border border-slate-800">
+                  <div>
+                    <p className="text-slate-400 text-[10px] uppercase font-bold">Token Configurado en SIVILAB:</p>
+                    <p className="text-[#f5d085] font-black text-xs select-all mt-0.5">buet-sivilab-s2s-token-2026-secret-key</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText('buet-sivilab-s2s-token-2026-secret-key');
+                      showToast('Token copiado al portapapeles.');
+                    }}
+                    className="bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copiar</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono">
+                  <div className="p-2.5 bg-slate-50 border rounded-xl">
+                    <span className="text-slate-400 font-bold block">Opción A (Recomendada):</span>
+                    <code className="text-emerald-700 font-bold">X-Service-Token: buet-sivilab-s2s-token-2026-secret-key</code>
+                  </div>
+                  <div className="p-2.5 bg-slate-50 border rounded-xl">
+                    <span className="text-slate-400 font-bold block">Opción B (Bearer):</span>
+                    <code className="text-emerald-700 font-bold">Authorization: Bearer buet-sivilab-s2s-token-2026-secret-key</code>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bloque 3: Endpoints Inbound */}
+              <div className="space-y-2">
+                <h4 className="font-black uppercase tracking-wider text-[#13322e] text-xs flex items-center gap-1.5">
+                  <Terminal className="w-4 h-4 text-[#bc955c]" />
+                  <span>2. Endpoints Receptores de Eventos BUET</span>
+                </h4>
+                <div className="overflow-x-auto border border-slate-200 rounded-2xl">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-100 text-slate-700 font-black uppercase text-[10px] tracking-wider border-b border-slate-200">
+                      <tr>
+                        <th className="p-3">Método</th>
+                        <th className="p-3">Ruta</th>
+                        <th className="p-3">Descripción</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
+                      <tr className="bg-indigo-50/50">
+                        <td className="p-3"><span className="px-2 py-0.5 rounded font-black bg-indigo-600 text-white text-[10px]">POST</span></td>
+                        <td className="p-3 font-bold text-indigo-900">/api/buzonbuet/webhook/evento</td>
+                        <td className="p-3 font-sans text-slate-700"><strong>Endpoint Unificado</strong> (acepta tipo EMPRESA, VACANTE o SOLICITANTE).</td>
+                      </tr>
+                      <tr>
+                        <td className="p-3"><span className="px-2 py-0.5 rounded font-black bg-purple-600 text-white text-[10px]">POST</span></td>
+                        <td className="p-3 text-purple-900">/api/buzonbuet/webhook/empresa</td>
+                        <td className="p-3 font-sans text-slate-600">Receptor directo para eventos de empresas.</td>
+                      </tr>
+                      <tr>
+                        <td className="p-3"><span className="px-2 py-0.5 rounded font-black bg-amber-600 text-white text-[10px]">POST</span></td>
+                        <td className="p-3 text-amber-900">/api/buzonbuet/webhook/vacante</td>
+                        <td className="p-3 font-sans text-slate-600">Receptor directo para eventos de ofertas de empleo.</td>
+                      </tr>
+                      <tr>
+                        <td className="p-3"><span className="px-2 py-0.5 rounded font-black bg-emerald-600 text-white text-[10px]">POST</span></td>
+                        <td className="p-3 text-emerald-900">/api/buzonbuet/webhook/solicitante</td>
+                        <td className="p-3 font-sans text-slate-600">Receptor directo para eventos de solicitantes / candidatos.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Bloque 4: Ejemplo cURL */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-black uppercase tracking-wider text-[#13322e] text-xs flex items-center gap-1.5">
+                    <Terminal className="w-4 h-4 text-[#bc955c]" />
+                    <span>3. Ejemplo cURL para Enviar Evento a SIVILAB</span>
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const curlCmd = `curl -X POST "http://localhost:5128/api/buzonbuet/webhook/evento" \\
+  -H "Content-Type: application/json" \\
+  -H "X-Service-Token: buet-sivilab-s2s-token-2026-secret-key" \\
+  -d '{
+    "tipo": "SOLICITANTE",
+    "idBue": 8002,
+    "referencia": "María Elena Gómez",
+    "payload": {
+      "nombre": "María Elena Gómez",
+      "curp": "GOME890101MCHNNN02",
+      "email": "maria.gomez@ejemplo.com",
+      "telefono": "9617654321"
+    }
+  }'`;
+                      navigator.clipboard.writeText(curlCmd);
+                      showToast('Comando cURL copiado al portapapeles.');
+                    }}
+                    className="text-indigo-700 hover:text-indigo-900 font-bold flex items-center gap-1 text-[11px] cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copiar cURL</span>
+                  </button>
+                </div>
+                <pre className="bg-slate-900 text-slate-100 p-4 rounded-2xl font-mono text-[11px] overflow-x-auto border border-slate-800">
+{`curl -X POST "http://localhost:5128/api/buzonbuet/webhook/evento" \\
+  -H "Content-Type: application/json" \\
+  -H "X-Service-Token: buet-sivilab-s2s-token-2026-secret-key" \\
+  -d '{
+    "tipo": "SOLICITANTE",
+    "idBue": 8002,
+    "referencia": "María Elena Gómez",
+    "payload": {
+      "nombre": "María Elena Gómez",
+      "curp": "GOME890101MCHNNN02",
+      "email": "maria.gomez@ejemplo.com",
+      "telefono": "9617654321"
+    }
+  }'`}
+                </pre>
+              </div>
+
+              {/* Bloque 5: Snippet para el Microservicio NestJS de BUET */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-black uppercase tracking-wider text-[#13322e] text-xs flex items-center gap-1.5">
+                    <Code className="w-4 h-4 text-[#bc955c]" />
+                    <span>4. Snippet Listo para NestJS (Microservicio BUET)</span>
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nestCode = `import { Injectable, Logger } from '@nestjs/common';
+import { HttpService } from '@nestjs/axios';
+import { firstValueFrom } from 'rxjs';
+
+@Injectable()
+export class SivilabWebhookClientService {
+  private readonly logger = new Logger(SivilabWebhookClientService.name);
+  private readonly sivilabUrl = process.env.SIVILAB_WEBHOOK_URL || 'https://sivilab.seyt.gob.mx/api/buzonbuet';
+  private readonly serviceToken = process.env.SIVILAB_SERVICE_TOKEN || 'buet-sivilab-s2s-token-2026-secret-key';
+
+  constructor(private readonly httpService: HttpService) {}
+
+  async notificarSivilab(tipo: 'EMPRESA' | 'VACANTE' | 'SOLICITANTE', idBue: number, referencia: string, data: any) {
+    const endpoint = \`\${this.sivilabUrl}/webhook/evento\`;
+    const body = {
+      tipo,
+      idBue,
+      referencia,
+      payload: data
+    };
+
+    const headers = {
+      'Content-Type': 'application/json',
+      'X-Service-Token': this.serviceToken
+    };
+
+    try {
+      const response = await firstValueFrom(this.httpService.post(endpoint, body, { headers }));
+      this.logger.log(\`Evento \${tipo} #\${idBue} entregado a SIVILAB: \${JSON.stringify(response.data)}\`);
+      return response.data;
+    } catch (error: any) {
+      this.logger.error(\`Falla al notificar a SIVILAB: \${error.response?.data || error.message}\`);
+      throw error;
+    }
+  }
+}`;
+                      navigator.clipboard.writeText(nestCode);
+                      showToast('Snippet de NestJS copiado al portapapeles.');
+                    }}
+                    className="text-indigo-700 hover:text-indigo-900 font-bold flex items-center gap-1 text-[11px] cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copiar Servicio NestJS</span>
+                  </button>
+                </div>
+                <pre className="bg-slate-900 text-emerald-300 p-4 rounded-2xl font-mono text-[11px] max-h-60 overflow-auto border border-slate-800">
+{`// sivilab-webhook-client.service.ts (NestJS)
+import { Injectable, Logger } from '@nestjs/common';
+import { HttpService } from '@nestjs/axios';
+import { firstValueFrom } from 'rxjs';
+
+@Injectable()
+export class SivilabWebhookClientService {
+  private readonly logger = new Logger(SivilabWebhookClientService.name);
+  private readonly sivilabUrl = process.env.SIVILAB_WEBHOOK_URL || 'https://sivilab.seyt.gob.mx/api/buzonbuet';
+  private readonly serviceToken = process.env.SIVILAB_SERVICE_TOKEN || 'buet-sivilab-s2s-token-2026-secret-key';
+
+  constructor(private readonly httpService: HttpService) {}
+
+  async notificarSivilab(tipo: 'EMPRESA' | 'VACANTE' | 'SOLICITANTE', idBue: number, referencia: string, data: any) {
+    const endpoint = \`\${this.sivilabUrl}/webhook/evento\`;
+    const body = { tipo, idBue, referencia, payload: data };
+    const headers = {
+      'Content-Type': 'application/json',
+      'X-Service-Token': this.serviceToken
+    };
+
+    const response = await firstValueFrom(this.httpService.post(endpoint, body, { headers }));
+    return response.data;
+  }
+}`}
+                </pre>
+              </div>
+
+              {/* Guía en Markdown */}
+              <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-2xl text-[11px] text-amber-900 flex items-center justify-between">
+                <div>
+                  <strong>Documentación técnica completa:</strong>
+                  <p className="text-amber-800">
+                    Puedes consultar el archivo Markdown con todos los detalles en: <code className="bg-white px-1.5 py-0.5 rounded font-mono text-[10px] border border-amber-200">scripBD/ESPECIFICACION_API_BUET_SIVILAB.md</code>
+                  </p>
+                </div>
+                <a
+                  href="/ESPECIFICACION_API_BUET_SIVILAB.md"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs uppercase tracking-wider inline-flex items-center gap-1 shadow-xs"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Ver Archivo</span>
+                </a>
+              </div>
+            </div>
+
+            {/* Footer del Modal */}
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowApiDocModal(false)}
+                className="bg-[#13322e] hover:bg-[#1e4a43] text-white font-black px-6 py-2.5 rounded-xl text-xs uppercase tracking-wider transition-all cursor-pointer shadow-xs"
+              >
+                Cerrar Documentación
+              </button>
+            </div>
           </div>
         </div>
       )}
