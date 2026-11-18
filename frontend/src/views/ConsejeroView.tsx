@@ -2180,6 +2180,54 @@ export default function ConsejeroView() {
     return `${vigencia} (vence hoy)`;
   };
 
+  const handleToggleOfertaValidacion = async (v: any) => {
+    const targetVacId = Number(v.id || v.cveVacante);
+    const { value: selectedStatus } = await Swal.fire({
+      title: 'Validación Oficial de Oferta',
+      text: `Seleccione el estatus para "${v.puestoOfrecido}" (${v.noVacante || `VAC-${targetVacId}`}):`,
+      icon: 'question',
+      showCancelButton: true,
+      cancelButtonText: 'Cancelar',
+      confirmButtonText: 'Aplicar Estatus',
+      confirmButtonColor: '#009887',
+      input: 'radio',
+      inputOptions: {
+        '8': '🛡️ Verificada con Sello Oficial (Enviar a Buzón BUET)',
+        '7': '💼 Solo para Colocación (Uso Interno SIVILAB)',
+        '1': '📋 Vigente General (Sin Sello Oficial)'
+      },
+      inputValue: (v.estatus === 8 || v.publicarBUE) ? '8' : (v.estatus === 7 ? '7' : '1')
+    });
+
+    if (selectedStatus) {
+      const newStatus = Number(selectedStatus);
+      try {
+        await api.actualizarEstatusOferta(token, targetVacId, newStatus);
+        toast.success(
+          newStatus === 8 
+            ? '¡Oferta Verificada con Sello Oficial y enviada al Buzón BUET!' 
+            : newStatus === 7 
+              ? 'Oferta marcada como Solo para Colocación.' 
+              : 'Estatus actualizado a Vigente.'
+        );
+        
+        // Actualizar en el estado local de proxyEmpresaVacancies
+        setProxyEmpresaVacancies((prev: any[]) => prev.map((item: any) => {
+          if (Number(item.id || item.cveVacante) === targetVacId) {
+            return {
+              ...item,
+              estatus: newStatus,
+              publicarBUE: newStatus === 8
+            };
+          }
+          return item;
+        }));
+      } catch (err: any) {
+        toast.error(err?.message || 'Error al actualizar la validación de la oferta.');
+      }
+    }
+  };
+
 
   return (
     <div className="space-y-8 animate-fade-in gob-card p-8 bg-white text-left">
@@ -7200,6 +7248,25 @@ export default function ConsejeroView() {
                                               <Edit2 className="w-3 h-3 text-slate-500" />
                                               {v.estatus === 1 ? 'Editar' : 'Consultar'}
                                             </button>
+
+                                            {/* Botón de Validación Oficial BUET / Colocación */}
+                                            {v.estatus !== 3 && (
+                                              <button
+                                                type="button"
+                                                onClick={() => handleToggleOfertaValidacion(v)}
+                                                className={`font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg transition-all shadow-xs cursor-pointer inline-flex items-center gap-1.5 ${
+                                                  v.estatus === 8 || v.publicarBUE
+                                                    ? 'bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300'
+                                                    : v.estatus === 7
+                                                      ? 'bg-blue-100 hover:bg-blue-200 text-blue-950 border border-blue-300'
+                                                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                                }`}
+                                                title="Validar para BUET o marcar para Colocación"
+                                              >
+                                                <ShieldCheck className="w-3.5 h-3.5 text-[#235b4e]" />
+                                                <span>{v.estatus === 8 || v.publicarBUE ? 'Verificada' : v.estatus === 7 ? 'Solo Colocación' : 'Validar Oferta'}</span>
+                                              </button>
+                                            )}
                                           </div>
 
                                           <div className="flex items-center gap-2">
