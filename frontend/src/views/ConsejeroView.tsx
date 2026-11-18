@@ -2132,12 +2132,14 @@ export default function ConsejeroView() {
   };
 
   const getVacancyStatusColor = (v: any) => {
+    if (v.estatus === 8 || v.publicarBUE) return { bg: 'bg-gradient-to-r from-amber-100 to-yellow-100', text: 'text-amber-950 font-black border-amber-300', label: 'Verificada BUET' };
+    if (v.estatus === 7) return { bg: 'bg-blue-100', text: 'text-blue-900 font-bold border-blue-300', label: 'Solo Colocación' };
     if (v.estatus === 4) return { bg: 'bg-amber-100', text: 'text-amber-800', label: 'Vencida' };
     if (v.estatus === 5) return { bg: 'bg-green-100', text: 'text-green-800', label: 'Colocada' };
     if (v.estatus === 6) return { bg: 'bg-purple-100', text: 'text-purple-700', label: 'Privada' };
     if (v.estatus === 3) return { bg: 'bg-red-100', text: 'text-red-700', label: 'Cancelada' };
     if (v.estatus === 2) return { bg: 'bg-slate-100', text: 'text-slate-500', label: 'Cerrada' };
-    if (v.estatus !== 1) return { bg: 'bg-slate-100', text: 'text-slate-500', label: 'Inactiva' };
+    if (v.estatus !== 1 && v.estatus !== 7 && v.estatus !== 8 && v.estatus !== null && v.estatus !== undefined) return { bg: 'bg-slate-100', text: 'text-slate-500', label: 'Inactiva' };
     const targetVacId = Number(v.id || v.cveVacante);
     const placedCount = proxyEmpresaApplicants.filter((a: any) => Number(a.vacante?.id || a.vacante?.cveVacante || a.cveVacante) === targetVacId && (a.colocado === 'S' || a.status === 4)).length;
     const matchedApplicantsCount = proxyEmpresaApplicants.filter((a: any) => Number(a.vacante?.id || a.vacante?.cveVacante || a.cveVacante) === targetVacId).length;

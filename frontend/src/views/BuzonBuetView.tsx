@@ -145,6 +145,7 @@ export default function BuzonBuetView() {
 
   const [loading, setLoading] = useState<boolean>(false);
   const [syncing, setSyncing] = useState<boolean>(false);
+  const [testingConnection, setTestingConnection] = useState<boolean>(false);
   const [retryingAll, setRetryingAll] = useState<boolean>(false);
   const [creatingBackup, setCreatingBackup] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -533,6 +534,60 @@ export default function BuzonBuetView() {
     }
   };
 
+  // Evaluar en vivo la conexión con el microservicio de interoperabilidad
+  const handleProbarConexion = async () => {
+    setTestingConnection(true);
+    try {
+      const res = await api.probarConexionBuet(token!);
+      if (res.exitoso) {
+        Swal.fire({
+          icon: 'success',
+          title: '¡Microservicio de Interoperabilidad En Línea!',
+          html: `
+            <div class="text-left text-sm space-y-3">
+              <div class="p-3 bg-emerald-50 rounded-xl border border-emerald-200">
+                <p class="font-bold text-emerald-900 flex items-center gap-2">
+                  <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  Conexión Exitosa (HTTP ${res.codigoHttp} OK)
+                </p>
+                <p class="text-xs text-emerald-800 mt-1"><strong>URL Evaluada:</strong> ${res.urlProbada}</p>
+                <p class="text-xs text-emerald-800"><strong>Latencia:</strong> ${res.latenciaMs} ms</p>
+              </div>
+              <div class="p-3 bg-slate-900 text-emerald-400 font-mono text-xs rounded-xl border border-slate-700 overflow-x-auto">
+                <span class="text-slate-400">// Payload recibido desde el Microservicio (NestJS + Prisma):</span><br/>
+                ${res.respuestaRaw || '{"status": "ok"}'}
+              </div>
+              <p class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200">${res.mensaje}</p>
+            </div>
+          `,
+          confirmButtonColor: '#009887'
+        });
+      } else {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Aviso del Microservicio',
+          html: `
+            <div class="text-left text-sm space-y-2">
+              <p class="font-semibold text-amber-900">${res.mensaje}</p>
+              <p class="text-xs text-slate-500"><strong>URL:</strong> ${res.urlProbada}</p>
+              <p class="text-xs text-slate-500"><strong>Código HTTP:</strong> ${res.codigoHttp || 'Sin respuesta'}</p>
+            </div>
+          `,
+          confirmButtonColor: '#009887'
+        });
+      }
+    } catch (err: any) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Error de Comunicación',
+        text: err?.message || 'No fue posible evaluar la conexión con el microservicio.',
+        confirmButtonColor: '#009887'
+      });
+    } finally {
+      setTestingConnection(false);
+    }
+  };
+
   const handleCopyText = (txt: string, label: string = 'Texto') => {
     navigator.clipboard.writeText(txt);
     Swal.fire({
@@ -659,6 +714,18 @@ export default function BuzonBuetView() {
                   <span>Reintentar Atorados ({salud?.totalAtorados})</span>
                 </button>
               )}
+
+              {/* Botón Evaluar Conexión Microservicio */}
+              <button
+                type="button"
+                onClick={handleProbarConexion}
+                disabled={testingConnection}
+                className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 shadow-2xs cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50"
+                title="Evaluar conectividad, latencia y handshake en vivo con el microservicio de interoperabilidad"
+              >
+                <Zap className={`w-4 h-4 text-emerald-600 ${testingConnection ? 'animate-bounce' : ''}`} />
+                <span>{testingConnection ? 'Evaluando...' : 'Evaluar Conexión'}</span>
+              </button>
 
               {/* Botón Sincronizar Manual */}
               <button

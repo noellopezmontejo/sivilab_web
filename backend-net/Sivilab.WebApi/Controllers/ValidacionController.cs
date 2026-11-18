@@ -39,45 +39,13 @@ namespace Sivilab.WebApi.Controllers
         [HttpGet("resumen")]
         public async Task<IActionResult> GetResumenValidacion()
         {
-            // Empresas
-            var empresas = await _context.Empresas
-                .OrderByDescending(e => e.CveEmpresa)
-                .Take(150)
-                .Select(e => new
-                {
-                    id = e.CveEmpresa,
-                    cveEmpresa = e.CveEmpresa,
-                    nombre = e.Nombre ?? "",
-                    rfc = e.RFC ?? "",
-                    email = e.Email ?? "",
-                    telefono = e.Telefono ?? "",
-                    codigoPostal = e.CodigoPostal ?? "",
-                    direccion = e.Direccion ?? "",
-                    numExterior = e.NumExterior ?? "",
-                    cveEstados = e.CveEstados,
-                    cveMunicipios = e.CveMunicipios,
-                    cveLocalidad = e.CveLocalidad,
-                    cveActividad = e.CveActividad,
-                    cveNoTrab = e.CveNoTrab,
-                    psServicio = e.PSServicio ?? "",
-                    puestoPSS = e.PuestoPSS ?? "",
-                    entrevistador = e.Entrevistador ?? "",
-                    puestoEntr = e.PuestoEntr ?? "",
-                    horarioEntr = e.HorarioEntr ?? "",
-                    diaEntr = e.DiaEntr ?? "",
-                    folioSIISNE = e.FolioSIISNE ?? "",
-                    publicarBUE = e.PublicarBUE,
-                    totalVacantes = e.Vacantes.Count,
-                    totalVacantesVigentes = e.Vacantes.Count(v => v.Estatus == 1 || v.Estatus == 8 || v.Estatus == 7),
-                    totalVacantesVerificadas = e.Vacantes.Count(v => v.Estatus == 8 || v.PublicarBUE)
-                })
-                .ToListAsync();
-
-            // Vacantes
+            // 1. Vacantes activas y sujetas a validación (Estatus 1, 7, 8, null o PublicarBUE)
             var vacantes = await _context.Vacantes
                 .Include(v => v.Empresa)
-                .OrderByDescending(v => v.CveVacante)
-                .Take(250)
+                .Where(v => v.Estatus == 1 || v.Estatus == 7 || v.Estatus == 8 || v.Estatus == null || v.PublicarBUE == true)
+                .OrderByDescending(v => v.Fecha ?? v.Fecha_dt)
+                .ThenByDescending(v => v.CveVacante)
+                .Take(1000)
                 .Select(v => new
                 {
                     id = v.CveVacante,
@@ -104,10 +72,48 @@ namespace Sivilab.WebApi.Controllers
                 })
                 .ToListAsync();
 
-            // Candidatos (Solicitantes)
+            // 2. IDs de empresas que tienen vacantes activas encontradas
+            var empIdsConVacantes = vacantes.Where(v => v.cveEmpresa.HasValue).Select(v => v.cveEmpresa!.Value).Distinct().ToList();
+
+            // 3. Empresas: aquellas con vacantes activas, verificadas para BUET o creadas recientemente
+            var empresas = await _context.Empresas
+                .Where(e => empIdsConVacantes.Contains(e.CveEmpresa) || e.PublicarBUE == true || e.Vacantes.Any(v => v.Estatus == 1 || v.Estatus == 7 || v.Estatus == 8 || v.Estatus == null))
+                .OrderByDescending(e => e.CveEmpresa)
+                .Take(500)
+                .Select(e => new
+                {
+                    id = e.CveEmpresa,
+                    cveEmpresa = e.CveEmpresa,
+                    nombre = e.Nombre ?? "",
+                    rfc = e.RFC ?? "",
+                    email = e.Email ?? "",
+                    telefono = e.Telefono ?? "",
+                    codigoPostal = e.CodigoPostal ?? "",
+                    direccion = e.Direccion ?? "",
+                    numExterior = e.NumExterior ?? "",
+                    cveEstados = e.CveEstados,
+                    cveMunicipios = e.CveMunicipios,
+                    cveLocalidad = e.CveLocalidad,
+                    cveActividad = e.CveActividad,
+                    cveNoTrab = e.CveNoTrab,
+                    psServicio = e.PSServicio ?? "",
+                    puestoPSS = e.PuestoPSS ?? "",
+                    entrevistador = e.Entrevistador ?? "",
+                    puestoEntr = e.PuestoEntr ?? "",
+                    horarioEntr = e.HorarioEntr ?? "",
+                    diaEntr = e.DiaEntr ?? "",
+                    folioSIISNE = e.FolioSIISNE ?? "",
+                    publicarBUE = e.PublicarBUE,
+                    totalVacantes = e.Vacantes.Count,
+                    totalVacantesVigentes = e.Vacantes.Count(v => v.Estatus == 1 || v.Estatus == 8 || v.Estatus == 7 || v.Estatus == null),
+                    totalVacantesVerificadas = e.Vacantes.Count(v => v.Estatus == 8 || v.PublicarBUE)
+                })
+                .ToListAsync();
+
+            // 4. Candidatos (Solicitantes)
             var candidatos = await _context.Solicitantes
                 .OrderByDescending(s => s.CveSolicitante)
-                .Take(250)
+                .Take(500)
                 .Select(s => new
                 {
                     id = s.CveSolicitante,
