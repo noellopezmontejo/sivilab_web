@@ -228,11 +228,11 @@ export default function BuzonBuetView() {
         setBackups(data || []);
       }
     } catch (err: any) {
-      console.error("Error cargando buzón BUET:", err);
+      console.error("Error cargando buzón SIVILAB:", err);
       Swal.fire({
         icon: 'error',
         title: 'Error de carga',
-        text: 'No se pudieron consultar los registros del Buzón BUET',
+        text: 'No se pudieron consultar los registros del Buzón SIVILAB',
         confirmButtonColor: '#009887'
       });
     } finally {
@@ -653,9 +653,9 @@ export default function BuzonBuetView() {
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-bold text-slate-800">Buzón BUET</h1>
+                  <h1 className="text-2xl font-bold text-slate-800">Buzón SIVILAB</h1>
                   <span className="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-teal-100 text-[#006f62] border border-teal-200">
-                    Bolsa Única de Empleo del Trabajo
+                    Interoperabilidad BUET
                   </span>
                   <span className="text-xs px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1">
                     <Radio className="w-3 h-3 text-amber-600 animate-pulse" />
@@ -1242,7 +1242,7 @@ export default function BuzonBuetView() {
             {loading ? (
               <div className="p-12 text-center text-slate-500">
                 <RefreshCw className="w-8 h-8 animate-spin mx-auto text-[#009887] mb-2" />
-                <p className="text-sm">Consultando registros del Buzón BUET...</p>
+                <p className="text-sm">Consultando registros del Buzón SIVILAB...</p>
               </div>
             ) : currentList.length === 0 ? (
               <div className="p-12 text-center text-slate-500">

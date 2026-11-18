@@ -417,7 +417,11 @@ namespace Sivilab.WebApi.Controllers
 
         public class BuetEventoItemDto
         {
-            public string Tipo { get; set; } = "EMPRESA"; // EMPRESA, VACANTE, SOLICITANTE
+            public string? Tipo { get; set; } = "EMPRESA"; // EMPRESA, VACANTE, SOLICITANTE
+            public string? TipoEntidad { get; set; } // Soporte contrato Outbox microservicio
+            public string? TipoEvento { get; set; } // EMPRESA_VALIDACION_SOLICITADA, etc.
+            public string? CorrelationId { get; set; }
+            public string? EntidadIdOrigen { get; set; }
             public int IdBue { get; set; }
             public string? Accion { get; set; } // CREAR, ACTUALIZAR, VALIDAR, SINCRONIZAR
             public string? Referencia { get; set; } // RFC o CURP
@@ -444,8 +448,51 @@ namespace Sivilab.WebApi.Controllers
             }
             if (string.IsNullOrWhiteSpace(rawJson)) rawJson = System.Text.Json.JsonSerializer.Serialize(evento);
 
+            // Determinar Tipo de Entidad con compatibilidad para contrato Outbox
+            var tipoClean = (evento.TipoEntidad ?? evento.Tipo ?? "").Trim().ToUpper();
+            if (string.IsNullOrEmpty(tipoClean) && !string.IsNullOrEmpty(evento.TipoEvento))
+            {
+                var te = evento.TipoEvento.ToUpper();
+                if (te.Contains("EMPRESA")) tipoClean = "EMPRESA";
+                else if (te.Contains("VACANTE") || te.Contains("OFERTA")) tipoClean = "VACANTE";
+                else if (te.Contains("SOLICITANTE") || te.Contains("CANDIDATO")) tipoClean = "SOLICITANTE";
+            }
+
+            // Extraer metadatos si vienen dentro del objeto payload del microservicio
+            if (evento.Payload.HasValue && evento.Payload.Value.ValueKind == System.Text.Json.JsonValueKind.Object)
+            {
+                var p = evento.Payload.Value;
+                if (string.IsNullOrWhiteSpace(evento.Referencia))
+                {
+                    if (p.TryGetProperty("rfc", out var rfcProp)) evento.Referencia = rfcProp.GetString();
+                    else if (p.TryGetProperty("curp", out var curpProp)) evento.Referencia = curpProp.GetString();
+                }
+                if (string.IsNullOrWhiteSpace(evento.Titulo))
+                {
+                    if (p.TryGetProperty("nombre", out var nomProp)) evento.Titulo = nomProp.GetString();
+                    else if (p.TryGetProperty("razon_social", out var rzProp)) evento.Titulo = rzProp.GetString();
+                    else if (p.TryGetProperty("puesto", out var puProp)) evento.Titulo = puProp.GetString();
+                    else if (p.TryGetProperty("titulo", out var tiProp)) evento.Titulo = tiProp.GetString();
+                }
+                if (evento.IdBue == 0)
+                {
+                    if (p.TryGetProperty("id", out var idProp))
+                    {
+                        if (idProp.ValueKind == System.Text.Json.JsonValueKind.Number && idProp.TryGetInt32(out var intId)) evento.IdBue = intId;
+                        else if (idProp.ValueKind == System.Text.Json.JsonValueKind.String)
+                        {
+                            var sId = idProp.GetString() ?? "";
+                            evento.IdBue = Math.Abs(sId.GetHashCode());
+                        }
+                    }
+                    else if (!string.IsNullOrWhiteSpace(evento.EntidadIdOrigen))
+                    {
+                        evento.IdBue = Math.Abs(evento.EntidadIdOrigen.GetHashCode());
+                    }
+                }
+            }
+
             int idBuzon = 0;
-            var tipoClean = (evento.Tipo ?? "").Trim().ToUpper();
 
             switch (tipoClean)
             {

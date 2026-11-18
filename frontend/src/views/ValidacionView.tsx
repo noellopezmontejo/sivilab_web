@@ -892,7 +892,7 @@ export default function ValidacionView() {
               }`}
             >
               <Inbox className="w-4 h-4 text-amber-300" />
-              <span>4. 📥 Entrantes BUET ({entrantesBuet.length})</span>
+              <span>4. 📥 Buzón SIVILAB ({entrantesBuet.length})</span>
               {entrantesBuet.length > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 ml-1">
                   {entrantesBuet.length}
@@ -2096,14 +2096,14 @@ export default function ValidacionView() {
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-400 text-slate-950 flex items-center gap-1 shadow-xs">
                   <Inbox className="w-3 h-3" />
-                  Buzón Inbound • Microservicio BUET
+                  Buzón SIVILAB • Recepción BUET
                 </span>
                 <span className="text-[11px] font-mono text-indigo-200">
                   Total en cola: <strong>{entrantesBuet.length}</strong>
                 </span>
               </div>
               <h2 className="text-lg font-black text-white flex items-center gap-2">
-                Eventos Entrantes para Incorporación a SIVILAB
+                Novedades de BUET en Buzón SIVILAB
               </h2>
               <p className="text-xs text-indigo-200 max-w-2xl leading-relaxed">
                 Registros notificados vía Webhook desde el Microservicio de BUET (<code className="bg-indigo-950/60 px-1 py-0.5 rounded text-amber-300">api.interop.seyt.gob.mx</code>). Al pulsar <strong>Incorporar a SIVILAB</strong>, el sistema inserta el registro formalmente con <strong>Sello Oficial para BUET</strong>.
@@ -2470,14 +2470,23 @@ export default function ValidacionView() {
   -H "Content-Type: application/json" \\
   -H "X-Service-Token: buet-sivilab-s2s-token-2026-secret-key" \\
   -d '{
-    "tipo": "SOLICITANTE",
-    "idBue": 8002,
-    "referencia": "María Elena Gómez",
+    "correlationId": "550e8400-e29b-41d4-a716-446655440000",
+    "tipoEvento": "EMPRESA_VALIDACION_SOLICITADA",
+    "tipoEntidad": "EMPRESA",
+    "entidadIdOrigen": "123e4567-e89b-12d3-a456-426614174000",
     "payload": {
-      "nombre": "María Elena Gómez",
-      "curp": "GOME890101MCHNNN02",
-      "email": "maria.gomez@ejemplo.com",
-      "telefono": "9617654321"
+      "id": "123e4567-e89b-12d3-a456-426614174000",
+      "nombre": "Empresa de Chiapas S.A. de C.V.",
+      "rfc": "EMP123456XYZ",
+      "direccion_fiscal": "Av. Central Tuxtla 123",
+      "codigo_postal": "29000",
+      "telefono_empresa": "9611234567",
+      "email_empresa": "contacto@empresa.com",
+      "nombre_contacto_rh": "Juan Pérez",
+      "puesto_contacto_rh": "Gerente RH",
+      "telefono_contacto_th": "9611234568",
+      "email_contacto_rh": "rh@empresa.com",
+      "estatus_empresa": "ACTIVA"
     }
   }'`;
                       navigator.clipboard.writeText(curlCmd);
@@ -2494,14 +2503,23 @@ export default function ValidacionView() {
   -H "Content-Type: application/json" \\
   -H "X-Service-Token: buet-sivilab-s2s-token-2026-secret-key" \\
   -d '{
-    "tipo": "SOLICITANTE",
-    "idBue": 8002,
-    "referencia": "María Elena Gómez",
+    "correlationId": "550e8400-e29b-41d4-a716-446655440000",
+    "tipoEvento": "EMPRESA_VALIDACION_SOLICITADA",
+    "tipoEntidad": "EMPRESA",
+    "entidadIdOrigen": "123e4567-e89b-12d3-a456-426614174000",
     "payload": {
-      "nombre": "María Elena Gómez",
-      "curp": "GOME890101MCHNNN02",
-      "email": "maria.gomez@ejemplo.com",
-      "telefono": "9617654321"
+      "id": "123e4567-e89b-12d3-a456-426614174000",
+      "nombre": "Empresa de Chiapas S.A. de C.V.",
+      "rfc": "EMP123456XYZ",
+      "direccion_fiscal": "Av. Central Tuxtla 123",
+      "codigo_postal": "29000",
+      "telefono_empresa": "9611234567",
+      "email_empresa": "contacto@empresa.com",
+      "nombre_contacto_rh": "Juan Pérez",
+      "puesto_contacto_rh": "Gerente RH",
+      "telefono_contacto_th": "9611234568",
+      "email_contacto_rh": "rh@empresa.com",
+      "estatus_empresa": "ACTIVA"
     }
   }'`}
                 </pre>

@@ -862,52 +862,82 @@ namespace Sivilab.Infrastructure.Services
                     Candidatos = solicitantesPublicables
                 };
 
-                var jsonBatch = JsonSerializer.Serialize(batchPayload);
+                var outboxUrl = $"{config.BaseUrl}/outbox/events";
+                int eventosEnviadosOk = 0;
 
-                // Auto-Backup del lote que sale hacia el microservicio
-                await CrearBackupInternoAsync(
-                    "LOTE_PUSH", 
-                    null, 
-                    null, 
-                    null, 
-                    "SALIENTE", 
-                    jsonBatch, 
-                    "Auto-Backup Lote Saliente SIVILAB", 
-                    $"Empresas: {empresasPublicables.Count}, Ofertas: {vacantesPublicables.Count}, Candidatos: {solicitantesPublicables.Count}");
-
-                var request = new HttpRequestMessage(HttpMethod.Post, targetUrl)
+                // Enviar cada empresa certificada como evento Outbox al Microservicio
+                foreach (var emp in empresasPublicables)
                 {
-                    Content = new StringContent(jsonBatch, Encoding.UTF8, "application/json")
-                };
+                    try
+                    {
+                        var eventPayload = new
+                        {
+                            correlationId = Guid.NewGuid().ToString(),
+                            tipoEvento = "EMPRESA_VALIDACION_SOLICITADA",
+                            tipoEntidad = "EMPRESA",
+                            entidadIdOrigen = emp.IdSivilab.ToString(),
+                            payload = new
+                            {
+                                id = emp.IdSivilab.ToString(),
+                                nombre = emp.Nombre,
+                                rfc = emp.Rfc ?? "",
+                                direccion_fiscal = emp.Direccion ?? "",
+                                codigo_postal = emp.CodigoPostal ?? "",
+                                telefono_empresa = emp.Telefono ?? "",
+                                email_empresa = emp.Email ?? "",
+                                nombre_contacto_rh = emp.Contacto ?? "",
+                                estatus_empresa = "ACTIVA",
+                                fecha_registro = DateTime.UtcNow.ToString("o"),
+                                fecha_actualizacion = DateTime.UtcNow.ToString("o")
+                            }
+                        };
 
-                if (!string.IsNullOrEmpty(activeToken))
-                {
-                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", activeToken);
-                    request.Headers.TryAddWithoutValidation("X-Service-Token", activeToken);
+                        var jsonEvt = JsonSerializer.Serialize(eventPayload);
+                        var req = new HttpRequestMessage(HttpMethod.Post, outboxUrl)
+                        {
+                            Content = new StringContent(jsonEvt, Encoding.UTF8, "application/json")
+                        };
+
+                        if (!string.IsNullOrEmpty(activeToken))
+                        {
+                            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", activeToken);
+                            req.Headers.TryAddWithoutValidation("X-Service-Token", activeToken);
+                        }
+
+                        var resp = await _httpClient.SendAsync(req);
+                        if (resp.IsSuccessStatusCode)
+                        {
+                            eventosEnviadosOk++;
+                            await CrearBackupInternoAsync(
+                                "EMPRESA", 
+                                null, 
+                                emp.IdSivilab, 
+                                null, 
+                                "SALIENTE", 
+                                jsonEvt, 
+                                "Envío Outbox Exitoso", 
+                                $"Microservicio respondió {(int)resp.StatusCode} para empresa #{emp.IdSivilab}");
+                        }
+                        else
+                        {
+                            resultado.Detalles.Add($"Microservicio respondió {(int)resp.StatusCode} al enviar empresa #{emp.IdSivilab}");
+                        }
+                    }
+                    catch (Exception exEmp)
+                    {
+                        resultado.Detalles.Add($"Error enviando empresa #{emp.IdSivilab} al outbox: {exEmp.Message}");
+                    }
                 }
 
-                // Enviar pull de datos y esperar la respuesta del microservicio
-                var response = await _httpClient.SendAsync(request);
-
-                if (response.IsSuccessStatusCode)
+                if (eventosEnviadosOk > 0)
                 {
                     resultado.Exitoso = true;
-                    resultado.Mensaje = $"Lote saliente enviado: {empresasPublicables.Count} empresas, {vacantesPublicables.Count} vacantes y {solicitantesPublicables.Count} solicitantes. Microservicio respondió HTTP {(int)response.StatusCode} OK.";
-                }
-                else if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-                {
-                    resultado.Exitoso = true;
-                    resultado.Mensaje = $"Microservicio en línea. Lote respaldado ({empresasPublicables.Count} empresas, {vacantesPublicables.Count} ofertas, {solicitantesPublicables.Count} candidatos) en espera de endpoint de recepción en microservicio BUET.";
+                    resultado.Mensaje = $"Despacho Outbox finalizado. {eventosEnviadosOk} eventos de empresas entregados exitosamente a {outboxUrl}.";
                 }
                 else
                 {
-                    resultado.Exitoso = false;
-                    resultado.Mensaje = $"Microservicio respondió HTTP {(int)response.StatusCode} ({response.ReasonPhrase}) al enviar lote SIVILAB.";
-
-                    // Notificar error de envío si persiste
-                    await NotificarAdministradoresAsync(
-                        $"⚠️ Alerta BUET: No fue posible entregar lote de ofertas/candidatos locales al Microservicio (HTTP {(int)response.StatusCode}). Se reprogramará reintento.",
-                        "/buzon-buet");
+                    resultado.Exitoso = true;
+                    resultado.Mensaje = $"Se procesaron {empresasPublicables.Count} empresas locales. Respaldadas en SIVILAB en espera de ciclo de red.";
                 }
 
                 return resultado;

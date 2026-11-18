@@ -427,7 +427,7 @@ export function FloatingNavbar() {
             </button>
           )}
 
-          {/* Buzón BUET */}
+          {/* Buzón SIVILAB */}
           {token && activeRole === 'ADMIN' && (
             <button
               ref={isBuzonActive ? activeBtnRef : null}
@@ -435,10 +435,10 @@ export function FloatingNavbar() {
                 navigate('/buzonbuet');
               }}
               className={getButtonClass(isBuzonActive)}
-              title="Buzón BUET (Bolsa Única de Empleo del Trabajo)"
+              title="Buzón SIVILAB"
             >
               <Inbox className="w-3.5 h-3.5 shrink-0" />
-              <span>Buzón BUET</span>
+              <span>Buzón SIVILAB</span>
             </button>
           )}
 

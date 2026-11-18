@@ -2192,7 +2192,7 @@ export default function ConsejeroView() {
       confirmButtonColor: '#009887',
       input: 'radio',
       inputOptions: {
-        '8': '🛡️ Verificada con Sello Oficial (Enviar a Buzón BUET)',
+        '8': '🛡️ Verificada con Sello Oficial (Publicar en BUET)',
         '7': '💼 Solo para Colocación (Uso Interno SIVILAB)',
         '1': '📋 Vigente General (Sin Sello Oficial)'
       },
@@ -2205,7 +2205,7 @@ export default function ConsejeroView() {
         await api.actualizarEstatusOferta(token, targetVacId, newStatus);
         toast.success(
           newStatus === 8 
-            ? '¡Oferta Verificada con Sello Oficial y enviada al Buzón BUET!' 
+            ? '¡Oferta Verificada con Sello Oficial para sincronizar con BUET!' 
             : newStatus === 7 
               ? 'Oferta marcada como Solo para Colocación.' 
               : 'Estatus actualizado a Vigente.'
