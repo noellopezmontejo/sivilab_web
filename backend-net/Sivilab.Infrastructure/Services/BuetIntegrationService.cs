@@ -1999,14 +1999,19 @@ namespace Sivilab.Infrastructure.Services
                 while (await r.ReadAsync())
                 {
                     var estatus = r.GetString(5);
-                    if (estatus.Equals("Pendiente", StringComparison.OrdinalIgnoreCase) || estatus.Equals("ENTRANTE_BUET", StringComparison.OrdinalIgnoreCase))
+                    var json = r.GetString(4);
+                    // Solo incluir eventos genuinamente entrantes desde BUET/Microservicio (no los salientes de SIVILAB)
+                    bool esSalienteDeSivilab = json.Contains("\"origen\":\"SIVILAB_VALIDACION\"") || 
+                                               json.Contains("\"origen\": \"SIVILAB_VALIDACION\"") ||
+                                               json.Contains("\"origen\":\"SIVILAB\"");
+                    if (!esSalienteDeSivilab && (estatus.Equals("Pendiente", StringComparison.OrdinalIgnoreCase) || estatus.Equals("ENTRANTE_BUET", StringComparison.OrdinalIgnoreCase)))
                     {
                         list.Add(new BuetPendienteItemDto
                         {
                             Id = r.GetInt32(0),
                             IdBue = r.GetInt32(1),
                             Referencia = r.IsDBNull(3) ? (r.IsDBNull(2) ? "" : r.GetString(2)) : r.GetString(3),
-                            JsonData = r.GetString(4),
+                            JsonData = json,
                             Estatus = estatus,
                             TipoEntidad = "EMPRESA",
                             FechaRecepcion = r.FieldCount > 6 && !r.IsDBNull(6) ? r.GetDateTime(6) : DateTime.Now
@@ -2029,14 +2034,18 @@ namespace Sivilab.Infrastructure.Services
                 while (await r.ReadAsync())
                 {
                     var estatus = r.GetString(5);
-                    if (estatus.Equals("Pendiente", StringComparison.OrdinalIgnoreCase) || estatus.Equals("ENTRANTE_BUET", StringComparison.OrdinalIgnoreCase))
+                    var json = r.GetString(4);
+                    bool esSalienteDeSivilab = json.Contains("\"origen\":\"SIVILAB_VALIDACION\"") || 
+                                               json.Contains("\"origen\": \"SIVILAB_VALIDACION\"") ||
+                                               json.Contains("\"origen\":\"SIVILAB\"");
+                    if (!esSalienteDeSivilab && (estatus.Equals("Pendiente", StringComparison.OrdinalIgnoreCase) || estatus.Equals("ENTRANTE_BUET", StringComparison.OrdinalIgnoreCase)))
                     {
                         list.Add(new BuetPendienteItemDto
                         {
                             Id = r.GetInt32(0),
                             IdBue = r.GetInt32(1),
                             Referencia = r.IsDBNull(2) ? "" : r.GetString(2),
-                            JsonData = r.GetString(4),
+                            JsonData = json,
                             Estatus = estatus,
                             TipoEntidad = "VACANTE",
                             FechaRecepcion = r.FieldCount > 6 && !r.IsDBNull(6) ? r.GetDateTime(6) : DateTime.Now
@@ -2059,14 +2068,18 @@ namespace Sivilab.Infrastructure.Services
                 while (await r.ReadAsync())
                 {
                     var estatus = r.GetString(5);
-                    if (estatus.Equals("Pendiente", StringComparison.OrdinalIgnoreCase) || estatus.Equals("ENTRANTE_BUET", StringComparison.OrdinalIgnoreCase))
+                    var json = r.GetString(4);
+                    bool esSalienteDeSivilab = json.Contains("\"origen\":\"SIVILAB_VALIDACION\"") || 
+                                               json.Contains("\"origen\": \"SIVILAB_VALIDACION\"") ||
+                                               json.Contains("\"origen\":\"SIVILAB\"");
+                    if (!esSalienteDeSivilab && (estatus.Equals("Pendiente", StringComparison.OrdinalIgnoreCase) || estatus.Equals("ENTRANTE_BUET", StringComparison.OrdinalIgnoreCase)))
                     {
                         list.Add(new BuetPendienteItemDto
                         {
                             Id = r.GetInt32(0),
                             IdBue = r.GetInt32(1),
                             Referencia = r.IsDBNull(3) ? (r.IsDBNull(2) ? "" : r.GetString(2)) : r.GetString(3),
-                            JsonData = r.GetString(4),
+                            JsonData = json,
                             Estatus = estatus,
                             TipoEntidad = "SOLICITANTE",
                             FechaRecepcion = r.FieldCount > 6 && !r.IsDBNull(6) ? r.GetDateTime(6) : DateTime.Now
