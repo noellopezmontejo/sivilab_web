@@ -2886,6 +2886,10 @@ export const api = {
     });
   },
 
+  async actualizarEstatusOferta(token: string, id: number, estatus: number, publicarBUE?: boolean) {
+    return this.updateOfertaEstatus(token, id, estatus, publicarBUE);
+  },
+
   async verificarCandidato(token: string, id: number, verificada: boolean) {
     return fetchApi<any>(`/validacion/candidato/${id}/verificar`, {
       method: 'PUT',

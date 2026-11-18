@@ -7396,6 +7396,26 @@ export default function ConsejeroView() {
                                             >
                                               {v.estatus === 1 ? 'Editar' : 'Consultar'}
                                             </button>
+                                             {v.estatus !== 3 && (
+                                               <button
+                                                 type="button"
+                                                 onClick={(e) => {
+                                                   e.stopPropagation();
+                                                   handleToggleOfertaValidacion(v);
+                                                 }}
+                                                 className={`font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors cursor-pointer inline-flex items-center gap-1 border ${
+                                                   v.estatus === 8 || v.publicarBUE
+                                                     ? 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-300'
+                                                     : v.estatus === 7
+                                                       ? 'bg-blue-100 hover:bg-blue-200 text-blue-950 border-blue-300'
+                                                       : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                                                 }`}
+                                                 title="Validar para BUET o marcar para Colocación"
+                                               >
+                                                 <ShieldCheck className="w-2.5 h-2.5 text-[#235b4e]" />
+                                                 <span>{v.estatus === 8 || v.publicarBUE ? 'Verificada' : v.estatus === 7 ? 'Solo Colocación' : 'Validar'}</span>
+                                               </button>
+                                             )}
                                             {v.estatus === 3 ? (
                                               <>
                                                 <button

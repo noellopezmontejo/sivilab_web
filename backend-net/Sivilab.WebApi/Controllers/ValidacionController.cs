@@ -50,8 +50,8 @@ namespace Sivilab.WebApi.Controllers
                 {
                     id = v.CveVacante,
                     cveVacante = v.CveVacante,
-                    noVacante = v.NoVacante ?? $"VAC-{v.CveVacante}",
-                    folioSIISNE = v.FolioSIISNE ?? v.NoVacante ?? "",
+                    noVacante = !string.IsNullOrWhiteSpace(v.NoVacante) ? v.NoVacante : $"VAC-{v.CveVacante}",
+                    folioSIISNE = !string.IsNullOrWhiteSpace(v.FolioSIISNE) ? v.FolioSIISNE : (!string.IsNullOrWhiteSpace(v.NoVacante) ? v.NoVacante : $"VAC-{v.CveVacante}"),
                     puestoOfrecido = v.PuestoOfrecido ?? "",
                     salario = v.Salario ?? 0,
                     noPlazas = v.NoPlazas ?? 1,
@@ -75,11 +75,11 @@ namespace Sivilab.WebApi.Controllers
             // 2. IDs de empresas que tienen vacantes activas encontradas
             var empIdsConVacantes = vacantes.Where(v => v.cveEmpresa.HasValue).Select(v => v.cveEmpresa!.Value).Distinct().ToList();
 
-            // 3. Empresas: aquellas con vacantes activas, verificadas para BUET o creadas recientemente
+            // 3. Empresas: aquellas con vacantes activas o verificadas para BUET
             var empresas = await _context.Empresas
-                .Where(e => empIdsConVacantes.Contains(e.CveEmpresa) || e.PublicarBUE == true || e.Vacantes.Any(v => v.Estatus == 1 || v.Estatus == 7 || v.Estatus == 8 || v.Estatus == null))
+                .Where(e => empIdsConVacantes.Contains(e.CveEmpresa) || e.PublicarBUE == true)
                 .OrderByDescending(e => e.CveEmpresa)
-                .Take(500)
+                .Take(1000)
                 .Select(e => new
                 {
                     id = e.CveEmpresa,
