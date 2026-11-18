@@ -397,5 +397,157 @@ namespace Sivilab.WebApi.Controllers
 
             return Ok(new { message = "Solicitante recibido correctamente en Buzón BUET", idBuzon });
         }
+
+        // ==========================================
+        // WEBHOOK UNIFICADO PARA EVENTOS BUET
+        // ==========================================
+        [HttpGet("webhook/ping")]
+        [HttpPost("webhook/ping")]
+        public IActionResult WebhookPing()
+        {
+            return Ok(new
+            {
+                status = "OK",
+                service = "SIVILAB BUET Interoperability Inbound API",
+                timestamp = DateTime.Now,
+                version = "2.0",
+                message = "SIVILAB listo para recibir notificaciones y eventos desde el Microservicio BUET."
+            });
+        }
+
+        public class BuetEventoItemDto
+        {
+            public string Tipo { get; set; } = "EMPRESA"; // EMPRESA, VACANTE, SOLICITANTE
+            public int IdBue { get; set; }
+            public string? Accion { get; set; } // CREAR, ACTUALIZAR, VALIDAR, SINCRONIZAR
+            public string? Referencia { get; set; } // RFC o CURP
+            public string? Titulo { get; set; } // Razón Social o Puesto
+            public int? IdEmpresaSivilab { get; set; }
+            public System.Text.Json.JsonElement? Payload { get; set; }
+            public string? RawJson { get; set; }
+        }
+
+        [HttpPost("webhook/evento")]
+        [HttpPost("webhook/eventos")]
+        public async Task<IActionResult> WebhookRecibirEvento([FromBody] BuetEventoItemDto evento)
+        {
+            if (!ValidarTokenServicio())
+            {
+                return Unauthorized(new { message = "Token de seguridad Servicio a Servicio no válido o ausente." });
+            }
+
+            var rawJson = evento.RawJson;
+            if (string.IsNullOrWhiteSpace(rawJson) && evento.Payload.HasValue)
+            {
+                try { rawJson = evento.Payload.Value.GetRawText(); }
+                catch { rawJson = System.Text.Json.JsonSerializer.Serialize(evento); }
+            }
+            if (string.IsNullOrWhiteSpace(rawJson)) rawJson = System.Text.Json.JsonSerializer.Serialize(evento);
+
+            int idBuzon = 0;
+            var tipoClean = (evento.Tipo ?? "").Trim().ToUpper();
+
+            switch (tipoClean)
+            {
+                case "EMPRESA":
+                case "EMPRESAS":
+                    idBuzon = await _buetService.RecibirEmpresaDirectaAsync(
+                        evento.IdBue,
+                        evento.Referencia,
+                        evento.Titulo,
+                        rawJson
+                    );
+                    break;
+
+                case "VACANTE":
+                case "VACANTES":
+                case "OFERTA":
+                case "OFERTAS":
+                    idBuzon = await _buetService.RecibirVacanteDirectaAsync(
+                        evento.IdBue,
+                        evento.Titulo ?? evento.Referencia,
+                        evento.IdEmpresaSivilab,
+                        rawJson
+                    );
+                    break;
+
+                case "SOLICITANTE":
+                case "SOLICITANTES":
+                case "CANDIDATO":
+                case "CANDIDATOS":
+                    idBuzon = await _buetService.RecibirSolicitanteDirectaAsync(
+                        evento.IdBue,
+                        evento.Referencia,
+                        evento.Titulo,
+                        rawJson
+                    );
+                    break;
+
+                default:
+                    return BadRequest(new { message = $"Tipo de entidad '{evento.Tipo}' no reconocido. Tipos válidos: EMPRESA, VACANTE, SOLICITANTE." });
+            }
+
+            return Ok(new
+            {
+                success = true,
+                message = $"Evento de {tipoClean} procesado y encolado en Buzón SIVILAB exitosamente.",
+                idBuzon,
+                idBue = evento.IdBue,
+                tipo = tipoClean
+            });
+        }
+
+        // ==========================================
+        // INCORPORACIÓN MANUAL DESDE EL MÓDULO DE VALIDACIÓN
+        // ==========================================
+        [HttpGet("pendientes-incorporacion")]
+        public async Task<IActionResult> GetPendientesIncorporacion()
+        {
+            var list = await _buetService.ObtenerTodosPendientesAsync();
+            return Ok(list);
+        }
+
+        public class IncorporarBuzonRequest
+        {
+            public string Tipo { get; set; } = null!; // EMPRESA, VACANTE, SOLICITANTE
+            public int Id { get; set; } // Id en tabla Bue_*_Pendientes
+        }
+
+        [HttpPost("incorporar")]
+        public async Task<IActionResult> IncorporarItem([FromBody] IncorporarBuzonRequest request)
+        {
+            var user = User?.Identity?.Name ?? "Consejero SIVILAB";
+            try
+            {
+                object resultado = (request.Tipo ?? "").ToUpper() switch
+                {
+                    "EMPRESA" => await _buetService.IncorporarEmpresaAsync(request.Id, user),
+                    "VACANTE" => await _buetService.IncorporarVacanteAsync(request.Id, user),
+                    "SOLICITANTE" => await _buetService.IncorporarSolicitanteAsync(request.Id, user),
+                    _ => throw new ArgumentException("Tipo no válido. Debe ser EMPRESA, VACANTE o SOLICITANTE.")
+                };
+
+                return Ok(resultado);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+        }
+
+        [HttpPost("descartar")]
+        public async Task<IActionResult> DescartarItem([FromBody] IncorporarBuzonRequest request)
+        {
+            var user = User?.Identity?.Name ?? "Consejero SIVILAB";
+            try
+            {
+                var ok = await _buetService.DescartarRegistroBuzonAsync(request.Tipo, request.Id, user);
+                return Ok(new { success = ok, message = "Registro descartado del buzón de sincronización." });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+        }
     }
 }

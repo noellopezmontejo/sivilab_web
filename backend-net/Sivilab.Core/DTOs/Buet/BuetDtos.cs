@@ -114,6 +114,7 @@ namespace Sivilab.Core.DTOs.Buet
     {
         public int Id { get; set; }
         public int IdBue { get; set; }
+        public string TipoEntidad { get; set; } = "EMPRESA";
         public string Referencia { get; set; } = null!;
         public string JsonData { get; set; } = null!;
         public string Estatus { get; set; } = null!;

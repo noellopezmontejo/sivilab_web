@@ -2899,6 +2899,39 @@ export const api = {
       },
       body: JSON.stringify({ verificada })
     });
+  },
+
+  // 13. Incorporación desde Buzón BUET hacia SIVILAB
+  async getPendientesIncorporacion(token: string) {
+    return fetchApi<any[]>('/buzonbuet/pendientes-incorporacion', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async incorporarItemBuet(token: string, tipo: string, id: number) {
+    return fetchApi<any>('/buzonbuet/incorporar', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ tipo, id })
+    });
+  },
+
+  async descartarItemBuet(token: string, tipo: string, id: number) {
+    return fetchApi<any>('/buzonbuet/descartar', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ tipo, id })
+    });
+  },
+
+  async probarWebhookPing() {
+    return fetchApi<any>('/buzonbuet/webhook/ping');
   }
 };
 

@@ -1715,5 +1715,349 @@ namespace Sivilab.Infrastructure.Services
 
             return resultado;
         }
+
+        // ==========================================
+        // INCORPORACIÓN DE BUZÓN A SIVILAB
+        // ==========================================
+        public async Task<object> IncorporarEmpresaAsync(int idBuzon, string usuario)
+        {
+            using var conn = new SqlConnection(GetConnectionString());
+            await conn.OpenAsync();
+
+            int idBue = 0;
+            string? rfc = null;
+            string? razonSocial = null;
+            string jsonData = "";
+
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT IdBue, RFC, RazonSocial, JsonData FROM Bue_Empresas_Pendientes WHERE Id = @Id";
+                cmd.Parameters.Add(new SqlParameter("@Id", idBuzon));
+                using var r = await cmd.ExecuteReaderAsync();
+                if (await r.ReadAsync())
+                {
+                    idBue = r.GetInt32(0);
+                    rfc = r.IsDBNull(1) ? null : r.GetString(1);
+                    razonSocial = r.IsDBNull(2) ? null : r.GetString(2);
+                    jsonData = r.IsDBNull(3) ? "" : r.GetString(3);
+                }
+                else
+                {
+                    throw new KeyNotFoundException($"Registro de empresa en buzón #{idBuzon} no encontrado.");
+                }
+            }
+
+            int cveEmpresa = 0;
+            var empresaExistente = !string.IsNullOrEmpty(rfc) 
+                ? await _context.Empresas.FirstOrDefaultAsync(e => e.RFC == rfc) 
+                : null;
+
+            if (empresaExistente != null)
+            {
+                empresaExistente.PublicarBUE = true;
+                if (!string.IsNullOrEmpty(razonSocial)) empresaExistente.Nombre = razonSocial;
+                if (string.IsNullOrEmpty(empresaExistente.FolioSIISNE)) empresaExistente.FolioSIISNE = idBue.ToString();
+                cveEmpresa = empresaExistente.CveEmpresa;
+                await _context.SaveChangesAsync();
+            }
+            else
+            {
+                var nextId = (await _context.Empresas.MaxAsync(e => (int?)e.CveEmpresa) ?? 0) + 1;
+                var nueva = new CatEmpresa
+                {
+                    CveEmpresa = nextId,
+                    Nombre = razonSocial ?? "EMPRESA BUET",
+                    RFC = rfc ?? "",
+                    PublicarBUE = true,
+                    FolioSIISNE = idBue.ToString()
+                };
+                _context.Empresas.Add(nueva);
+                await _context.SaveChangesAsync();
+                cveEmpresa = nextId;
+            }
+
+            // Actualizar estatus en buzón vía Stored Procedure
+            await _context.Database.ExecuteSqlRawAsync(
+                "EXEC sp_Bue_Buzon_ActualizarEstatusEmpresa @p0, @p1",
+                idBuzon, "Incorporado");
+
+            // Respaldar en auditoría
+            await RegistrarFalloYReintentoAsync("EMPRESA", idBuzon, "Incorporada exitosamente a SIVILAB");
+
+            return new { success = true, cveEmpresa, idBuzon, mensaje = $"Empresa #{cveEmpresa} ({razonSocial ?? rfc}) incorporada exitosamente a SIVILAB." };
+        }
+
+        public async Task<object> IncorporarVacanteAsync(int idBuzon, string usuario)
+        {
+            using var conn = new SqlConnection(GetConnectionString());
+            await conn.OpenAsync();
+
+            int idBue = 0;
+            string? titulo = null;
+            int? idEmpresa = null;
+            string jsonData = "";
+
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT IdBue, Titulo, IdEmpresaSivilab, JsonData FROM Bue_Vacantes_Pendientes WHERE Id = @Id";
+                cmd.Parameters.Add(new SqlParameter("@Id", idBuzon));
+                using var r = await cmd.ExecuteReaderAsync();
+                if (await r.ReadAsync())
+                {
+                    idBue = r.GetInt32(0);
+                    titulo = r.IsDBNull(1) ? null : r.GetString(1);
+                    idEmpresa = r.IsDBNull(2) ? null : r.GetInt32(2);
+                    jsonData = r.IsDBNull(3) ? "" : r.GetString(3);
+                }
+                else
+                {
+                    throw new KeyNotFoundException($"Registro de vacante en buzón #{idBuzon} no encontrado.");
+                }
+            }
+
+            decimal salario = 0;
+            int plazas = 1;
+            string folio = idBue.ToString();
+
+            if (!string.IsNullOrEmpty(jsonData))
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(jsonData);
+                    var root = doc.RootElement;
+                    if (root.TryGetProperty("salario", out var sProp)) salario = sProp.GetDecimal();
+                    if (root.TryGetProperty("noPlazas", out var pProp)) plazas = pProp.GetInt32();
+                    if (root.TryGetProperty("folioSIISNE", out var fProp)) folio = fProp.GetString() ?? folio;
+                }
+                catch { }
+            }
+
+            var nextId = (await _context.Vacantes.MaxAsync(v => (int?)v.CveVacante) ?? 0) + 1;
+            var nuevaVac = new Vacante
+            {
+                CveVacante = nextId,
+                NoVacante = $"VAC-{nextId}",
+                PuestoOfrecido = titulo ?? "OFERTA LABORAL BUET",
+                Salario = salario,
+                NoPlazas = plazas > 0 ? plazas : 1,
+                Estatus = 8, // Verificada con Sello Oficial
+                PublicarBUE = true,
+                CveEmpresa = idEmpresa,
+                Fecha = DateTime.Now,
+                FolioSIISNE = folio,
+                PrestacionesLey = 1
+            };
+            _context.Vacantes.Add(nuevaVac);
+            await _context.SaveChangesAsync();
+
+            // Actualizar estatus en buzón vía Stored Procedure
+            await _context.Database.ExecuteSqlRawAsync(
+                "EXEC sp_Bue_Buzon_ActualizarEstatusVacante @p0, @p1",
+                idBuzon, "Incorporado");
+
+            return new { success = true, cveVacante = nextId, idBuzon, mensaje = $"Oferta #{nextId} ({titulo}) incorporada exitosamente con Sello Oficial BUET." };
+        }
+
+        public async Task<object> IncorporarSolicitanteAsync(int idBuzon, string usuario)
+        {
+            using var conn = new SqlConnection(GetConnectionString());
+            await conn.OpenAsync();
+
+            int idBue = 0;
+            string? curp = null;
+            string? nombreCompleto = null;
+            string jsonData = "";
+
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT IdBue, CURP, NombreCompleto, JsonData FROM Bue_Solicitantes_Pendientes WHERE Id = @Id";
+                cmd.Parameters.Add(new SqlParameter("@Id", idBuzon));
+                using var r = await cmd.ExecuteReaderAsync();
+                if (await r.ReadAsync())
+                {
+                    idBue = r.GetInt32(0);
+                    curp = r.IsDBNull(1) ? null : r.GetString(1);
+                    nombreCompleto = r.IsDBNull(2) ? null : r.GetString(2);
+                    jsonData = r.IsDBNull(3) ? "" : r.GetString(3);
+                }
+                else
+                {
+                    throw new KeyNotFoundException($"Registro de solicitante en buzón #{idBuzon} no encontrado.");
+                }
+            }
+
+            int cveSolicitante = 0;
+            var solExistente = !string.IsNullOrEmpty(curp)
+                ? await _context.Solicitantes.FirstOrDefaultAsync(s => s.Curp == curp)
+                : null;
+
+            if (solExistente != null)
+            {
+                solExistente.PublicarBUE = true;
+                solExistente.Estatus = "A";
+                if (string.IsNullOrEmpty(solExistente.FolioSiisne)) solExistente.FolioSiisne = idBue.ToString();
+                cveSolicitante = solExistente.CveSolicitante;
+                await _context.SaveChangesAsync();
+            }
+            else
+            {
+                var nextId = (await _context.Solicitantes.MaxAsync(s => (int?)s.CveSolicitante) ?? 0) + 1;
+                string nombre = nombreCompleto ?? "CANDIDATO BUET";
+                string paterno = "";
+                string materno = "";
+
+                if (!string.IsNullOrEmpty(jsonData))
+                {
+                    try
+                    {
+                        using var doc = JsonDocument.Parse(jsonData);
+                        var root = doc.RootElement;
+                        if (root.TryGetProperty("nombre", out var nProp)) nombre = nProp.GetString() ?? nombre;
+                        if (root.TryGetProperty("paterno", out var pProp)) paterno = pProp.GetString() ?? "";
+                        if (root.TryGetProperty("materno", out var mProp)) materno = mProp.GetString() ?? "";
+                    }
+                    catch { }
+                }
+
+                var nuevoSol = new Solicitante
+                {
+                    CveSolicitante = nextId,
+                    Curp = curp ?? "",
+                    Nombre = nombre,
+                    Paterno = paterno,
+                    Materno = materno,
+                    Estatus = "A",
+                    PublicarBUE = true,
+                    FolioSiisne = idBue.ToString(),
+                    Fecha_Alta = DateTime.Today
+                };
+                _context.Solicitantes.Add(nuevoSol);
+                await _context.SaveChangesAsync();
+                cveSolicitante = nextId;
+            }
+
+            // Actualizar estatus en buzón vía Stored Procedure
+            await _context.Database.ExecuteSqlRawAsync(
+                "EXEC sp_Bue_Buzon_ActualizarEstatusSolicitante @p0, @p1",
+                idBuzon, "Incorporado");
+
+            return new { success = true, cveSolicitante, idBuzon, mensaje = $"Candidato #{cveSolicitante} ({nombreCompleto ?? curp}) incorporado exitosamente a SIVILAB." };
+        }
+
+        public async Task<bool> DescartarRegistroBuzonAsync(string tipo, int idBuzon, string usuario)
+        {
+            string sp = tipo.ToUpper() switch
+            {
+                "EMPRESA" => "sp_Bue_Buzon_ActualizarEstatusEmpresa",
+                "VACANTE" => "sp_Bue_Buzon_ActualizarEstatusVacante",
+                "SOLICITANTE" => "sp_Bue_Buzon_ActualizarEstatusSolicitante",
+                _ => throw new ArgumentException("Tipo de entidad no válido. Debe ser EMPRESA, VACANTE o SOLICITANTE.")
+            };
+
+            await _context.Database.ExecuteSqlRawAsync(
+                $"EXEC {sp} @p0, @p1",
+                idBuzon, "Descartado");
+
+            return true;
+        }
+
+        public async Task<List<BuetPendienteItemDto>> ObtenerTodosPendientesAsync()
+        {
+            var list = new List<BuetPendienteItemDto>();
+            using var conn = new SqlConnection(GetConnectionString());
+            await conn.OpenAsync();
+
+            // 1. Empresas
+            try
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_Buzon_ListarEmpresas";
+                cmd.CommandType = CommandType.StoredProcedure;
+                using var r = await cmd.ExecuteReaderAsync();
+                while (await r.ReadAsync())
+                {
+                    var estatus = r.GetString(5);
+                    if (estatus.Equals("Pendiente", StringComparison.OrdinalIgnoreCase) || estatus.Equals("ENTRANTE_BUET", StringComparison.OrdinalIgnoreCase))
+                    {
+                        list.Add(new BuetPendienteItemDto
+                        {
+                            Id = r.GetInt32(0),
+                            IdBue = r.GetInt32(1),
+                            Referencia = r.IsDBNull(3) ? (r.IsDBNull(2) ? "" : r.GetString(2)) : r.GetString(3),
+                            JsonData = r.GetString(4),
+                            Estatus = estatus,
+                            TipoEntidad = "EMPRESA",
+                            FechaRecepcion = r.FieldCount > 6 && !r.IsDBNull(6) ? r.GetDateTime(6) : DateTime.Now
+                        });
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BuetIntegration] ListarEmpresas: {ex.Message}");
+            }
+
+            // 2. Vacantes
+            try
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_Buzon_ListarVacantes";
+                cmd.CommandType = CommandType.StoredProcedure;
+                using var r = await cmd.ExecuteReaderAsync();
+                while (await r.ReadAsync())
+                {
+                    var estatus = r.GetString(5);
+                    if (estatus.Equals("Pendiente", StringComparison.OrdinalIgnoreCase) || estatus.Equals("ENTRANTE_BUET", StringComparison.OrdinalIgnoreCase))
+                    {
+                        list.Add(new BuetPendienteItemDto
+                        {
+                            Id = r.GetInt32(0),
+                            IdBue = r.GetInt32(1),
+                            Referencia = r.IsDBNull(2) ? "" : r.GetString(2),
+                            JsonData = r.GetString(4),
+                            Estatus = estatus,
+                            TipoEntidad = "VACANTE",
+                            FechaRecepcion = r.FieldCount > 6 && !r.IsDBNull(6) ? r.GetDateTime(6) : DateTime.Now
+                        });
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BuetIntegration] ListarVacantes: {ex.Message}");
+            }
+
+            // 3. Solicitantes
+            try
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_Buzon_ListarSolicitantes";
+                cmd.CommandType = CommandType.StoredProcedure;
+                using var r = await cmd.ExecuteReaderAsync();
+                while (await r.ReadAsync())
+                {
+                    var estatus = r.GetString(5);
+                    if (estatus.Equals("Pendiente", StringComparison.OrdinalIgnoreCase) || estatus.Equals("ENTRANTE_BUET", StringComparison.OrdinalIgnoreCase))
+                    {
+                        list.Add(new BuetPendienteItemDto
+                        {
+                            Id = r.GetInt32(0),
+                            IdBue = r.GetInt32(1),
+                            Referencia = r.IsDBNull(3) ? (r.IsDBNull(2) ? "" : r.GetString(2)) : r.GetString(3),
+                            JsonData = r.GetString(4),
+                            Estatus = estatus,
+                            TipoEntidad = "SOLICITANTE",
+                            FechaRecepcion = r.FieldCount > 6 && !r.IsDBNull(6) ? r.GetDateTime(6) : DateTime.Now
+                        });
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BuetIntegration] ListarSolicitantes: {ex.Message}");
+            }
+
+            return list.OrderByDescending(x => x.FechaRecepcion).ToList();
+        }
     }
 }

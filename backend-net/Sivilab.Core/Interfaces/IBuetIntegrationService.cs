@@ -42,6 +42,13 @@ namespace Sivilab.Core.Interfaces
         // Salud Global del Motor y Notificaciones Multicanal
         Task<BuetSaludEstadisticasDto> ObtenerEstadisticasSaludAsync();
         Task NotificarAdministradoresAsync(string mensaje, string enlace = "/buzon-buet", int? cveUser = null);
+
+        // Incorporación a SIVILAB desde Buzón
+        Task<object> IncorporarEmpresaAsync(int idBuzon, string usuario);
+        Task<object> IncorporarVacanteAsync(int idBuzon, string usuario);
+        Task<object> IncorporarSolicitanteAsync(int idBuzon, string usuario);
+        Task<bool> DescartarRegistroBuzonAsync(string tipo, int idBuzon, string usuario);
+        Task<List<BuetPendienteItemDto>> ObtenerTodosPendientesAsync();
     }
 }
 
