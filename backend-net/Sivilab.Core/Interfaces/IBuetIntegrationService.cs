@@ -23,6 +23,7 @@ namespace Sivilab.Core.Interfaces
         Task<BuetAutoSyncStatusDto> ObtenerEstadoAutoSyncAsync();
         Task<bool> ConfigurarAutoSyncAsync(bool habilitado, int intervaloMinutos);
         Task<BuetSyncResultDto> EnviarPullPendienteAlMicroservicioAsync();
+        Task<BuetEnvioResultadoDto> EnviarEmpresaDirectaAlMicroservicioAsync(int cveEmpresa);
         Task<BuetSyncResultDto> EjecutarCicloCompletoSyncAsync();
         Task<int> RegistrarSolicitanteEnBuzonAsync(Solicitante solicitante);
         Task<int> RegistrarEmpresaEnBuzonAsync(CatEmpresa empresa);

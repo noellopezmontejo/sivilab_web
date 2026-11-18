@@ -196,5 +196,16 @@ namespace Sivilab.Core.DTOs.Buet
         public long LatenciaMs { get; set; }
         public DateTime FechaPrueba { get; set; } = DateTime.Now;
     }
+
+    public class BuetEnvioResultadoDto
+    {
+        public bool Exitoso { get; set; }
+        public int StatusCode { get; set; }
+        public string Mensaje { get; set; } = string.Empty;
+        public string? RemoteId { get; set; }
+        public string? CorrelationId { get; set; }
+        public string? PayloadEnviado { get; set; }
+        public string? RespuestaServidor { get; set; }
+    }
 }
 

@@ -950,6 +950,110 @@ namespace Sivilab.Infrastructure.Services
             }
         }
 
+        public async Task<BuetEnvioResultadoDto> EnviarEmpresaDirectaAlMicroservicioAsync(int cveEmpresa)
+        {
+            var res = new BuetEnvioResultadoDto();
+            var empresa = await _context.Empresas.AsNoTracking().FirstOrDefaultAsync(e => e.CveEmpresa == cveEmpresa);
+            if (empresa == null)
+            {
+                res.Exitoso = false;
+                res.StatusCode = 404;
+                res.Mensaje = $"Empresa #{cveEmpresa} no encontrada en SIVILAB.";
+                return res;
+            }
+
+            var config = await ObtenerConfigInfoAsync();
+            var outboxUrl = $"{config.BaseUrl}/outbox/events";
+            var activeToken = config.ActiveToken;
+            var correlationId = Guid.NewGuid().ToString();
+
+            var eventPayload = new
+            {
+                correlationId = correlationId,
+                tipoEvento = "EMPRESA_VALIDACION_SOLICITADA",
+                tipoEntidad = "EMPRESA",
+                entidadIdOrigen = empresa.CveEmpresa.ToString(),
+                payload = new
+                {
+                    id = empresa.CveEmpresa.ToString(),
+                    nombre = empresa.Nombre,
+                    rfc = empresa.RFC ?? "",
+                    direccion_fiscal = $"{empresa.Direccion ?? ""} {empresa.NumExterior ?? ""}".Trim(),
+                    codigo_postal = empresa.CodigoPostal ?? "",
+                    telefono_empresa = empresa.Telefono ?? "",
+                    email_empresa = empresa.Email ?? "",
+                    nombre_contacto_rh = empresa.Entrevistador ?? empresa.PSServicio ?? "",
+                    estatus_empresa = "ACTIVA",
+                    fecha_registro = DateTime.UtcNow.ToString("o"),
+                    fecha_actualizacion = DateTime.UtcNow.ToString("o")
+                }
+            };
+
+            var jsonEvt = JsonSerializer.Serialize(eventPayload);
+            res.CorrelationId = correlationId;
+            res.PayloadEnviado = jsonEvt;
+
+            try
+            {
+                var req = new HttpRequestMessage(HttpMethod.Post, outboxUrl)
+                {
+                    Content = new StringContent(jsonEvt, Encoding.UTF8, "application/json")
+                };
+
+                if (!string.IsNullOrEmpty(activeToken))
+                {
+                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", activeToken);
+                    req.Headers.TryAddWithoutValidation("X-Service-Token", activeToken);
+                }
+
+                var resp = await _httpClient.SendAsync(req);
+                res.StatusCode = (int)resp.StatusCode;
+                var respContent = await resp.Content.ReadAsStringAsync();
+                res.RespuestaServidor = respContent;
+
+                if (resp.IsSuccessStatusCode)
+                {
+                    res.Exitoso = true;
+                    try
+                    {
+                        using var doc = JsonDocument.Parse(respContent);
+                        if (doc.RootElement.TryGetProperty("id", out var idProp))
+                        {
+                            res.RemoteId = idProp.GetString() ?? idProp.GetInt64().ToString();
+                        }
+                    }
+                    catch { }
+
+                    res.Mensaje = $"Empresa entregada con éxito al Microservicio BUET (HTTP {(int)resp.StatusCode} Created). Evento Outbox #{res.RemoteId ?? correlationId}.";
+
+                    // Registrar en backup inmutable
+                    await CrearBackupInternoAsync(
+                        "EMPRESA",
+                        empresa.CveEmpresa,
+                        empresa.CveEmpresa,
+                        empresa.CveEmpresa,
+                        "SALIENTE",
+                        jsonEvt,
+                        "Envío Directo a Microservicio BUET",
+                        $"Destino: {outboxUrl}. Evento #{res.RemoteId}");
+                }
+                else
+                {
+                    res.Exitoso = false;
+                    res.Mensaje = $"Microservicio BUET respondió HTTP {(int)resp.StatusCode}: {respContent}";
+                }
+
+                return res;
+            }
+            catch (Exception ex)
+            {
+                res.Exitoso = false;
+                res.StatusCode = 500;
+                res.Mensaje = $"Error de comunicación con el microservicio BUET: {ex.Message}";
+                return res;
+            }
+        }
+
         // ==========================================
         // DRENADO DE REINTENTOS VENCIDOS (ANTI-ATASCO)
         // ==========================================

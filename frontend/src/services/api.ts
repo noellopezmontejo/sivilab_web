@@ -2875,6 +2875,16 @@ export const api = {
     });
   },
 
+  async enviarEmpresaAlMicroservicio(token: string, id: number) {
+    return fetchApi<any>(`/validacion/empresa/${id}/enviar-microservicio`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      }
+    });
+  },
+
   async updateOfertaEstatus(token: string, id: number, estatus: number, publicarBUE?: boolean) {
     return fetchApi<any>(`/validacion/vacante/${id}/estatus`, {
       method: 'PUT',

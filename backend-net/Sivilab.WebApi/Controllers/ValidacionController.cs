@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sivilab.Core.Entities;
 using Sivilab.Core.Interfaces;
+using Sivilab.Core.DTOs.Buet;
 using Sivilab.Infrastructure.Data;
 
 namespace Sivilab.WebApi.Controllers
@@ -182,9 +183,12 @@ namespace Sivilab.WebApi.Controllers
             await _context.SaveChangesAsync();
 
             int idBuzon = 0;
+            BuetEnvioResultadoDto? envioMicroservicio = null;
+
             if (request.Verificada)
             {
                 idBuzon = await _buetService.RegistrarEmpresaEnBuzonAsync(empresa);
+                envioMicroservicio = await _buetService.EnviarEmpresaDirectaAlMicroservicioAsync(empresa.CveEmpresa);
             }
 
             return Ok(new 
@@ -192,10 +196,20 @@ namespace Sivilab.WebApi.Controllers
                 success = true, 
                 verificada = empresa.PublicarBUE, 
                 idBuzon,
+                envioMicroservicio,
                 message = request.Verificada 
-                    ? "Empresa verificada oficialmente y enviada al Buzón BUET para interoperabilidad." 
+                    ? (envioMicroservicio?.Exitoso == true 
+                        ? $"Empresa verificada y entregada al Microservicio BUET (Evento #{envioMicroservicio.RemoteId})." 
+                        : $"Empresa verificada en SIVILAB. {envioMicroservicio?.Mensaje}")
                     : "Verificación de empresa revocada." 
             });
+        }
+
+        [HttpPost("empresa/{id}/enviar-microservicio")]
+        public async Task<IActionResult> EnviarEmpresaAlMicroservicio(int id)
+        {
+            var resultado = await _buetService.EnviarEmpresaDirectaAlMicroservicioAsync(id);
+            return Ok(resultado);
         }
 
         [HttpPut("vacante/{id}/estatus")]
