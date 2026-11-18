@@ -2285,6 +2285,19 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` }
     });
   },
+  async probarConexionBuet(token: string) {
+    return fetchApi<{
+      exitoso: boolean;
+      urlProbada: string;
+      codigoHttp: number;
+      mensaje: string;
+      respuestaRaw?: string;
+      latenciaMs: number;
+      fechaPrueba: string;
+    }>('/buzonbuet/probar-conexion', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
   async getBuzonEmpresas(token: string) {
     return fetchApi<any[]>('/buzonbuet/empresas', {
       headers: { Authorization: `Bearer ${token}` }
