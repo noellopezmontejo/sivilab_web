@@ -221,7 +221,7 @@ export const CarteraCompartidaModal: React.FC<CarteraCompartidaModalProps> = ({
   }
 
   const puestoOfrecido = vacante.puestoOfrecido || 'Puesto no especificado';
-  const noVacante = vacante.noVacante || `VAC-${vacante.cveVacante || vacante.id || ''}`;
+  const noVacante = `#${vacante.id || vacante.cveVacante || vacante.noVacante || ''}`;
   const empresaNombre = vacante.empresa?.nombreComercial || vacante.empresa?.razonSocial || vacante.nombreEmpresa || 'Empresa Registrada';
   const fechaHoy = new Date().toLocaleDateString('es-MX', {
     day: '2-digit',

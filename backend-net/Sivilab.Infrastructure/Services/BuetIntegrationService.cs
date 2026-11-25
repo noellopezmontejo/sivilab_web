@@ -970,12 +970,13 @@ namespace Sivilab.Infrastructure.Services
             var eventPayload = new
             {
                 correlationId = correlationId,
-                tipoEvento = "EMPRESA_VALIDACION_SOLICITADA",
+                tipoEvento = empresa.PublicarBUE ? "EMPRESA_VERIFICADA" : "EMPRESA_VALIDACION_SOLICITADA",
                 tipoEntidad = "EMPRESA",
                 entidadIdOrigen = empresa.CveEmpresa.ToString(),
                 payload = new
                 {
                     id = empresa.CveEmpresa.ToString(),
+                    idBue = empresa.FolioSIISNE,
                     nombre = empresa.Nombre,
                     rfc = empresa.RFC ?? "",
                     direccion_fiscal = $"{empresa.Direccion ?? ""} {empresa.NumExterior ?? ""}".Trim(),
@@ -983,7 +984,11 @@ namespace Sivilab.Infrastructure.Services
                     telefono_empresa = empresa.Telefono ?? "",
                     email_empresa = empresa.Email ?? "",
                     nombre_contacto_rh = empresa.Entrevistador ?? empresa.PSServicio ?? "",
-                    estatus_empresa = "ACTIVA",
+                    estatus_empresa = empresa.PublicarBUE ? "VERIFICADA" : "ACTIVA",
+                    estatus_validacion = empresa.PublicarBUE ? "VALIDADA_Y_VERIFICADA" : "PENDIENTE",
+                    verificada = empresa.PublicarBUE,
+                    sello_oficial = empresa.PublicarBUE,
+                    mensaje = empresa.PublicarBUE ? "La empresa ha sido validada y verificada exitosamente en SIVILAB." : "Validación solicitada.",
                     fecha_registro = DateTime.UtcNow.ToString("o"),
                     fecha_actualizacion = DateTime.UtcNow.ToString("o")
                 }
@@ -1791,6 +1796,8 @@ namespace Sivilab.Infrastructure.Services
                 var payload = new
                 {
                     idSivilab = solicitante.CveSolicitante,
+                    noCandidato = solicitante.NoCandidato ?? "",
+                    guid = solicitante.NoCandidato ?? "",
                     curp = solicitante.Curp,
                     nombre = fullName,
                     email = solicitante.Email,
@@ -1841,6 +1848,8 @@ namespace Sivilab.Infrastructure.Services
                 var payload = new
                 {
                     idSivilab = empresa.CveEmpresa,
+                    noEmpresa = empresa.NoEmpresa ?? "",
+                    guid = empresa.NoEmpresa ?? "",
                     rfc = empresa.RFC,
                     razonSocial = empresa.Nombre,
                     folioSILAP = empresa.FolioSIISNE ?? "",
@@ -1896,6 +1905,8 @@ namespace Sivilab.Infrastructure.Services
                 var payload = new
                 {
                     idSivilab = vacante.CveVacante,
+                    noVacante = vacante.NoVacante ?? "",
+                    guid = vacante.NoVacante ?? "",
                     idEmpresaSivilab = vacante.CveEmpresa,
                     folioSILAP = vacante.FolioSIISNE ?? vacante.NoVacante ?? "",
                     puesto = vacante.PuestoOfrecido,
@@ -2026,6 +2037,20 @@ namespace Sivilab.Infrastructure.Services
             }
 
             int cveEmpresa = 0;
+            string noEmpresaGuid = Guid.NewGuid().ToString().ToLower();
+            if (!string.IsNullOrEmpty(jsonData))
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(jsonData);
+                    var root = doc.RootElement;
+                    if (root.TryGetProperty("noEmpresa", out var nProp)) noEmpresaGuid = nProp.GetString() ?? noEmpresaGuid;
+                    else if (root.TryGetProperty("guid", out var gProp)) noEmpresaGuid = gProp.GetString() ?? noEmpresaGuid;
+                    else if (root.TryGetProperty("entidadIdOrigen", out var eProp)) noEmpresaGuid = eProp.GetString() ?? noEmpresaGuid;
+                }
+                catch { }
+            }
+
             var empresaExistente = !string.IsNullOrEmpty(rfc) 
                 ? await _context.Empresas.FirstOrDefaultAsync(e => e.RFC == rfc) 
                 : null;
@@ -2035,6 +2060,7 @@ namespace Sivilab.Infrastructure.Services
                 empresaExistente.PublicarBUE = true;
                 if (!string.IsNullOrEmpty(razonSocial)) empresaExistente.Nombre = razonSocial;
                 if (string.IsNullOrEmpty(empresaExistente.FolioSIISNE)) empresaExistente.FolioSIISNE = idBue.ToString();
+                if (string.IsNullOrEmpty(empresaExistente.NoEmpresa)) empresaExistente.NoEmpresa = noEmpresaGuid;
                 cveEmpresa = empresaExistente.CveEmpresa;
                 await _context.SaveChangesAsync();
             }
@@ -2047,7 +2073,8 @@ namespace Sivilab.Infrastructure.Services
                     Nombre = razonSocial ?? "EMPRESA BUET",
                     RFC = rfc ?? "",
                     PublicarBUE = true,
-                    FolioSIISNE = idBue.ToString()
+                    FolioSIISNE = idBue.ToString(),
+                    NoEmpresa = noEmpresaGuid
                 };
                 _context.Empresas.Add(nueva);
                 await _context.SaveChangesAsync();
@@ -2096,6 +2123,7 @@ namespace Sivilab.Infrastructure.Services
             decimal salario = 0;
             int plazas = 1;
             string folio = idBue.ToString();
+            string noVacanteGuid = Guid.NewGuid().ToString().ToLower();
 
             if (!string.IsNullOrEmpty(jsonData))
             {
@@ -2106,6 +2134,9 @@ namespace Sivilab.Infrastructure.Services
                     if (root.TryGetProperty("salario", out var sProp)) salario = sProp.GetDecimal();
                     if (root.TryGetProperty("noPlazas", out var pProp)) plazas = pProp.GetInt32();
                     if (root.TryGetProperty("folioSIISNE", out var fProp)) folio = fProp.GetString() ?? folio;
+                    if (root.TryGetProperty("noVacante", out var nvProp)) noVacanteGuid = nvProp.GetString() ?? noVacanteGuid;
+                    else if (root.TryGetProperty("guid", out var gProp)) noVacanteGuid = gProp.GetString() ?? noVacanteGuid;
+                    else if (root.TryGetProperty("entidadIdOrigen", out var eProp)) noVacanteGuid = eProp.GetString() ?? noVacanteGuid;
                 }
                 catch { }
             }
@@ -2114,7 +2145,7 @@ namespace Sivilab.Infrastructure.Services
             var nuevaVac = new Vacante
             {
                 CveVacante = nextId,
-                NoVacante = $"VAC-{nextId}",
+                NoVacante = noVacanteGuid,
                 PuestoOfrecido = titulo ?? "OFERTA LABORAL BUET",
                 Salario = salario,
                 NoPlazas = plazas > 0 ? plazas : 1,
@@ -2165,6 +2196,20 @@ namespace Sivilab.Infrastructure.Services
             }
 
             int cveSolicitante = 0;
+            string noCandidatoGuid = Guid.NewGuid().ToString().ToLower();
+            if (!string.IsNullOrEmpty(jsonData))
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(jsonData);
+                    var root = doc.RootElement;
+                    if (root.TryGetProperty("noCandidato", out var ncProp)) noCandidatoGuid = ncProp.GetString() ?? noCandidatoGuid;
+                    else if (root.TryGetProperty("guid", out var gProp)) noCandidatoGuid = gProp.GetString() ?? noCandidatoGuid;
+                    else if (root.TryGetProperty("entidadIdOrigen", out var eProp)) noCandidatoGuid = eProp.GetString() ?? noCandidatoGuid;
+                }
+                catch { }
+            }
+
             var solExistente = !string.IsNullOrEmpty(curp)
                 ? await _context.Solicitantes.FirstOrDefaultAsync(s => s.Curp == curp)
                 : null;
@@ -2174,6 +2219,7 @@ namespace Sivilab.Infrastructure.Services
                 solExistente.PublicarBUE = true;
                 solExistente.Estatus = "A";
                 if (string.IsNullOrEmpty(solExistente.FolioSiisne)) solExistente.FolioSiisne = idBue.ToString();
+                if (string.IsNullOrEmpty(solExistente.NoCandidato)) solExistente.NoCandidato = noCandidatoGuid;
                 cveSolicitante = solExistente.CveSolicitante;
                 await _context.SaveChangesAsync();
             }
@@ -2207,6 +2253,7 @@ namespace Sivilab.Infrastructure.Services
                     Estatus = "A",
                     PublicarBUE = true,
                     FolioSiisne = idBue.ToString(),
+                    NoCandidato = noCandidatoGuid,
                     Fecha_Alta = DateTime.Today
                 };
                 _context.Solicitantes.Add(nuevoSol);

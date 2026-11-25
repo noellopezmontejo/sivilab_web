@@ -107,6 +107,7 @@ export default function ValidacionView() {
   // Modales
   const [showEmpresaModal, setShowEmpresaModal] = useState(false);
   const [selectedEmpresaToEdit, setSelectedEmpresaToEdit] = useState<any | null>(null);
+  const [selectedBuzonItem, setSelectedBuzonItem] = useState<any | null>(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<number | null>(null);
   const [copiedCurp, setCopiedCurp] = useState<string | null>(null);
@@ -186,6 +187,67 @@ export default function ValidacionView() {
   };
 
   const handleIncorporarItem = async (item: any) => {
+    const tipo = (item.tipoEntidad || '').toUpperCase();
+
+    // Si es una Empresa, cargar al modal de empresas para que el personal verifique que los datos estén en las casillas correctas
+    if (tipo === 'EMPRESA') {
+      let parsed: any = {};
+      try {
+        parsed = typeof item.jsonData === 'string' ? JSON.parse(item.jsonData) : (item.jsonData || {});
+      } catch {
+        parsed = {};
+      }
+      const p = parsed.payload && typeof parsed.payload === 'object' ? parsed.payload : parsed;
+
+      // Buscar si la empresa ya existe en SIVILAB por RFC para enlazar su ID
+      const rfcTarget = (p.rfc || parsed.rfc || (item.referencia && item.referencia.length <= 13 ? item.referencia : '')).trim().toUpperCase();
+      let existingEmpresa = data?.empresas?.find((e: any) => e.rfc && e.rfc.trim().toUpperCase() === rfcTarget);
+
+      if (!existingEmpresa && rfcTarget) {
+        try {
+          const searchRes = await api.searchEmpresas(token, rfcTarget);
+          if (Array.isArray(searchRes) && searchRes.length > 0) {
+            existingEmpresa = searchRes.find((e: any) => e.rfc && e.rfc.trim().toUpperCase() === rfcTarget) || searchRes[0];
+          }
+        } catch { }
+      }
+
+      const empresaDataParaModal = {
+        ...(existingEmpresa || {}),
+        id: existingEmpresa?.id || existingEmpresa?.cveEmpresa,
+        cveEmpresa: existingEmpresa?.cveEmpresa || existingEmpresa?.id,
+        nombre: p.nombre || p.razon_social || p.razonSocial || existingEmpresa?.nombre || item.referencia || '',
+        razonSocial: p.nombre || p.razon_social || p.razonSocial || existingEmpresa?.nombre || item.referencia || '',
+        rfc: rfcTarget || existingEmpresa?.rfc || '',
+        email: p.email_empresa || p.email || p.correo || existingEmpresa?.email || '',
+        telefono: p.telefono_empresa || p.telefono || existingEmpresa?.telefono || '',
+        codigoPostal: p.codigo_postal || p.codigoPostal || p.cp || existingEmpresa?.codigoPostal || '',
+        direccion: p.direccion_fiscal || p.direccion || p.calle || p.domicilio || existingEmpresa?.direccion || '',
+        numExterior: p.num_exterior || p.numExterior || p.numero_exterior || existingEmpresa?.numExterior || '',
+        cveEstados: p.estado_id ?? p.cveEstados ?? existingEmpresa?.cveEstados ?? 7, // Chiapas
+        cveMunicipios: p.municipio_id ?? p.cveMunicipios ?? existingEmpresa?.cveMunicipios ?? 14,
+        cveLocalidad: p.cveLocalidad ?? existingEmpresa?.cveLocalidad ?? 1,
+        cveActividad: p.actividad_economica_id ?? p.cveActividad ?? existingEmpresa?.cveActividad ?? 1,
+        cveNoTrab: p.tamaño_empresa_id ?? p.cveNoTrab ?? existingEmpresa?.cveNoTrab ?? 2,
+        psServicio: p.nombre_contacto_rh || p.contacto || existingEmpresa?.psServicio || '',
+        puestoPSS: p.puesto_contacto_rh || existingEmpresa?.puestoPSS || '',
+        entrevistador: p.nombre_contacto_rh || existingEmpresa?.entrevistador || '',
+        puestoEntr: p.puesto_contacto_rh || existingEmpresa?.puestoEntr || '',
+        horarioEntr: p.horario_entrevistas || p.horarioEntr || existingEmpresa?.horarioEntr || '',
+        diaEntr: p.dias_entrevista || p.diaEntr || existingEmpresa?.diaEntr || '',
+        folioSIISNE: item.idBue ? item.idBue.toString() : (p.id || existingEmpresa?.folioSIISNE || ''),
+        publicarBUE: true, // Dictaminar como Verificada para BUET
+        _buzonItem: item,
+        _idBuzon: item.id,
+        _idBue: item.idBue
+      };
+
+      setSelectedEmpresaToEdit(empresaDataParaModal);
+      setSelectedBuzonItem(item);
+      setShowEmpresaModal(true);
+      return;
+    }
+
     const confirmRes = await Swal.fire({
       title: '¿Incorporar a SIVILAB?',
       html: `<div class="text-left text-sm text-slate-700 space-y-2">
@@ -553,6 +615,7 @@ export default function ValidacionView() {
       const matchesSearch = !q || 
         (v.puestoOfrecido && v.puestoOfrecido.toLowerCase().includes(q)) || 
         (v.noVacante && v.noVacante.toLowerCase().includes(q)) ||
+        (String(v.id || v.cveVacante || '').includes(q.replace(/^#/, ''))) ||
         (v.folioSIISNE && v.folioSIISNE.toLowerCase().includes(q)) ||
         (v.empresaNombre && v.empresaNombre.toLowerCase().includes(q));
       const isVerificada = v.estatus === 8 || Boolean(v.publicarBUE);
@@ -1329,7 +1392,7 @@ export default function ValidacionView() {
                                   <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                                     <div className="space-y-1.5 flex-1">
                                       <div className="flex items-center gap-2 flex-wrap">
-                                        <span className="font-mono text-xs font-bold text-slate-400">{v.noVacante}</span>
+                                        <span className="font-mono text-xs font-bold text-slate-700">#{v.id || v.cveVacante}</span>
                                         <h4 className="text-sm font-black text-slate-900 uppercase">
                                           {v.puestoOfrecido}
                                         </h4>
@@ -1504,7 +1567,7 @@ export default function ValidacionView() {
 
                         return (
                           <tr key={v.id} className="hover:bg-slate-50/70 transition-colors">
-                            <td className="p-4 font-mono text-slate-400">{v.noVacante}</td>
+                            <td className="p-4 font-mono font-bold text-slate-700">#{v.id || v.cveVacante}</td>
                             <td className="p-4 font-bold text-slate-900">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <span>{v.puestoOfrecido}</span>
@@ -2713,11 +2776,17 @@ export class SivilabWebhookClientService {
       {/* Modal Institucional para Crear o Modificar Empresa */}
       <EmpresaModal
         isOpen={showEmpresaModal}
-        onClose={() => setShowEmpresaModal(false)}
+        onClose={() => {
+          setShowEmpresaModal(false);
+          setSelectedEmpresaToEdit(null);
+          setSelectedBuzonItem(null);
+        }}
         empresaToEdit={selectedEmpresaToEdit}
+        buzonItem={selectedBuzonItem}
         onSuccess={() => {
           fetchResumen();
-          showToast(selectedEmpresaToEdit ? 'Empresa actualizada exitosamente.' : 'Nueva empresa registrada exitosamente.');
+          fetchEntrantesBuet();
+          showToast(selectedEmpresaToEdit ? 'Empresa actualizada y verificada exitosamente.' : 'Nueva empresa registrada y verificada exitosamente.');
         }}
       />
 

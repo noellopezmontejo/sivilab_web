@@ -32,6 +32,7 @@ namespace Sivilab.Core.Entities
         public string? Estatus { get; set; }
 
         // Nuevos campos del perfil extendido
+        public string? NoCandidato { get; set; }
         public string? FolioSiisne { get; set; }
         public DateTime? Fechanac { get; set; }
         public decimal? Edad { get; set; }

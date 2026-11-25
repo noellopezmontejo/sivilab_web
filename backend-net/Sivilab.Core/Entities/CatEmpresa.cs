@@ -27,6 +27,7 @@ namespace Sivilab.Core.Entities
         public string? DiaEntr { get; set; }
         public string? FolioSIISNE { get; set; }
         public string? Password { get; set; }
+        public string? NoEmpresa { get; set; }
 
         // Navigation properties
         public virtual ICollection<Vacante> Vacantes { get; set; } = new List<Vacante>();

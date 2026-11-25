@@ -280,6 +280,7 @@ namespace Sivilab.WebApi.Controllers
                 estatus = seeker.Estatus,
 
                 // New fields
+                noCandidato = seeker.NoCandidato ?? "",
                 folioSiisne = seeker.FolioSiisne,
                 fechanac = seeker.Fechanac,
                 edad = seeker.Edad,
@@ -1723,7 +1724,17 @@ namespace Sivilab.WebApi.Controllers
                 {
                     var sql = @"
                         SELECT 
-                            'CITA' AS Tipo,
+                            CASE 
+                                WHEN a.CveTipoCita = 10 
+                                     OR o.Observacion LIKE '%[LLAMADA CALL CENTER%' 
+                                     OR o.Observacion LIKE '%[SEGUIMIENTO DE CITA%' 
+                                     OR o.Observacion LIKE '%[SEGUIMIENTO LIBRE%' 
+                                     OR o.Observacion LIKE '%[ATENCIÓN LIBRE%'
+                                     OR o.Observacion LIKE '%[ATENCION LIBRE%'
+                                     OR orig.Descripcion LIKE '%LLAMADA%'
+                                THEN 'SEGUIMIENTO DE CITA'
+                                ELSE 'CITA'
+                            END AS Tipo,
                             a.Fecha AS Fecha,
                             ISNULL(o.Observacion, 'Cita registrada sin observaciones') AS Descripcion,
                             ISNULL(c.Descripcion, 'Registrada') AS Estatus,
@@ -1928,6 +1939,48 @@ namespace Sivilab.WebApi.Controllers
                     ";
                     var p0 = new Microsoft.Data.SqlClient.SqlParameter("@p0", id);
                     items = await _context.Database.SqlQueryRaw<ExpedienteItem>(sql, p0).ToListAsync();
+                }
+
+                // Homogeneizar Tipo para Seguimientos de Cita / Llamadas Call Center
+                foreach (var item in items)
+                {
+                    if (item.Tipo == "CITA" && (
+                        (item.Descripcion != null && (
+                            item.Descripcion.Contains("[LLAMADA CALL CENTER", StringComparison.OrdinalIgnoreCase) ||
+                            item.Descripcion.Contains("[SEGUIMIENTO DE CITA", StringComparison.OrdinalIgnoreCase) ||
+                            item.Descripcion.Contains("[SEGUIMIENTO LIBRE", StringComparison.OrdinalIgnoreCase) ||
+                            item.Descripcion.Contains("[ATENCIÓN LIBRE", StringComparison.OrdinalIgnoreCase) ||
+                            item.Descripcion.Contains("[ATENCION LIBRE", StringComparison.OrdinalIgnoreCase)
+                        )) ||
+                        (item.OrigenAtencion != null && item.OrigenAtencion.Contains("LLAMADA", StringComparison.OrdinalIgnoreCase))
+                    ))
+                    {
+                        item.Tipo = "SEGUIMIENTO DE CITA";
+                    }
+                }
+
+                // Las citas eliminadas solo deben ser visibles para el Administrador
+                var roleClaims = User.Claims
+                    .Where(c => c.Type == System.Security.Claims.ClaimTypes.Role || c.Type == "rol" || c.Type == "Role" || c.Type == "UserType" || c.Type == "idRol" || c.Type == "IdRol")
+                    .Select(c => c.Value)
+                    .ToList();
+
+                bool isAdmin = roleClaims.Any(r => 
+                    string.Equals(r, "ADMINISTRADOR", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(r, "ADMIN", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(r, "Administrador", StringComparison.OrdinalIgnoreCase) ||
+                    r == "1"
+                ) || User.IsInRole("ADMINISTRADOR") || User.IsInRole("ADMIN") || User.IsInRole("Administrador");
+
+                if (!isAdmin)
+                {
+                    items = items.Where(item => 
+                        !((item.Tipo == "CITA" || item.Tipo == "SEGUIMIENTO DE CITA") && (
+                            string.Equals(item.Estatus, "Eliminada", StringComparison.OrdinalIgnoreCase) ||
+                            (item.Estatus != null && item.Estatus.Contains("Eliminad", StringComparison.OrdinalIgnoreCase)) ||
+                            (item.Descripcion != null && item.Descripcion.Contains("Eliminación de cita", StringComparison.OrdinalIgnoreCase))
+                        ))
+                    ).ToList();
                 }
 
                 return Ok(items);

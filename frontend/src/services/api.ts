@@ -1506,6 +1506,10 @@ export const api = {
     return response.json();
   },
 
+  async addObservacionCita(token: string, citaId: number, data: { observacion: string }) {
+    return this.createObservacionCita(token, citaId, data);
+  },
+
   async updateObservacion(token: string, observacionId: number, data: { observacion: string }) {
     const response = await fetch(`${API_BASE_URL}/consejeros/observaciones/${observacionId}`, {
       method: 'PUT',
@@ -1662,21 +1666,6 @@ export const api = {
     });
   },
 
-  async registrarSeguimientoCandidato(token: string, payload: any) {
-    const response = await fetch(`${API_BASE_URL}/consejeros/seguimiento/registrar`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify(payload)
-    });
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || 'Error al registrar el seguimiento.');
-    }
-    return await response.json();
-  },
 
   async getEscuelas(token: string) {
     return fetchApi<any[]>(`/catalogos/escuelas`, {
@@ -2743,6 +2732,16 @@ export const api = {
     });
   },
 
+  async getReporteDependientes(token: string, params: any = {}) {
+    const q = new URLSearchParams();
+    Object.keys(params).forEach(k => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') q.append(k, params[k].toString());
+    });
+    return fetchApi<any[]>(`/reportes/dependientes?${q.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
   async descargarReporteExcel(token: string, tipo: string, params: any = {}) {
     const q = new URLSearchParams();
     Object.keys(params).forEach(k => {
@@ -2952,6 +2951,113 @@ export const api = {
 
   async probarWebhookPing() {
     return fetchApi<any>('/buzonbuet/webhook/ping');
+  },
+
+  // 14. Portal Público de Ofertas y Postulaciones (QR y Enlace Web Abierto)
+  async getOfertaPublica(identificador: string) {
+    return fetchApi<any>(`/portal-publico/oferta/${encodeURIComponent(identificador)}`);
+  },
+
+  async registrarPostulacionPublica(formData: FormData) {
+    const response = await fetch(`${API_BASE_URL}/portal-publico/postular`, {
+      method: 'POST',
+      body: formData
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || data.details || 'Error al procesar la postulación.');
+    }
+    return data;
+  },
+
+  async getPostulacionesPorVacante(token: string, cveVacante: number | string) {
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    return fetchApi<any[]>(`/portal-publico/postulaciones/vacante/${cveVacante}`, {
+      headers
+    });
+  },
+
+  async actualizarEstatusPostulacion(token: string, id: number, data: { estatus: string; atendidoPor?: string; observaciones?: string }) {
+    return fetchApi<any>(`/portal-publico/postulaciones/${id}/estatus`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+  },
+
+  async getMunicipiosPublicos() {
+    return fetchApi<any[]>('/catalogos/ubicacion/municipios?estado=07');
+  },
+
+  // ── Bolsa de Trabajo Pública (Portal Público) ──────────────────────────────
+  async getFiltrosBolsaTrabajo() {
+    return fetchApi<any>('/portal-publico/filtros-bolsa', { headers: {} });
+  },
+
+  async getVacantesPublicas(params: {
+    busqueda?: string;
+    cveMunicipio?: number;
+    cveEscolaridad?: number;
+    salarioMin?: number;
+    soloSinExperiencia?: boolean;
+    soloAbriendoEspacios?: boolean;
+    pagina?: number;
+    registrosPorPagina?: number;
+  }) {
+    const qs = new URLSearchParams();
+    if (params.busqueda) qs.set('busqueda', params.busqueda);
+    if (params.cveMunicipio) qs.set('cveMunicipio', String(params.cveMunicipio));
+    if (params.cveEscolaridad) qs.set('cveEscolaridad', String(params.cveEscolaridad));
+    if (params.salarioMin) qs.set('salarioMin', String(params.salarioMin));
+    if (params.soloSinExperiencia) qs.set('soloSinExperiencia', 'true');
+    if (params.soloAbriendoEspacios) qs.set('soloAbriendoEspacios', 'true');
+    if (params.pagina) qs.set('pagina', String(params.pagina));
+    if (params.registrosPorPagina) qs.set('registrosPorPagina', String(params.registrosPorPagina));
+    return fetchApi<any>(`/portal-publico/vacantes?${qs.toString()}`, { headers: {} });
+  },
+
+  async registrarSolicitudEmpresa(dto: { nombreEmpresa: string; contactoNombre?: string; telefono: string; email?: string; municipio?: string; puestoOfrecido?: string; salario?: number; noPlazas?: number; descripcion?: string; giro?: string }) {
+    return fetchApi<any>('/portal-publico/solicitud-empresa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dto) });
+  },
+
+  async getSolicitudesEmpresaPublica(estatus?: string, pagina = 1) {
+    const qs = new URLSearchParams();
+    if (estatus && estatus !== 'Todas') qs.set('estatus', estatus);
+    qs.set('pagina', String(pagina));
+    return fetchApi<{ items: any[]; spPendiente?: boolean; mensaje?: string }>(`/portal-publico/solicitudes-empresa?${qs.toString()}`, { headers: {} });
+  },
+
+  async actualizarEstatusSolicitudEmpresa(
+    id: number,
+    estatus: string,
+    atendidoPor?: string,
+    cveVacante?: number,
+    cveEmpresa?: number,
+    observaciones?: string
+  ) {
+    return fetchApi<any>(`/portal-publico/solicitudes-empresa/${id}/estatus`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ estatus, atendidoPor, cveVacante, cveEmpresa, observaciones })
+    });
+  },
+
+  async consultarSeguimientoEmpresa(folio: string) {
+    return fetchApi<any>(`/portal-publico/seguimiento-empresa/${encodeURIComponent(folio.trim())}`, { headers: {} });
+  },
+
+  async getCandidatosCompatibles(params: { cveMunicipio?: number; cveEscolaridad?: number; puestoKeyword?: string }) {
+    const qs = new URLSearchParams();
+    if (params.cveMunicipio) qs.set('cveMunicipio', String(params.cveMunicipio));
+    if (params.cveEscolaridad) qs.set('cveEscolaridad', String(params.cveEscolaridad));
+    if (params.puestoKeyword) qs.set('puestoKeyword', params.puestoKeyword);
+    return fetchApi<any>(`/portal-publico/candidatos-compatibles?${qs.toString()}`, { headers: {} });
   }
 };
 

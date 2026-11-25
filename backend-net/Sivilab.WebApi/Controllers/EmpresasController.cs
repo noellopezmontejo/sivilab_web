@@ -572,8 +572,8 @@ namespace Sivilab.WebApi.Controllers
                 return Unauthorized(new { error = "Solo empresas registradas o consejeros autorizados pueden registrar vacantes." });
             }
 
-            // Generate vacancy number — max 10 chars as defined in DB
-            string noVacante = $"V{DateTime.Now:yyMMdd}{new Random().Next(10, 99)}";
+            // Identificador GUID único para vinculación oficial con BUET
+            string noVacante = Guid.NewGuid().ToString().ToLower();
 
             DateTime? parsedVigencia = null;
             if (!string.IsNullOrEmpty(request.Vigencia) && DateTime.TryParse(request.Vigencia, out var tempVig))
@@ -586,6 +586,7 @@ namespace Sivilab.WebApi.Controllers
                 NoVacante = noVacante,
                 PuestoOfrecido = request.PuestoOfrecido,
                 CveOcupacion = request.CveOcupacion,
+                NoPlazas = request.NoPlazas > 0 ? request.NoPlazas : 1,
                 Salario = request.Salario,
                 CveEscolaridadMin = request.CveEscolaridadMin,
                 CveEscolaridadMax = request.CveEscolaridadMax,
@@ -1259,7 +1260,8 @@ namespace Sivilab.WebApi.Controllers
                 diaEntr = e.DiaEntr ?? "",
                 folioSIISNE = e.FolioSIISNE ?? "",
                 password = e.Password ?? "",
-                publicarBUE = e.PublicarBUE
+                publicarBUE = e.PublicarBUE,
+                noEmpresa = e.NoEmpresa ?? ""
             };
         }
 
@@ -1334,7 +1336,8 @@ namespace Sivilab.WebApi.Controllers
                 HorarioEntr = request.HorarioEntr,
                 DiaEntr = request.DiaEntr,
                 FolioSIISNE = request.FolioSIISNE,
-                PublicarBUE = request.PublicarBUE
+                PublicarBUE = request.PublicarBUE,
+                NoEmpresa = Guid.NewGuid().ToString().ToLower()
             };
 
             _context.Empresas.Add(empresa);
@@ -1447,6 +1450,7 @@ namespace Sivilab.WebApi.Controllers
 
                 vacancy.PuestoOfrecido = TruncateStr(request.PuestoOfrecido, 100) ?? vacancy.PuestoOfrecido;
                 vacancy.CveOcupacion = request.CveOcupacion;
+                vacancy.NoPlazas = request.NoPlazas > 0 ? request.NoPlazas : 1;
                 vacancy.Salario = request.Salario;
                 vacancy.CveEscolaridadMin = request.CveEscolaridadMin;
                 vacancy.CveEscolaridadMax = request.CveEscolaridadMax;

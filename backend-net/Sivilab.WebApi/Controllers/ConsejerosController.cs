@@ -535,9 +535,18 @@ namespace Sivilab.WebApi.Controllers
 
             try
             {
+                var cita = await _context.AtencionesSolicitante.FirstOrDefaultAsync(a => a.CveAtencion == id);
+                if (cita == null)
+                {
+                    return NotFound(new { error = "Cita o atención no encontrada." });
+                }
+
+                int cveSolicitante = cita.CveSolicitante ?? 0;
+                int cveEstatusCita = cita.CveEstatusCita ?? 1;
+
                 await _context.Database.ExecuteSqlRawAsync(
-                    "EXEC sp_RegistrarObservacionCita @CveAtencion = {0}, @Observacion = {1}",
-                    id, request.Observacion
+                    "EXEC sp_AgregarObservacion @CveAtencion = {0}, @CveSolicitante = {1}, @Observacion = {2}, @CveEstatusCita = {3}, @CveUser = {4}",
+                    id, cveSolicitante, request.Observacion, cveEstatusCita, cveUser
                 );
 
                 return Ok(new { success = true, message = "Observación agregada correctamente a la cita." });

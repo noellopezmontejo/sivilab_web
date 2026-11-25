@@ -104,6 +104,7 @@ namespace Sivilab.WebApi.Controllers
                     horarioEntr = e.HorarioEntr ?? "",
                     diaEntr = e.DiaEntr ?? "",
                     folioSIISNE = e.FolioSIISNE ?? "",
+                    noEmpresa = e.NoEmpresa ?? "",
                     publicarBUE = e.PublicarBUE,
                     totalVacantes = e.Vacantes.Count,
                     totalVacantesVigentes = e.Vacantes.Count(v => v.Estatus == 1 || v.Estatus == 8 || v.Estatus == 7 || v.Estatus == null),
@@ -132,6 +133,7 @@ namespace Sivilab.WebApi.Controllers
                     cp = s.Cp,
                     cveOcupacion = s.CveOcupacion ?? "",
                     cveEscolaridad = s.CveEscolaridad,
+                    noCandidato = s.NoCandidato ?? "",
                     publicarBUE = s.PublicarBUE,
                     estatus = s.Estatus ?? "A",
                     fechaAlta = s.Fecha_Alta

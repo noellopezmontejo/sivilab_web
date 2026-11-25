@@ -22,7 +22,8 @@ import {
   AlertCircle,
   ShieldCheck,
   FileText,
-  Printer
+  Printer,
+  Baby
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAppContext } from '../context/AppContext';
@@ -40,7 +41,8 @@ type ReportType =
   | 'sin-seguimiento'
   | 'citas'
   | 'eventos'
-  | 'seguimiento';
+  | 'seguimiento'
+  | 'dependientes';
 
 export default function ReportesView() {
   const { token, userInfo, centrosAtencion } = useAppContext();
@@ -97,7 +99,8 @@ export default function ReportesView() {
     totalSinSeguimiento: 0,
     tasaColocacion: 0,
     totalCitas: 0,
-    totalEventos: 0
+    totalEventos: 0,
+    totalDependientes: 0
   });
 
   const [reportData, setReportData] = useState<any[]>([]);
@@ -117,6 +120,7 @@ export default function ReportesView() {
     if (canSeeGeneral) {
       tabs.push(
         { id: 'buscadores', label: 'Buscadores de Empleo', icon: Users, count: resumen.totalBuscadores },
+        { id: 'dependientes', label: 'Dependientes Económicos', icon: Baby, count: resumen.totalDependientes },
         { id: 'empresas', label: 'Empresas', icon: Building2, count: resumen.totalEmpresas },
         { id: 'vacantes', label: 'Ofertas / Vacantes', icon: Briefcase, count: resumen.totalVacantes },
         { id: 'postulaciones', label: 'Postulaciones', icon: Send, count: resumen.totalPostulaciones },
@@ -150,6 +154,7 @@ export default function ReportesView() {
     if (canSeeGeneral) {
       kpis.push(
         { label: 'Buscadores', value: resumen.totalBuscadores, icon: Users, color: 'text-[#009887]', bg: 'bg-[#009887]/10', border: 'border-[#009887]/30' },
+        { label: 'Dependientes', value: resumen.totalDependientes, icon: Baby, color: 'text-indigo-600', bg: 'bg-indigo-50', border: 'border-indigo-200', badge: 'Familias' },
         { label: 'Empresas', value: resumen.totalEmpresas, icon: Building2, color: 'text-[#c90166]', bg: 'bg-[#c90166]/10', border: 'border-[#c90166]/30' },
         { label: 'Ofertas Totales', value: resumen.totalVacantes, icon: Briefcase, color: 'text-[#545454]', bg: 'bg-[#d3c2b4]/30', border: 'border-[#d3c2b4]' },
         { label: 'Postulaciones', value: resumen.totalPostulaciones, icon: Send, color: 'text-[#009887]', bg: 'bg-[#009887]/10', border: 'border-[#009887]/30' },
@@ -275,6 +280,9 @@ export default function ReportesView() {
           break;
         case 'seguimiento':
           data = await api.getReporteSeguimiento(token, params);
+          break;
+        case 'dependientes':
+          data = await api.getReporteDependientes(token, params);
           break;
       }
       const rawList = Array.isArray(data) ? data : [];
@@ -936,6 +944,23 @@ function renderTableHeaders(tab: ReportType) {
           <th className="p-3">Detalle</th>
         </>
       );
+    case 'dependientes':
+      return (
+        <>
+          <th className="p-3">Folio</th>
+          <th className="p-3">Buscador de Empleo</th>
+          <th className="p-3">Unidad Operativa</th>
+          <th className="p-3">Municipio</th>
+          <th className="p-3 text-center">Total Dep.</th>
+          <th className="p-3 text-center">Mayores (&gt;16)</th>
+          <th className="p-3 text-center">Menores (&lt;16)</th>
+          <th className="p-3">Detalle Primera Infancia</th>
+          <th className="p-3">Ingreso Familiar</th>
+          <th className="p-3">Contacto</th>
+          <th className="p-3">Fecha Registro</th>
+          <th className="p-3">Estatus</th>
+        </>
+      );
   }
 }
 
@@ -1215,6 +1240,71 @@ function renderTableRow(tab: ReportType, row: any, onVerFormato?: (row: any) => 
           <td className="p-3 text-slate-600">{row.modulo}</td>
           <td className="p-3 text-[11px] text-slate-500 max-w-sm truncate" title={row.detalle}>
             {row.detalle}
+          </td>
+        </>
+      );
+    case 'dependientes':
+      return (
+        <>
+          <td className="p-3 font-mono text-[10px] font-bold text-slate-600">
+            #{row.cveSolicitante}
+          </td>
+          <td className="p-3">
+            <span className="font-bold text-slate-800 block text-xs">{row.nombreCompleto}</span>
+            <span className="text-[10px] text-slate-400 font-mono block">CURP: {row.curp}</span>
+          </td>
+          <td className="p-3 text-[11px] font-semibold text-[#235b4e]">
+            {row.unidadOperativa || 'Oficina SNE'}
+          </td>
+          <td className="p-3 text-slate-600 text-xs">
+            {row.municipio || 'Chiapas'}
+          </td>
+          <td className="p-3 text-center">
+            <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full font-bold font-mono text-xs bg-indigo-50 text-indigo-700 border border-indigo-200 shadow-2xs">
+              {row.totalDependientes || 0}
+            </span>
+          </td>
+          <td className="p-3 text-center font-mono font-medium text-slate-600">
+            {row.mayores || 0}
+          </td>
+          <td className="p-3 text-center font-mono font-bold text-sky-700">
+            {row.menores || 0}
+          </td>
+          <td className="p-3 text-xs max-w-xs">
+            {row.detallePrimeraInfancia ? (
+              <span className="inline-block bg-emerald-50 text-emerald-800 border border-emerald-200/80 rounded-md px-2 py-1 text-[11px] font-medium leading-tight">
+                👶 {row.detallePrimeraInfancia}
+              </span>
+            ) : (row.menores && row.menores > 0) ? (
+              <span className="text-slate-400 text-[10px] italic">
+                {row.menores} menor(es) registrado(s)
+              </span>
+            ) : (
+              <span className="text-slate-300 text-[10px]">—</span>
+            )}
+          </td>
+          <td className="p-3 font-mono font-semibold text-emerald-700 text-xs">
+            {row.ingresoMensual && Number(row.ingresoMensual) > 0 ? (
+              `$${Number(row.ingresoMensual).toLocaleString('es-MX')} MXN`
+            ) : (
+              <span className="text-slate-400 font-normal">Sin registro</span>
+            )}
+          </td>
+          <td className="p-3 text-[11px] text-slate-600">
+            <span className="block font-mono">{row.telefono || 'Sin teléfono'}</span>
+            <span className="text-[10px] text-slate-400 block truncate max-w-[150px]">{row.correo || ''}</span>
+          </td>
+          <td className="p-3 font-mono text-[11px] text-slate-600">
+            {formatDate(row.fechaRegistro)}
+          </td>
+          <td className="p-3">
+            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+              row.estatusDescripcion === 'Colocado' ? 'bg-emerald-100 text-emerald-800' :
+              row.estatusDescripcion === 'Activo' ? 'bg-sky-100 text-sky-800' :
+              'bg-slate-100 text-slate-700'
+            }`}>
+              {row.estatusDescripcion || 'Registrado'}
+            </span>
           </td>
         </>
       );

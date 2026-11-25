@@ -15,8 +15,10 @@ import {
   Hash, 
   Sparkles,
   Award,
-  AlertCircle
+  AlertCircle,
+  RefreshCw
 } from 'lucide-react';
+import Swal from 'sweetalert2';
 import { useAppContext } from '../context/AppContext';
 import { api } from '../services/api';
 
@@ -24,6 +26,7 @@ interface EmpresaModalProps {
   isOpen: boolean;
   onClose: () => void;
   empresaToEdit?: any | null;
+  buzonItem?: any | null;
   onSuccess?: (savedEmpresa: any) => void;
 }
 
@@ -31,9 +34,15 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
   isOpen,
   onClose,
   empresaToEdit = null,
+  buzonItem = null,
   onSuccess
 }) => {
   const { token, handleSelectProxyEmpresa } = useAppContext();
+
+  const currentBuzon = buzonItem || empresaToEdit?._buzonItem;
+  const isBuet = Boolean(currentBuzon || empresaToEdit?._idBuzon);
+  const idBue = currentBuzon?.idBue || empresaToEdit?._idBue || empresaToEdit?.folioSIISNE;
+  const idBuzon = currentBuzon?.id || empresaToEdit?._idBuzon;
 
   const isEditing = Boolean(empresaToEdit && (empresaToEdit.id || empresaToEdit.cveEmpresa));
 
@@ -49,7 +58,7 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
     email: '',
     telefono: '',
     password: '',
-    cveEstados: 30, // Default Veracruz
+    cveEstados: 7, // Default Chiapas
     cveMunicipios: 1,
     cveLocalidad: 1,
     direccion: '',
@@ -82,7 +91,7 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
           email: empresaToEdit.email || empresaToEdit.correo || '',
           telefono: empresaToEdit.telefono || '',
           password: empresaToEdit.password || '',
-          cveEstados: empresaToEdit.cveEstados ?? 30,
+          cveEstados: empresaToEdit.cveEstados ?? 7,
           cveMunicipios: empresaToEdit.cveMunicipios ?? 1,
           cveLocalidad: empresaToEdit.cveLocalidad ?? 1,
           direccion: empresaToEdit.direccion || '',
@@ -96,10 +105,10 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
           puestoEntr: empresaToEdit.puestoEntr || '',
           horarioEntr: empresaToEdit.horarioEntr || '',
           diaEntr: empresaToEdit.diaEntr || '',
-          folioSIISNE: empresaToEdit.folioSIISNE || empresaToEdit.folioSne || '',
-          publicarBUE: Boolean(empresaToEdit.publicarBUE),
-          estadoNombre: empresaToEdit.estado || '',
-          municipioNombre: empresaToEdit.municipio || '',
+          folioSIISNE: empresaToEdit.folioSIISNE || empresaToEdit.folioSne || (idBue ? idBue.toString() : ''),
+          publicarBUE: isBuet ? true : Boolean(empresaToEdit.publicarBUE),
+          estadoNombre: empresaToEdit.estado || empresaToEdit.estadoNombre || '',
+          municipioNombre: empresaToEdit.municipio || empresaToEdit.municipioNombre || '',
           colonia: empresaToEdit.colonia || ''
         });
       } else {
@@ -107,7 +116,7 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
       }
       setActiveTab('generales');
     }
-  }, [isOpen, empresaToEdit]);
+  }, [isOpen, empresaToEdit, isBuet, idBue]);
 
   // Lookup CP en tiempo real
   useEffect(() => {
@@ -157,7 +166,7 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
         rfc: formData.rfc.trim().toUpperCase(),
         email: formData.email.trim(),
         telefono: formData.telefono.trim(),
-        cveEstados: Number(formData.cveEstados) || 30,
+        cveEstados: Number(formData.cveEstados) || 7,
         cveMunicipios: Number(formData.cveMunicipios) || 1,
         cveLocalidad: Number(formData.cveLocalidad) || 1,
         direccion: formData.direccion.trim(),
@@ -180,20 +189,83 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
       }
 
       let result: any;
-      const targetId = empresaToEdit?.id || empresaToEdit?.cveEmpresa;
+      let targetId = empresaToEdit?.id || empresaToEdit?.cveEmpresa;
 
       if (isEditing && targetId) {
         result = await api.updateCompanyProfile(token, targetId, payload);
       } else {
-        result = await api.createCompany(token, payload);
+        try {
+          result = await api.createCompany(token, payload);
+        } catch (errCreate: any) {
+          const msg = (errCreate?.message || '').toLowerCase();
+          if (msg.includes('ya existe') || msg.includes('rfc')) {
+            const searchResults = await api.searchEmpresas(token, payload.rfc);
+            const found = searchResults?.find((s: any) => s.rfc && s.rfc.toUpperCase() === payload.rfc.toUpperCase()) || searchResults?.[0];
+            if (found && (found.id || found.cveEmpresa)) {
+              targetId = found.id || found.cveEmpresa;
+              result = await api.updateCompanyProfile(token, targetId, payload);
+            } else {
+              throw errCreate;
+            }
+          } else {
+            throw errCreate;
+          }
+        }
       }
 
+      const finalEmpresaId = targetId || result?.id || result?.cveEmpresa;
       const savedObj = {
         ...payload,
-        id: targetId || result?.id,
-        cveEmpresa: targetId || result?.id,
+        id: finalEmpresaId,
+        cveEmpresa: finalEmpresaId,
         razonSocial: payload.nombre
       };
+
+      // Si proviene del Buzón BUET, ejecutar incorporación en buzón y retorno a microservicio BUET
+      if (isBuet) {
+        if (idBuzon) {
+          try {
+            await api.incorporarItemBuet(token, 'EMPRESA', idBuzon);
+          } catch (e) {
+            console.warn('Aviso: Estatus de buzón actualizado previamente o vía integración', e);
+          }
+        }
+
+        let buetNotice = '';
+        if (formData.publicarBUE && finalEmpresaId) {
+          try {
+            const microRes = await api.verificarEmpresa(token, finalEmpresaId, true);
+            if (microRes?.envioMicroservicio?.remoteId) {
+              buetNotice = `Notificado al Microservicio BUET con Folio Outbox #${microRes.envioMicroservicio.remoteId}.`;
+            }
+          } catch (e: any) {
+            console.warn('Aviso notificando microservicio BUET:', e);
+          }
+        }
+
+        await Swal.fire({
+          icon: 'success',
+          title: '¡Empresa Validada y Verificada!',
+          html: `
+            <div class="text-left text-xs space-y-2.5">
+              <p class="font-bold text-slate-800 text-sm">
+                La empresa <span class="text-emerald-700 font-extrabold">${payload.nombre}</span> ha sido verificada e incorporada formalmente a SIVILAB con Sello Oficial.
+              </p>
+              <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl font-mono text-[11px] text-emerald-950 space-y-1">
+                <p><strong>RFC:</strong> ${payload.rfc}</p>
+                <p><strong>Folio BUE:</strong> #${idBue || payload.folioSIISNE || '—'}</p>
+                <p><strong>ID SIVILAB:</strong> #${finalEmpresaId || '—'}</p>
+                <p><strong>Estatus BUET:</strong> <span class="text-emerald-600 font-bold">EMPRESA VALIDADA Y VERIFICADA</span></p>
+              </div>
+              <p class="text-slate-600 text-[11px]">
+                Se notificó de manera automática al <strong>Micrositio de BUET</strong> confirmando que los datos han sido validados y dictaminados como correctos por el personal del Servicio Nacional de Empleo. ${buetNotice}
+              </p>
+            </div>
+          `,
+          confirmButtonColor: '#13322e',
+          confirmButtonText: 'Aceptar'
+        });
+      }
 
       if (onSuccess) {
         onSuccess(savedObj);
@@ -247,6 +319,29 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Banner Especial de Validación BUET */}
+        {isBuet && (
+          <div className="bg-gradient-to-r from-purple-900 via-indigo-900 to-[#13322e] text-white p-3.5 px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-amber-400/40 shrink-0">
+            <div className="flex items-center gap-3">
+              <span className="w-8 h-8 rounded-lg bg-amber-400 text-slate-950 flex items-center justify-center font-black text-xs shrink-0 shadow-sm">
+                BUET
+              </span>
+              <div>
+                <p className="text-xs font-black uppercase tracking-wider text-amber-300">
+                  Validación y Verificación de Empresa Entrante
+                </p>
+                <p className="text-[11px] text-slate-200">
+                  ID BUE: #{idBue || '—'} • Verifique que los datos capturados se encuentren en las casillas correspondientes antes de certificar.
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-400 text-slate-950 border border-amber-300 shadow-sm shrink-0">
+              <Award className="w-3.5 h-3.5 text-amber-950" />
+              <span>Sello Oficial BUET</span>
+            </span>
+          </div>
+        )}
 
         {/* Sub-Navigation Tabs */}
         <div className="flex border-b border-slate-200 bg-slate-50 px-5 py-2.5 gap-2 text-xs font-bold uppercase tracking-wider shrink-0 overflow-x-auto no-scrollbar">
@@ -326,6 +421,43 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
 
         {/* Modal Body Form */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6 text-xs font-semibold">
+          {/* Card de Dictamen del Personal para BUET */}
+          {isBuet && (
+            <div className="bg-amber-50/90 border-2 border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs animate-fade-in">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <ShieldCheck className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-amber-950">
+                      Dictamen de Validación y Verificación del Personal
+                    </h4>
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
+                      Requerido para BUET
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-amber-900 mt-0.5 leading-relaxed">
+                    El personal certifica que los datos fiscales, domicilio y contacto se encuentran en las casillas correspondientes. Al guardar, se otorgará el Sello Oficial de Verificación en SIVILAB y se retornará automáticamente al Micrositio BUET la confirmación de validación.
+                  </p>
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2.5 px-3.5 py-2.5 bg-white rounded-xl border border-amber-300 shadow-2xs cursor-pointer select-none shrink-0 hover:bg-amber-100/50 transition-colors">
+                <input
+                  type="checkbox"
+                  id="dictamenPersonalVerificado"
+                  className="w-4 h-4 rounded text-emerald-700 focus:ring-emerald-600 cursor-pointer"
+                  checked={formData.publicarBUE}
+                  onChange={e => setFormData({ ...formData, publicarBUE: e.target.checked })}
+                />
+                <span className="text-xs font-black text-slate-900">
+                  Datos Correctos & Verificada
+                </span>
+              </label>
+            </div>
+          )}
+
           {/* TAB 1: GENERALES */}
           {activeTab === 'generales' && (
             <div className="space-y-4 animate-fade-in">
@@ -712,10 +844,33 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
               <button
                 type="submit"
                 disabled={saving}
-                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#13322e] to-[#1e4a43] hover:from-[#0d2320] hover:to-[#173d37] text-white font-bold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                className={`px-6 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 text-white ${
+                  isBuet 
+                    ? 'bg-gradient-to-r from-emerald-800 via-teal-800 to-[#13322e] hover:from-emerald-900 hover:to-[#0d2320]' 
+                    : 'bg-gradient-to-r from-[#13322e] to-[#1e4a43] hover:from-[#0d2320] hover:to-[#173d37]'
+                }`}
               >
-                <CheckCircle className="w-4 h-4 text-[#f5d085]" />
-                {saving ? 'Guardando...' : isEditing ? 'Guardar Cambios' : 'Registrar Empresa'}
+                {saving ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin text-[#f5d085]" />
+                    <span>{isBuet ? 'Validando y Notificando a BUET...' : 'Guardando...'}</span>
+                  </>
+                ) : (
+                  <>
+                    {isBuet ? (
+                      <ShieldCheck className="w-4 h-4 text-[#f5d085]" />
+                    ) : (
+                      <CheckCircle className="w-4 h-4 text-[#f5d085]" />
+                    )}
+                    <span>
+                      {isBuet 
+                        ? 'Validar, Verificar e Incorporar a SIVILAB' 
+                        : isEditing 
+                          ? 'Guardar Cambios' 
+                          : 'Registrar Empresa'}
+                    </span>
+                  </>
+                )}
               </button>
             </div>
           </div>

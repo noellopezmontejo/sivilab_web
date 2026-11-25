@@ -34,6 +34,10 @@ import AdminView from './views/AdminView';
 import EventosView from './views/EventosView';
 import ReportesView from './views/ReportesView';
 import TalonControlPrintView from './views/TalonControlPrintView';
+import OfertaPublicaView from './views/OfertaPublicaView';
+import BolsaPublicaView from './views/BolsaPublicaView';
+import PublicarOfertaView from './views/PublicarOfertaView';
+import SeguimientoEmpresaView from './views/SeguimientoEmpresaView';
 import BuzonBuetView from './views/BuzonBuetView';
 import ValidacionView from './views/ValidacionView';
 import { AtencionCiudadanaView } from './views/AtencionCiudadanaView';
@@ -109,6 +113,21 @@ function AppContent() {
   // Sync activeRole changes with browser routes, but only on actual changes, not on mount
   const lastRole = useRef(activeRole);
   useEffect(() => {
+    // Si estamos en una ruta pública abierta (como /oferta/ o /postulacion/), NUNCA redirigir
+    if (
+      location.pathname.startsWith('/oferta/') ||
+      location.pathname.startsWith('/postulacion/') ||
+      location.pathname.startsWith('/imprimir-talon/') ||
+      location.pathname === '/vacantes' ||
+      location.pathname.startsWith('/vacantes') ||
+      location.pathname === '/publicar-oferta' ||
+      location.pathname.startsWith('/publicar-oferta') ||
+      location.pathname === '/seguimiento-empresa' ||
+      location.pathname.startsWith('/seguimiento-empresa')
+    ) {
+      return;
+    }
+
     if (activeRole !== lastRole.current) {
       lastRole.current = activeRole;
       
@@ -137,48 +156,63 @@ function AppContent() {
     }
   }, [activeRole, navigate, location.pathname]);
 
+  const isPublicStandaloneRoute = 
+    location.pathname.startsWith('/oferta/') || 
+    location.pathname.startsWith('/postulacion/') || 
+    location.pathname.startsWith('/imprimir-talon/') ||
+    location.pathname === '/vacantes' ||
+    location.pathname.startsWith('/vacantes') ||
+    location.pathname === '/publicar-oferta' ||
+    location.pathname.startsWith('/publicar-oferta') ||
+    location.pathname === '/seguimiento-empresa' ||
+    location.pathname.startsWith('/seguimiento-empresa');
+
   return (
     <div className="min-h-screen bg-white text-gob-text flex flex-col font-sans relative">
 
-      {/* 1. CABECERA FLOTANTE INSTITUCIONAL PREMIUM GOB.MX / SIVILAB */}
-      <FloatingNavbar />
+      {/* 1. CABECERA FLOTANTE INSTITUCIONAL PREMIUM GOB.MX / SIVILAB (Solo para usuarios internos autenticados) */}
+      {!isPublicStandaloneRoute && <FloatingNavbar />}
 
       {/* BREADCRUMBS OFICIALES (Migas de Pan) */}
-      <div className="bg-[#f5f5f7] border-b border-gob-border px-6 py-2">
-        <div className="w-full text-[10px] sm:text-xs text-slate-500 flex items-center gap-1.5 font-medium">
-          <Link to="/" className="hover:text-gob-wine">Inicio</Link>
-          <ChevronRight className="w-3 h-3" />
-          <Link to="/" className="hover:text-gob-wine">Trámites</Link>
-          <ChevronRight className="w-3 h-3" />
-          <span className="text-slate-800 font-semibold">SIVILAB - Bolsa de Trabajo</span>
-        </div>
-      </div>
-
-      {/* 2. SUBHEADER DE LA APLICACIÓN SIVILAB */}
-      <header className="bg-white border-b border-gob-border px-6 py-5 shadow-sm">
-        <div className="w-full flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="bg-[#009887] p-2.5 rounded border border-[#d3c2b4]/30">
-              <Briefcase className="w-5.5 h-5.5 text-white" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5 text-left">
-                <span className="text-2xl font-extrabold tracking-tight text-[#009887]">
-                  SIVILAB
-                </span>
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#d3c2b4]/30 text-[#735740] border border-[#d3c2b4] uppercase tracking-wider font-mono">
-                  v3.0
-                </span>
-              </div>
-              <span className="text-[10px] block text-slate-500 font-bold uppercase tracking-wider text-left">
-                Sistema de Información de Vinculación Laboral
-              </span>
-            </div>
+      {!isPublicStandaloneRoute && (
+        <div className="bg-[#f5f5f7] border-b border-gob-border px-6 py-2">
+          <div className="w-full text-[10px] sm:text-xs text-slate-500 flex items-center gap-1.5 font-medium">
+            <Link to="/" className="hover:text-gob-wine">Inicio</Link>
+            <ChevronRight className="w-3 h-3" />
+            <Link to="/" className="hover:text-gob-wine">Trámites</Link>
+            <ChevronRight className="w-3 h-3" />
+            <span className="text-slate-800 font-semibold">SIVILAB - Bolsa de Trabajo</span>
           </div>
         </div>
-      </header>
+      )}
 
-      <main className="flex-1 w-full px-6 py-8">
+      {/* 2. SUBHEADER DE LA APLICACIÓN SIVILAB */}
+      {!isPublicStandaloneRoute && (
+        <header className="bg-white border-b border-gob-border px-6 py-5 shadow-sm">
+          <div className="w-full flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="bg-[#009887] p-2.5 rounded border border-[#d3c2b4]/30">
+                <Briefcase className="w-5.5 h-5.5 text-white" />
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5 text-left">
+                  <span className="text-2xl font-extrabold tracking-tight text-[#009887]">
+                    SIVILAB
+                  </span>
+                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#d3c2b4]/30 text-[#735740] border border-[#d3c2b4] uppercase tracking-wider font-mono">
+                    v3.0
+                  </span>
+                </div>
+                <span className="text-[10px] block text-slate-500 font-bold uppercase tracking-wider text-left">
+                  Sistema de Información de Vinculación Laboral
+                </span>
+              </div>
+            </div>
+          </div>
+        </header>
+      )}
+
+      <main className={isPublicStandaloneRoute ? "flex-1 w-full p-0" : "flex-1 w-full px-6 py-8"}>
         <Routes>
           <Route path="/" element={
             token ? <LandingView /> : <LoginView />
@@ -229,6 +263,12 @@ function AppContent() {
           <Route path="/buzonbue" element={<Navigate to="/buzonbuet" replace />} />
           <Route path="/validacion" element={token && (activeRole === 'ADMIN' || activeRole === 'CONSEJERO' || hasPermission('ADMIN_EMPRESAS') || hasPermission('ADMIN_OFERTAS')) ? <ValidacionView /> : <Navigate to="/" replace />} />
           <Route path="/imprimir-talon/:id" element={<TalonControlPrintView />} />
+          <Route path="/oferta/:id" element={<OfertaPublicaView />} />
+          <Route path="/postulacion/:id" element={<OfertaPublicaView />} />
+          <Route path="/vacantes" element={<BolsaPublicaView />} />
+          <Route path="/publicar-oferta" element={<PublicarOfertaView />} />
+          <Route path="/seguimiento-empresa" element={<SeguimientoEmpresaView />} />
+          <Route path="/seguimiento-empresa/:folio" element={<SeguimientoEmpresaView />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

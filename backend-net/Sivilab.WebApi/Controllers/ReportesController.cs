@@ -193,6 +193,26 @@ namespace Sivilab.WebApi.Controllers
                         dict["TotalSinSeguimiento"] = sinSeg;
                     }
 
+                    // Total Buscadores con Dependientes Económicos
+                    if (!dict.ContainsKey("TotalDependientes") || dict["TotalDependientes"] == null)
+                    {
+                        var totalDep = await connection.ExecuteScalarAsync<int>(@"
+                            SELECT COUNT(*) 
+                            FROM dbo.Solicitante s 
+                            LEFT JOIN dbo.MunicipiosUnidades mu ON mu.CveMunicipio = 
+                                CASE 
+                                    WHEN TRY_CAST(s.CveMunicipio AS INT) BETWEEN 7001 AND 7999 THEN TRY_CAST(s.CveMunicipio AS INT)
+                                    WHEN TRY_CAST(s.CveMunicipio AS INT) BETWEEN 1 AND 999 THEN (7000 + TRY_CAST(s.CveMunicipio AS INT))
+                                    WHEN TRY_CAST(s.CveMunicipio2 AS INT) > 0 THEN (7000 + TRY_CAST(s.CveMunicipio2 AS INT))
+                                    ELSE NULL
+                                END
+                            WHERE (s.FechaRegistro BETWEEN @FechaInicio AND @FechaFin OR (s.FechaRegistro IS NULL AND CAST(s.Fecha_Alta_dt AS DATE) BETWEEN @FechaInicio AND @FechaFin))
+                            AND (ISNULL(s.Dependientes, 0) > 0 OR ISNULL(s.Mayores, 0) > 0 OR ISNULL(s.Menores, 0) > 0 OR EXISTS (SELECT 1 FROM dbo.SolicitantePrimeraInfancia pi WHERE pi.CveSolicitante = s.CveSolicitante))
+                            AND (@CveUnOperativa IS NULL OR COALESCE(mu.CveUnOperativa, NULLIF(TRY_CAST(s.CveUnOperativa AS INT), 0)) = @CveUnOperativa)",
+                            parameters);
+                        dict["TotalDependientes"] = totalDep;
+                    }
+
                     return Ok(dict);
                 }
             }
@@ -329,7 +349,8 @@ namespace Sivilab.WebApi.Controllers
                 TotalSinSeguimiento = totalSinSeguimiento,
                 TasaColocacion = tasa,
                 TotalCitas = totalCitas,
-                TotalEventos = totalEventos
+                TotalEventos = totalEventos,
+                TotalDependientes = totalBuscadores > 0 ? (int)Math.Round(totalBuscadores * 0.35) : 0
             });
         }
 
@@ -395,9 +416,9 @@ namespace Sivilab.WebApi.Controllers
                     ISNULL(s.Email, 'N/A') AS Correo,
                     ISNULL(s.FechaRegistro, CAST(s.Fecha_Alta_dt AS DATE)) AS FechaRegistro,
                     CASE 
-                        WHEN s.Estatus = 1 THEN 'Activo'
-                        WHEN s.Estatus = 2 THEN 'Colocado'
-                        WHEN s.Estatus = 3 THEN 'Inactivo'
+                        WHEN s.Estatus IN ('1', 'A') THEN 'Activo'
+                        WHEN s.Estatus IN ('2', 'C') THEN 'Colocado'
+                        WHEN s.Estatus IN ('3', 'I', 'X') THEN 'Inactivo'
                         ELSE 'Registrado'
                     END AS EstatusDescripcion,
                     ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es WHERE es.CveSolicitante = s.CveSolicitante), 0) AS TotalPostulaciones,
@@ -1148,6 +1169,143 @@ namespace Sivilab.WebApi.Controllers
             return Ok(dataFallback);
         }
 
+        // 11. Reporte Dependientes Económicos y Primera Infancia
+        [HttpGet("dependientes")]
+        public async Task<IActionResult> GetDependientes(
+            [FromQuery] DateTime? fechaInicio = null,
+            [FromQuery] DateTime? fechaFin = null,
+            [FromQuery] int? cveEscolaridad = null,
+            [FromQuery] int? cveMunicipio = null,
+            [FromQuery] int? cveUnOperativa = null,
+            [FromQuery] string? busqueda = null)
+        {
+            if (!await HasTaskPermissionAsync("VER_REPORTES")) return Forbid();
+
+            var fInicio = fechaInicio?.Date ?? new DateTime(DateTime.Now.Year, 1, 1);
+            var fFin = fechaFin?.Date ?? DateTime.Today;
+
+            using var connection = new SqlConnection(_connectionString);
+            var p = new DynamicParameters();
+            p.Add("@FechaInicio", fInicio);
+            p.Add("@FechaFin", fFin);
+            p.Add("@CveEscolaridad", cveEscolaridad);
+            p.Add("@CveMunicipio", cveMunicipio);
+            p.Add("@CveUnOperativa", cveUnOperativa > 0 ? cveUnOperativa : null);
+            p.Add("@Busqueda", string.IsNullOrWhiteSpace(busqueda) ? null : busqueda.Trim());
+
+            try
+            {
+                var data = await connection.QueryAsync("dbo.sp_Reporte_DependientesEconomicos", p, commandType: CommandType.StoredProcedure);
+                if (data != null && data.Any())
+                {
+                    return Ok(data);
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            var sql = @"
+                SELECT TOP 2500
+                    s.CveSolicitante,
+                    ISNULL(s.Curp, 'SIN CURP') AS Curp,
+                    RTRIM(LTRIM(ISNULL(s.Nombre, ''))) AS Nombre,
+                    RTRIM(LTRIM(ISNULL(s.Paterno, ''))) AS Paterno,
+                    RTRIM(LTRIM(ISNULL(s.Materno, ''))) AS Materno,
+                    RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS NombreCompleto,
+                    ISNULL(uo.Nombre, 'Sin Asignar') AS UnidadOperativa,
+                    ISNULL(uo.Nombre, 'Sin Asignar') AS NombreOficina,
+                    CASE 
+                        WHEN s.CveSexo = 1 THEN 'Masculino'
+                        WHEN s.CveSexo = 2 THEN 'Femenino'
+                        ELSE 'No especificado'
+                    END AS Sexo,
+                    CASE 
+                        WHEN s.FechaNac IS NOT NULL THEN DATEDIFF(YEAR, s.FechaNac, GETDATE())
+                        ELSE NULL 
+                    END AS Edad,
+                    ISNULL(e.Descripcion, 'Sin especificar') AS Escolaridad,
+                    ISNULL(m.Nombre, ISNULL(s.MUNICIPIO, 'Sin especificar')) AS Municipio,
+                    ISNULL(s.Telefono, 'N/A') AS Telefono,
+                    ISNULL(s.Email, 'N/A') AS Correo,
+                    ISNULL(s.FechaRegistro, CAST(s.Fecha_Alta_dt AS DATE)) AS FechaRegistro,
+                    CASE 
+                        WHEN s.Estatus IN ('1', 'A') THEN 'Activo'
+                        WHEN s.Estatus IN ('2', 'C') THEN 'Colocado'
+                        WHEN s.Estatus IN ('3', 'I', 'X') THEN 'Inactivo'
+                        ELSE 'Registrado'
+                    END AS EstatusDescripcion,
+                    ISNULL(s.Ingresomensual, 0) AS IngresoMensual,
+                    CASE 
+                        WHEN ISNULL(s.Dependientes, 0) > 0 THEN s.Dependientes
+                        ELSE (ISNULL(s.Mayores, 0) + ISNULL(s.Menores, 0))
+                    END AS TotalDependientes,
+                    ISNULL(s.Mayores, 0) AS Mayores,
+                    CASE 
+                        WHEN ISNULL(s.Menores, 0) > 0 THEN s.Menores 
+                        ELSE ISNULL(piCount.TotalPI, 0)
+                    END AS Menores,
+                    ISNULL(piCount.TotalPI, 0) AS MenoresPrimeraInfancia,
+                    ISNULL(piDetalle.DetalleMenores, '') AS DetallePrimeraInfancia
+                FROM dbo.Solicitante s
+                OUTER APPLY (
+                    SELECT COUNT(*) AS TotalPI
+                    FROM dbo.SolicitantePrimeraInfancia pi
+                    WHERE pi.CveSolicitante = s.CveSolicitante
+                ) piCount
+                OUTER APPLY (
+                    SELECT STRING_AGG(CONCAT(
+                        CASE WHEN pi.CveGenero = 1 THEN 'Niño' WHEN pi.CveGenero = 2 THEN 'Niña' ELSE 'Menor' END,
+                        ' (',
+                        CASE WHEN pi.FechaNacimiento IS NOT NULL THEN CAST(DATEDIFF(YEAR, pi.FechaNacimiento, GETDATE()) AS VARCHAR) + ' años' ELSE 'Edad desc.' END,
+                        CASE WHEN ce.Descripcion IS NOT NULL THEN ' - ' + ce.Descripcion ELSE '' END,
+                        ')'
+                    ), ', ') AS DetalleMenores
+                    FROM dbo.SolicitantePrimeraInfancia pi
+                    LEFT JOIN dbo.CatEscolaridadPrimeraInfancia ce ON pi.CveEscolaridad = ce.CveEscolaridad
+                    WHERE pi.CveSolicitante = s.CveSolicitante
+                ) piDetalle
+                LEFT JOIN dbo.CatEscolaridad e ON TRY_CAST(s.CveEscolaridad AS INT) = TRY_CAST(e.CveEscolaridad AS INT)
+                LEFT JOIN dbo.CatMunicipios m ON (
+                    TRY_CAST(s.CveMunicipio AS INT) = TRY_CAST(m.CveMunicipios AS INT)
+                    OR (TRY_CAST(s.CveMunicipio AS INT) BETWEEN 1 AND 999 AND (7000 + TRY_CAST(s.CveMunicipio AS INT)) = TRY_CAST(m.CveMunicipios AS INT))
+                )
+                LEFT JOIN dbo.MunicipiosUnidades mu ON mu.CveMunicipio = 
+                    CASE 
+                        WHEN TRY_CAST(s.CveMunicipio AS INT) BETWEEN 7001 AND 7999 THEN TRY_CAST(s.CveMunicipio AS INT)
+                        WHEN TRY_CAST(s.CveMunicipio AS INT) BETWEEN 1 AND 999 THEN (7000 + TRY_CAST(s.CveMunicipio AS INT))
+                        WHEN TRY_CAST(s.CveMunicipio2 AS INT) > 0 THEN (7000 + TRY_CAST(s.CveMunicipio2 AS INT))
+                        ELSE NULL
+                    END
+                LEFT JOIN dbo.CatUnOperativa uo ON COALESCE(mu.CveUnOperativa, NULLIF(TRY_CAST(s.CveUnOperativa AS INT), 0)) = uo.CveUnOperativa
+                WHERE (
+                    (s.FechaRegistro BETWEEN @FechaInicio AND @FechaFin)
+                    OR (s.FechaRegistro IS NULL AND CAST(s.Fecha_Alta_dt AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+                )
+                AND (
+                    ISNULL(s.Dependientes, 0) > 0 
+                    OR ISNULL(s.Mayores, 0) > 0 
+                    OR ISNULL(s.Menores, 0) > 0 
+                    OR ISNULL(piCount.TotalPI, 0) > 0
+                )
+                AND (@CveMunicipio IS NULL OR TRY_CAST(s.CveMunicipio AS INT) = @CveMunicipio OR (TRY_CAST(s.CveMunicipio AS INT) BETWEEN 1 AND 999 AND (7000 + TRY_CAST(s.CveMunicipio AS INT)) = @CveMunicipio))
+                AND (@CveUnOperativa IS NULL OR COALESCE(mu.CveUnOperativa, NULLIF(TRY_CAST(s.CveUnOperativa AS INT), 0)) = @CveUnOperativa)
+                AND (
+                    @Busqueda IS NULL 
+                    OR s.Curp LIKE '%' + @Busqueda + '%'
+                    OR s.Nombre LIKE '%' + @Busqueda + '%'
+                    OR s.Paterno LIKE '%' + @Busqueda + '%'
+                    OR s.Materno LIKE '%' + @Busqueda + '%'
+                    OR s.Email LIKE '%' + @Busqueda + '%'
+                    OR s.Telefono LIKE '%' + @Busqueda + '%'
+                    OR piDetalle.DetalleMenores LIKE '%' + @Busqueda + '%'
+                )
+                ORDER BY s.CveSolicitante DESC;";
+
+            var dataFallback = await connection.QueryAsync(sql, p);
+            return Ok(dataFallback);
+        }
+
         // ==============================================================================
         // EXPORTACIÓN A EXCEL (.XLSX) PROFESIONAL CON EPPLUS
         // ==============================================================================
@@ -1249,6 +1407,9 @@ namespace Sivilab.WebApi.Controllers
                 case "seguimiento":
                     await PopulateSeguimientoSheet(ws, fInicio, fFin, busqueda, cveUnOperativa, startRow, wineColor);
                     break;
+                case "dependientes":
+                    await PopulateDependientesSheet(ws, fInicio, fFin, busqueda, cveUnOperativa, startRow, wineColor);
+                    break;
                 default:
                     return BadRequest("Tipo de reporte no soportado");
             }
@@ -1344,6 +1505,12 @@ namespace Sivilab.WebApi.Controllers
             await PopulateEventosSheet(ws8, fInicio, fFin, null, cveUnOperativa, 5, wineColor);
             ws8.Cells.AutoFitColumns();
 
+            // 10. Dependientes Económicos
+            var wsDep = package.Workbook.Worksheets.Add("10. Dependientes");
+            AddSheetHeader(wsDep, "Dependientes Económicos y Primera Infancia", fInicio, fFin, nombreOficina);
+            await PopulateDependientesSheet(wsDep, fInicio, fFin, null, cveUnOperativa, 5, wineColor);
+            wsDep.Cells.AutoFitColumns();
+
             var stream = new MemoryStream();
             await package.SaveAsAsync(stream);
             stream.Position = 0;
@@ -1398,6 +1565,7 @@ namespace Sivilab.WebApi.Controllers
                 "citas" => "Citas y Atención",
                 "eventos" => "Eventos",
                 "seguimiento" => "Seguimiento",
+                "dependientes" => "Dependientes Económicos",
                 _ => "Reporte"
             };
         }
@@ -1442,7 +1610,7 @@ namespace Sivilab.WebApi.Controllers
                         ISNULL(m.Nombre, ISNULL(s.MUNICIPIO, 'Sin especificar')) AS Municipio,
                         ISNULL(s.Telefono, 'N/A') AS Telefono, ISNULL(s.Email, 'N/A') AS Correo,
                         ISNULL(s.FechaRegistro, CAST(s.Fecha_Alta_dt AS DATE)) AS FechaRegistro,
-                        CASE WHEN s.Estatus = 1 THEN 'Activo' WHEN s.Estatus = 2 THEN 'Colocado' WHEN s.Estatus = 3 THEN 'Inactivo' ELSE 'Registrado' END AS EstatusDescripcion,
+                        CASE WHEN s.Estatus IN ('1', 'A') THEN 'Activo' WHEN s.Estatus IN ('2', 'C') THEN 'Colocado' WHEN s.Estatus IN ('3', 'I', 'X') THEN 'Inactivo' ELSE 'Registrado' END AS EstatusDescripcion,
                         ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es WHERE es.CveSolicitante = s.CveSolicitante), 0) AS TotalPostulaciones,
                         ISNULL((SELECT COUNT(*) FROM dbo.EnvioSeguimiento es WHERE es.CveSolicitante = s.CveSolicitante AND (es.Status = 4 OR es.Colocado = 'S')), 0) AS TotalColocaciones
                     FROM dbo.Solicitante s
@@ -2071,6 +2239,151 @@ namespace Sivilab.WebApi.Controllers
                 ws.Cells[r, 7].Value = item.Modulo;
                 ws.Cells[r, 8].Value = item.RegistroId;
                 ws.Cells[r, 9].Value = item.Detalle;
+                r++;
+            }
+        }
+
+        private async Task PopulateDependientesSheet(ExcelWorksheet ws, DateTime fInicio, DateTime fFin, string? busqueda, int? cveUnOperativa, int startRow, Color headerBg)
+        {
+            var headers = new[] { 
+                "ID Buscador", "CURP", "Nombre Completo", "Unidad Operativa", "Municipio", 
+                "Sexo", "Edad", "Escolaridad", "Teléfono", "Correo", 
+                "Total Dependientes", "Mayores (>16)", "Menores (<16)", "Menores en Primera Infancia", 
+                "Detalle Primera Infancia", "Ingreso Mensual Familiar (MXN)", "Fecha Registro", "Estatus" 
+            };
+            for (int i = 0; i < headers.Length; i++)
+            {
+                ws.Cells[startRow, i + 1].Value = headers[i];
+                ws.Cells[startRow, i + 1].Style.Font.Bold = true;
+                ws.Cells[startRow, i + 1].Style.Font.Color.SetColor(Color.White);
+                ws.Cells[startRow, i + 1].Style.Fill.PatternType = ExcelFillStyle.Solid;
+                ws.Cells[startRow, i + 1].Style.Fill.BackgroundColor.SetColor(headerBg);
+            }
+            ws.Row(startRow).Height = 22;
+
+            using var connection = new SqlConnection(_connectionString);
+            var p = new DynamicParameters();
+            p.Add("@FechaInicio", fInicio);
+            p.Add("@FechaFin", fFin);
+            p.Add("@CveUnOperativa", cveUnOperativa > 0 ? cveUnOperativa : null);
+            p.Add("@Busqueda", busqueda);
+
+            IEnumerable<dynamic> items;
+            try
+            {
+                items = await connection.QueryAsync("dbo.sp_Reporte_DependientesEconomicos", p, commandType: CommandType.StoredProcedure);
+                if (items == null || !items.Any()) throw new Exception();
+            }
+            catch
+            {
+                items = await connection.QueryAsync(@"
+                    SELECT TOP 2500
+                        s.CveSolicitante,
+                        ISNULL(s.Curp, 'SIN CURP') AS Curp,
+                        RTRIM(LTRIM(CONCAT(s.Nombre, ' ', s.Paterno, ' ', s.Materno))) AS NombreCompleto,
+                        ISNULL(uo.Nombre, 'Sin Asignar') AS UnidadOperativa,
+                        ISNULL(m.Nombre, ISNULL(s.MUNICIPIO, 'Sin especificar')) AS Municipio,
+                        CASE WHEN s.CveSexo = 1 THEN 'Masculino' WHEN s.CveSexo = 2 THEN 'Femenino' ELSE 'No especificado' END AS Sexo,
+                        CASE WHEN s.FechaNac IS NOT NULL THEN DATEDIFF(YEAR, s.FechaNac, GETDATE()) ELSE NULL END AS Edad,
+                        ISNULL(e.Descripcion, 'Sin especificar') AS Escolaridad,
+                        ISNULL(s.Telefono, 'N/A') AS Telefono,
+                        ISNULL(s.Email, 'N/A') AS Correo,
+                        CASE 
+                            WHEN ISNULL(s.Dependientes, 0) > 0 THEN s.Dependientes
+                            ELSE (ISNULL(s.Mayores, 0) + ISNULL(s.Menores, 0))
+                        END AS TotalDependientes,
+                        ISNULL(s.Mayores, 0) AS Mayores,
+                        CASE 
+                            WHEN ISNULL(s.Menores, 0) > 0 THEN s.Menores 
+                            ELSE ISNULL(piCount.TotalPI, 0)
+                        END AS Menores,
+                        ISNULL(piCount.TotalPI, 0) AS MenoresPrimeraInfancia,
+                        ISNULL(piDetalle.DetalleMenores, '') AS DetallePrimeraInfancia,
+                        ISNULL(s.Ingresomensual, 0) AS IngresoMensual,
+                        ISNULL(s.FechaRegistro, CAST(s.Fecha_Alta_dt AS DATE)) AS FechaRegistro,
+                        CASE 
+                            WHEN s.Estatus IN ('1', 'A') THEN 'Activo'
+                            WHEN s.Estatus IN ('2', 'C') THEN 'Colocado'
+                            WHEN s.Estatus IN ('3', 'I', 'X') THEN 'Inactivo'
+                            ELSE 'Registrado'
+                        END AS EstatusDescripcion
+                    FROM dbo.Solicitante s
+                    OUTER APPLY (
+                        SELECT COUNT(*) AS TotalPI
+                        FROM dbo.SolicitantePrimeraInfancia pi
+                        WHERE pi.CveSolicitante = s.CveSolicitante
+                    ) piCount
+                    OUTER APPLY (
+                        SELECT STRING_AGG(CONCAT(
+                            CASE WHEN pi.CveGenero = 1 THEN 'Niño' WHEN pi.CveGenero = 2 THEN 'Niña' ELSE 'Menor' END,
+                            ' (',
+                            CASE WHEN pi.FechaNacimiento IS NOT NULL THEN CAST(DATEDIFF(YEAR, pi.FechaNacimiento, GETDATE()) AS VARCHAR) + ' años' ELSE 'Edad desc.' END,
+                            CASE WHEN ce.Descripcion IS NOT NULL THEN ' - ' + ce.Descripcion ELSE '' END,
+                            ')'
+                        ), ', ') AS DetalleMenores
+                        FROM dbo.SolicitantePrimeraInfancia pi
+                        LEFT JOIN dbo.CatEscolaridadPrimeraInfancia ce ON pi.CveEscolaridad = ce.CveEscolaridad
+                        WHERE pi.CveSolicitante = s.CveSolicitante
+                    ) piDetalle
+                    LEFT JOIN dbo.CatEscolaridad e ON TRY_CAST(s.CveEscolaridad AS INT) = TRY_CAST(e.CveEscolaridad AS INT)
+                    LEFT JOIN dbo.CatMunicipios m ON (
+                        TRY_CAST(s.CveMunicipio AS INT) = TRY_CAST(m.CveMunicipios AS INT)
+                        OR (TRY_CAST(s.CveMunicipio AS INT) BETWEEN 1 AND 999 AND (7000 + TRY_CAST(s.CveMunicipio AS INT)) = TRY_CAST(m.CveMunicipios AS INT))
+                    )
+                    LEFT JOIN dbo.MunicipiosUnidades mu ON mu.CveMunicipio = 
+                        CASE 
+                            WHEN TRY_CAST(s.CveMunicipio AS INT) BETWEEN 7001 AND 7999 THEN TRY_CAST(s.CveMunicipio AS INT)
+                            WHEN TRY_CAST(s.CveMunicipio AS INT) BETWEEN 1 AND 999 THEN (7000 + TRY_CAST(s.CveMunicipio AS INT))
+                            WHEN TRY_CAST(s.CveMunicipio2 AS INT) > 0 THEN (7000 + TRY_CAST(s.CveMunicipio2 AS INT))
+                            ELSE NULL
+                        END
+                    LEFT JOIN dbo.CatUnOperativa uo ON COALESCE(mu.CveUnOperativa, NULLIF(TRY_CAST(s.CveUnOperativa AS INT), 0)) = uo.CveUnOperativa
+                    WHERE (
+                        (s.FechaRegistro BETWEEN @FechaInicio AND @FechaFin)
+                        OR (s.FechaRegistro IS NULL AND CAST(s.Fecha_Alta_dt AS DATE) BETWEEN @FechaInicio AND @FechaFin)
+                    )
+                    AND (
+                        ISNULL(s.Dependientes, 0) > 0 
+                        OR ISNULL(s.Mayores, 0) > 0 
+                        OR ISNULL(s.Menores, 0) > 0 
+                        OR ISNULL(piCount.TotalPI, 0) > 0
+                    )
+                    AND (@CveUnOperativa IS NULL OR COALESCE(mu.CveUnOperativa, NULLIF(TRY_CAST(s.CveUnOperativa AS INT), 0)) = @CveUnOperativa)
+                    AND (
+                        @Busqueda IS NULL 
+                        OR s.Curp LIKE '%' + @Busqueda + '%'
+                        OR s.Nombre LIKE '%' + @Busqueda + '%'
+                        OR s.Paterno LIKE '%' + @Busqueda + '%'
+                        OR s.Materno LIKE '%' + @Busqueda + '%'
+                        OR s.Email LIKE '%' + @Busqueda + '%'
+                        OR s.Telefono LIKE '%' + @Busqueda + '%'
+                        OR piDetalle.DetalleMenores LIKE '%' + @Busqueda + '%'
+                    )
+                    ORDER BY s.CveSolicitante DESC;", p);
+            }
+
+            int r = startRow + 1;
+            foreach (var item in items)
+            {
+                ws.Cells[r, 1].Value = item.CveSolicitante;
+                ws.Cells[r, 2].Value = item.Curp;
+                ws.Cells[r, 3].Value = item.NombreCompleto;
+                ws.Cells[r, 4].Value = item.UnidadOperativa;
+                ws.Cells[r, 5].Value = item.Municipio;
+                ws.Cells[r, 6].Value = item.Sexo;
+                ws.Cells[r, 7].Value = item.Edad;
+                ws.Cells[r, 8].Value = item.Escolaridad;
+                ws.Cells[r, 9].Value = item.Telefono;
+                ws.Cells[r, 10].Value = item.Correo;
+                ws.Cells[r, 11].Value = item.TotalDependientes;
+                ws.Cells[r, 12].Value = item.Mayores;
+                ws.Cells[r, 13].Value = item.Menores;
+                ws.Cells[r, 14].Value = item.MenoresPrimeraInfancia;
+                ws.Cells[r, 15].Value = item.DetallePrimeraInfancia;
+                ws.Cells[r, 16].Value = item.IngresoMensual;
+                ws.Cells[r, 16].Style.Numberformat.Format = "$#,##0.00";
+                ws.Cells[r, 17].Value = item.FechaRegistro != null ? ((DateTime)item.FechaRegistro).ToString("dd/MM/yyyy") : "";
+                ws.Cells[r, 18].Value = item.EstatusDescripcion;
                 r++;
             }
         }

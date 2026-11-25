@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, X, MessageSquarePlus, Printer, PhoneCall, UserX, FolderOpen, AlertTriangle } from 'lucide-react';
+import { Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, X, MessageSquarePlus, Printer, PhoneCall, UserX, FolderOpen, AlertTriangle, Trash2 } from 'lucide-react';
+import Swal from 'sweetalert2';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import { toast } from 'sonner';
@@ -106,9 +107,9 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
   }, [token, buscadorId]);
 
   const handleSaveLibre = async () => {
-    const lastCita = items.find(i => i.tipo.toUpperCase() === 'CITA');
+    const lastCita = items.find(i => i.cveAtencion && (i.tipo.toUpperCase() === 'CITA' || i.tipo.toUpperCase() === 'SEGUIMIENTO DE CITA'));
     if (!lastCita || !lastCita.cveAtencion) {
-      toast.error('No se encontró una cita reciente para anclar el seguimiento.');
+      toast.error('No se encontró una atención o cita reciente para anclar el seguimiento.');
       return;
     }
     if (!libreText || libreText === '<p><br></p>') {
@@ -118,7 +119,9 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
 
     setIsSavingLibre(true);
     try {
-      await api.addObservacionCita(token, lastCita.cveAtencion, { observacion: libreText });
+      const cleanText = libreText.replace(/<[^>]*>/g, '').trim();
+      const payloadText = `[SEGUIMIENTO DE CITA - SEGUIMIENTO LIBRE]: ${cleanText || libreText}`;
+      await api.addObservacionCita(token, lastCita.cveAtencion, { observacion: payloadText });
       toast.success('Seguimiento guardado exitosamente anclado a la última cita.');
       setShowLibreModal(false);
       setLibreText('');
@@ -131,10 +134,41 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
     }
   };
 
+  const handleEliminarCita = async (citaId: number) => {
+    const { value: motivo, isConfirmed } = await Swal.fire({
+      title: '¿Eliminar Cita / Seguimiento?',
+      text: 'Esta acción cambiará el estatus a "Eliminada". Dejará de aparecer en el expediente para los consejeros y solo será visible para el Administrador. ¿Desea continuar?',
+      icon: 'warning',
+      input: 'text',
+      inputLabel: 'Motivo de eliminación (opcional)',
+      inputPlaceholder: 'Ej. Cita duplicada, error de captura, etc.',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, Eliminar Cita',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#64748b'
+    });
+
+    if (isConfirmed) {
+      try {
+        await api.eliminarCita(token, citaId, motivo || 'Eliminada por el usuario');
+        toast.success('Cita marcada como eliminada correctamente.');
+        await fetchData();
+      } catch (err: any) {
+        console.error('Error al eliminar cita:', err);
+        toast.error(err.message || 'No se pudo eliminar la cita.');
+      }
+    }
+  };
+
   const getIconForTipo = (tipo: string) => {
     switch (tipo?.toUpperCase()) {
       case 'CITA':
         return <Calendar className="w-5 h-5 text-indigo-500" />;
+      case 'SEGUIMIENTO DE CITA':
+      case 'SEGUIMIENTO CITA':
+      case 'SEGUIMIENTO_CITA':
+        return <PhoneCall className="w-5 h-5 text-teal-600" />;
       case 'POSTULACION':
         return <FileText className="w-5 h-5 text-amber-500" />;
       case 'COLOCACION':
@@ -153,6 +187,10 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
     switch (tipo?.toUpperCase()) {
       case 'CITA':
         return 'bg-indigo-100 text-indigo-800 border-indigo-200';
+      case 'SEGUIMIENTO DE CITA':
+      case 'SEGUIMIENTO CITA':
+      case 'SEGUIMIENTO_CITA':
+        return 'bg-teal-50 text-teal-800 border-teal-200';
       case 'POSTULACION':
         return 'bg-amber-100 text-amber-800 border-amber-200';
       case 'COLOCACION':
@@ -198,7 +236,8 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
   };
 
   const renderOfferDetails = (item: ExpedienteItemData) => {
-    if (item.tipo.toUpperCase() === 'CITA') {
+    const isCitaOrSeg = item.tipo.toUpperCase() === 'CITA' || item.tipo.toUpperCase() === 'SEGUIMIENTO DE CITA';
+    if (isCitaOrSeg) {
       const formatObsDate = () => {
         if (!item.fechaObservacion) return null;
         const d = new Date(item.fechaObservacion);
@@ -208,18 +247,19 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
         return item.horaObservacion ? `${formatted} a las ${item.horaObservacion}` : formatted;
       };
       const obsDateFormatted = formatObsDate();
+      const labelTipo = item.tipo.toUpperCase() === 'SEGUIMIENTO DE CITA' ? 'Seguimiento' : 'Cita';
 
       return (
         <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {item.consejeroGenerador && (
             <div className="flex flex-col">
-              <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Generó (Cita)</span>
+              <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Generó ({labelTipo})</span>
               <span className="text-sm font-medium text-slate-800 mt-1">{item.consejeroGenerador}</span>
             </div>
           )}
           {item.consejeroCita && (
             <div className="flex flex-col">
-              <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Atendió (Cita)</span>
+              <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Atendió ({labelTipo})</span>
               <span className="text-sm font-medium text-slate-800 mt-1">{item.consejeroCita}</span>
             </div>
           )}
@@ -232,7 +272,7 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
           {item.origenAtencion && (
             <div className="flex flex-col">
               <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold flex items-center gap-1">
-                <PhoneCall className="w-3.5 h-3.5 text-blue-500" /> Origen de Atención
+                <PhoneCall className="w-3.5 h-3.5 text-blue-500" /> Canal / Origen de Atención
               </span>
               <span className="text-xs font-semibold text-blue-700 mt-1 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-md inline-block w-fit">
                 {item.origenAtencion}
@@ -340,7 +380,8 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
   };
 
   const renderPdfOfferDetails = (item: ExpedienteItemData) => {
-    if (item.tipo.toUpperCase() === 'CITA') {
+    const isCitaOrSeg = item.tipo.toUpperCase() === 'CITA' || item.tipo.toUpperCase() === 'SEGUIMIENTO DE CITA';
+    if (isCitaOrSeg) {
       const formatObsDate = () => {
         if (!item.fechaObservacion) return null;
         const d = new Date(item.fechaObservacion);
@@ -350,12 +391,13 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
         return item.horaObservacion ? `${formatted} a las ${item.horaObservacion}` : formatted;
       };
       const obsDateFormatted = formatObsDate();
+      const labelTipo = item.tipo.toUpperCase() === 'SEGUIMIENTO DE CITA' ? 'Seguimiento' : 'Cita';
 
       return (
         <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
           {item.consejeroCita && (
             <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(33.33% - 0.75rem)' }}>
-              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Atendió (Cita)</span>
+              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Atendió ({labelTipo})</span>
               <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>{item.consejeroCita}</span>
             </div>
           )}
@@ -713,15 +755,32 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
                       </span>
                     )}
                     <span className="text-sm font-semibold text-slate-500">
-                      {item.tipo.toUpperCase() === 'CITA' ? 'Fecha de atención: ' : ''}{formatDate(item.fecha)}
+                      {item.tipo.toUpperCase() === 'SEGUIMIENTO DE CITA' ? 'Fecha de seguimiento / llamada: ' : item.tipo.toUpperCase() === 'CITA' ? 'Fecha de atención: ' : ''}{formatDate(item.fecha)}
                     </span>
                   </div>
                   
-                  {item.estatus && (
-                    <span className="text-[10px] uppercase tracking-wider font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded">
-                      Estatus: {item.estatus}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {(item.tipo.toUpperCase() === 'CITA' || item.tipo.toUpperCase() === 'SEGUIMIENTO DE CITA') && item.cveAtencion && !item.estatus?.toUpperCase().includes('ELIMINAD') && (
+                      <button
+                        type="button"
+                        onClick={() => handleEliminarCita(item.cveAtencion!)}
+                        className="bg-white hover:bg-rose-50 text-rose-600 hover:text-rose-700 border border-rose-200 hover:border-rose-300 font-bold text-[9px] uppercase px-2 py-1 rounded transition-all shadow-xs flex items-center gap-1 cursor-pointer"
+                        title="Eliminar cita (marcar como eliminada)"
+                      >
+                        <Trash2 className="w-3 h-3 text-rose-500" />
+                        <span>Eliminar Cita</span>
+                      </button>
+                    )}
+                    {item.estatus && (
+                      <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded border ${
+                        item.estatus.toUpperCase().includes('ELIMINAD')
+                          ? 'bg-rose-100 text-rose-800 border-rose-300'
+                          : 'bg-slate-100 text-slate-600 border-slate-200'
+                      }`}>
+                        {item.estatus.toUpperCase().includes('ELIMINAD') ? 'CITA ELIMINADA (Solo visible para Administrador)' : `Estatus: ${item.estatus}`}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <p className="text-slate-700 whitespace-pre-wrap mt-3 text-sm leading-relaxed break-words overflow-wrap-anywhere prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: item.descripcion ? item.descripcion.replace(/&nbsp;/g, " ") : "" }}></p>

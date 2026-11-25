@@ -14,11 +14,13 @@ import {
   Zap,
   Users,
   Award,
-  CheckCircle2
+  CheckCircle2,
+  QrCode
 } from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
 import { VacanteFormModal } from '../components/VacanteFormModal';
 import { EmpresaModal } from '../components/EmpresaModal';
+import { QrOfertaModal } from '../components/QrOfertaModal';
 import { parseVacancyToForm } from '../utils/vacancyUtils';
 
 
@@ -58,6 +60,8 @@ export default function OfertasView() {
   const [isLoadingMatchingCandidates, setIsLoadingMatchingCandidates] = useState(false);
   const [linkingCandidateId, setLinkingCandidateId] = useState<number | null>(null);
   const [showEditEmpresaModal, setShowEditEmpresaModal] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
+  const [selectedVacancyForQr, setSelectedVacancyForQr] = useState<any>(null);
 
   const handleOpenMatchingCandidatesModal = async (vacante: any) => {
     setMatchingVacancyModal(vacante);
@@ -187,7 +191,7 @@ export default function OfertasView() {
                   const colocadosCount = companyApplicants.filter((app: any) => (app.idVacante === vacante.id || app.vacante?.id === vacante.id) && app.status === 4).length;
                   return (
                     <tr key={vacante.id} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="p-4 text-slate-450 font-mono">{vacante.noVacante}</td>
+                      <td className="p-4 font-mono font-bold text-slate-700">#{vacante.id || vacante.cveVacante}</td>
                       <td className="p-4 text-slate-800 font-sans font-bold">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span>{vacante.puestoOfrecido}</span>
@@ -265,6 +269,18 @@ export default function OfertasView() {
                           className="bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-[10px] uppercase px-2 py-1 rounded transition-colors inline-flex items-center gap-1 border border-blue-200 cursor-pointer"
                         >
                           {vacante.estatus === 1 ? 'Editar' : 'Consultar'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedVacancyForQr(vacante);
+                            setShowQrModal(true);
+                          }}
+                          className="bg-emerald-50 hover:bg-emerald-100 text-[#235b4e] font-bold text-[10px] uppercase px-2 py-1 rounded transition-colors inline-flex items-center gap-1 border border-emerald-300 cursor-pointer shadow-2xs"
+                          title="Generar Código QR y enlace público para promocionar esta oferta"
+                        >
+                          <QrCode className="w-3 h-3 text-[#235b4e]" />
+                          <span>QR</span>
                         </button>
                         {vacante.estatus === 3 ? (
                           <>
@@ -352,7 +368,7 @@ export default function OfertasView() {
                     </td>
                     <td className="p-4 font-sans">
                       <span className="font-bold text-slate-800">{app.vacante?.puestoOfrecido}</span>
-                      <span className="text-[10px] text-slate-400 font-mono block">No: {app.vacante?.noVacante}</span>
+                      <span className="text-[10px] text-slate-400 font-mono block">Folio: #{app.vacante?.id || app.vacante?.cveVacante || app.vacante?.noVacante}</span>
                     </td>
                     <td className="p-4 font-sans">
                       <button
@@ -451,7 +467,7 @@ export default function OfertasView() {
               <div className="bg-amber-50 border border-amber-200 rounded p-3 text-amber-800 text-xs">
                 <p className="font-bold">⚠️ Atención:</p>
                 <p className="mt-1">
-                  Está por cambiar el estatus de la vacante <span className="font-extrabold font-mono">"{cancelingVacante.puestoOfrecido}"</span> (No. {cancelingVacante.noVacante}) a <span className="font-bold text-rose-700">CANCELADA</span>.
+                  Está por cambiar el estatus de la vacante <span className="font-extrabold font-mono">"{cancelingVacante.puestoOfrecido}"</span> (Folio: #{cancelingVacante.id || cancelingVacante.cveVacante || cancelingVacante.noVacante}) a <span className="font-bold text-rose-700">CANCELADA</span>.
                 </p>
               </div>
 
@@ -551,7 +567,7 @@ export default function OfertasView() {
               <div className="border-b border-slate-100 pb-3">
                 <span className="text-[9px] uppercase text-slate-400 font-bold block">Puesto de la Oferta</span>
                 <span className="text-sm font-extrabold text-slate-800">{viewingCancelDetails.puestoOfrecido}</span>
-                <span className="text-xs text-slate-500 font-mono block">No. Vacante: {viewingCancelDetails.noVacante}</span>
+                <span className="text-xs text-slate-500 font-mono block">Folio de Vacante: #{viewingCancelDetails.id || viewingCancelDetails.cveVacante || viewingCancelDetails.noVacante}</span>
               </div>
 
               <div className="grid grid-cols-2 gap-4 border-b border-slate-100 pb-3">
@@ -741,7 +757,7 @@ export default function OfertasView() {
                   Candidatos Compatibles (Match Score SNE)
                 </h3>
                 <p className="text-[10px] text-white/70 font-semibold uppercase mt-0.5">
-                  Oferta: <span className="font-extrabold text-white">{matchingVacancyModal.puestoOfrecido}</span> (No. {matchingVacancyModal.noVacante})
+                  Oferta: <span className="font-extrabold text-white">{matchingVacancyModal.puestoOfrecido}</span> (Folio: #{matchingVacancyModal.id || matchingVacancyModal.cveVacante || matchingVacancyModal.noVacante})
                 </p>
               </div>
               <button 
@@ -862,6 +878,19 @@ export default function OfertasView() {
           }
         }}
       />
+
+      {/* Modal de Código QR y Postulaciones Abiertas */}
+      {showQrModal && (
+        <QrOfertaModal
+          isOpen={showQrModal}
+          onClose={() => {
+            setShowQrModal(false);
+            setSelectedVacancyForQr(null);
+          }}
+          vacante={selectedVacancyForQr}
+          token={token}
+        />
+      )}
     </div>
   );
 }

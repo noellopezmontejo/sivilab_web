@@ -4,7 +4,8 @@ import 'react-quill-new/dist/quill.snow.css';
 import { api } from '../services/api';
 import { toast } from 'sonner';
 import Swal from 'sweetalert2';
-import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, PhoneCall, Award, Sparkles, ArrowLeft, Shield, ShieldCheck, Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X, Bell, Send, AlertTriangle, Check, MessageSquare, RotateCcw, Loader2, Filter, Copy, MessageCircle, CheckSquare, Square } from 'lucide-react';
+import { useAppContext } from '../context/AppContext';
+import { User, LogOut, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, LayoutGrid, List, XCircle, Search, Building, Building2, Briefcase, Plus, Users, FileText, Settings, Key, AlertCircle, Info, Clock, CheckCircle, Trash2, Printer, Zap, PanelLeftClose, PanelLeftOpen, Calendar, Edit2, CalendarPlus, FolderOpen, Activity, BarChart2, GraduationCap, MapPin, Mail, Phone, PhoneCall, Award, Sparkles, ArrowLeft, Shield, ShieldCheck, Star, Share2, EyeOff, MoreHorizontal, MoreVertical, DollarSign, RefreshCw, Eye, CalendarCheck, UserX, FileCheck, X, Bell, Send, AlertTriangle, Check, MessageSquare, RotateCcw, Loader2, Filter, Copy, MessageCircle, CheckSquare, Square, QrCode } from 'lucide-react';
 import { InclusiveJobTitleInput } from '../components/InclusiveJobTitleInput';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
 import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
@@ -26,6 +27,11 @@ import { CallCenterProspectosTab } from '../components/CallCenterProspectosTab';
 import { FormatoAtencionModal, type FormatoAtencionData } from '../components/FormatoAtencionModal';
 import { ChatInternoConsejeros } from '../components/ChatInternoConsejeros';
 import { CarteraCompartidaModal } from '../components/CarteraCompartidaModal';
+import { QrOfertaModal } from '../components/QrOfertaModal';
+import { WhatsAppPlantillasModal } from '../components/WhatsAppPlantillasModal';
+import { DistintivoEmpresaModal } from '../components/DistintivoEmpresaModal';
+import { MatchInstantaneoPanel } from '../components/MatchInstantaneoPanel';
+import { SolicitudesEmpresaModal } from '../components/SolicitudesEmpresaModal';
 
 
 import { parseVacancyToForm } from '../utils/vacancyUtils';
@@ -319,6 +325,48 @@ export default function ConsejeroView() {
   const [proxyCompanyForm, setProxyCompanyForm] = useState<any>(null);
   const [proxyCompanySuccess, setProxyCompanySuccess] = useState(false);
   const [selectedVacancyForCandidates, setSelectedVacancyForCandidates] = useState<number | null>(null);
+  const [showQrModal, setShowQrModal] = useState(false);
+  const [selectedVacancyForQr, setSelectedVacancyForQr] = useState<any>(null);
+  const [showWhatsAppPanel, setShowWhatsAppPanel] = useState(false);
+  const [whatsappTemplate, setWhatsappTemplate] = useState<any>(null);
+  const [showDistintivoModal, setShowDistintivoModal] = useState(false);
+  const [selectedEmpresaForDistintivo, setSelectedEmpresaForDistintivo] = useState<any>(null);
+  const [showSolicitudesEmpresaModal, setShowSolicitudesEmpresaModal] = useState(false);
+  const [nuevasSolicitudesEmpresaCount, setNuevasSolicitudesEmpresaCount] = useState(0);
+  const [matchInstantaneoData, setMatchInstantaneoData] = useState<{ total: number; vacante: any } | null>(null);
+  const matchPanelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const handleVacanteGuardada = async (e: Event) => {
+      const vacanteGuardada = (e as CustomEvent<any>)?.detail;
+      if (!vacanteGuardada) return;
+      try {
+        const res = await api.getCandidatosCompatibles({
+          cveMunicipio: vacanteGuardada.cveMunicipio,
+          cveEscolaridad: vacanteGuardada.cveEscolaridad,
+          puestoKeyword: vacanteGuardada.puestoOfrecido
+        });
+        const total = Number(res?.totalCompatibles ?? 0);
+        setMatchInstantaneoData({ total, vacante: vacanteGuardada });
+        if (matchPanelTimerRef.current) {
+          clearTimeout(matchPanelTimerRef.current);
+        }
+        matchPanelTimerRef.current = setTimeout(() => {
+          setMatchInstantaneoData(null);
+        }, 8000);
+      } catch (err) {
+        console.warn('Error consultando candidatos compatibles:', err);
+      }
+    };
+
+    window.addEventListener('sivilab:vacante-guardada', handleVacanteGuardada);
+    return () => {
+      window.removeEventListener('sivilab:vacante-guardada', handleVacanteGuardada);
+      if (matchPanelTimerRef.current) {
+        clearTimeout(matchPanelTimerRef.current);
+      }
+    };
+  }, []);
 
   // Talon de Control Print State
   const [printEnvioId, setPrintEnvioId] = useState<number | null>(null);
@@ -1236,10 +1284,21 @@ export default function ConsejeroView() {
           .filter(id => id > 0);
         setSelectedCandidateIdsForCartera(ids);
       }
+      return candidates;
     } catch (err) {
       console.error('Error al cargar candidatos compatibles:', err);
+      return [];
     } finally {
       setIsLoadingMatchingCandidates(false);
+    }
+  };
+
+  const handleEnviarACarteraInmediata = async (vacante: any) => {
+    const candidates = await handleOpenMatchingCandidatesModal(vacante);
+    if (Array.isArray(candidates) && candidates.length > 0) {
+      setShowCarteraConfirmModal(true);
+    } else {
+      toast.info('Aún no hay candidatos disponibles en el motor de coincidencia para enviar a cartera.');
     }
   };
 
@@ -1625,15 +1684,15 @@ export default function ConsejeroView() {
         }
 
         expList.forEach((exp: any) => {
-          if (exp.tipo === 'CITA' && exp.descripcion && exp.descripcion !== 'Cita registrada sin observaciones') {
-            const citaKey = `CITA-${exp.cveAtencion || exp.fecha}`;
+          if ((exp.tipo === 'CITA' || exp.tipo === 'SEGUIMIENTO DE CITA') && exp.descripcion && exp.descripcion !== 'Cita registrada sin observaciones') {
+            const citaKey = `${exp.tipo}-${exp.cveAtencion || exp.fecha}`;
             if (!allSeguimientos.some((s: any) => s.observacion === exp.descripcion)) {
               allSeguimientos.push({
                 id: exp.cveAtencion ? -exp.cveAtencion : citaKey,
                 fecha: exp.fecha ? exp.fecha.split('T')[0] : '',
                 observacion: exp.descripcion,
                 cveUser: 0,
-                origen: 'Atención Ciudadana / Cita'
+                origen: exp.origenAtencion || (exp.tipo === 'SEGUIMIENTO DE CITA' ? 'Seguimiento de Cita' : 'Atención Ciudadana / Cita')
               });
             }
           }
@@ -2184,7 +2243,7 @@ export default function ConsejeroView() {
     const targetVacId = Number(v.id || v.cveVacante);
     const { value: selectedStatus } = await Swal.fire({
       title: 'Validación Oficial de Oferta',
-      text: `Seleccione el estatus para "${v.puestoOfrecido}" (${v.noVacante || `VAC-${targetVacId}`}):`,
+      text: `Seleccione el estatus para "${v.puestoOfrecido}" (#${v.id || v.cveVacante || targetVacId}):`,
       icon: 'question',
       showCancelButton: true,
       cancelButtonText: 'Cancelar',
@@ -2470,6 +2529,31 @@ export default function ConsejeroView() {
               {carterasHistory.length > 0 && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#17463b] text-white shadow-xs">
                   {carterasHistory.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowWhatsAppPanel(true)}
+              className="relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer bg-emerald-50 text-[#235b4e] hover:bg-emerald-100 border border-emerald-300 shadow-2xs"
+              title="Abrir plantillas de WhatsApp para contactar candidatos y empresas"
+            >
+              <MessageCircle className="w-4 h-4 text-[#25D366]" />
+              <span>Plantillas WhatsApp</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowSolicitudesEmpresaModal(true)}
+              className="relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer bg-amber-50 text-amber-900 hover:bg-amber-100 border border-amber-300 shadow-2xs"
+              title="Ver empresas registradas desde el formulario exprés (/publicar-oferta)"
+            >
+              <Building2 className="w-4 h-4 text-amber-700" />
+              <span>Empresas Exprés</span>
+              {nuevasSolicitudesEmpresaCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black">
+                  {nuevasSolicitudesEmpresaCount}
                 </span>
               )}
             </button>
@@ -3743,7 +3827,7 @@ export default function ConsejeroView() {
                                   </td>
                                   <td className="p-3">
                                     <span className="text-slate-850 block font-semibold">{item.vacante?.puestoOfrecido}</span>
-                                    <span className="text-[10px] text-slate-500 font-mono mt-0.5 block">{item.vacante?.empresa} ({item.vacante?.noVacante})</span>
+                                    <span className="text-[10px] text-slate-500 font-mono mt-0.5 block">{item.vacante?.empresa} (#{item.vacante?.cveVacante || item.vacante?.id || item.vacante?.noVacante})</span>
                                   </td>
                                   <td className="p-3 font-mono text-slate-500">{item.fechaEnvio}</td>
                                   <td className="p-3">
@@ -3815,7 +3899,7 @@ export default function ConsejeroView() {
                                   </td>
                                   <td className="p-3">
                                     <span className="text-slate-850 block font-semibold">{item.vacante?.puestoOfrecido}</span>
-                                    <span className="text-[10px] text-slate-500 font-mono mt-0.5 block">{item.vacante?.empresa} ({item.vacante?.noVacante})</span>
+                                    <span className="text-[10px] text-slate-500 font-mono mt-0.5 block">{item.vacante?.empresa} (#{item.vacante?.cveVacante || item.vacante?.id || item.vacante?.noVacante})</span>
                                   </td>
                                   <td className="p-3 font-mono text-[10px] text-slate-500">
                                     <div>Envío: {item.fechaEnvio}</div>
@@ -3876,7 +3960,7 @@ export default function ConsejeroView() {
                                   </td>
                                   <td className="p-3">
                                     <span className="text-slate-850 block font-semibold">{item.vacante?.puestoOfrecido}</span>
-                                    <span className="text-[10px] text-slate-500 font-mono mt-0.5 block">{item.vacante?.empresa} ({item.vacante?.noVacante})</span>
+                                    <span className="text-[10px] text-slate-500 font-mono mt-0.5 block">{item.vacante?.empresa} (#{item.vacante?.cveVacante || item.vacante?.id || item.vacante?.noVacante})</span>
                                   </td>
                                   <td className="p-3 font-mono font-bold text-emerald-700 text-xs">
                                     {item.vacante?.salario ? `$${Number(item.vacante.salario).toLocaleString('es-MX', { minimumFractionDigits: 2 })}` : 'Confidencial'}
@@ -4015,7 +4099,7 @@ export default function ConsejeroView() {
                                 <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                                   <td className="p-3">
                                     <span className="font-extrabold text-slate-850 block">{item.puestoOfrecido}</span>
-                                    <span className="text-[10px] font-mono text-slate-400 block mt-0.5">Clave: {item.noVacante}</span>
+                                    <span className="text-[10px] font-mono text-slate-400 block mt-0.5">Folio: #{item.id || item.cveVacante || item.noVacante}</span>
                                   </td>
                                   <td className="p-3">
                                     <span className="font-bold text-slate-700 block">{item.empresaNombre}</span>
@@ -4096,7 +4180,7 @@ export default function ConsejeroView() {
                                 <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                                   <td className="p-3">
                                     <span className="font-extrabold text-slate-850 block">{item.puestoOfrecido}</span>
-                                    <span className="text-[10px] font-mono text-slate-400 block mt-0.5">Clave: {item.noVacante}</span>
+                                    <span className="text-[10px] font-mono text-slate-400 block mt-0.5">Folio: #{item.id || item.cveVacante || item.noVacante}</span>
                                   </td>
                                   <td className="p-3">
                                     <span className="font-bold text-slate-700 block">{item.empresaNombre}</span>
@@ -4162,7 +4246,7 @@ export default function ConsejeroView() {
                                 <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                                   <td className="p-3">
                                     <span className="font-extrabold text-slate-850 block">{item.puestoOfrecido}</span>
-                                    <span className="text-[10px] font-mono text-slate-400 block mt-0.5">Clave: {item.noVacante}</span>
+                                    <span className="text-[10px] font-mono text-slate-400 block mt-0.5">Folio: #{item.id || item.cveVacante || item.noVacante}</span>
                                   </td>
                                   <td className="p-3">
                                     <span className="font-bold text-slate-700 block">{item.empresaNombre}</span>
@@ -6848,7 +6932,9 @@ export default function ConsejeroView() {
                         if (empresaVacancySearch.trim()) {
                           const q = empresaVacancySearch.toLowerCase().trim();
                           const matchTitle = (v.puestoOfrecido || '').toLowerCase().includes(q);
-                          const matchFolio = (v.noVacante || '').toLowerCase().includes(q);
+                          const cleanQ = q.replace(/^#/, '');
+                          const matchFolio = (v.noVacante || '').toLowerCase().includes(q) ||
+                                             String(v.id || v.cveVacante || '').includes(cleanQ);
                           if (!matchTitle && !matchFolio) return false;
                         }
 
@@ -7042,9 +7128,9 @@ export default function ConsejeroView() {
                                         <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                                           {/* Cabecera de tarjeta: Folio y Estado */}
                                           <div className="flex items-center justify-between gap-2">
-                                            <span className="font-mono text-[11px] font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/80 flex items-center gap-1.5">
+                                            <span className="font-mono text-[11px] font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/80 flex items-center gap-1.5" title={`Folio Oficial: #${v.id || v.cveVacante}`}>
                                               <Briefcase size={12} className="text-[#235b4e]" />
-                                              {v.noVacante || `VAC-${v.id}`}
+                                              #{v.id || v.cveVacante}
                                             </span>
                                             <div>
                                               {v.estatus === 3 ? (
@@ -7249,6 +7335,41 @@ export default function ConsejeroView() {
                                               {v.estatus === 1 ? 'Editar' : 'Consultar'}
                                             </button>
 
+                                            {/* Botón Promoción Digital y Código QR */}
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setSelectedVacancyForQr(v);
+                                                setShowQrModal(true);
+                                              }}
+                                              className="bg-emerald-50 hover:bg-emerald-100 text-[#235b4e] border border-emerald-300 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+                                              title="Generar Código QR y enlace público para promocionar esta oferta"
+                                            >
+                                              <QrCode className="w-3.5 h-3.5 text-[#235b4e]" />
+                                              <span>Código QR</span>
+                                            </button>
+
+                                            {/* Botón Generar Distintivo Digital de Empresa */}
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setSelectedEmpresaForDistintivo({
+                                                  nombre: proxyEmpresa?.nombre || proxyEmpresa?.razonSocial || v.empresa || v.nombreEmpresa || 'Empresa SNE Chiapas',
+                                                  vacantesCount: proxyEmpresaVacancies?.length || 1,
+                                                  rfc: proxyEmpresa?.rfc,
+                                                  folioSIISNE: proxyEmpresa?.folioSIISNE,
+                                                  municipio: proxyEmpresa?.municipio?.nombre || proxyCompanyForm?.municipio || v.municipio || 'Chiapas',
+                                                  puestoEjemplo: v.puestoOfrecido,
+                                                  anio: 2026,
+                                                });
+                                                setShowDistintivoModal(true);
+                                              }}
+                                              className="bg-amber-50 hover:bg-amber-100 text-[#235b4e] border border-[#bc955c]/60 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+                                              title="Generar Distintivo Digital SNE Chiapas para esta empresa"
+                                            >
+                                              <span>🏅 Generar Distintivo</span>
+                                            </button>
+
                                             {/* Botón de Validación Oficial BUET / Colocación */}
                                             {v.estatus !== 3 && (
                                               <button
@@ -7341,7 +7462,7 @@ export default function ConsejeroView() {
                                           className={`transition-colors cursor-pointer ${isExpanded ? 'bg-[#235b4e]/5' : 'hover:bg-slate-50'}`}
                                           onClick={() => setSelectedVacancyForCandidates(isExpanded ? null : v.id)}
                                         >
-                                          <td className="p-3 font-mono text-[10px] text-slate-500">{v.noVacante}</td>
+                                          <td className="p-3 font-mono text-xs font-bold text-slate-700">#{v.id || v.cveVacante}</td>
                                           <td className="p-3 font-bold text-slate-800">{v.puestoOfrecido}</td>
                                           <td className="p-3 font-medium text-slate-700">Plazas: {v.noPlazas || 1} <br/> <span className="text-[10px] text-slate-500">Postulados: {candidates.length > 0 ? candidates.length : (v.postuladosCount ?? 0)}</span></td>
                                           <td className="p-3 font-mono text-slate-700">${(v.salario || 0).toLocaleString()}</td>
@@ -7395,6 +7516,18 @@ export default function ConsejeroView() {
                                               className="bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-blue-200 cursor-pointer"
                                             >
                                               {v.estatus === 1 ? 'Editar' : 'Consultar'}
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setSelectedVacancyForQr(v);
+                                                setShowQrModal(true);
+                                              }}
+                                              className="bg-emerald-50 hover:bg-emerald-100 text-[#235b4e] font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-emerald-300 cursor-pointer inline-flex items-center gap-1 shadow-2xs"
+                                              title="Generar Código QR y enlace público para promocionar esta oferta"
+                                            >
+                                              <QrCode className="w-2.5 h-2.5 text-[#235b4e]" />
+                                              <span>QR</span>
                                             </button>
                                              {v.estatus !== 3 && (
                                                <button
@@ -8037,9 +8170,21 @@ export default function ConsejeroView() {
                         <label className="text-slate-500 uppercase text-[9px] font-bold">No. Plazas</label>
                         <input
                           type="number"
-                          className="border border-gob-border p-2.5 rounded text-slate-800"
-                          value={newVacancyForm.noPlazas}
-                          onChange={e => setNewVacancyForm({ ...newVacancyForm, noPlazas: parseInt(e.target.value) || 1 })}
+                          min={1}
+                          className="border border-gob-border p-2.5 rounded text-slate-800 font-bold bg-white"
+                          value={newVacancyForm.noPlazas === 0 || newVacancyForm.noPlazas === null || newVacancyForm.noPlazas === undefined ? '' : newVacancyForm.noPlazas}
+                          onChange={e => {
+                            const val = e.target.value;
+                            setNewVacancyForm({
+                              ...newVacancyForm,
+                              noPlazas: val === '' ? ('' as any) : Math.max(1, parseInt(val) || 1)
+                            });
+                          }}
+                          onBlur={() => {
+                            if (!newVacancyForm.noPlazas || Number(newVacancyForm.noPlazas) < 1) {
+                              setNewVacancyForm({ ...newVacancyForm, noPlazas: 1 });
+                            }
+                          }}
                         />
                       </div>
                     </div>
@@ -8177,13 +8322,6 @@ export default function ConsejeroView() {
                             <option value="">Selecciona...</option>
                             <option value="Inglés">Inglés</option>
                             <option value="Francés">Francés</option>
-                            <option value="Alemán">Alemán</option>
-                            <option value="Italiano">Italiano</option>
-                            <option value="Portugués">Portugués</option>
-                            <option value="Chino Mandarín">Chino Mandarín</option>
-                            <option value="Japonés">Japonés</option>
-                            <option value="Ruso">Ruso</option>
-                            <option value="Lengua Indígena">Lengua Indígena (Tzotzil, Tzeltal, Ch'ol, etc.)</option>
                             <option value="Otro">Otro</option>
                           </select>
                         </div>
@@ -10360,7 +10498,7 @@ export default function ConsejeroView() {
               <div className="bg-amber-50 border border-amber-200 rounded p-3 text-amber-800 text-xs">
                 <p className="font-bold">⚠️ Atención:</p>
                 <p className="mt-1">
-                  Está por cambiar el estatus de la vacante <span className="font-extrabold font-mono">"{cancelingVacante.puestoOfrecido}"</span> (No. {cancelingVacante.noVacante}) a <span className="font-bold text-rose-700">CANCELADA</span>.
+                  Está por cambiar el estatus de la vacante <span className="font-extrabold font-mono">"{cancelingVacante.puestoOfrecido}"</span> (Folio: #{cancelingVacante.id || cancelingVacante.cveVacante || cancelingVacante.noVacante}) a <span className="font-bold text-rose-700">CANCELADA</span>.
                 </p>
               </div>
 
@@ -10460,7 +10598,7 @@ export default function ConsejeroView() {
               <div className="border-b border-slate-100 pb-3">
                 <span className="text-[9px] uppercase text-slate-400 font-bold block">Puesto de la Oferta</span>
                 <span className="text-sm font-extrabold text-slate-800">{viewingCancelDetails.puestoOfrecido}</span>
-                <span className="text-xs text-slate-500 font-mono block">No. Vacante: {viewingCancelDetails.noVacante}</span>
+                <span className="text-xs text-slate-500 font-mono block">Folio Oficial: #{viewingCancelDetails.id || viewingCancelDetails.cveVacante || viewingCancelDetails.noVacante}</span>
               </div>
 
               <div className="grid grid-cols-2 gap-4 border-b border-slate-100 pb-3">
@@ -10508,7 +10646,7 @@ export default function ConsejeroView() {
                   Candidatos Compatibles (Match Engine)
                 </h3>
                 <p className="text-xs text-white/80 font-medium mt-1">
-                  Recomendaciones para: <span className="font-bold text-white uppercase">{matchingVacancyModal.puestoOfrecido}</span> (Vacante: {matchingVacancyModal.noVacante})
+                  Recomendaciones para: <span className="font-bold text-white uppercase">{matchingVacancyModal.puestoOfrecido}</span> (Folio: #{matchingVacancyModal.id || matchingVacancyModal.cveVacante || matchingVacancyModal.noVacante})
                 </p>
               </div>
               <button 
@@ -11135,7 +11273,7 @@ export default function ConsejeroView() {
                     Postulados — {selectedOfertaForPostulados.puestoOfrecido}
                   </h3>
                   <p className="text-xs text-white/80 font-medium mt-0.5">
-                    {selectedOfertaForPostulados.empresaNombre} (Vacante: {selectedOfertaForPostulados.noVacante})
+                    {selectedOfertaForPostulados.empresaNombre} (Folio: #{selectedOfertaForPostulados.id || selectedOfertaForPostulados.cveVacante || selectedOfertaForPostulados.noVacante})
                   </p>
                 </div>
               </div>
@@ -11516,8 +11654,8 @@ export default function ConsejeroView() {
                     <Briefcase className="w-3.5 h-3.5 text-emerald-700" />
                     Oferta de Empleo
                   </span>
-                  <span className="font-mono font-bold text-slate-500 text-[11px]">
-                    {matchingVacancyModal.noVacante || `VAC-${matchingVacancyModal.cveVacante || matchingVacancyModal.id}`}
+                  <span className="font-mono font-bold text-slate-700 text-[11px]">
+                    #{matchingVacancyModal.id || matchingVacancyModal.cveVacante || matchingVacancyModal.noVacante}
                   </span>
                 </div>
                 <div>
@@ -11721,7 +11859,9 @@ export default function ConsejeroView() {
                   if (!query) return true;
                   const matchPuesto = (item.puestoOfrecido || '').toLowerCase().includes(query);
                   const matchEmpresa = (item.empresaNombre || '').toLowerCase().includes(query);
-                  const matchNoVacante = (item.noVacante || '').toLowerCase().includes(query);
+                  const cleanQ = query.replace(/^#/, '');
+                  const matchNoVacante = (item.noVacante || '').toLowerCase().includes(query) ||
+                                         String(item.vacanteId || item.cveVacante || item.id || '').includes(cleanQ);
                   const matchCandidatos = item.candidatos?.some((c: any) => {
                     const seeker = c.buscador || c;
                     const full = `${seeker.nombre || ''} ${seeker.paterno || ''} ${seeker.materno || ''}`.toLowerCase();
@@ -11768,7 +11908,7 @@ export default function ConsejeroView() {
                             <div>
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="text-[11px] font-black uppercase px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-                                  {item.noVacante}
+                                  #{item.vacanteId || item.cveVacante || item.id || item.noVacante}
                                 </span>
                                 <h4 className="text-sm font-extrabold text-slate-900 uppercase">
                                   {item.puestoOfrecido}
@@ -11901,6 +12041,68 @@ export default function ConsejeroView() {
         candidatos={carteraModalData.candidatos}
         consejeroInfo={userInfo}
       />
+
+      {/* Modal de Código QR y Postulaciones Abiertas */}
+      {showQrModal && (
+        <QrOfertaModal
+          isOpen={showQrModal}
+          onClose={() => {
+            setShowQrModal(false);
+            setSelectedVacancyForQr(null);
+          }}
+          vacante={selectedVacancyForQr}
+          token={token}
+        />
+      )}
+
+      {/* Modal de Plantillas WhatsApp para Consejeros */}
+      <WhatsAppPlantillasModal
+        isOpen={showWhatsAppPanel}
+        onClose={() => setShowWhatsAppPanel(false)}
+        selectedTemplate={whatsappTemplate}
+        onSelectTemplate={setWhatsappTemplate}
+        initialData={{
+          nombre: proxyBuscador?.nombre ? `${proxyBuscador.nombre} ${proxyBuscador.paterno || ''}`.trim() : '',
+          empresa: proxyEmpresa?.nombre || proxyEmpresa?.razonSocial || '',
+          telefono: proxyBuscador?.telefono || proxyEmpresa?.telefono || '',
+          municipio: proxyBuscador?.municipio?.nombre || proxyEmpresa?.municipio?.nombre || '',
+        }}
+      />
+
+      {/* Modal de Solicitudes de Empresas Exprés (/publicar-oferta) */}
+      <SolicitudesEmpresaModal
+        isOpen={showSolicitudesEmpresaModal}
+        onClose={() => setShowSolicitudesEmpresaModal(false)}
+        consejeroNombre={userInfo?.nombreCompleto || userInfo?.username || 'Consejero SNE'}
+        onCountChange={setNuevasSolicitudesEmpresaCount}
+      />
+
+      {/* Modal de Distintivo Digital de Empresa */}
+      <DistintivoEmpresaModal
+        isOpen={showDistintivoModal}
+        onClose={() => {
+          setShowDistintivoModal(false);
+          setSelectedEmpresaForDistintivo(null);
+        }}
+        empresa={selectedEmpresaForDistintivo}
+      />
+
+      {/* Panel Flotante de Match Instantáneo SNE tras guardar vacante */}
+      {matchInstantaneoData && (
+        <MatchInstantaneoPanel
+          total={matchInstantaneoData.total}
+          vacante={matchInstantaneoData.vacante}
+          onVerCandidatos={() => handleOpenMatchingCandidatesModal(matchInstantaneoData.vacante)}
+          onEnviarCartera={() => handleEnviarACarteraInmediata(matchInstantaneoData.vacante)}
+          onClose={() => {
+            if (matchPanelTimerRef.current) {
+              clearTimeout(matchPanelTimerRef.current);
+              matchPanelTimerRef.current = null;
+            }
+            setMatchInstantaneoData(null);
+          }}
+        />
+      )}
     </div>
   );
 }

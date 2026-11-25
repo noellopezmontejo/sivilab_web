@@ -1,11 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { X, Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, AlertTriangle, FileX, UserX, ShieldAlert, Printer, PhoneCall, FolderOpen } from 'lucide-react';
+import { 
+  X, Calendar, Briefcase, FileText, CheckCircle, Download, Building2, MapPin, DollarSign, Clock, AlertTriangle, FileX, UserX, ShieldAlert, Printer, PhoneCall, FolderOpen,
+  User, FileCheck, RefreshCw, Trash2
+} from 'lucide-react';
+import Swal from 'sweetalert2';
+import { toast } from 'sonner';
 import { api } from '../services/api';
 import { TalonControlModal } from './TalonControlModal';
 import { InstitutionalModal } from './common/InstitutionalModal';
 import RegistrarLlamadaExpedienteModal from './RegistrarLlamadaExpedienteModal';
 import InhabilitarExpedienteModal from './InhabilitarExpedienteModal';
 import AperturaExpedienteModal from './AperturaExpedienteModal';
+import { BuscadorProfileForm } from './BuscadorProfileForm';
+import { BuscadorSolicitudModal } from './BuscadorSolicitudModal';
 // @ts-ignore
 import html2pdf from 'html2pdf.js';
 
@@ -62,11 +69,102 @@ export default function ExpedienteBuscadorModal({
   const [showInhabilitarModal, setShowInhabilitarModal] = useState(false);
   const [showAperturaModal, setShowAperturaModal] = useState(false);
 
+  // Estados para Perfil y Solicitud del Candidato
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [profileFormData, setProfileFormData] = useState<any>(null);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [showSolicitudModal, setShowSolicitudModal] = useState(false);
+
   // Acciones operativas para citados de eventos
   const [isProcessingAction, setIsProcessingAction] = useState(false);
   const [confirmActionType, setConfirmActionType] = useState<'DESACTIVAR_SOLICITUD' | 'INACTIVAR_BUSCADOR' | 'AMBAS' | null>(null);
   const [actionMotivo, setActionMotivo] = useState('');
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
+
+  const fetchData = async () => {
+    try {
+      const [data, headers, seekerProfile] = await Promise.all([
+        api.getExpedienteBuscador(token, buscadorId),
+        api.getPdfHeadersConfig(token).catch(() => null),
+        api.getBuscadorProfileById(token, buscadorId).catch(() => null)
+      ]);
+      
+      setItems(data || []);
+      
+      if (seekerProfile && seekerProfile.estatus) {
+        setBuscadorEstatus(seekerProfile.estatus);
+      }
+
+      if (headers) {
+        setPdfHeaders({ 
+          secretaria: headers.secretaria || '', 
+          dependencia: headers.dependencia || '', 
+          direccion: headers.direccion || '' 
+        });
+      }
+    } catch (err: any) {
+      console.error(err);
+      setError(err.message || 'Error al cargar el expediente.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, [token, buscadorId]);
+
+  const handleOpenProfile = async () => {
+    setLoadingProfile(true);
+    setShowProfileModal(true);
+    try {
+      const fullProfile = await api.getBuscadorProfileById(token, buscadorId);
+      if (fullProfile) {
+        setProfileFormData({
+          ...fullProfile,
+          id: buscadorId,
+          cveSolicitante: buscadorId
+        });
+      } else {
+        setProfileFormData({
+          id: buscadorId,
+          cveSolicitante: buscadorId,
+          nombre: buscadorNombre
+        });
+      }
+    } catch (err: any) {
+      console.warn("Error cargando perfil del buscador:", err);
+      setProfileFormData({
+        id: buscadorId,
+        cveSolicitante: buscadorId,
+        nombre: buscadorNombre
+      });
+    } finally {
+      setLoadingProfile(false);
+    }
+  };
+
+  const handleSaveProfile = async () => {
+    if (!profileFormData) return;
+    setIsSavingProfile(true);
+    try {
+      await api.updateBuscador(token, buscadorId, profileFormData);
+      Swal.fire({
+        icon: 'success',
+        title: '¡Perfil Actualizado!',
+        text: 'Los datos del candidato han sido guardados exitosamente.',
+        confirmButtonColor: '#13322e',
+        timer: 2000
+      });
+      setShowProfileModal(false);
+      fetchData();
+    } catch (err: any) {
+      Swal.fire('Error', err?.message || 'Error al guardar el perfil del candidato.', 'error');
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
 
   const handleExecuteAction = async () => {
     if (!confirmActionType) return;
@@ -99,42 +197,46 @@ export default function ExpedienteBuscadorModal({
     }
   };
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [data, headers, seekerProfile] = await Promise.all([
-          api.getExpedienteBuscador(token, buscadorId),
-          api.getPdfHeadersConfig(token).catch(() => null),
-          api.getBuscadorProfileById(token, buscadorId).catch(() => null)
-        ]);
-        
-        setItems(data || []);
-        
-        if (seekerProfile && seekerProfile.estatus) {
-          setBuscadorEstatus(seekerProfile.estatus);
-        }
+  const handleEliminarCita = async (citaId: number) => {
+    const { value: motivo, isConfirmed } = await Swal.fire({
+      title: '¿Eliminar Cita / Seguimiento?',
+      text: 'Esta acción cambiará el estatus a "Eliminada". Dejará de aparecer en el expediente para los consejeros y solo será visible para el Administrador. ¿Desea continuar?',
+      icon: 'warning',
+      input: 'text',
+      inputLabel: 'Motivo de eliminación (opcional)',
+      inputPlaceholder: 'Ej. Cita duplicada, error de captura, etc.',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, Eliminar Cita',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#64748b'
+    });
 
-        if (headers) {
-          setPdfHeaders({ 
-            secretaria: headers.secretaria || '', 
-            dependencia: headers.dependencia || '', 
-            direccion: headers.direccion || '' 
-          });
+    if (isConfirmed) {
+      try {
+        await api.eliminarCita(token, citaId, motivo || 'Eliminada por el usuario');
+        toast.success('Cita marcada como eliminada correctamente.');
+        const updated = await api.getExpedienteBuscador(token, buscadorId);
+        setItems(updated || []);
+        if (onBuscadorStatusChanged) {
+          onBuscadorStatusChanged();
         }
       } catch (err: any) {
-        console.error(err);
-        setError(err.message || 'Error al cargar el expediente.');
-      } finally {
-        setLoading(false);
+        console.error('Error al eliminar cita:', err);
+        toast.error(err.message || 'No se pudo eliminar la cita.');
       }
-    };
-    fetchData();
-  }, [token, buscadorId]);
+    }
+  };
+
 
   const getIconForTipo = (tipo: string) => {
     switch (tipo?.toUpperCase()) {
       case 'CITA':
         return <Calendar className="w-5 h-5 text-indigo-500" />;
+      case 'SEGUIMIENTO DE CITA':
+      case 'SEGUIMIENTO CITA':
+      case 'SEGUIMIENTO_CITA':
+        return <PhoneCall className="w-5 h-5 text-teal-600" />;
       case 'POSTULACION':
         return <FileText className="w-5 h-5 text-amber-500" />;
       case 'COLOCACION':
@@ -153,6 +255,10 @@ export default function ExpedienteBuscadorModal({
     switch (tipo?.toUpperCase()) {
       case 'CITA':
         return 'bg-indigo-100 text-indigo-800 border-indigo-200';
+      case 'SEGUIMIENTO DE CITA':
+      case 'SEGUIMIENTO CITA':
+      case 'SEGUIMIENTO_CITA':
+        return 'bg-teal-50 text-teal-800 border-teal-200';
       case 'POSTULACION':
         return 'bg-amber-100 text-amber-800 border-amber-200';
       case 'COLOCACION':
@@ -199,7 +305,8 @@ export default function ExpedienteBuscadorModal({
 
   // Normal UI Render
   const renderOfferDetails = (item: ExpedienteItemData) => {
-    if (item.tipo.toUpperCase() === 'CITA') {
+    const isCitaOrSeg = item.tipo.toUpperCase() === 'CITA' || item.tipo.toUpperCase() === 'SEGUIMIENTO DE CITA';
+    if (isCitaOrSeg) {
       const formatObsDate = () => {
         if (!item.fechaObservacion) return null;
         const d = new Date(item.fechaObservacion);
@@ -209,18 +316,19 @@ export default function ExpedienteBuscadorModal({
         return item.horaObservacion ? `${formatted} a las ${item.horaObservacion}` : formatted;
       };
       const obsDateFormatted = formatObsDate();
+      const labelTipo = item.tipo.toUpperCase() === 'SEGUIMIENTO DE CITA' ? 'Seguimiento' : 'Cita';
 
       return (
         <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {item.consejeroGenerador && (
             <div className="flex flex-col">
-              <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Generó (Cita)</span>
+              <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Generó ({labelTipo})</span>
               <span className="text-sm font-medium text-slate-800 mt-1">{item.consejeroGenerador}</span>
             </div>
           )}
           {item.consejeroCita && (
             <div className="flex flex-col">
-              <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Atendió (Cita)</span>
+              <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Atendió ({labelTipo})</span>
               <span className="text-sm font-medium text-slate-800 mt-1">{item.consejeroCita}</span>
             </div>
           )}
@@ -233,7 +341,7 @@ export default function ExpedienteBuscadorModal({
           {item.origenAtencion && (
             <div className="flex flex-col">
               <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold flex items-center gap-1">
-                <PhoneCall className="w-3.5 h-3.5 text-blue-500" /> Origen de Atención
+                <PhoneCall className="w-3.5 h-3.5 text-blue-500" /> Canal / Origen de Atención
               </span>
               <span className="text-xs font-semibold text-blue-700 mt-1 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-md inline-block w-fit">
                 {item.origenAtencion}
@@ -342,7 +450,8 @@ export default function ExpedienteBuscadorModal({
 
   // PDF specific render without Tailwind color classes
   const renderPdfOfferDetails = (item: ExpedienteItemData) => {
-    if (item.tipo.toUpperCase() === 'CITA') {
+    const isCitaOrSeg = item.tipo.toUpperCase() === 'CITA' || item.tipo.toUpperCase() === 'SEGUIMIENTO DE CITA';
+    if (isCitaOrSeg) {
       const formatObsDate = () => {
         if (!item.fechaObservacion) return null;
         const d = new Date(item.fechaObservacion);
@@ -352,18 +461,19 @@ export default function ExpedienteBuscadorModal({
         return item.horaObservacion ? `${formatted} a las ${item.horaObservacion}` : formatted;
       };
       const obsDateFormatted = formatObsDate();
+      const labelTipo = item.tipo.toUpperCase() === 'SEGUIMIENTO DE CITA' ? 'Seguimiento' : 'Cita';
 
       return (
         <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
           {item.consejeroGenerador && (
             <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(33.33% - 0.75rem)' }}>
-              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Generó (Cita)</span>
+              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Generó ({labelTipo})</span>
               <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>{item.consejeroGenerador}</span>
             </div>
           )}
           {item.consejeroCita && (
             <div style={{ display: 'flex', flexDirection: 'column', width: 'calc(33.33% - 0.75rem)' }}>
-              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Atendió (Cita)</span>
+              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '600', color: '#64748b' }}>Atendió ({labelTipo})</span>
               <span style={{ fontSize: '0.875rem', fontWeight: '500', marginTop: '0.25rem', color: '#1e293b' }}>{item.consejeroCita}</span>
             </div>
           )}
@@ -478,7 +588,58 @@ export default function ExpedienteBuscadorModal({
   const modalBody = (
     <div className="flex flex-col flex-1 overflow-y-auto">
 
-          {/* BANNER EXPEDIENTE INHABILITADO */}
+      {/* BARRA SUPERIOR DE ACCIONES RÁPIDAS DEL CANDIDATO */}
+      <div className="bg-gradient-to-r from-slate-100 via-white to-slate-100 border-b border-slate-200 px-5 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-[#13322e] text-[#f5d085] flex items-center justify-center font-black text-xs shrink-0 shadow-xs">
+            <User className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-black uppercase text-slate-900 tracking-wide">
+                {buscadorNombre || 'Candidato'}
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#bc955c]/15 text-[#8c6b38] border border-[#bc955c]/30">
+                Folio #{buscadorId}
+              </span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                buscadorEstatus === 'I' 
+                  ? 'bg-rose-100 text-rose-800 border-rose-200' 
+                  : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+              }`}>
+                {buscadorEstatus === 'I' ? 'Inhabilitado' : 'Activo'}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+              Gestión directa de perfil curricular y solicitudes activas de empleo
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <button
+            type="button"
+            onClick={handleOpenProfile}
+            className="px-3.5 py-1.5 bg-gradient-to-r from-[#13322e] to-[#1e4a43] hover:from-[#1b443e] hover:to-[#285c54] text-white text-xs font-bold uppercase tracking-wider rounded-lg shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+            title="Ver y editar perfil completo del candidato"
+          >
+            <User className="w-3.5 h-3.5 text-[#f5d085]" />
+            <span>Perfil</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowSolicitudModal(true)}
+            className="px-3.5 py-1.5 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white text-xs font-bold uppercase tracking-wider rounded-lg shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+            title="Ver y gestionar la solicitud activa de empleo del candidato"
+          >
+            <FileCheck className="w-3.5 h-3.5 text-white" />
+            <span>Solicitud</span>
+          </button>
+        </div>
+      </div>
+
+      {/* BANNER EXPEDIENTE INHABILITADO */}
           {buscadorEstatus === 'I' && (
             <div className="bg-rose-50 border-b border-rose-200 p-4 px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-rose-950 animate-fade-in">
               <div className="flex items-center gap-2.5">
@@ -650,7 +811,7 @@ export default function ExpedienteBuscadorModal({
                             </span>
                           )}
                           <span className="text-sm font-semibold text-slate-500">
-                            {item.tipo.toUpperCase() === 'CITA' ? 'Fecha de atención: ' : ''}{formatDate(item.fecha)}
+                            {item.tipo.toUpperCase() === 'SEGUIMIENTO DE CITA' ? 'Fecha de seguimiento / llamada: ' : item.tipo.toUpperCase() === 'CITA' ? 'Fecha de atención: ' : ''}{formatDate(item.fecha)}
                           </span>
                         </div>
                         
@@ -666,9 +827,24 @@ export default function ExpedienteBuscadorModal({
                               <span>Reimprimir Talón</span>
                             </button>
                           )}
+                          {(item.tipo.toUpperCase() === 'CITA' || item.tipo.toUpperCase() === 'SEGUIMIENTO DE CITA') && item.cveAtencion && !item.estatus?.toUpperCase().includes('ELIMINAD') && (
+                            <button
+                              type="button"
+                              onClick={() => handleEliminarCita(item.cveAtencion!)}
+                              className="bg-white hover:bg-rose-50 text-rose-600 hover:text-rose-700 border border-rose-200 hover:border-rose-300 font-bold text-[10px] uppercase px-2.5 py-1.5 rounded transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+                              title="Eliminar cita (marcar como eliminada)"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                              <span>Eliminar Cita</span>
+                            </button>
+                          )}
                           {item.estatus && (
-                            <span className="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded">
-                              Estatus: {item.estatus}
+                            <span className={`text-xs font-bold px-2 py-1 rounded border ${
+                              item.estatus.toUpperCase().includes('ELIMINAD')
+                                ? 'bg-rose-100 text-rose-800 border-rose-300'
+                                : 'bg-slate-100 text-slate-600 border-slate-200'
+                            }`}>
+                              {item.estatus.toUpperCase().includes('ELIMINAD') ? 'CITA ELIMINADA (Solo visible para Administrador)' : `Estatus: ${item.estatus}`}
                             </span>
                           )}
                         </div>
@@ -711,11 +887,11 @@ export default function ExpedienteBuscadorModal({
       <InstitutionalModal
         isOpen={true}
         onClose={onClose}
-        title="Expediente del Buscador"
+        title="Expediente del Candidato"
         subtitle={buscadorNombre ? `${buscadorNombre} • Folio: #${buscadorId}` : `Folio: #${buscadorId}`}
         icon={<FileText className="w-5 h-5 text-[#f5d085]" />}
         isInline={inline}
-        maxWidth="4xl"
+        maxWidth="5xl"
         closeOnBackdropClick={false}
         footer={
           <>
@@ -724,7 +900,27 @@ export default function ExpedienteBuscadorModal({
               <span>•</span>
               <span>Bitácora Oficial del Candidato</span>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+              <button 
+                type="button"
+                onClick={handleOpenProfile} 
+                className="px-3.5 py-2 bg-gradient-to-r from-[#13322e] to-[#1e4a43] hover:from-[#1b443e] hover:to-[#285c54] text-white rounded-lg font-bold shadow-xs hover:shadow-sm transition-all text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                title="Ver y editar el perfil curricular del candidato"
+              >
+                <User size={14} className="text-[#f5d085]" />
+                <span>Perfil</span>
+              </button>
+
+              <button 
+                type="button"
+                onClick={() => setShowSolicitudModal(true)} 
+                className="px-3.5 py-2 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white rounded-lg font-bold shadow-xs hover:shadow-sm transition-all text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                title="Ver y gestionar la solicitud activa de empleo del candidato"
+              >
+                <FileCheck size={14} />
+                <span>Solicitud</span>
+              </button>
+
               {buscadorEstatus === 'I' ? (
                 <button 
                   type="button"
@@ -733,7 +929,7 @@ export default function ExpedienteBuscadorModal({
                   title="Reactivar el servicio mediante apertura formal de expediente"
                 >
                   <FolderOpen size={14} className="text-amber-300" />
-                  <span>Apertura de Expediente</span>
+                  <span>Apertura</span>
                 </button>
               ) : (
                 <button 
@@ -760,19 +956,19 @@ export default function ExpedienteBuscadorModal({
                 type="button"
                 onClick={handleDownloadPDF} 
                 disabled={isExporting || items.length === 0}
-                className="px-4 py-2 bg-gradient-to-r from-[#bc955c] to-[#a37d45] hover:from-[#ab8449] hover:to-[#916b34] text-white rounded-lg font-bold shadow-xs hover:shadow-sm transition-all text-xs uppercase tracking-wider flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer border border-[#bc955c]"
+                className="px-3.5 py-2 bg-gradient-to-r from-[#bc955c] to-[#a37d45] hover:from-[#ab8449] hover:to-[#916b34] text-white rounded-lg font-bold shadow-xs hover:shadow-sm transition-all text-xs uppercase tracking-wider flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer border border-[#bc955c]"
               >
                 {isExporting ? (
                   <div className="animate-spin rounded-full h-3.5 w-3.5 border-b-2 border-white"></div>
                 ) : (
                   <Download size={14} />
                 )}
-                <span>{isExporting ? 'Generando PDF...' : 'Descargar Expediente (PDF)'}</span>
+                <span>{isExporting ? 'Generando...' : 'Descargar PDF'}</span>
               </button>
               <button 
                 type="button"
                 onClick={onClose} 
-                className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 rounded-lg font-bold shadow-2xs border border-slate-300 transition-colors text-xs uppercase tracking-wider cursor-pointer"
+                className="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 rounded-lg font-bold shadow-2xs border border-slate-300 transition-colors text-xs uppercase tracking-wider cursor-pointer"
               >
                 Cerrar
               </button>
@@ -782,6 +978,106 @@ export default function ExpedienteBuscadorModal({
       >
         {modalBody}
       </InstitutionalModal>
+
+      {/* MODAL SOLICITUD DEL CANDIDATO */}
+      {showSolicitudModal && (
+        <BuscadorSolicitudModal
+          isOpen={true}
+          isInline={false}
+          onClose={() => setShowSolicitudModal(false)}
+          token={token || ''}
+          seekerId={buscadorId}
+          seekerName={buscadorNombre}
+          onSolicitudUpdated={() => {
+            fetchData();
+          }}
+        />
+      )}
+
+      {/* MODAL PERFIL COMPLETO DEL CANDIDATO */}
+      {showProfileModal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in text-slate-800 text-left font-sans">
+          <div className="bg-white rounded-2xl shadow-2xl border border-gob-border max-w-5xl w-full flex flex-col h-[94vh] overflow-hidden">
+            {/* Header del Perfil */}
+            <div className="bg-gradient-to-r from-[#13322e] via-[#1e4a43] to-[#285c54] text-white p-4 sm:p-5 flex justify-between items-center border-b border-[#bc955c] shrink-0">
+              <div>
+                <div className="flex items-center gap-3 flex-wrap">
+                  <h3 className="text-base font-black uppercase tracking-wider flex items-center gap-2.5 text-white drop-shadow-sm">
+                    <User className="w-5 h-5 text-[#f5d085]" />
+                    Perfil del Candidato: {buscadorNombre}
+                  </h3>
+                  <span className="bg-[#bc955c] text-white text-xs font-black px-3 py-1 rounded-md shadow-sm uppercase tracking-wider flex items-center gap-1.5 border border-white/40">
+                    <span className="opacity-90">ID Buscador:</span>
+                    <span className="text-white font-mono text-sm underline decoration-white/60 font-black">#{buscadorId}</span>
+                  </span>
+                </div>
+                <p className="text-xs text-emerald-100 font-medium uppercase mt-1 tracking-wide">
+                  Edición integral de datos personales, estudios, entorno socioeconómico y perfilamiento
+                </p>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setShowProfileModal(false)}
+                className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-1.5 text-2xl font-bold cursor-pointer transition-colors ml-4 leading-none"
+                title="Cerrar modal"
+              >
+                &times;
+              </button>
+            </div>
+
+            {/* Contenido del Perfil */}
+            <div className="flex-1 overflow-hidden flex flex-col p-4 md:p-6 pt-2">
+              {loadingProfile ? (
+                <div className="flex-1 flex flex-col items-center justify-center gap-3 p-12">
+                  <RefreshCw className="w-8 h-8 text-[#bc955c] animate-spin" />
+                  <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">Cargando perfil curricular...</p>
+                </div>
+              ) : profileFormData ? (
+                <BuscadorProfileForm 
+                  formData={profileFormData} 
+                  setFormData={setProfileFormData} 
+                  token={token}
+                  isBuscadorView={false} 
+                />
+              ) : (
+                <div className="p-8 text-center text-slate-500">
+                  No se pudo cargar la información del perfil del candidato.
+                </div>
+              )}
+            </div>
+
+            {/* Footer del Perfil */}
+            <div className="flex justify-end gap-3 pt-3 border-t border-gob-border shrink-0 px-4 md:px-6 pb-3 bg-slate-50">
+              <button 
+                type="button"
+                onClick={() => setShowProfileModal(false)}
+                disabled={isSavingProfile}
+                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 border border-slate-300 rounded-lg transition-colors uppercase cursor-pointer disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button 
+                type="button"
+                disabled={isSavingProfile || loadingProfile}
+                onClick={handleSaveProfile}
+                className="px-6 py-2 bg-gradient-to-r from-[#13322e] to-[#1e4a43] hover:from-[#0d2320] hover:to-[#173d37] text-white rounded-lg font-bold shadow-md hover:shadow-lg transition-all text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isSavingProfile ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#f5d085]" />
+                    <span>Guardando...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle className="w-3.5 h-3.5 text-[#f5d085]" />
+                    <span>Guardar Cambios</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showRegistrarLlamada && (
         <RegistrarLlamadaExpedienteModal

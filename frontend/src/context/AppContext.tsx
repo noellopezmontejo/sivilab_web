@@ -1103,7 +1103,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     const payload: any = {
       puestoOfrecido: newVacancyForm.puestoOfrecido,
       cveOcupacion: newVacancyForm.idOcupacion || 2281,
-      noPlazas: newVacancyForm.noPlazas,
+      noPlazas: Number(newVacancyForm.noPlazas) > 0 ? Number(newVacancyForm.noPlazas) : 1,
       salario: newVacancyForm.salario,
       cveEscolaridadMin: newVacancyForm.idEscolaridadMin,
       cveEscolaridadMax: newVacancyForm.idEscolaridadMax || 5,
@@ -1177,8 +1177,20 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       payload.cveEmpresa = proxyEmpresa.id;
     }
 
+    const savedVacancySnapshot = {
+      id: editingVacancyId || undefined,
+      cveVacante: editingVacancyId || undefined,
+      puestoOfrecido: newVacancyForm.puestoOfrecido,
+      cveMunicipio: Number(newVacancyForm.ubicacionMunicipio || newVacancyForm.idMunicipio) || undefined,
+      cveEscolaridad: Number(newVacancyForm.idEscolaridadMin) || undefined,
+      salario: newVacancyForm.salario,
+      municipio: { nombre: newVacancyForm.ubicacionMunicipioNombre || proxyEmpresa?.municipio || 'Chiapas' },
+      empresa: proxyEmpresa ? { id: proxyEmpresa.id, cveEmpresa: proxyEmpresa.id, nombre: proxyEmpresa.nombre || proxyEmpresa.razonSocial } : undefined,
+      cveEmpresa: proxyEmpresa?.id
+    };
+
     if (editingVacancyId) {
-      api.updateVacante(token, editingVacancyId, payload).then(() => {
+      api.updateVacante(token, editingVacancyId, payload).then((res: any) => {
         alert('Vacante actualizada con éxito ante el Servicio Nacional de Empleo.');
         setShowNewVacancyModal(false);
         setEditingVacancyId(null);
@@ -1188,9 +1200,16 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         } else {
           api.getVacantes(token).then(setCompanyVacancies);
         }
+        window.dispatchEvent(new CustomEvent('sivilab:vacante-guardada', {
+          detail: {
+            ...savedVacancySnapshot,
+            id: res?.id || savedVacancySnapshot.id,
+            cveVacante: res?.id || savedVacancySnapshot.cveVacante
+          }
+        }));
       }).catch(err => alert(err.message || 'Error al actualizar la vacante.'));
     } else {
-      api.createVacante(token, payload).then(() => {
+      api.createVacante(token, payload).then((res: any) => {
         alert('Vacante registrada con éxito ante el Servicio Nacional de Empleo.');
         setShowNewVacancyModal(false);
         resetNewVacancyForm();
@@ -1199,6 +1218,13 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         } else {
           api.getVacantes(token).then(setCompanyVacancies);
         }
+        window.dispatchEvent(new CustomEvent('sivilab:vacante-guardada', {
+          detail: {
+            ...savedVacancySnapshot,
+            id: res?.id || savedVacancySnapshot.id,
+            cveVacante: res?.id || savedVacancySnapshot.cveVacante
+          }
+        }));
       }).catch(err => alert(err.message || 'Error al registrar la vacante.'));
     }
   };
@@ -1320,7 +1346,16 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
 
   // Cargar datos según el rol activo
   useEffect(() => {
-    if (!token || activeRole === 'VISITOR') {
+    const p = window.location.pathname;
+    const isPublicRoute =
+      p.includes('/oferta/') ||
+      p.includes('/postulacion/') ||
+      p.includes('/vacantes') ||
+      p.includes('/publicar-oferta') ||
+      p.includes('/seguimiento-empresa') ||
+      p.includes('/imprimir-talon/');
+
+    if (!token || activeRole === 'VISITOR' || isPublicRoute) {
       setSeekerProfile(null);
       setSeekerJobs([]);
       setSeekerApplications([]);
@@ -1356,10 +1391,24 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       api.getRecommendedJobs(token).then(setSeekerJobs);
       api.getPostulaciones(token).then(setSeekerApplications);
     } else if (activeRole === 'EMPRESA') {
+      let jwtRole = '';
+      try {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        jwtRole = String(
+          payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] ||
+          payload.role ||
+          payload.rol ||
+          ''
+        ).toUpperCase();
+      } catch {
+        jwtRole = '';
+      }
+      const userRoleUpper = (jwtRole || userInfo?.rol || userInfo?.role || '').toUpperCase();
+      const isEmpresaReal = userRoleUpper === 'EMPRESA';
       if (proxyEmpresa) {
         api.getEmpresaVacantesById(token, proxyEmpresa.id || proxyEmpresa.cveEmpresa).then(setCompanyVacancies).catch(e => console.error(e));
         api.getEmpresaPostulantesById(token, proxyEmpresa.id || proxyEmpresa.cveEmpresa).then(setCompanyApplicants).catch(e => console.error(e));
-      } else {
+      } else if (isEmpresaReal) {
         api.getCompanyProfile(token)
           .then(profile => {
             if (profile) {
@@ -1474,10 +1523,6 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
           telVacante: '921-123-4567',
           correoVacante: 'reclutamiento@logisticademexico.com'
         });
-      }
-      if (token && activeRole === 'EMPRESA') {
-        api.getVacantes(token).then(setCompanyVacancies).catch(e => console.error(e));
-        api.getPostulantes(token).then(setCompanyApplicants).catch(e => console.error(e));
       }
     }
   }, [proxyEmpresa, token, activeRole]);

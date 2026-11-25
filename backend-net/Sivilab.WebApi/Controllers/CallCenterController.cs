@@ -138,7 +138,7 @@ namespace Sivilab.WebApi.Controllers
                 spParams.Add("@CveUserCanalizo", (object?)null);
                 spParams.Add("@CveAtencion", dbType: System.Data.DbType.Int32, direction: System.Data.ParameterDirection.Output);
 
-                await connection.ExecuteAsync("sp_CrearCita", spParams, commandType: System.Data.CommandType.StoredProcedure);
+                await connection.ExecuteAsync("sp_CrearCita", spParams, commandType: System.Data.CommandType.StoredProcedure, commandTimeout: 60);
                 int cveAtencion = spParams.Get<int>("@CveAtencion");
 
                 var callParams = new DynamicParameters();
@@ -150,7 +150,7 @@ namespace Sivilab.WebApi.Controllers
                 callParams.Add("@DuracionMinutos", request.DuracionMinutos ?? 1);
                 callParams.Add("@Observaciones", textoObs);
 
-                await connection.ExecuteAsync("SP_RegistrarLlamada", callParams, commandType: System.Data.CommandType.StoredProcedure);
+                await connection.ExecuteAsync("SP_RegistrarLlamada", callParams, commandType: System.Data.CommandType.StoredProcedure, commandTimeout: 60);
 
                 // Si el buscador está vinculado a un prospecto en CallCenter_Prospectos, registrar también interacción
                 var idProspecto = await connection.ExecuteScalarAsync<int?>(

@@ -136,6 +136,7 @@ namespace Sivilab.Infrastructure.Data
                 entity.Property(e => e.CveEstado).HasColumnType("decimal(10,0)");
                 entity.Property(e => e.CveMunicipio).HasColumnType("decimal(10,0)");
                 entity.Property(e => e.CveLocalidad).HasColumnType("decimal(10,0)");
+                entity.Property(e => e.NoCandidato).HasMaxLength(50);
             });
 
             modelBuilder.Entity<CatEmpresa>(entity =>
@@ -145,12 +146,14 @@ namespace Sivilab.Infrastructure.Data
                 entity.Property(e => e.CveEstados).HasColumnType("decimal(10,0)");
                 entity.Property(e => e.CveMunicipios).HasColumnType("decimal(10,0)");
                 entity.Property(e => e.CveLocalidad).HasColumnType("decimal(10,0)");
+                entity.Property(e => e.NoEmpresa).HasMaxLength(50);
             });
 
             modelBuilder.Entity<Vacante>(entity =>
             {
                 entity.ToTable("Vacantes", tb => tb.HasTrigger("Vacantes_Trigger"));
                 entity.HasKey(e => e.CveVacante);
+                entity.Property(e => e.NoVacante).HasMaxLength(50);
                 entity.Property(e => e.CveOcupacion).HasColumnType("decimal(10,2)");
                 entity.Property(e => e.Salario).HasColumnType("decimal(10,2)");
                 entity.Property(e => e.ResumenOferta).HasColumnType("nvarchar(max)");

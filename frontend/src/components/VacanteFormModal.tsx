@@ -685,9 +685,21 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                         <label className="text-slate-500 uppercase text-[9px] font-bold">No. Plazas</label>
                         <input
                           type="number"
-                          className="border border-gob-border p-2.5 rounded text-slate-800"
-                          value={newVacancyForm.noPlazas}
-                          onChange={e => setNewVacancyForm({ ...newVacancyForm, noPlazas: parseInt(e.target.value) || 1 })}
+                          min={1}
+                          className="border border-gob-border p-2.5 rounded text-slate-800 font-bold bg-white"
+                          value={newVacancyForm.noPlazas === 0 || newVacancyForm.noPlazas === null || newVacancyForm.noPlazas === undefined ? '' : newVacancyForm.noPlazas}
+                          onChange={e => {
+                            const val = e.target.value;
+                            setNewVacancyForm({
+                              ...newVacancyForm,
+                              noPlazas: val === '' ? ('' as any) : Math.max(1, parseInt(val) || 1)
+                            });
+                          }}
+                          onBlur={() => {
+                            if (!newVacancyForm.noPlazas || Number(newVacancyForm.noPlazas) < 1) {
+                              setNewVacancyForm({ ...newVacancyForm, noPlazas: 1 });
+                            }
+                          }}
                         />
                       </div>
                     </div>
