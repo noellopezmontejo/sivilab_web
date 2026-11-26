@@ -1187,6 +1187,7 @@ namespace Sivilab.WebApi.Controllers
                 CveVacante = request.VacanteId,
                 NoVacante = vacancy.NoVacante,
                 FechaEnvio = DateTime.Today,
+                HoraEnvio = DateTime.Now.ToString("hh:mm tt"),
                 Colocado = "N",
                 Status = 1, // Postulado
                 CveAtencion = atencion.CveAtencion
@@ -1606,7 +1607,11 @@ namespace Sivilab.WebApi.Controllers
                                            .Text(item.Tipo.ToUpper()).FontSize(9).Bold().FontColor("#611232");
                                         
                                         // Fecha
-                                        var fechaStr = item.Fecha?.ToString("d 'de' MMMM 'de' yyyy 'a las' h:mm tt") ?? "Fecha desconocida";
+                                        var fechaStr = item.Fecha.HasValue
+                                            ? (item.Fecha.Value.TimeOfDay == TimeSpan.Zero
+                                                ? item.Fecha.Value.ToString("d 'de' MMMM 'de' yyyy")
+                                                : item.Fecha.Value.ToString("d 'de' MMMM 'de' yyyy 'a las' h:mm tt"))
+                                            : "Fecha desconocida";
                                         row.RelativeItem().PaddingLeft(15).AlignMiddle()
                                            .Text(fechaStr).FontSize(9).SemiBold().FontColor(QuestPDF.Helpers.Colors.Grey.Darken2);
 
@@ -1941,7 +1946,24 @@ namespace Sivilab.WebApi.Controllers
                     items = await _context.Database.SqlQueryRaw<ExpedienteItem>(sql, p0).ToListAsync();
                 }
 
-                // Homogeneizar Tipo para Seguimientos de Cita / Llamadas Call Center
+                // Enriquecer Fecha / FechaEnvio / FechaColocacion / FechaRechazo con las horas reales guardadas
+                var enviosHoras = await _context.EnvioSeguimientos
+                    .Where(e => e.CveSolicitante == id)
+                    .Select(e => new { e.CveEnvio, e.CveAtencion, e.HoraEnvio, e.HoraCol, e.HoraRechazo })
+                    .ToDictionaryAsync(e => e.CveEnvio, e => e);
+
+                var linkedAtencionIds = enviosHoras.Values
+                    .Where(e => e.CveAtencion.HasValue)
+                    .Select(e => e.CveAtencion!.Value)
+                    .Distinct()
+                    .ToList();
+
+                var atencionesHoras = await _context.AtencionesSolicitante
+                    .Where(a => (a.CveSolicitante == id || linkedAtencionIds.Contains(a.CveAtencion)) && a.Hora != null && a.Hora != "")
+                    .Select(a => new { a.CveAtencion, a.Hora })
+                    .ToDictionaryAsync(a => a.CveAtencion, a => a.Hora);
+
+                // Homogeneizar Tipo para Seguimientos de Cita / Llamadas Call Center y combinar horas reales
                 foreach (var item in items)
                 {
                     if (item.Tipo == "CITA" && (
@@ -1956,6 +1978,33 @@ namespace Sivilab.WebApi.Controllers
                     ))
                     {
                         item.Tipo = "SEGUIMIENTO DE CITA";
+                    }
+
+                    if (item.Tipo == "CITA" || item.Tipo == "SEGUIMIENTO DE CITA")
+                    {
+                        string? horaAtencion = null;
+                        if (item.CveAtencion.HasValue && atencionesHoras.TryGetValue(item.CveAtencion.Value, out var hA))
+                            horaAtencion = hA;
+                        else if (!string.IsNullOrWhiteSpace(item.HoraObservacion))
+                            horaAtencion = item.HoraObservacion;
+
+                        item.Fecha = CombineDateAndTimeString(item.Fecha, horaAtencion);
+                    }
+                    else if (item.Tipo == "POSTULACION" || item.Tipo == "COLOCACION")
+                    {
+                        if (item.CveAtencion.HasValue && enviosHoras.TryGetValue(item.CveAtencion.Value, out var hE))
+                        {
+                            string? horaEnvio = hE.HoraEnvio;
+                            if (string.IsNullOrWhiteSpace(horaEnvio) && hE.CveAtencion.HasValue && atencionesHoras.TryGetValue(hE.CveAtencion.Value, out var hAtencionEnvio))
+                            {
+                                horaEnvio = hAtencionEnvio;
+                            }
+
+                            item.FechaEnvio = CombineDateAndTimeString(item.FechaEnvio, horaEnvio);
+                            item.FechaColocacion = CombineDateAndTimeString(item.FechaColocacion, hE.HoraCol);
+                            item.FechaRechazo = CombineDateAndTimeString(item.FechaRechazo, hE.HoraRechazo);
+                            item.Fecha = CombineDateAndTimeString(item.Fecha, item.Tipo == "COLOCACION" && !string.IsNullOrWhiteSpace(hE.HoraCol) ? hE.HoraCol : horaEnvio);
+                        }
                     }
                 }
 
@@ -1991,6 +2040,30 @@ namespace Sivilab.WebApi.Controllers
                 Console.WriteLine($"Error fetching expediente for buscador {id}: {errMsg}");
                 return StatusCode(500, $"Error al recuperar el expediente: {errMsg}");
             }
+        }
+
+        private static DateTime? CombineDateAndTimeString(DateTime? date, string? timeStr)
+        {
+            if (!date.HasValue) return null;
+            if (date.Value.TimeOfDay != TimeSpan.Zero) return date;
+            if (string.IsNullOrWhiteSpace(timeStr)) return date;
+
+            var normalized = timeStr.Trim()
+                .Replace("p. m.", "PM", StringComparison.OrdinalIgnoreCase)
+                .Replace("p.m.", "PM", StringComparison.OrdinalIgnoreCase)
+                .Replace("a. m.", "AM", StringComparison.OrdinalIgnoreCase)
+                .Replace("a.m.", "AM", StringComparison.OrdinalIgnoreCase)
+                .Replace("PM", " PM", StringComparison.OrdinalIgnoreCase)
+                .Replace("AM", " AM", StringComparison.OrdinalIgnoreCase);
+
+            while (normalized.Contains("  "))
+                normalized = normalized.Replace("  ", " ");
+
+            if (DateTime.TryParse(normalized, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsed))
+            {
+                return date.Value.Date.Add(parsed.TimeOfDay);
+            }
+            return date;
         }
     }
 

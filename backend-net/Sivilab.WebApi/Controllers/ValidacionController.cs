@@ -214,6 +214,27 @@ namespace Sivilab.WebApi.Controllers
             return Ok(resultado);
         }
 
+        [HttpPost("vacante/{id}/enviar-microservicio")]
+        public async Task<IActionResult> EnviarVacanteAlMicroservicio(int id)
+        {
+            var resultado = await _buetService.EnviarVacanteDirectaAlMicroservicioAsync(id);
+            return Ok(resultado);
+        }
+
+        [HttpPost("candidato/{id}/enviar-microservicio")]
+        public async Task<IActionResult> EnviarCandidatoAlMicroservicio(int id)
+        {
+            var resultado = await _buetService.EnviarCandidatoDirectoAlMicroservicioAsync(id);
+            return Ok(resultado);
+        }
+
+        [HttpPost("postulacion/{id}/enviar-microservicio")]
+        public async Task<IActionResult> EnviarPostulacionAlMicroservicio(int id, [FromQuery] string? estatus = null, [FromQuery] string? motivoRechazo = null)
+        {
+            var resultado = await _buetService.EnviarEstadoPostulacionAlMicroservicioAsync(id, estatus, motivoRechazo);
+            return Ok(resultado);
+        }
+
         [HttpPut("vacante/{id}/estatus")]
         public async Task<IActionResult> UpdateOfertaEstatus(int id, [FromBody] UpdateOfertaEstatusRequest request)
         {

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Award, Download, Printer, ShieldCheck, X, Building2, Briefcase } from 'lucide-react';
+import { api } from '../services/api';
 
 export interface EmpresaDistintivoData {
   nombre: string;
@@ -77,212 +78,231 @@ export function DistintivoEmpresaModal({ isOpen, onClose, empresa }: DistintivoE
 
   useEffect(() => {
     if (!isOpen || !canvasRef.current) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    let isCancelled = false;
 
-    const W = 1200;
-    const H = 800;
-    canvas.width = W;
-    canvas.height = H;
+    const loadImage = (url: string): Promise<HTMLImageElement | null> =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
 
-    // 1. Fondo gradiente verde institucional (#235b4e -> #1a473d)
-    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-    bgGrad.addColorStop(0, '#235b4e');
-    bgGrad.addColorStop(0.55, '#1d4f44');
-    bgGrad.addColorStop(1, '#1a473d');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, W, H);
+    const renderDistintivo = async () => {
+      const [logoIzqImg, logoDerImg, plecaImg] = await Promise.all([
+        loadImage(`${api.assetsUrl}/uploads/logos/logo_izq.png`),
+        loadImage(`${api.assetsUrl}/uploads/logos/logo_der.png`),
+        loadImage(`${api.assetsUrl}/uploads/logos/pleca.png`),
+      ]);
 
-    // Resplandor radial central sutil
-    const radGrad = ctx.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.42, 520);
-    radGrad.addColorStop(0, 'rgba(188, 149, 92, 0.14)');
-    radGrad.addColorStop(1, 'rgba(26, 71, 61, 0)');
-    ctx.fillStyle = radGrad;
-    ctx.fillRect(0, 0, W, H);
+      if (isCancelled || !canvasRef.current) return;
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
-    // Patrón sutil de rombos institucionales en las esquinas
-    ctx.save();
-    ctx.strokeStyle = 'rgba(188, 149, 92, 0.08)';
-    ctx.lineWidth = 1.5;
-    for (let i = -H; i < W + H; i += 64) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i + H, H);
+      const W = 1200;
+      const H = 800;
+      canvas.width = W;
+      canvas.height = H;
+
+      // 1. Lienzo blanco puro oficial (estilo Expediente de Candidatos)
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, W, H);
+
+      // Marco fino dorado simétrico sin franjas ni bloques pesados
+      ctx.strokeStyle = 'rgba(188, 149, 92, 0.55)';
+      ctx.lineWidth = 1.5;
+      drawRoundedRect(ctx, 32, 28, W - 64, H - 56, 10);
       ctx.stroke();
-    }
-    ctx.restore();
 
-    // 2. Marcos dorados (#bc955c)
-    ctx.strokeStyle = '#bc955c';
-    ctx.lineWidth = 6;
-    drawRoundedRect(ctx, 28, 28, W - 56, H - 56, 24);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(188, 149, 92, 0.55)';
-    ctx.lineWidth = 2;
-    drawRoundedRect(ctx, 44, 44, W - 88, H - 88, 18);
-    ctx.stroke();
-
-    // Acentos de esquina dorados
-    const corners = [
-      [56, 56, 1, 1],
-      [W - 56, 56, -1, 1],
-      [56, H - 56, 1, -1],
-      [W - 56, H - 56, -1, -1],
-    ];
-    ctx.strokeStyle = '#d4af37';
-    ctx.lineWidth = 3;
-    corners.forEach(([cx, cy, dx, dy]) => {
-      ctx.beginPath();
-      ctx.moveTo(cx, cy + dy * 28);
-      ctx.lineTo(cx, cy);
-      ctx.lineTo(cx + dx * 28, cy);
+      ctx.strokeStyle = 'rgba(97, 18, 50, 0.14)';
+      ctx.lineWidth = 1;
+      drawRoundedRect(ctx, 40, 36, W - 80, H - 72, 6);
       ctx.stroke();
-    });
 
-    // 3. Logotipo / Escudo simbólico del SNE Chiapas
-    const shieldCx = W / 2;
-    const shieldCy = 138;
+      const centerX = W / 2;
 
-    // Círculo exterior del escudo
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(shieldCx, shieldCy, 56, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-    ctx.fill();
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = '#bc955c';
-    ctx.stroke();
+      // 2. Cabecera Oficial idéntica al Expediente de Candidatos
+      const drawContainedLogo = (
+        img: HTMLImageElement | null,
+        boxX: number,
+        boxY: number,
+        boxW: number,
+        boxH: number
+      ) => {
+        if (!img || !img.naturalWidth || !img.naturalHeight) return false;
+        const scale = Math.min(boxW / img.naturalWidth, boxH / img.naturalHeight);
+        const drawW = img.naturalWidth * scale;
+        const drawH = img.naturalHeight * scale;
+        const dx = boxX + (boxW - drawW) / 2;
+        const dy = boxY + (boxH - drawH) / 2;
+        ctx.drawImage(img, dx, dy, drawW, drawH);
+        return true;
+      };
 
-    // Forma de escudo interno
-    ctx.beginPath();
-    ctx.moveTo(shieldCx - 34, shieldCy - 30);
-    ctx.lineTo(shieldCx + 34, shieldCy - 30);
-    ctx.lineTo(shieldCx + 34, shieldCy + 4);
-    ctx.quadraticCurveTo(shieldCx + 34, shieldCy + 34, shieldCx, shieldCy + 44);
-    ctx.quadraticCurveTo(shieldCx - 34, shieldCy + 34, shieldCx - 34, shieldCy + 4);
-    ctx.closePath();
-    const shieldGrad = ctx.createLinearGradient(shieldCx - 34, shieldCy - 30, shieldCx + 34, shieldCy + 44);
-    shieldGrad.addColorStop(0, '#d4af37');
-    shieldGrad.addColorStop(1, '#bc955c');
-    ctx.fillStyle = shieldGrad;
-    ctx.fill();
+      const drewIzq = drawContainedLogo(logoIzqImg, 78, 54, 220, 92);
+      const drewDer = drawContainedLogo(logoDerImg, W - 308, 54, 230, 92);
 
-    // Texto del escudo
-    ctx.fillStyle = '#1a473d';
-    ctx.font = 'bold 20px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('SNE', shieldCx, shieldCy - 6);
-    ctx.font = 'bold 11px Arial, sans-serif';
-    ctx.fillText('CHIAPAS', shieldCx, shieldCy + 14);
-    ctx.restore();
+      if (!drewIzq) {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#611232';
+        ctx.font = 'bold 20px Georgia, serif';
+        ctx.fillText('Trabajo · SNE', 84, 100);
+      }
+      if (!drewDer) {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#1B473C';
+        ctx.font = 'bold 16px Arial, sans-serif';
+        ctx.fillText('CHIAPAS 2024 - 2030', W - 84, 100);
+      }
 
-    // Subtítulo institucional superior
-    ctx.fillStyle = '#e6d3a7';
-    ctx.font = 'bold 16px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('SERVICIO NACIONAL DE EMPLEO · CHIAPAS', W / 2, 224);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#611232';
+      ctx.font = 'bold 17px Arial, sans-serif';
+      ctx.fillText('SECRETARÍA DE ECONOMÍA Y DEL TRABAJO', centerX, 78);
+      ctx.fillStyle = '#475569';
+      ctx.font = 'bold 14px Arial, sans-serif';
+      ctx.fillText('SUBSECRETARÍA DEL SERVICIO NACIONAL DE EMPLEO', centerX, 104);
+      ctx.fillStyle = '#64748B';
+      ctx.font = '600 12px Arial, sans-serif';
+      ctx.fillText('DIRECCIÓN DE VINCULACIÓN LABORAL', centerX, 126);
 
-    // 4. Título principal del distintivo
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 31px Arial, sans-serif';
-    ctx.fillText('EMPRESA COMPROMETIDA CON EL EMPLEO EN CHIAPAS', W / 2, 276);
+      // Línea divisoria limpia bajo la cabecera
+      const topDivGrad = ctx.createLinearGradient(78, 0, W - 78, 0);
+      topDivGrad.addColorStop(0, 'rgba(188, 149, 92, 0.15)');
+      topDivGrad.addColorStop(0.5, 'rgba(188, 149, 92, 0.8)');
+      topDivGrad.addColorStop(1, 'rgba(188, 149, 92, 0.15)');
+      ctx.strokeStyle = topDivGrad;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(78, 166);
+      ctx.lineTo(W - 78, 166);
+      ctx.stroke();
 
-    // Línea divisoria dorada
-    const lineGrad = ctx.createLinearGradient(W / 2 - 260, 0, W / 2 + 260, 0);
-    lineGrad.addColorStop(0, 'rgba(188,149,92,0)');
-    lineGrad.addColorStop(0.5, '#bc955c');
-    lineGrad.addColorStop(1, 'rgba(188,149,92,0)');
-    ctx.strokeStyle = lineGrad;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(W / 2 - 260, 304);
-    ctx.lineTo(W / 2 + 260, 304);
-    ctx.stroke();
+      // 3. Título Editorial del Distintivo
+      ctx.fillStyle = '#9A7843';
+      ctx.font = 'bold 13px Arial, sans-serif';
+      ctx.fillText('RECONOCIMIENTO INSTITUCIONAL AL IMPACTO LABORAL', centerX, 206);
 
-    // Etiqueta "OTORGADO A:"
-    ctx.fillStyle = '#bc955c';
-    ctx.font = 'bold 15px Arial, sans-serif';
-    ctx.fillText('OTORGA EL PRESENTE DISTINTIVO DIGITAL A', W / 2, 344);
+      ctx.fillStyle = '#173F35';
+      ctx.font = 'bold 34px Georgia, serif';
+      ctx.fillText('Empresa Comprometida con el Empleo', centerX, 248);
 
-    // 5. Nombre de la empresa en grande
-    const displayCompany = (nombreEmpresa || 'Empresa Participante').toUpperCase();
-    ctx.fillStyle = '#ffffff';
-    let fontSize = displayCompany.length > 36 ? 38 : displayCompany.length > 24 ? 46 : 54;
-    ctx.font = `bold ${fontSize}px Georgia, serif`;
-    const lines = wrapCanvasText(ctx, displayCompany, W - 200).slice(0, 2);
-    const startY = lines.length === 1 ? 422 : 398;
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, W / 2, startY + idx * (fontSize + 10));
-    });
+      // Ornamento minimalista con rombo dorado
+      ctx.strokeStyle = 'rgba(188, 149, 92, 0.6)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(centerX - 180, 284);
+      ctx.lineTo(centerX - 18, 284);
+      ctx.moveTo(centerX + 18, 284);
+      ctx.lineTo(centerX + 180, 284);
+      ctx.stroke();
 
-    // Municipio y RFC/Folio si aplica
-    const metaParts: string[] = [];
-    if (municipio) metaParts.push(municipio.toUpperCase());
-    if (empresa?.rfc) metaParts.push(`RFC: ${empresa.rfc}`);
-    if (metaParts.length > 0) {
-      ctx.fillStyle = '#a7f3d0';
-      ctx.font = '600 16px Arial, sans-serif';
-      ctx.fillText(metaParts.join('  ·  '), W / 2, lines.length === 1 ? 472 : 494);
-    }
+      ctx.fillStyle = '#BC955C';
+      ctx.beginPath();
+      ctx.moveTo(centerX, 277);
+      ctx.lineTo(centerX + 7, 284);
+      ctx.lineTo(centerX, 291);
+      ctx.lineTo(centerX - 7, 284);
+      ctx.closePath();
+      ctx.fill();
 
-    // 6. Badges centrales: Año 2026 + Vacantes publicadas
-    const pillY = 540;
+      // 4. Otorgado a + Nombre de la Empresa
+      ctx.fillStyle = '#64748B';
+      ctx.font = '600 13px Arial, sans-serif';
+      ctx.fillText('OTORGADO OFICIALMENTE A', centerX, 322);
 
-    // Pill Año 2026
-    drawRoundedRect(ctx, W / 2 - 290, pillY, 240, 68, 14);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
-    ctx.fill();
-    ctx.strokeStyle = '#bc955c';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+      const displayCompany = (nombreEmpresa || 'Empresa Participante').toUpperCase();
+      ctx.fillStyle = '#0F172A';
+      const fontSize = displayCompany.length > 36 ? 38 : displayCompany.length > 24 ? 46 : 54;
+      ctx.font = `bold ${fontSize}px Georgia, serif`;
+      const lines = wrapCanvasText(ctx, displayCompany, W - 220).slice(0, 2);
+      const startY = lines.length === 1 ? 388 : 370;
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, centerX, startY + idx * (fontSize + 10));
+      });
 
-    ctx.fillStyle = '#bc955c';
-    ctx.font = 'bold 12px Arial, sans-serif';
-    ctx.fillText('EDICIÓN', W / 2 - 170, pillY + 22);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 28px Georgia, serif';
-    ctx.fillText(String(anio), W / 2 - 170, pillY + 49);
+      const metaParts: string[] = [];
+      if (municipio) metaParts.push(municipio.toUpperCase());
+      if (empresa?.rfc) metaParts.push(`RFC: ${empresa.rfc}`);
+      if (metaParts.length > 0) {
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 15px Arial, sans-serif';
+        ctx.fillText(metaParts.join('   ·   '), centerX, lines.length === 1 ? 440 : 464);
+      }
 
-    // Pill Vacantes Publicadas
-    drawRoundedRect(ctx, W / 2 + 50, pillY, 240, 68, 14);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
-    ctx.fill();
-    ctx.strokeStyle = '#bc955c';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+      // 5. Franja Editorial de Métricas (3 columnas limpias entre líneas finas)
+      const bandTop = 502;
+      const bandBottom = 598;
+      ctx.strokeStyle = 'rgba(27, 71, 60, 0.18)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(130, bandTop);
+      ctx.lineTo(W - 130, bandTop);
+      ctx.moveTo(130, bandBottom);
+      ctx.lineTo(W - 130, bandBottom);
+      ctx.stroke();
 
-    ctx.fillStyle = '#bc955c';
-    ctx.font = 'bold 12px Arial, sans-serif';
-    ctx.fillText('VACANTES PUBLICADAS', W / 2 + 170, pillY + 22);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 28px Georgia, serif';
-    ctx.fillText(`${vacantesCount} ${vacantesCount === 1 ? 'OFERTA' : 'OFERTAS'}`, W / 2 + 170, pillY + 49);
+      const col1X = 300;
+      const col2X = centerX;
+      const col3X = W - 300;
+      ctx.strokeStyle = 'rgba(188, 149, 92, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(450, bandTop + 18);
+      ctx.lineTo(450, bandBottom - 18);
+      ctx.moveTo(750, bandTop + 18);
+      ctx.lineTo(750, bandBottom - 18);
+      ctx.stroke();
 
-    // 7. Sello inferior institucional
-    drawRoundedRect(ctx, 130, 646, W - 260, 74, 14);
-    ctx.fillStyle = 'rgba(16, 49, 43, 0.8)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(188, 149, 92, 0.45)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+      ctx.fillStyle = '#9A7843';
+      ctx.font = 'bold 11px Arial, sans-serif';
+      ctx.fillText('EDICIÓN ANUAL', col1X, bandTop + 30);
+      ctx.fillStyle = '#173F35';
+      ctx.font = 'bold 30px Georgia, serif';
+      ctx.fillText(String(anio), col1X, bandTop + 62);
 
-    ctx.fillStyle = '#e6d3a7';
-    ctx.font = 'bold 17px Arial, sans-serif';
-    ctx.fillText(
-      '✓  Verificado por el Servicio Nacional de Empleo · Gobierno del Estado de Chiapas',
-      W / 2,
-      677
-    );
-    ctx.fillStyle = '#94d3c1';
-    ctx.font = '13px Arial, sans-serif';
-    ctx.fillText(
-      'Sistema de Vinculación Laboral de Chiapas (SIVILAB) · Distintivo Digital Oficial',
-      W / 2,
-      701
-    );
+      ctx.fillStyle = '#9A7843';
+      ctx.font = 'bold 11px Arial, sans-serif';
+      ctx.fillText('OFERTA LABORAL GENERADA', col2X, bandTop + 30);
+      ctx.fillStyle = '#173F35';
+      ctx.font = 'bold 30px Georgia, serif';
+      ctx.fillText(`${vacantesCount} ${vacantesCount === 1 ? 'VACANTE' : 'VACANTES'}`, col2X, bandTop + 62);
+
+      ctx.fillStyle = '#9A7843';
+      ctx.font = 'bold 11px Arial, sans-serif';
+      ctx.fillText('ESTATUS INSTITUCIONAL', col3X, bandTop + 30);
+      ctx.fillStyle = '#1B473C';
+      ctx.font = 'bold 24px Georgia, serif';
+      ctx.fillText('✓  VERIFICADA', col3X, bandTop + 62);
+
+      // 6. Pie limpio + Pleca Institucional Oficial (igual que Expediente de Candidatos)
+      ctx.fillStyle = '#475569';
+      ctx.font = 'bold 12px Arial, sans-serif';
+      ctx.fillText(
+        'VERIFICADO POR EL SERVICIO NACIONAL DE EMPLEO · GOBIERNO DEL ESTADO DE CHIAPAS · SIVILAB',
+        centerX,
+        636
+      );
+
+      const drewPleca = drawContainedLogo(plecaImg, 78, 660, W - 156, 86);
+      if (!drewPleca) {
+        ctx.fillStyle = '#64748B';
+        ctx.font = '11px Arial, sans-serif';
+        ctx.fillText(
+          'Plataforma Oficial SIVILAB · Vinculación Laboral Gratuita y Transparente',
+          centerX,
+          682
+        );
+      }
+    };
+
+    renderDistintivo();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [isOpen, nombreEmpresa, vacantesCount, anio, municipio, empresa]);
 
   if (!isOpen) return null;

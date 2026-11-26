@@ -8,7 +8,9 @@ namespace Sivilab.Core.Entities
         public int? CveSolicitante { get; set; }
         public int? CveVacante { get; set; }
         public string? NoVacante { get; set; }
+        public string? NoPostulacion { get; set; }
         public DateTime? FechaEnvio { get; set; }
+        public string? HoraEnvio { get; set; }
         [DatabaseGenerated(DatabaseGeneratedOption.Computed)]
         public DateTime? FechaEnvio_dt { get; set; } // Calculated column
         public string? Colocado { get; set; }

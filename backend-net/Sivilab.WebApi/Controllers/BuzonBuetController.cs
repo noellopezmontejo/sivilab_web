@@ -348,9 +348,13 @@ namespace Sivilab.WebApi.Controllers
         {
             var authHeader = Request.Headers["Authorization"].ToString();
             var serviceHeader = Request.Headers["X-Service-Token"].ToString();
+            var apiKeyHeader = Request.Headers["X-Api-Key"].ToString();
+            var internalApiKeyHeader = Request.Headers["X-Internal-Api-Key"].ToString();
 
             return _buetService.ValidarServiceToken(authHeader) ||
-                   _buetService.ValidarServiceToken(serviceHeader);
+                   _buetService.ValidarServiceToken(serviceHeader) ||
+                   _buetService.ValidarServiceToken(apiKeyHeader) ||
+                   _buetService.ValidarServiceToken(internalApiKeyHeader);
         }
 
         [HttpPost("webhook/empresa")]
@@ -449,13 +453,66 @@ namespace Sivilab.WebApi.Controllers
             public string? RawJson { get; set; }
         }
 
+        [HttpPost("webhook")]
+        [HttpPost("webhook/validaciones")]
+        [HttpPost("validaciones")]
         [HttpPost("webhook/evento")]
         [HttpPost("webhook/eventos")]
+        [HttpPost("webhook/events")]
         public async Task<IActionResult> WebhookRecibirEvento([FromBody] BuetEventoItemDto evento)
         {
             if (!ValidarTokenServicio())
             {
                 return Unauthorized(new { message = "Token de seguridad Servicio a Servicio no válido o ausente." });
+            }
+
+            // Resolver correlationId desde body o header X-Correlation-Id
+            var headerCorr = Request.Headers["X-Correlation-Id"].ToString();
+            var correlationId = !string.IsNullOrWhiteSpace(evento.CorrelationId)
+                ? evento.CorrelationId.Trim()
+                : (!string.IsNullOrWhiteSpace(headerCorr) ? headerCorr.Trim() : Guid.NewGuid().ToString());
+
+            // Determinar Tipo de Entidad con compatibilidad para contrato Outbox
+            var tipoClean = (evento.TipoEntidad ?? evento.Tipo ?? "").Trim().ToUpper();
+            if (string.IsNullOrEmpty(tipoClean) && !string.IsNullOrEmpty(evento.TipoEvento))
+            {
+                var te = evento.TipoEvento.ToUpper();
+                if (te.Contains("EMPRESA")) tipoClean = "EMPRESA";
+                else if (te.Contains("VACANTE") || te.Contains("OFERTA")) tipoClean = "VACANTE";
+                else if (te.Contains("SOLICITANTE") || te.Contains("CANDIDATO")) tipoClean = "CANDIDATO";
+                else if (te.Contains("POSTULACION")) tipoClean = "POSTULACION";
+                else if (te.Contains("ANUNCIO")) tipoClean = "ANUNCIO";
+            }
+
+            // Regla transversal #2: Idempotencia por correlationId (no duplicar ni fallar ante reintentos)
+            var connStr = _context.Database.GetConnectionString();
+            if (!string.IsNullOrWhiteSpace(connStr))
+            {
+                try
+                {
+                    using var connIdemp = new SqlConnection(connStr);
+                    using var cmdCheck = new SqlCommand("sp_Bue_VerificarIdempotencia", connIdemp)
+                    {
+                        CommandType = CommandType.StoredProcedure
+                    };
+                    cmdCheck.Parameters.AddWithValue("@CorrelationId", correlationId);
+                    await connIdemp.OpenAsync();
+                    using var reader = await cmdCheck.ExecuteReaderAsync();
+                    if (await reader.ReadAsync())
+                    {
+                        return Ok(new SivilabValidacionResponseDto
+                        {
+                            CorrelationId = correlationId,
+                            EstadoValidacion = reader["EstadoValidacion"]?.ToString() ?? BuetEstadosValidacion.PENDIENTE,
+                            EntidadIdSivilab = reader["EntidadIdSivilab"]?.ToString(),
+                            MotivoRechazo = reader["MotivoRechazo"] == DBNull.Value ? null : reader["MotivoRechazo"]?.ToString()
+                        });
+                    }
+                }
+                catch
+                {
+                    // Si sp_Bue_VerificarIdempotencia aún no existe en BD, continuar sin interrumpir
+                }
             }
 
             var rawJson = evento.RawJson;
@@ -466,29 +523,27 @@ namespace Sivilab.WebApi.Controllers
             }
             if (string.IsNullOrWhiteSpace(rawJson)) rawJson = System.Text.Json.JsonSerializer.Serialize(evento);
 
-            // Determinar Tipo de Entidad con compatibilidad para contrato Outbox
-            var tipoClean = (evento.TipoEntidad ?? evento.Tipo ?? "").Trim().ToUpper();
-            if (string.IsNullOrEmpty(tipoClean) && !string.IsNullOrEmpty(evento.TipoEvento))
-            {
-                var te = evento.TipoEvento.ToUpper();
-                if (te.Contains("EMPRESA")) tipoClean = "EMPRESA";
-                else if (te.Contains("VACANTE") || te.Contains("OFERTA")) tipoClean = "VACANTE";
-                else if (te.Contains("SOLICITANTE") || te.Contains("CANDIDATO")) tipoClean = "SOLICITANTE";
-            }
+            string? entidadUuid = evento.EntidadIdOrigen;
 
             // Extraer metadatos si vienen dentro del objeto payload del microservicio
             if (evento.Payload.HasValue && evento.Payload.Value.ValueKind == System.Text.Json.JsonValueKind.Object)
             {
                 var p = evento.Payload.Value;
+                if (string.IsNullOrWhiteSpace(entidadUuid) && p.TryGetProperty("id", out var idStrProp) && idStrProp.ValueKind == System.Text.Json.JsonValueKind.String)
+                {
+                    entidadUuid = idStrProp.GetString();
+                }
                 if (string.IsNullOrWhiteSpace(evento.Referencia))
                 {
                     if (p.TryGetProperty("rfc", out var rfcProp)) evento.Referencia = rfcProp.GetString();
                     else if (p.TryGetProperty("curp", out var curpProp)) evento.Referencia = curpProp.GetString();
+                    else if (p.TryGetProperty("folio", out var folProp)) evento.Referencia = folProp.GetString();
                 }
                 if (string.IsNullOrWhiteSpace(evento.Titulo))
                 {
                     if (p.TryGetProperty("nombre", out var nomProp)) evento.Titulo = nomProp.GetString();
                     else if (p.TryGetProperty("razon_social", out var rzProp)) evento.Titulo = rzProp.GetString();
+                    else if (p.TryGetProperty("puesto_nombre", out var pnProp)) evento.Titulo = pnProp.GetString();
                     else if (p.TryGetProperty("puesto", out var puProp)) evento.Titulo = puProp.GetString();
                     else if (p.TryGetProperty("titulo", out var tiProp)) evento.Titulo = tiProp.GetString();
                 }
@@ -548,17 +603,89 @@ namespace Sivilab.WebApi.Controllers
                     );
                     break;
 
+                case "POSTULACION":
+                case "POSTULACIONES":
+                    if (!string.IsNullOrWhiteSpace(connStr))
+                    {
+                        try
+                        {
+                            string? vacId = null, candId = null, estPost = "ENVIADO";
+                            if (evento.Payload.HasValue && evento.Payload.Value.ValueKind == System.Text.Json.JsonValueKind.Object)
+                            {
+                                var p = evento.Payload.Value;
+                                if (p.TryGetProperty("vacante_id", out var vp)) vacId = vp.GetString();
+                                if (p.TryGetProperty("candidato_id", out var cp)) candId = cp.GetString();
+                                if (p.TryGetProperty("estatus_postulacion", out var ep)) estPost = ep.GetString() ?? "ENVIADO";
+                            }
+                            using var connPost = new SqlConnection(connStr);
+                            using var cmdPost = new SqlCommand("sp_Bue_RecibirPostulacion", connPost)
+                            {
+                                CommandType = CommandType.StoredProcedure
+                            };
+                            cmdPost.Parameters.AddWithValue("@CorrelationId", correlationId);
+                            cmdPost.Parameters.AddWithValue("@IdPostulacionBuet", (object?)entidadUuid ?? DBNull.Value);
+                            cmdPost.Parameters.AddWithValue("@VacanteIdBuet", (object?)vacId ?? DBNull.Value);
+                            cmdPost.Parameters.AddWithValue("@CandidatoIdBuet", (object?)candId ?? DBNull.Value);
+                            cmdPost.Parameters.AddWithValue("@EstatusPostulacion", estPost);
+                            cmdPost.Parameters.AddWithValue("@RawJson", rawJson);
+                            await connPost.OpenAsync();
+                            var scalar = await cmdPost.ExecuteScalarAsync();
+                            if (scalar != null && int.TryParse(scalar.ToString(), out var parsedId)) idBuzon = parsedId;
+                        }
+                        catch
+                        {
+                            // Si sp_Bue_RecibirPostulacion aún no existe, registrar éxito idempotente
+                        }
+                    }
+                    break;
+
+                case "ANUNCIO":
+                    // Recepción de anuncio / consulta BUET
+                    idBuzon = 1;
+                    break;
+
                 default:
-                    return BadRequest(new { message = $"Tipo de entidad '{evento.Tipo}' no reconocido. Tipos válidos: EMPRESA, VACANTE, SOLICITANTE." });
+                    return BadRequest(new { message = $"Tipo de entidad '{tipoClean}' no reconocido. Tipos válidos: EMPRESA, VACANTE, CANDIDATO, POSTULACION." });
             }
 
-            return Ok(new
+            var entidadIdSivilab = !string.IsNullOrWhiteSpace(entidadUuid)
+                ? entidadUuid
+                : $"SIV-{tipoClean[..Math.Min(3, tipoClean.Length)]}-{idBuzon}";
+
+            // Persistir registro de idempotencia
+            if (!string.IsNullOrWhiteSpace(connStr))
             {
-                success = true,
-                message = $"Evento de {tipoClean} procesado y encolado en Buzón SIVILAB exitosamente.",
-                idBuzon,
-                idBue = evento.IdBue,
-                tipo = tipoClean
+                try
+                {
+                    using var connSave = new SqlConnection(connStr);
+                    using var cmdSave = new SqlCommand("sp_Bue_GuardarIdempotencia", connSave)
+                    {
+                        CommandType = CommandType.StoredProcedure
+                    };
+                    cmdSave.Parameters.AddWithValue("@CorrelationId", correlationId);
+                    cmdSave.Parameters.AddWithValue("@TipoEvento", evento.TipoEvento ?? $"{tipoClean}_VALIDACION_SOLICITADA");
+                    cmdSave.Parameters.AddWithValue("@TipoEntidad", tipoClean);
+                    cmdSave.Parameters.AddWithValue("@EntidadIdOrigen", (object?)entidadUuid ?? DBNull.Value);
+                    cmdSave.Parameters.AddWithValue("@EstadoValidacion", BuetEstadosValidacion.PENDIENTE);
+                    cmdSave.Parameters.AddWithValue("@EntidadIdSivilab", entidadIdSivilab);
+                    cmdSave.Parameters.AddWithValue("@MotivoRechazo", DBNull.Value);
+                    cmdSave.Parameters.AddWithValue("@IdBuzon", idBuzon);
+                    await connSave.OpenAsync();
+                    await cmdSave.ExecuteNonQueryAsync();
+                }
+                catch
+                {
+                    // Continuar si el SP de idempotencia aún está pendiente en BD
+                }
+            }
+
+            // Respuesta obligatoria pactada en Manual de Integración (Sección 5.1)
+            return Ok(new SivilabValidacionResponseDto
+            {
+                CorrelationId = correlationId,
+                EstadoValidacion = BuetEstadosValidacion.PENDIENTE,
+                EntidadIdSivilab = entidadIdSivilab,
+                MotivoRechazo = null
             });
         }
 

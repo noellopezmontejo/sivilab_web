@@ -275,7 +275,12 @@ export default function ExpedienteBuscadorModal({
 
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'Fecha desconocida';
-    return new Date(dateString).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' });
+    const d = new Date(dateString);
+    if (isNaN(d.getTime())) return 'Fecha desconocida';
+    const hasTime = d.getHours() !== 0 || d.getMinutes() !== 0 || d.getSeconds() !== 0;
+    return hasTime
+      ? d.toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' })
+      : d.toLocaleDateString('es-MX', { dateStyle: 'long' });
   };
 
   const handleDownloadPDF = async () => {
