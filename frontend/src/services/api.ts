@@ -2387,6 +2387,28 @@ export const api = {
     });
   },
 
+  async eliminarBuzonBuetEnviado(token: string, id: number) {
+    return fetchApi<{ success: boolean; message: string }>(`/buzonbuet/enviados/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async eliminarBuzonBuetBackup(token: string, idBackup: number) {
+    return fetchApi<{ success: boolean; message: string }>(`/buzonbuet/backups/${idBackup}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async eliminarBuzonBuetBackupsLote(token: string, ids: number[]) {
+    return fetchApi<{ success: boolean; eliminados: number; message: string }>('/buzonbuet/backups/eliminar-lote', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ ids })
+    });
+  },
+
   // ==========================================
   // API endpoints para Funcionarios (Admin)
   // ==========================================
@@ -2894,6 +2916,26 @@ export const api = {
     });
   },
 
+  async enviarVacanteAlMicroservicio(token: string, id: number) {
+    return fetchApi<any>(`/validacion/vacante/${id}/enviar-microservicio`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      }
+    });
+  },
+
+  async enviarCandidatoAlMicroservicio(token: string, id: number) {
+    return fetchApi<any>(`/validacion/candidato/${id}/enviar-microservicio`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      }
+    });
+  },
+
   async updateOfertaEstatus(token: string, id: number, estatus: number, publicarBUE?: boolean) {
     return fetchApi<any>(`/validacion/vacante/${id}/estatus`, {
       method: 'PUT',
@@ -2909,6 +2951,20 @@ export const api = {
     return this.updateOfertaEstatus(token, id, estatus, publicarBUE);
   },
 
+  async guardarObservacionesOferta(token: string, id: number, observaciones: string, usuario?: string) {
+    return fetchApi<{ success: boolean; id: number; observaciones: string; message?: string }>(
+      `/validacion/vacante/${id}/observaciones`,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ observaciones, usuario })
+      }
+    );
+  },
+
   async verificarCandidato(token: string, id: number, verificada: boolean) {
     return fetchApi<any>(`/validacion/candidato/${id}/verificar`, {
       method: 'PUT',
@@ -2921,31 +2977,62 @@ export const api = {
   },
 
   // 13. Incorporación desde Buzón BUET hacia SIVILAB
-  async getPendientesIncorporacion(token: string) {
-    return fetchApi<any[]>('/buzonbuet/pendientes-incorporacion', {
+  async getPendientesIncorporacion(token: string, todos: boolean = true) {
+    return fetchApi<any[]>(`/buzonbuet/pendientes-incorporacion${todos ? '?todos=true' : ''}`, {
       headers: { Authorization: `Bearer ${token}` }
     });
   },
 
-  async incorporarItemBuet(token: string, tipo: string, id: number) {
-    return fetchApi<any>('/buzonbuet/incorporar', {
+  async incorporarItemBuet(
+    token: string,
+    tipo: string,
+    id: number,
+    estadoValidacion: string = 'APROBADA',
+    motivoRechazo?: string
+  ) {
+    return fetchApi<{
+      success: boolean;
+      resultado?: any;
+      validacionResponse?: {
+        correlationId: string;
+        estadoValidacion: string;
+        entidadIdSivilab?: string;
+        motivoRechazo?: string;
+      };
+      mensaje?: string;
+    }>('/buzonbuet/incorporar', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`
       },
-      body: JSON.stringify({ tipo, id })
+      body: JSON.stringify({ tipo, id, estadoValidacion, motivoRechazo })
     });
   },
 
-  async descartarItemBuet(token: string, tipo: string, id: number) {
-    return fetchApi<any>('/buzonbuet/descartar', {
+  async descartarItemBuet(
+    token: string,
+    tipo: string,
+    id: number,
+    motivoRechazo?: string,
+    estadoValidacion: string = 'RECHAZADA'
+  ) {
+    return fetchApi<{
+      success: boolean;
+      validacionResponse?: {
+        correlationId: string;
+        estadoValidacion: string;
+        entidadIdSivilab?: string;
+        motivoRechazo?: string;
+      };
+      message?: string;
+    }>('/buzonbuet/descartar', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`
       },
-      body: JSON.stringify({ tipo, id })
+      body: JSON.stringify({ tipo, id, estadoValidacion, motivoRechazo })
     });
   },
 

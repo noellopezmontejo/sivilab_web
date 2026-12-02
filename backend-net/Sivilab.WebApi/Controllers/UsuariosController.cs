@@ -186,17 +186,20 @@ namespace Sivilab.WebApi.Controllers
             var reqMaterno = request.Materno?.Trim().ToUpperInvariant() ?? "";
             var fullReqNombre = string.Join(" ", new[] { reqNombre, reqPaterno, reqMaterno }.Where(s => !string.IsNullOrWhiteSpace(s))).Trim();
 
+            static string Trunc(string? s, int max) =>
+                string.IsNullOrEmpty(s) ? string.Empty : (s.Length <= max ? s : s.Substring(0, max));
+
             if (type == "INTERNAL")
             {
-                // 1. Create in Users table
+                // 1. Create in Users table (respetando longitudes máximas de columnas legacy)
                 var newUser = new User
                 {
-                    UserName = request.Username,
-                    Password = legacyPassword,
-                    Nombre = fullReqNombre,
-                    Email = request.Email,
+                    UserName = Trunc(request.Username.Trim(), 20),
+                    Password = Trunc(legacyPassword, 15),
+                    Nombre = Trunc(fullReqNombre, 50),
+                    Email = Trunc(request.Email?.Trim(), 100),
                     Activo = 1,
-                    Rol = request.Role,
+                    Rol = Trunc(request.Role?.Trim(), 20),
                     CveConsejero = request.SupervisorId,
                     CveUnOperativa = request.CveUnOperativa
                 };
@@ -208,15 +211,15 @@ namespace Sivilab.WebApi.Controllers
                 var newAcceso = new AccesoWeb
                 {
                     Curp = "",
-                    Nombre = reqNombre,
-                    Paterrno = reqPaterno,
-                    Materno = reqMaterno,
-                    UserName = request.Username,
-                    Email = request.Email,
+                    Nombre = Trunc(reqNombre, 100),
+                    Paterrno = Trunc(reqPaterno, 100),
+                    Materno = Trunc(reqMaterno, 100),
+                    UserName = Trunc(request.Username.Trim(), 100),
+                    Email = Trunc(request.Email?.Trim(), 100),
                     PasswordHash = passwordHash,
                     IsEmailConfirmed = true,
                     ConfirmationCode = "123456",
-                    Role = request.Role,
+                    Role = Trunc(request.Role?.Trim(), 50),
                     Activo = true
                 };
 
@@ -242,16 +245,16 @@ namespace Sivilab.WebApi.Controllers
                 // External user (Buscador or Empresa)
                 var newAcceso = new AccesoWeb
                 {
-                    Curp = type == "BUSCADOR" ? request.Username : "",
-                    Nombre = request.Nombre,
-                    Paterrno = request.Paterno ?? "",
-                    Materno = request.Materno ?? "",
-                    UserName = request.Username,
-                    Email = request.Email,
+                    Curp = type == "BUSCADOR" ? Trunc(request.Username.Trim(), 18) : "",
+                    Nombre = Trunc(request.Nombre?.Trim(), 100),
+                    Paterrno = Trunc(request.Paterno?.Trim(), 100),
+                    Materno = Trunc(request.Materno?.Trim(), 100),
+                    UserName = Trunc(request.Username.Trim(), 100),
+                    Email = Trunc(request.Email?.Trim(), 100),
                     PasswordHash = passwordHash,
                     IsEmailConfirmed = true,
                     ConfirmationCode = "123456",
-                    Role = request.Role,
+                    Role = Trunc(request.Role?.Trim(), 50),
                     Activo = true
                 };
 

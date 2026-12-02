@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { 
   ShieldCheck, 
@@ -44,25 +45,117 @@ import {
   Info,
   CheckCircle,
   Send,
-  Code
+  Code,
+  MessageSquare,
+  Clock
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { api } from '../services/api';
 import { EmpresaModal } from '../components/EmpresaModal';
 import { VacanteFormModal } from '../components/VacanteFormModal';
+import { BuetEvaluacionModal } from '../components/BuetEvaluacionModal';
 import { parseVacancyToForm } from '../utils/vacancyUtils';
 
 // Salario Mínimo General Vigente para México (30 días a $248.93 = $7,468 MXN)
 const SALARIO_MINIMO_MENSUAL_MEXICO = 7468;
 
+function getVigenciaInfo(vigenciaStr?: string | null) {
+  if (!vigenciaStr) {
+    return {
+      hasFecha: false,
+      vigenciaLabel: 'Vigente',
+      fechaLimiteText: 'Sin fecha límite',
+      diasText: 'Vigencia abierta',
+      badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+      daysColorClass: 'text-slate-500'
+    };
+  }
+
+  const datePart = vigenciaStr.split('T')[0];
+  const parts = datePart.split('-');
+  let vigenciaDate: Date;
+  if (parts.length === 3) {
+    vigenciaDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+  } else {
+    vigenciaDate = new Date(vigenciaStr);
+  }
+
+  if (Number.isNaN(vigenciaDate.getTime())) {
+    return {
+      hasFecha: false,
+      vigenciaLabel: 'Vigente',
+      fechaLimiteText: vigenciaStr,
+      diasText: '—',
+      badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+      daysColorClass: 'text-slate-500'
+    };
+  }
+
+  vigenciaDate.setHours(0, 0, 0, 0);
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+
+  const diffDays = Math.round((vigenciaDate.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
+  const fechaLimiteText = vigenciaDate.toLocaleDateString('es-MX', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  });
+
+  if (diffDays < 0) {
+    const abs = Math.abs(diffDays);
+    return {
+      hasFecha: true,
+      vigenciaLabel: 'Vencida',
+      fechaLimiteText,
+      diasText: `Vencida hace ${abs} día${abs === 1 ? '' : 's'}`,
+      badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+      daysColorClass: 'text-rose-600 font-bold'
+    };
+  }
+
+  if (diffDays === 0) {
+    return {
+      hasFecha: true,
+      vigenciaLabel: 'Por vencer',
+      fechaLimiteText,
+      diasText: 'Vence hoy',
+      badgeClass: 'bg-amber-50 text-amber-800 border-amber-300',
+      daysColorClass: 'text-amber-700 font-bold'
+    };
+  }
+
+  if (diffDays <= 7) {
+    return {
+      hasFecha: true,
+      vigenciaLabel: 'Por vencer',
+      fechaLimiteText,
+      diasText: `Falta${diffDays === 1 ? '' : 'n'} ${diffDays} día${diffDays === 1 ? '' : 's'}`,
+      badgeClass: 'bg-amber-50 text-amber-800 border-amber-300',
+      daysColorClass: 'text-amber-700 font-bold'
+    };
+  }
+
+  return {
+    hasFecha: true,
+    vigenciaLabel: 'Vigente',
+    fechaLimiteText,
+    diasText: `Faltan ${diffDays} días`,
+    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    daysColorClass: 'text-emerald-700 font-semibold'
+  };
+}
+
 export default function ValidacionView() {
+  const navigate = useNavigate();
   const { 
     token, 
     userInfo, 
     setNewVacancyForm, 
     setEditingVacancyId, 
     setShowNewVacancyModal,
-    showNewVacancyModal 
+    showNewVacancyModal,
+    handleNavigateToManageBuscador
   } = useAppContext();
 
   const [activeTab, setActiveTab] = useState<'empresas' | 'vacantes' | 'candidatos' | 'entrantes_buet'>('vacantes');
@@ -98,7 +191,8 @@ export default function ValidacionView() {
   // Estados para Entrantes BUET (Buzón Inbound Webhook)
   const [entrantesBuet, setEntrantesBuet] = useState<any[]>([]);
   const [loadingEntrantes, setLoadingEntrantes] = useState(false);
-  const [filtroTipoEntrante, setFiltroTipoEntrante] = useState<'TODOS' | 'SOLICITANTE' | 'VACANTE' | 'EMPRESA'>('TODOS');
+  const [filtroTipoEntrante, setFiltroTipoEntrante] = useState<'TODOS' | 'SOLICITANTE' | 'VACANTE' | 'EMPRESA' | 'POSTULACION'>('TODOS');
+  const [filtroEstatusEntrante, setFiltroEstatusEntrante] = useState<'TODOS' | 'PENDIENTE' | 'INCORPORADO' | 'DESCARTADO'>('PENDIENTE');
   const [expandedJsonItems, setExpandedJsonItems] = useState<Record<string, boolean>>({});
   const [showApiDocModal, setShowApiDocModal] = useState(false);
   const [webhookPingStatus, setWebhookPingStatus] = useState<any | null>(null);
@@ -108,6 +202,8 @@ export default function ValidacionView() {
   const [showEmpresaModal, setShowEmpresaModal] = useState(false);
   const [selectedEmpresaToEdit, setSelectedEmpresaToEdit] = useState<any | null>(null);
   const [selectedBuzonItem, setSelectedBuzonItem] = useState<any | null>(null);
+  const [showEvaluacionModal, setShowEvaluacionModal] = useState(false);
+  const [selectedEvaluacionItem, setSelectedEvaluacionItem] = useState<any | null>(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<number | null>(null);
   const [copiedCurp, setCopiedCurp] = useState<string | null>(null);
@@ -145,6 +241,11 @@ export default function ValidacionView() {
   };
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab');
+    if (tabParam === 'entrantes_buet' || tabParam === 'empresas' || tabParam === 'vacantes' || tabParam === 'candidatos') {
+      setActiveTab(tabParam);
+    }
     if (token) {
       fetchResumen();
       fetchEntrantesBuet();
@@ -248,33 +349,76 @@ export default function ValidacionView() {
       return;
     }
 
-    const confirmRes = await Swal.fire({
-      title: '¿Incorporar a SIVILAB?',
-      html: `<div class="text-left text-sm text-slate-700 space-y-2">
-        <p>Se incorporará formalmente al catálogo maestro de SIVILAB con <strong>Sello Oficial para BUET</strong>:</p>
-        <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-mono space-y-1">
-          <p><strong class="text-emerald-900">Entidad:</strong> <span class="font-bold uppercase">${item.tipoEntidad}</span></p>
-          <p><strong class="text-emerald-900">Referencia:</strong> ${item.referencia}</p>
-          <p><strong class="text-emerald-900">ID Origen BUET:</strong> ${item.idBue}</p>
-        </div>
-        <p class="text-[11px] text-slate-500 italic">El registro se marcará como <strong>Incorporado</strong> en el buzón y quedará sincronizado bidireccionalmente.</p>
-      </div>`,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Sí, Incorporar a SIVILAB',
-      cancelButtonText: 'Cancelar',
-      confirmButtonColor: '#13322e',
-      cancelButtonColor: '#64748b'
-    });
+    // Para VACANTE (Módulo de Ofertas), SOLICITANTE/CANDIDATO (Perfil del Candidato) y POSTULACION (Indicativo de postulado a oferta)
+    setSelectedEvaluacionItem(item);
+    setShowEvaluacionModal(true);
+  };
 
-    if (!confirmRes.isConfirmed) return;
-
+  const handleGestionarCandidatoBuzon = async (item: any, parsedJson: any) => {
     setProcessingId(item.id);
     try {
-      const res = await api.incorporarItemBuet(token, item.tipoEntidad, item.id);
+      const payload = parsedJson?.payload && typeof parsedJson.payload === 'object' ? parsedJson.payload : parsedJson;
+      const candUuid = (payload?.id || payload?.noCandidato || parsedJson?.entidadIdOrigen || '').toString().trim().toLowerCase();
+      const candCurp = (payload?.curp || '').toString().trim().toUpperCase();
+      const idBueStr = item.idBue ? String(item.idBue) : '';
+
+      const match = (data.candidatos || []).find((c: any) =>
+        (candUuid && c.noCandidato && String(c.noCandidato).toLowerCase() === candUuid) ||
+        (candCurp && c.curp && String(c.curp).toUpperCase() === candCurp) ||
+        (idBueStr && c.folioSiisne && String(c.folioSiisne) === idBueStr)
+      );
+
+      let buscadorId: number | null = match ? (match.id || match.cveSolicitante) : null;
+
+      if (!buscadorId) {
+        const query = candCurp || (payload?.rfc || '').toString().trim() || item.referencia || '';
+        if (query.length >= 2) {
+          const results = await api.searchBuscadores(token, query);
+          if (Array.isArray(results) && results.length > 0) {
+            const exact = results.find((r: any) =>
+              (candCurp && r.curp && String(r.curp).toUpperCase() === candCurp) ||
+              (candUuid && r.noCandidato && String(r.noCandidato).toLowerCase() === candUuid)
+            ) || results[0];
+            buscadorId = exact?.id || exact?.cveSolicitante || null;
+          }
+        }
+      }
+
+      if (buscadorId) {
+        handleNavigateToManageBuscador(buscadorId);
+        navigate('/consejero');
+      } else {
+        Swal.fire('No encontrado', 'No se localizó el expediente del candidato en SIVILAB.', 'warning');
+      }
+    } catch (err: any) {
+      Swal.fire('Error', err?.message || 'No se pudo abrir el panel de gestión del candidato.', 'error');
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleConfirmarIncorporacionModal = async (
+    item: any,
+    estadoValidacion: string = 'APROBADA',
+    motivoRechazo?: string
+  ) => {
+    setProcessingId(item.id);
+    try {
+      const res = await api.incorporarItemBuet(token, item.tipoEntidad, item.id, estadoValidacion, motivoRechazo);
+      setShowEvaluacionModal(false);
+      setSelectedEvaluacionItem(null);
+      const vr = res?.validacionResponse;
       await Swal.fire({
-        title: '¡Incorporación Exitosa!',
-        text: res?.mensaje || `El elemento "${item.referencia}" ha sido registrado en SIVILAB con Sello Oficial para BUET.`,
+        title: estadoValidacion === 'APROBADA' ? '¡Incorporación Exitosa!' : `Dictamen ${estadoValidacion} Enviado`,
+        html: `<div class="text-left text-xs space-y-2">
+          <p>${res?.mensaje || `El elemento "${item.referencia}" ha sido evaluado.`}</p>
+          ${vr ? `<div class="p-2.5 bg-slate-50 border border-slate-200 rounded-lg font-mono text-[11px] space-y-0.5">
+            <div><strong>correlationId:</strong> ${vr.correlationId}</div>
+            <div><strong>estadoValidacion:</strong> ${vr.estadoValidacion}</div>
+            ${vr.entidadIdSivilab ? `<div><strong>entidadIdSivilab:</strong> ${vr.entidadIdSivilab}</div>` : ''}
+            ${vr.motivoRechazo ? `<div><strong>motivoRechazo:</strong> ${vr.motivoRechazo}</div>` : ''}
+          </div>` : ''}
+        </div>`,
         icon: 'success',
         confirmButtonColor: '#13322e'
       });
@@ -287,13 +431,17 @@ export default function ValidacionView() {
     }
   };
 
-  const handleDescartarItem = async (item: any) => {
+  const handleDescartarItem = async (item: any, motivoInicial?: string) => {
     const confirmRes = await Swal.fire({
-      title: '¿Descartar este Registro?',
-      text: `¿Confirma que desea marcar como descartado el registro "${item.referencia}"? No se insertará en el catálogo de SIVILAB.`,
+      title: '¿Rechazar / Descartar este Registro?',
+      text: `Se enviará el dictamen RECHAZADA al Microservicio BUET para "${item.referencia}".`,
+      input: 'text',
+      inputLabel: 'Motivo de rechazo (opcional)',
+      inputValue: motivoInicial || '',
+      inputPlaceholder: 'Ej. Datos incompletos o duplicados',
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'Sí, Descartar',
+      confirmButtonText: 'Sí, Rechazar',
       cancelButtonText: 'Cancelar',
       confirmButtonColor: '#dc2626',
       cancelButtonColor: '#64748b'
@@ -303,8 +451,13 @@ export default function ValidacionView() {
 
     setProcessingId(item.id);
     try {
-      await api.descartarItemBuet(token, item.tipoEntidad, item.id);
-      showToast(`Registro "${item.referencia}" descartado del buzón.`);
+      const res = await api.descartarItemBuet(token, item.tipoEntidad, item.id, confirmRes.value || motivoInicial, 'RECHAZADA');
+      const vr = res?.validacionResponse;
+      showToast(
+        vr
+          ? `Registro "${item.referencia}" rechazado (${vr.estadoValidacion} · ${vr.correlationId}).`
+          : `Registro "${item.referencia}" descartado del buzón.`
+      );
       fetchEntrantesBuet();
     } catch (err: any) {
       Swal.fire('Error al descartar', err?.message || 'Ocurrió un error al descartar el elemento.', 'error');
@@ -345,11 +498,15 @@ export default function ValidacionView() {
     }
   };
 
-  // Enviar empresa directamente al Microservicio BUET (outbox/events)
-  const handleEnviarEmpresaMicroservicio = async (empresa: any) => {
-    setProcessingId(empresa.id);
+  // Enviar entidad (empresa o vacante) directamente al Microservicio BUET (outbox/events)
+  const enviarEntidadMicroservicio = async (
+    id: number,
+    entidadLabel: string,
+    callApi: () => Promise<any>
+  ) => {
+    setProcessingId(id);
     try {
-      const res = await api.enviarEmpresaAlMicroservicio(token, empresa.id);
+      const res = await callApi();
       if (res.exitoso) {
         Swal.fire({
           icon: 'success',
@@ -361,7 +518,7 @@ export default function ValidacionView() {
               <p><strong>Evento ID:</strong> ${res.remoteId || 'Asignado'}</p>
               <p><strong>Correlation ID:</strong> ${res.correlationId || '—'}</p>
             </div>
-            <p class="text-slate-500 text-[11px]">El Microservicio BUET (<code class="text-indigo-600 font-bold">api.interop.seyt.gob.mx/outbox/events</code>) ha recibido la empresa y la despachará hacia BUET.</p>
+            <p class="text-slate-500 text-[11px]">El Microservicio BUET (<code class="text-indigo-600 font-bold">api.interop.seyt.gob.mx/outbox/events</code>) ha recibido ${entidadLabel} y la despachará hacia BUET.</p>
           </div>`,
           confirmButtonColor: '#009887'
         });
@@ -385,6 +542,21 @@ export default function ValidacionView() {
     }
   };
 
+  const handleEnviarEmpresaMicroservicio = (empresa: any) =>
+    enviarEntidadMicroservicio(empresa.id, 'la empresa', () =>
+      api.enviarEmpresaAlMicroservicio(token, empresa.id)
+    );
+
+  const handleEnviarVacanteMicroservicio = (vacante: any) =>
+    enviarEntidadMicroservicio(vacante.id, 'la oferta laboral', () =>
+      api.enviarVacanteAlMicroservicio(token, vacante.id)
+    );
+
+  const handleEnviarCandidatoMicroservicio = (candidato: any) =>
+    enviarEntidadMicroservicio(candidato.id, 'el candidato', () =>
+      api.enviarCandidatoAlMicroservicio(token, candidato.id)
+    );
+
   // Cambiar estatus de oferta
   const handleUpdateOfertaStatus = async (vacante: any, newStatus: number) => {
     setProcessingId(vacante.id);
@@ -405,6 +577,92 @@ export default function ValidacionView() {
       fetchResumen();
     } catch (err: any) {
       alert(err.message || 'Error al actualizar estatus de la oferta.');
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  // Agregar observaciones acumulativas (con autor y fecha) de por qué no se otorgó el sello BUET
+  const handleObservacionesSinSello = async (vacante: any) => {
+    const escapeHtml = (str: string) =>
+      str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    const historialLineas = (vacante.observaciones || '')
+      .split(/\r?\n/)
+      .map((l: string) => l.trim())
+      .filter(Boolean);
+
+    const historialHtml = historialLineas.length > 0
+      ? `<div class="mt-2 max-h-48 overflow-y-auto space-y-2 border border-slate-200 rounded-lg p-2.5 bg-slate-50">
+          ${historialLineas.map((linea: string) => {
+            const match = linea.match(/^\[(.+?)\s*-\s*(.+?)\]\s*(.*)$/);
+            if (match) {
+              return `<div class="bg-white border border-slate-200 rounded-md p-2 text-left">
+                <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500 font-semibold mb-0.5">
+                  <span class="text-[#13322e] font-bold">👤 ${escapeHtml(match[2])}</span>
+                  <span class="font-mono">${escapeHtml(match[1])}</span>
+                </div>
+                <p class="text-xs text-slate-800 whitespace-pre-wrap">${escapeHtml(match[3])}</p>
+              </div>`;
+            }
+            return `<div class="bg-white border border-slate-200 rounded-md p-2 text-left text-xs text-slate-800 whitespace-pre-wrap">${escapeHtml(linea)}</div>`;
+          }).join('')}
+        </div>`
+      : `<div class="mt-2 p-2.5 rounded-lg border border-dashed border-slate-200 bg-slate-50 text-[11px] text-slate-400 italic">
+          Sin observaciones registradas aún.
+        </div>`;
+
+    const res = await Swal.fire({
+      title: 'Historial de Observaciones (Sin Sello)',
+      html: `<div class="text-left text-xs text-slate-600 mb-2">
+        <p><strong>Oferta:</strong> ${escapeHtml(vacante.puestoOfrecido || '—')} (Folio: ${escapeHtml(String(vacante.folioSIISNE || vacante.noVacante || ''))})</p>
+        <p class="mt-2 font-bold text-slate-700 uppercase text-[10px] tracking-wider">Historial acumulado (${historialLineas.length})</p>
+        ${historialHtml}
+        <p class="mt-3 font-bold text-slate-700 uppercase text-[10px] tracking-wider">Agregar nueva observación</p>
+      </div>`,
+      input: 'textarea',
+      inputValue: '',
+      inputPlaceholder: 'Ej. Salario menor al mínimo vigente, falta confirmar teléfono de contacto o actividades incompletas...',
+      inputValidator: (value) => {
+        if (!value || !value.trim()) {
+          return 'Escribe una observación para agregarla al historial.';
+        }
+        return null;
+      },
+      showCancelButton: true,
+      confirmButtonText: 'Agregar Observación',
+      cancelButtonText: 'Cerrar',
+      confirmButtonColor: '#13322e',
+      cancelButtonColor: '#64748b'
+    });
+
+    if (!res.isConfirmed) return;
+
+    setProcessingId(vacante.id);
+    try {
+      const obsText = (res.value || '').trim();
+      const usuarioActual =
+        userInfo?.nombreCompleto ||
+        userInfo?.nombre ||
+        userInfo?.username ||
+        userInfo?.email ||
+        '';
+      const resp = await api.guardarObservacionesOferta(token, vacante.id, obsText, usuarioActual);
+      const acumuladas = resp?.observaciones ?? obsText;
+      setData((prev: any) => ({
+        ...prev,
+        vacantes: prev.vacantes.map((v: any) =>
+          v.id === vacante.id ? { ...v, observaciones: acumuladas } : v
+        )
+      }));
+      showToast('Observación agregada al historial de seguimiento.');
+    } catch (err: any) {
+      Swal.fire('Error', err?.message || 'No se pudo guardar la observación.', 'error');
     } finally {
       setProcessingId(null);
     }
@@ -646,23 +904,53 @@ export default function ValidacionView() {
     });
   }, [data.candidatos, searchQuery, filtroVerificacion]);
 
+  const pendientesBuzonCount = useMemo(() => {
+    return (entrantesBuet || []).filter((item: any) => {
+      const est = (item.estatus || 'PENDIENTE').toUpperCase();
+      return est === 'PENDIENTE' || est === 'ENTRANTE_BUET';
+    }).length;
+  }, [entrantesBuet]);
+
   const filteredEntrantes = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     return (entrantesBuet || []).filter((item: any) => {
       const matchesTipo = filtroTipoEntrante === 'TODOS' || item.tipoEntidad === filtroTipoEntrante;
+      const est = (item.estatus || 'PENDIENTE').toUpperCase();
+      const matchesEstatus =
+        filtroEstatusEntrante === 'TODOS'
+          ? true
+          : filtroEstatusEntrante === 'PENDIENTE'
+            ? est === 'PENDIENTE' || est === 'ENTRANTE_BUET'
+            : filtroEstatusEntrante === 'INCORPORADO'
+              ? est.includes('INCORPORADO') || est.includes('APROBAD')
+              : est.includes('DESCARTAD') || est.includes('RECHAZAD') || est.includes('VETAD');
       const matchesSearch = !q || 
         (item.referencia && item.referencia.toLowerCase().includes(q)) || 
         (item.tipoEntidad && item.tipoEntidad.toLowerCase().includes(q)) ||
         (item.idBue && item.idBue.toString().includes(q)) ||
         (item.jsonData && item.jsonData.toLowerCase().includes(q));
-      return matchesTipo && matchesSearch;
+      return matchesTipo && matchesEstatus && matchesSearch;
     });
-  }, [entrantesBuet, filtroTipoEntrante, searchQuery]);
+  }, [entrantesBuet, filtroTipoEntrante, filtroEstatusEntrante, searchQuery]);
 
-  // Agrupación de Empresas que tienen vacantes vigentes para la vista de tarjetas en ofertas
+  // Agrupación de TODAS las Empresas mostrando solo sus ofertas vigentes
   const empresasConVacantes = useMemo(() => {
     const map = new Map<number, { empresa: any; vacantes: any[] }>();
+    const q = searchQuery.toLowerCase().trim();
 
+    // 1. Incluir todas las empresas registradas (filtradas por búsqueda/verificación si aplica)
+    (data.empresas || []).forEach((e: any) => {
+      const matchesSearch =
+        !q ||
+        (e.nombre || '').toLowerCase().includes(q) ||
+        (e.rfc || '').toLowerCase().includes(q) ||
+        (e.folioSIISNE || '').toLowerCase().includes(q);
+      if (matchesSearch) {
+        map.set(e.id, { empresa: e, vacantes: [] });
+      }
+    });
+
+    // 2. Asociar solo las ofertas vigentes filtradas a su empresa
     filteredVacantes.forEach((v: any) => {
       const empId = v.cveEmpresa || 0;
       if (!map.has(empId)) {
@@ -683,7 +971,7 @@ export default function ValidacionView() {
     });
 
     return Array.from(map.values()).sort((a, b) => b.vacantes.length - a.vacantes.length);
-  }, [filteredVacantes, data.empresas]);
+  }, [filteredVacantes, data.empresas, searchQuery]);
 
   const toggleEmpresaExpand = (empresaId: number) => {
     setExpandedEmpresas(prev => ({
@@ -873,17 +1161,17 @@ export default function ValidacionView() {
               Buzón Entrante BUET
             </span>
             <span className="text-xs font-black font-mono px-2 py-0.5 rounded-full bg-indigo-600 text-white">
-              {entrantesBuet.length}
+              {pendientesBuzonCount}
             </span>
           </div>
           <div className="flex items-baseline justify-between">
-            <p className="text-3xl font-black text-indigo-950">{entrantesBuet.length}</p>
+            <p className="text-3xl font-black text-indigo-950">{pendientesBuzonCount}</p>
             <p className="text-xs text-indigo-700 font-medium">por incorporar</p>
           </div>
           <div className="w-full bg-indigo-100 h-2 rounded-full overflow-hidden">
             <div 
               className="bg-indigo-600 h-full transition-all duration-500 rounded-full" 
-              style={{ width: `${Math.min(100, entrantesBuet.length * 20)}%` }} 
+              style={{ width: `${Math.min(100, pendientesBuzonCount * 20)}%` }} 
             />
           </div>
           <p className="text-[10px] text-indigo-800 font-bold flex items-center justify-between">
@@ -996,10 +1284,10 @@ export default function ValidacionView() {
               }`}
             >
               <Inbox className="w-4 h-4 text-amber-300" />
-              <span>4. 📥 Buzón SIVILAB ({entrantesBuet.length})</span>
-              {entrantesBuet.length > 0 && (
+              <span>4. 📥 Buzón SIVILAB ({pendientesBuzonCount})</span>
+              {pendientesBuzonCount > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 ml-1">
-                  {entrantesBuet.length}
+                  {pendientesBuzonCount}
                 </span>
               )}
             </button>
@@ -1145,6 +1433,32 @@ export default function ValidacionView() {
                     }`}
                   >
                     {tipo === 'TODOS' ? 'Todos' : tipo === 'SOLICITANTE' ? 'Candidatos' : tipo === 'VACANTE' ? 'Vacantes' : 'Empresas'}
+                  </button>
+                ))}
+              </div>
+
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1 ml-2">
+                Estatus:
+              </span>
+              <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs">
+                {(['TODOS', 'PENDIENTE', 'INCORPORADO', 'DESCARTADO'] as const).map((est) => (
+                  <button
+                    key={est}
+                    type="button"
+                    onClick={() => setFiltroEstatusEntrante(est)}
+                    className={`px-3 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                      filtroEstatusEntrante === est
+                        ? est === 'INCORPORADO'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : est === 'DESCARTADO'
+                            ? 'bg-rose-600 text-white shadow-xs'
+                            : est === 'PENDIENTE'
+                              ? 'bg-amber-600 text-white shadow-xs'
+                              : 'bg-slate-900 text-white shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    {est === 'TODOS' ? 'Todos' : est === 'PENDIENTE' ? 'Pendientes' : est === 'INCORPORADO' ? 'Incorporados' : 'Descartados'}
                   </button>
                 ))}
               </div>
@@ -1374,6 +1688,7 @@ export default function ValidacionView() {
                           <div className="grid grid-cols-1 gap-3">
                             {vacantes.map((v: any) => {
                               const checkOferta = validateOferta(v);
+                              const vigenciaInfo = getVigenciaInfo(v.vigencia);
                               const isVerificada = v.estatus === 8 || Boolean(v.publicarBUE);
                               const isSoloColocacion = v.estatus === 7;
                               const isWorking = processingId === v.id;
@@ -1424,6 +1739,22 @@ export default function ValidacionView() {
                                             <span className="font-mono text-slate-500">Folio SILAP: {v.folioSIISNE}</span>
                                           </>
                                         )}
+                                      </div>
+
+                                      {/* Vigencia, Fecha Límite y Días Restantes */}
+                                      <div className="flex items-center gap-2.5 text-[11px] flex-wrap pt-0.5">
+                                        <span className={`px-2 py-0.5 rounded-md border font-bold inline-flex items-center gap-1 ${vigenciaInfo.badgeClass}`}>
+                                          <Calendar className="w-3 h-3" />
+                                          Vigencia: {vigenciaInfo.vigenciaLabel}
+                                        </span>
+                                        <span className="text-slate-600 font-medium inline-flex items-center gap-1">
+                                          <span className="text-slate-400 font-bold">Fecha límite:</span>
+                                          <span className="font-mono font-semibold text-slate-700">{vigenciaInfo.fechaLimiteText}</span>
+                                        </span>
+                                        <span className={`inline-flex items-center gap-1 ${vigenciaInfo.daysColorClass}`}>
+                                          <Clock className="w-3 h-3" />
+                                          {vigenciaInfo.diasText}
+                                        </span>
                                       </div>
 
                                       {/* Checklist de Calidad de la Oferta: Los 4 Puntos Clave */}
@@ -1514,6 +1845,38 @@ export default function ValidacionView() {
                                         </button>
                                       )}
 
+                                      {isVerificada && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleEnviarVacanteMicroservicio(v)}
+                                          disabled={isWorking}
+                                          className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold uppercase tracking-wider bg-indigo-600 hover:bg-indigo-700 text-white transition-all cursor-pointer shadow-xs inline-flex items-center gap-1"
+                                          title="Enviar oferta verificada directamente al Microservicio BUET (outbox/events)"
+                                        >
+                                          <Send className={`w-3.5 h-3.5 ${isWorking ? 'animate-spin' : ''}`} />
+                                          <span>Enviar a BUET</span>
+                                        </button>
+                                      )}
+
+                                      <button
+                                        type="button"
+                                        onClick={() => handleObservacionesSinSello(v)}
+                                        disabled={isWorking}
+                                        className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold uppercase tracking-wider border transition-all cursor-pointer inline-flex items-center gap-1 ${
+                                          v.observaciones
+                                            ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
+                                            : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-200'
+                                        }`}
+                                        title={v.observaciones ? `Observación: ${v.observaciones}` : 'Agregar observación de por qué no se otorgó el sello'}
+                                      >
+                                        <MessageSquare className="w-3.5 h-3.5" />
+                                        <span>
+                                          {v.observaciones
+                                            ? `Obs. (${v.observaciones.split(/\r?\n/).filter((l: string) => l.trim()).length})`
+                                            : 'Observaciones'}
+                                        </span>
+                                      </button>
+
                                       <button
                                         type="button"
                                         onClick={() => handleOpenEditVacante(v)}
@@ -1552,6 +1915,7 @@ export default function ValidacionView() {
                       <th className="p-4">Empresa Oferente</th>
                       <th className="p-4">Salario</th>
                       <th className="p-4">Plazas</th>
+                      <th className="p-4">Vigencia / Límite</th>
                       <th className="p-4">Auditoría 4 Puntos</th>
                       <th className="p-4">Estatus Oferta</th>
                       <th className="p-4 text-right">Acciones</th>
@@ -1561,6 +1925,7 @@ export default function ValidacionView() {
                     {filteredVacantes.length > 0 ? (
                       filteredVacantes.map((v: any) => {
                         const checkOferta = validateOferta(v);
+                        const vigenciaInfo = getVigenciaInfo(v.vigencia);
                         const isVerificada = v.estatus === 8 || Boolean(v.publicarBUE);
                         const isSoloColocacion = v.estatus === 7;
                         const isWorking = processingId === v.id;
@@ -1598,6 +1963,20 @@ export default function ValidacionView() {
                               ${v.salario ? Number(v.salario).toLocaleString() : '0.00'}
                             </td>
                             <td className="p-4 font-mono">{v.noPlazas || 1}</td>
+                            <td className="p-4">
+                              <div className="space-y-1">
+                                <span className={`px-2 py-0.5 rounded border text-[10px] font-bold inline-flex items-center gap-1 ${vigenciaInfo.badgeClass}`}>
+                                  {vigenciaInfo.vigenciaLabel}
+                                </span>
+                                <div className="text-[11px] font-mono text-slate-700">
+                                  Límite: {vigenciaInfo.fechaLimiteText}
+                                </div>
+                                <div className={`text-[10px] flex items-center gap-1 ${vigenciaInfo.daysColorClass}`}>
+                                  <Clock className="w-3 h-3" />
+                                  <span>{vigenciaInfo.diasText}</span>
+                                </div>
+                              </div>
+                            </td>
                             <td className="p-4">
                               <div className="flex items-center gap-1">
                                 <span className={`w-2.5 h-2.5 rounded-full ${checkOferta.hasFolioSilap ? 'bg-emerald-500' : 'bg-rose-500'}`} title="1. Folio SILAP" />
@@ -1663,6 +2042,38 @@ export default function ValidacionView() {
                                 </button>
                               )}
 
+                              {isVerificada && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleEnviarVacanteMicroservicio(v)}
+                                  disabled={isWorking}
+                                  className="px-2 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-indigo-600 hover:bg-indigo-700 text-white transition-all cursor-pointer inline-flex items-center gap-1"
+                                  title="Enviar oferta verificada directamente al Microservicio BUET"
+                                >
+                                  <Send className={`w-3 h-3 ${isWorking ? 'animate-spin' : ''}`} />
+                                  <span>BUET</span>
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => handleObservacionesSinSello(v)}
+                                disabled={isWorking}
+                                className={`px-2 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider border transition-all cursor-pointer inline-flex items-center gap-1 ${
+                                  v.observaciones
+                                    ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
+                                    : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-200'
+                                }`}
+                                title={v.observaciones ? `Observación: ${v.observaciones}` : 'Agregar observación de por qué no se otorgó el sello'}
+                              >
+                                <MessageSquare className="w-3 h-3" />
+                                <span>
+                                  {v.observaciones
+                                    ? `Obs. (${v.observaciones.split(/\r?\n/).filter((l: string) => l.trim()).length})`
+                                    : 'Obs.'}
+                                </span>
+                              </button>
+
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditVacante(v)}
@@ -1678,7 +2089,7 @@ export default function ValidacionView() {
                       })
                     ) : (
                       <tr>
-                        <td colSpan={8} className="p-8 text-center text-slate-400 italic">
+                        <td colSpan={9} className="p-8 text-center text-slate-400 italic">
                           No se encontraron vacantes con los criterios seleccionados.
                         </td>
                       </tr>
@@ -1744,6 +2155,12 @@ export default function ValidacionView() {
                                   <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1 shadow-2xs">
                                     <BadgeCheck className="w-3 h-3 text-emerald-600" />
                                     Certificado BUET
+                                  </span>
+                                )}
+                                {c.origenBuet && (
+                                  <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-indigo-100 text-indigo-800 border border-indigo-300 inline-flex items-center gap-1 shadow-2xs" title="Candidato incorporado desde el ecosistema BUET">
+                                    <Share2 className="w-3 h-3 text-indigo-600" />
+                                    Origen: BUET
                                   </span>
                                 )}
                               </div>
@@ -1915,16 +2332,30 @@ export default function ValidacionView() {
                           )}
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => handleToggleVerificarCandidato(c)}
-                          disabled={isWorking}
-                          className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5 ${
-                            isVerificado
-                              ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
-                              : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
-                          }`}
-                        >
+                        <div className="flex items-center gap-2">
+                          {isVerificado && (
+                            <button
+                              type="button"
+                              onClick={() => handleEnviarCandidatoMicroservicio(c)}
+                              disabled={isWorking}
+                              className="px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-indigo-600 hover:bg-indigo-700 text-white transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5"
+                              title="Enviar candidato certificado directamente al Microservicio BUET (outbox/events)"
+                            >
+                              <Send className={`w-3.5 h-3.5 ${isWorking ? 'animate-spin' : ''}`} />
+                              <span>Enviar a BUET</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => handleToggleVerificarCandidato(c)}
+                            disabled={isWorking}
+                            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5 ${
+                              isVerificado
+                                ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+                                : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+                            }`}
+                          >
                           {isVerificado ? (
                             <>
                               <X className="w-3.5 h-3.5" />
@@ -1937,6 +2368,7 @@ export default function ValidacionView() {
                             </>
                           )}
                         </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -1977,10 +2409,16 @@ export default function ValidacionView() {
                               {c.folioSILAP || `SOL-${c.id}`}
                             </td>
                             <td className="p-4 font-bold text-slate-900">
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
                                 <span>{c.nombreCompleto}</span>
                                 {isVerificado && (
                                   <BadgeCheck className="w-4 h-4 text-emerald-600 shrink-0" title="Candidato Certificado BUET" />
+                                )}
+                                {c.origenBuet && (
+                                  <span className="px-1.5 py-0.5 rounded text-[8.5px] font-black uppercase bg-indigo-100 text-indigo-800 border border-indigo-300 inline-flex items-center gap-0.5">
+                                    <Share2 className="w-2.5 h-2.5" />
+                                    BUET
+                                  </span>
                                 )}
                               </div>
                             </td>
@@ -2025,7 +2463,20 @@ export default function ValidacionView() {
                                 </span>
                               )}
                             </td>
-                            <td className="p-4 text-right">
+                            <td className="p-4 text-right space-x-1.5">
+                              {isVerificado && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleEnviarCandidatoMicroservicio(c)}
+                                  disabled={isWorking}
+                                  className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-indigo-600 hover:bg-indigo-700 text-white transition-all cursor-pointer inline-flex items-center gap-1"
+                                  title="Enviar candidato certificado al Microservicio BUET"
+                                >
+                                  <Send className={`w-3 h-3 ${isWorking ? 'animate-spin' : ''}`} />
+                                  <span>BUET</span>
+                                </button>
+                              )}
+
                               <button
                                 type="button"
                                 onClick={() => handleToggleVerificarCandidato(c)}
@@ -2229,7 +2680,7 @@ export default function ValidacionView() {
                   Buzón SIVILAB • Recepción BUET
                 </span>
                 <span className="text-[11px] font-mono text-indigo-200">
-                  Total en cola: <strong>{entrantesBuet.length}</strong>
+                  Pendientes: <strong>{pendientesBuzonCount}</strong> · Historial total: <strong>{entrantesBuet.length}</strong>
                 </span>
               </div>
               <h2 className="text-lg font-black text-white flex items-center gap-2">
@@ -2291,7 +2742,8 @@ export default function ValidacionView() {
                 const isWorking = processingId === item.id;
                 const isEmpresa = item.tipoEntidad === 'EMPRESA';
                 const isVacante = item.tipoEntidad === 'VACANTE';
-                const isSolicitante = item.tipoEntidad === 'SOLICITANTE';
+                const isPostulacion = item.tipoEntidad === 'POSTULACION';
+                const isSolicitante = item.tipoEntidad === 'SOLICITANTE' || item.tipoEntidad === 'CANDIDATO';
                 const jsonKey = `${item.tipoEntidad}-${item.id}`;
                 const isJsonExpanded = Boolean(expandedJsonItems[jsonKey]);
 
@@ -2309,8 +2761,10 @@ export default function ValidacionView() {
                       isEmpresa 
                         ? 'border-purple-200 hover:border-purple-300' 
                         : isVacante 
-                          ? 'border-amber-200 hover:border-amber-300' 
-                          : 'border-emerald-200 hover:border-emerald-300'
+                          ? 'border-amber-200 hover:border-amber-300'
+                          : isPostulacion
+                            ? 'border-indigo-200 hover:border-indigo-300'
+                            : 'border-emerald-200 hover:border-emerald-300'
                     }`}
                   >
                     {/* Header de Tarjeta */}
@@ -2318,18 +2772,20 @@ export default function ValidacionView() {
                       isEmpresa 
                         ? 'bg-purple-50/70 border-purple-100' 
                         : isVacante 
-                          ? 'bg-amber-50/70 border-amber-100' 
-                          : 'bg-emerald-50/70 border-emerald-100'
+                          ? 'bg-amber-50/70 border-amber-100'
+                          : isPostulacion
+                            ? 'bg-indigo-50/70 border-indigo-100'
+                            : 'bg-emerald-50/70 border-emerald-100'
                     }`}>
                       <div className="flex items-center gap-2">
                         <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-white shadow-xs ${
-                          isEmpresa ? 'bg-purple-700' : isVacante ? 'bg-amber-600' : 'bg-emerald-700'
+                          isEmpresa ? 'bg-purple-700' : isVacante ? 'bg-amber-600' : isPostulacion ? 'bg-indigo-700' : 'bg-emerald-700'
                         }`}>
-                          {isEmpresa ? <Building2 className="w-4 h-4" /> : isVacante ? <Briefcase className="w-4 h-4" /> : <Users className="w-4 h-4" />}
+                          {isEmpresa ? <Building2 className="w-4 h-4" /> : isVacante ? <Briefcase className="w-4 h-4" /> : isPostulacion ? <Share2 className="w-4 h-4" /> : <Users className="w-4 h-4" />}
                         </div>
                         <div>
                           <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
-                            {isEmpresa ? 'Empresa BUET' : isVacante ? 'Oferta de Empleo' : 'Candidato BUET'}
+                            {isEmpresa ? 'Empresa BUET' : isVacante ? 'Oferta de Empleo' : isPostulacion ? 'Postulado a Oferta' : 'Candidato BUET'}
                           </span>
                           <span className="text-xs font-mono font-bold text-slate-800">
                             ID BUE: #{item.idBue || '—'}
@@ -2337,7 +2793,13 @@ export default function ValidacionView() {
                         </div>
                       </div>
 
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                        (item.estatus || '').toUpperCase().includes('INCORPORADO')
+                          ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                          : (item.estatus || '').toUpperCase().includes('DESCARTAD') || (item.estatus || '').toUpperCase().includes('RECHAZAD')
+                            ? 'bg-rose-100 text-rose-900 border-rose-300'
+                            : 'bg-amber-100 text-amber-900 border-amber-300'
+                      }`}>
                         {item.estatus || 'Pendiente'}
                       </span>
                     </div>
@@ -2389,52 +2851,112 @@ export default function ValidacionView() {
                           <span className="text-[10px] font-mono text-slate-400">{isJsonExpanded ? '▲' : '▼'}</span>
                         </button>
 
-                        {isJsonExpanded && (
-                          <div className="mt-2 relative">
-                            <pre className="bg-slate-900 text-emerald-400 p-3 rounded-xl font-mono text-[10px] max-h-48 overflow-auto border border-slate-700">
-                              {typeof parsedJson === 'object' ? JSON.stringify(parsedJson, null, 2) : item.jsonData}
-                            </pre>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigator.clipboard.writeText(typeof parsedJson === 'object' ? JSON.stringify(parsedJson, null, 2) : item.jsonData);
-                                showToast('Payload copiado al portapapeles.');
-                              }}
-                              className="absolute top-2 right-2 bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1 rounded text-[10px] font-mono flex items-center gap-1 border border-slate-600 cursor-pointer"
-                            >
+                        {isJsonExpanded && (() => {
+                          const tipoNorm = isEmpresa ? 'EMPRESA' : isVacante ? 'VACANTE' : isPostulacion ? 'POSTULACION' : 'CANDIDATO';
+                          const tipoEvt =
+                            tipoNorm === 'POSTULACION'
+                              ? 'POSTULACION_ESTADO_ACTUALIZADO'
+                              : `${tipoNorm}_MIGRADA_DESDE_SIVILAB`;
+                          const fullContractJson =
+                            parsedJson && typeof parsedJson === 'object' && parsedJson.payload && parsedJson.tipoEvento
+                              ? parsedJson
+                              : {
+                                  correlationId:
+                                    (parsedJson && typeof parsedJson === 'object' && parsedJson.correlationId) ||
+                                    (parsedJson && typeof parsedJson === 'object' && parsedJson.id) ||
+                                    `SIV-${tipoNorm}-${item.id}`,
+                                  tipoEvento: tipoEvt,
+                                  tipoEntidad: tipoNorm,
+                                  entidadIdOrigen:
+                                    (parsedJson && typeof parsedJson === 'object' && parsedJson.id) ||
+                                    String(item.idBue || item.id),
+                                  sistemaOrigen: 'SIVILAB',
+                                  sistemaDestino: 'BUET',
+                                  versionContrato: '1.0',
+                                  payload:
+                                    tipoNorm === 'POSTULACION' && parsedJson && typeof parsedJson === 'object'
+                                      ? {
+                                          ...parsedJson,
+                                          fecha_postulacion:
+                                            parsedJson.fecha_postulacion ||
+                                            (item.fechaRecepcion ? new Date(item.fechaRecepcion).toISOString() : new Date().toISOString())
+                                        }
+                                      : parsedJson ?? item.jsonData
+                                };
+                          const formattedJson = JSON.stringify(fullContractJson, null, 2);
+
+                          return (
+                            <div className="mt-2 relative">
+                              <pre className="bg-slate-900 text-emerald-400 p-3 rounded-xl font-mono text-[10px] max-h-56 overflow-auto border border-slate-700">
+                                {formattedJson}
+                              </pre>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(formattedJson);
+                                  showToast('JSON completo copiado al portapapeles.');
+                                }}
+                                className="absolute top-2 right-2 bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1 rounded text-[10px] font-mono flex items-center gap-1 border border-slate-600 cursor-pointer"
+                              >
                               <Copy className="w-3 h-3" />
                               <span>Copiar</span>
                             </button>
                           </div>
-                        )}
+                          );
+                        })()}
                       </div>
                     </div>
 
                     {/* Acciones de la Tarjeta */}
                     <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleIncorporarItem(item)}
-                        disabled={isWorking}
-                        className="flex-1 bg-gradient-to-r from-[#13322e] to-[#1e4a43] hover:from-[#1b443e] hover:to-[#285c54] text-white py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
-                      >
-                        {isWorking ? (
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Download className="w-3.5 h-3.5 text-[#f5d085]" />
-                        )}
-                        <span>Incorporar a SIVILAB</span>
-                      </button>
+                      {(() => {
+                        const estUpper = (item.estatus || '').toUpperCase();
+                        const isIncorporado = estUpper.includes('INCORPORADO') || estUpper.includes('APROBAD');
+                        if (isSolicitante && isIncorporado) {
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => handleGestionarCandidatoBuzon(item, parsedJson)}
+                              disabled={isWorking}
+                              className="flex-1 bg-gradient-to-r from-[#235b4e] to-[#10312b] hover:from-[#1b4a3f] hover:to-[#0d2621] text-white py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                            >
+                              {isWorking ? (
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <UserCheck className="w-3.5 h-3.5 text-[#f5d085]" />
+                              )}
+                              <span>Gestionar Candidato</span>
+                            </button>
+                          );
+                        }
+                        return (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleIncorporarItem(item)}
+                              disabled={isWorking}
+                              className="flex-1 bg-gradient-to-r from-[#13322e] to-[#1e4a43] hover:from-[#1b443e] hover:to-[#285c54] text-white py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                            >
+                              {isWorking ? (
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Download className="w-3.5 h-3.5 text-[#f5d085]" />
+                              )}
+                              <span>Incorporar a SIVILAB</span>
+                            </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleDescartarItem(item)}
-                        disabled={isWorking}
-                        className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 transition-colors cursor-pointer"
-                        title="Descartar este evento del buzón"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDescartarItem(item)}
+                              disabled={isWorking}
+                              className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 transition-colors cursor-pointer"
+                              title="Descartar este evento del buzón"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
                 );
@@ -2787,6 +3309,23 @@ export class SivilabWebhookClientService {
           fetchResumen();
           fetchEntrantesBuet();
           showToast(selectedEmpresaToEdit ? 'Empresa actualizada y verificada exitosamente.' : 'Nueva empresa registrada y verificada exitosamente.');
+        }}
+      />
+
+      {/* Modal de Evaluación BUET para Ofertas, Perfil de Candidato y Postulaciones */}
+      <BuetEvaluacionModal
+        isOpen={showEvaluacionModal}
+        item={selectedEvaluacionItem}
+        processing={selectedEvaluacionItem ? processingId === selectedEvaluacionItem.id : false}
+        onClose={() => {
+          setShowEvaluacionModal(false);
+          setSelectedEvaluacionItem(null);
+        }}
+        onIncorporar={handleConfirmarIncorporacionModal}
+        onDescartar={(item, motivo) => {
+          setShowEvaluacionModal(false);
+          setSelectedEvaluacionItem(null);
+          handleDescartarItem(item, motivo);
         }}
       />
 

@@ -162,6 +162,8 @@ export default function BuzonBuetView() {
   const [salud, setSalud] = useState<BuetSalud | null>(null);
   const [reenviandoId, setReenviandoId] = useState<number | null>(null);
   const [limpiandoEnviados, setLimpiandoEnviados] = useState<boolean>(false);
+  const [selectedBackupIds, setSelectedBackupIds] = useState<number[]>([]);
+  const [eliminandoBackups, setEliminandoBackups] = useState<boolean>(false);
 
   const [loading, setLoading] = useState<boolean>(false);
   const [syncing, setSyncing] = useState<boolean>(false);
@@ -773,6 +775,152 @@ export default function BuzonBuetView() {
     }
   };
 
+  const handleQuitarBuzonItem = async (
+    tipo: 'EMPRESA' | 'VACANTE' | 'SOLICITANTE',
+    id: number,
+    etiqueta?: string
+  ) => {
+    const confirm = await Swal.fire({
+      title: '¿Quitar registro?',
+      text: `Se descartará "${etiqueta || `#${id}`}" de esta bandeja.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#e11d48',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Sí, quitar',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      await api.descartarItemBuet(token!, tipo, id);
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: 'Registro quitado',
+        showConfirmButton: false,
+        timer: 2000
+      });
+      await loadData();
+    } catch (err: any) {
+      Swal.fire('Error', err.message || 'No se pudo quitar el registro', 'error');
+    }
+  };
+
+  const handleEliminarEnviadoItem = async (id: number, nombre?: string) => {
+    const confirm = await Swal.fire({
+      title: '¿Eliminar evento enviado?',
+      text: `Se eliminará "${nombre || `#${id}`}" del historial de eventos enviados a BUET.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#e11d48',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      await api.eliminarBuzonBuetEnviado(token!, id);
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: 'Evento eliminado',
+        showConfirmButton: false,
+        timer: 2000
+      });
+      await loadData();
+    } catch (err: any) {
+      Swal.fire('Error', err.message || 'No se pudo eliminar el evento', 'error');
+    }
+  };
+
+  const handleEliminarBackupItem = async (idBackup: number) => {
+    const confirm = await Swal.fire({
+      title: '¿Eliminar respaldo?',
+      text: `Se eliminará el backup #${idBackup} del historial.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#e11d48',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      await api.eliminarBuzonBuetBackup(token!, idBackup);
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: 'Respaldo eliminado',
+        showConfirmButton: false,
+        timer: 2000
+      });
+      await loadData();
+    } catch (err: any) {
+      Swal.fire('Error', err.message || 'No se pudo eliminar el respaldo', 'error');
+    }
+  };
+
+  const handleToggleSelectBackup = (idBackup: number) => {
+    setSelectedBackupIds((prev) =>
+      prev.includes(idBackup) ? prev.filter((id) => id !== idBackup) : [...prev, idBackup]
+    );
+  };
+
+  const handleToggleSelectAllBackups = () => {
+    const visibleIds = filteredBackups.map((b) => b.idBackup);
+    const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedBackupIds.includes(id));
+    if (allSelected) {
+      setSelectedBackupIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+    } else {
+      setSelectedBackupIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  };
+
+  const handleEliminarBackupsSeleccionados = async () => {
+    if (selectedBackupIds.length === 0) return;
+
+    const confirm = await Swal.fire({
+      title: `¿Eliminar ${selectedBackupIds.length} respaldo(s)?`,
+      text: 'Se eliminarán permanentemente del historial los respaldos seleccionados.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#e11d48',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: `Sí, eliminar (${selectedBackupIds.length})`,
+      cancelButtonText: 'Cancelar'
+    });
+    if (!confirm.isConfirmed) return;
+
+    setEliminandoBackups(true);
+    try {
+      const resp = await api.eliminarBuzonBuetBackupsLote(token!, selectedBackupIds);
+      const count = resp?.eliminados ?? selectedBackupIds.length;
+      setSelectedBackupIds([]);
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: `${count} respaldo(s) eliminado(s)`,
+        showConfirmButton: false,
+        timer: 2500
+      });
+      await loadData();
+    } catch (err: any) {
+      Swal.fire(
+        'Error',
+        err.message || 'No se pudieron eliminar los respaldos seleccionados',
+        'error'
+      );
+    } finally {
+      setEliminandoBackups(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-50/60 pb-16">
@@ -1272,6 +1420,15 @@ export default function BuzonBuetView() {
                             <RotateCcw className="w-3.5 h-3.5" />
                             <span>Desbloquear</span>
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => handleQuitarBuzonItem(item.tipoEntidad as 'EMPRESA' | 'VACANTE' | 'SOLICITANTE', item.id, item.etiqueta)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 shadow-xs cursor-pointer ml-2"
+                            title="Quitar / descartar este registro atorado"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Quitar</span>
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -1299,10 +1456,53 @@ export default function BuzonBuetView() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div>
+                <div className="px-6 py-3 bg-teal-50/40 border-b border-teal-100 flex flex-wrap items-center justify-between gap-3">
+                  <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={filteredBackups.length > 0 && filteredBackups.every((b) => selectedBackupIds.includes(b.idBackup))}
+                      onChange={handleToggleSelectAllBackups}
+                      className="w-4 h-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer"
+                    />
+                    <span>Seleccionar todo ({filteredBackups.length})</span>
+                  </label>
+
+                  <div className="flex items-center gap-3">
+                    {selectedBackupIds.length > 0 && (
+                      <span className="text-xs font-semibold text-teal-800 bg-teal-100 px-2.5 py-1 rounded-full">
+                        {selectedBackupIds.length} seleccionado(s)
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleEliminarBackupsSeleccionados}
+                      disabled={selectedBackupIds.length === 0 || eliminandoBackups}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 shadow-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>
+                        {eliminandoBackups
+                          ? 'Eliminando...'
+                          : `Eliminar seleccionados (${selectedBackupIds.length})`}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm text-slate-600">
                   <thead className="bg-teal-50/60 text-teal-950 uppercase text-[11px] font-black border-b border-teal-200">
                     <tr>
+                      <th className="pl-6 pr-2 py-4 w-10">
+                        <input
+                          type="checkbox"
+                          aria-label="Seleccionar todos los respaldos"
+                          checked={filteredBackups.length > 0 && filteredBackups.every((b) => selectedBackupIds.includes(b.idBackup))}
+                          onChange={handleToggleSelectAllBackups}
+                          className="w-4 h-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer"
+                        />
+                      </th>
                       <th className="px-6 py-4">ID Backup</th>
                       <th className="px-6 py-4">Tipo & Flujo</th>
                       <th className="px-6 py-4">Motivo / Auditoría</th>
@@ -1314,7 +1514,21 @@ export default function BuzonBuetView() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredBackups.map((b) => (
-                      <tr key={b.idBackup} className="hover:bg-slate-50/70 transition-colors">
+                      <tr
+                        key={b.idBackup}
+                        className={`hover:bg-slate-50/70 transition-colors ${
+                          selectedBackupIds.includes(b.idBackup) ? 'bg-rose-50/40' : ''
+                        }`}
+                      >
+                        <td className="pl-6 pr-2 py-4">
+                          <input
+                            type="checkbox"
+                            aria-label={`Seleccionar backup #${b.idBackup}`}
+                            checked={selectedBackupIds.includes(b.idBackup)}
+                            onChange={() => handleToggleSelectBackup(b.idBackup)}
+                            className="w-4 h-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer"
+                          />
+                        </td>
                         <td className="px-6 py-4 font-mono font-bold text-slate-900">
                           #{b.idBackup}
                         </td>
@@ -1376,11 +1590,21 @@ export default function BuzonBuetView() {
                             <History className="w-3.5 h-3.5" />
                             <span>Restaurar</span>
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => handleEliminarBackupItem(b.idBackup)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 shadow-xs cursor-pointer ml-2"
+                            title="Eliminar este respaldo del historial"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Eliminar</span>
+                          </button>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
           </div>
@@ -1457,9 +1681,26 @@ export default function BuzonBuetView() {
                           </button>
                         </td>
                         <td className="px-6 py-4 text-right">
-                          <span className="text-xs text-slate-400 font-mono">
-                            {item.fechaRecepcion ? new Date(item.fechaRecepcion).toLocaleString('es-MX') : 'Respaldado vía SP'}
-                          </span>
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <span className="text-xs text-slate-400 font-mono">
+                              {item.fechaRecepcion ? new Date(item.fechaRecepcion).toLocaleString('es-MX') : 'Respaldado vía SP'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleQuitarBuzonItem(
+                                  activeTab === 'empresas' ? 'EMPRESA' : activeTab === 'vacantes' ? 'VACANTE' : 'SOLICITANTE',
+                                  item.id,
+                                  item.etiqueta || item.folio
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 shadow-xs cursor-pointer"
+                              title="Quitar / descartar este registro de la bandeja"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Quitar</span>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1654,6 +1895,15 @@ export default function BuzonBuetView() {
                                 <span>{reenviandoId === item.idSivilab ? 'Enviando...' : 'Reenviar'}</span>
                               </button>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => handleEliminarEnviadoItem(item.id, item.nombre)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 shadow-xs cursor-pointer ml-2"
+                              title="Eliminar este evento enviado del historial"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Eliminar</span>
+                            </button>
                           </td>
                         </tr>
                       ))}

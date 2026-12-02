@@ -18,6 +18,7 @@ namespace Sivilab.Core.DTOs.Buet
         public const string CANDIDATO_MIGRADA_DESDE_SIVILAB = "CANDIDATO_MIGRADA_DESDE_SIVILAB";
         public const string VACANTE_MIGRADA_DESDE_SIVILAB = "VACANTE_MIGRADA_DESDE_SIVILAB";
         public const string POSTULACION_ESTADO_ACTUALIZADO = "POSTULACION_ESTADO_ACTUALIZADO";
+        public const string VALIDACION_RESPUESTA_SIVILAB = "VALIDACION_RESPUESTA_SIVILAB";
     }
 
     public static class BuetEstadosValidacion
@@ -91,12 +92,6 @@ namespace Sivilab.Core.DTOs.Buet
 
         [JsonPropertyName("tamaño_empresa_id")]
         public int TamanoEmpresaId { get; set; } = 1;
-
-        [JsonPropertyName("estado_id")]
-        public int EstadoId { get; set; } = 7;
-
-        [JsonPropertyName("municipio_id")]
-        public int MunicipioId { get; set; } = 7101;
 
         [JsonPropertyName("direccion_fiscal")]
         public string DireccionFiscal { get; set; } = string.Empty;
@@ -187,12 +182,6 @@ namespace Sivilab.Core.DTOs.Buet
 
         [JsonPropertyName("nacionalidad_id")]
         public int NacionalidadId { get; set; } = 1;
-
-        [JsonPropertyName("estado_id")]
-        public int EstadoId { get; set; } = 7;
-
-        [JsonPropertyName("municipio_id")]
-        public int MunicipioId { get; set; } = 7101;
 
         [JsonPropertyName("escolaridad_id")]
         public int EscolaridadId { get; set; } = 4;

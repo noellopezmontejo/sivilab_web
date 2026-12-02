@@ -83,12 +83,12 @@ export default function TalonControlPrintView() {
       <div className="text-center font-bold mb-8 space-y-1">
         <p className="uppercase text-[11px]">SECRETARIA DE ECONOMIA Y DEL TRABAJO</p>
         <p className="uppercase text-[11px]">SUBSECRETARIA DEL SERVICIO NACIONAL DE EMPLEO CHIAPAS</p>
-        <p className="uppercase text-[11px]">UNIDAD DE ENLACE TUXTLA GUTIERREZ</p>
+        <p className="uppercase text-[11px]">{data.unidadEnlace || 'UNIDAD DE ENLACE TUXTLA GUTIERREZ'}</p>
       </div>
 
       {/* Fecha */}
       <div className="text-right mb-8 pr-12">
-        <p className="uppercase">TUXTLA GUTIERREZ, CHIAPAS A {data.fechaStr}</p>
+        <p className="uppercase">{data.lugarExpedicion || 'TUXTLA GUTIERREZ, CHIAPAS'} A {data.fechaStr}</p>
       </div>
 
       {/* Datos Empresa */}
@@ -115,7 +115,15 @@ export default function TalonControlPrintView() {
           En atención y apegándonos al perfil que tuvo a bien comunicarnos. Asimismo, y con el propósito de servirle de la mejor manera 
           posible, en caso de contratación, rechazo o nuevas demandas de empleo, le rogamos sea tan amable de informarnos la decisión 
           que tome respecto a esta candidatura, llenando el talón de control de candidatos que va al pie de la presente, desprendiéndolo y 
-          remitiéndolo a esta oficina, ubicada en la
+          remitiéndolo a esta oficina, ubicada en{' '}
+          {data.unidadDireccion ? (
+            <span className="font-semibold">
+              {data.unidadDireccion}
+              {data.unidadTelefono ? ` (Tel: ${data.unidadTelefono})` : ''}.
+            </span>
+          ) : (
+            <span>la ____________________________.</span>
+          )}
         </p>
       </div>
 

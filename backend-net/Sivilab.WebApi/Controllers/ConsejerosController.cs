@@ -927,7 +927,7 @@ namespace Sivilab.WebApi.Controllers
                     Console.WriteLine($"sp_GetTalonCanalizacion fallback: {ex.Message}");
                     
                     var sqlFallback = @"
-                        SELECT 
+                        SELECT TOP 1
                             es.CveEnvio,
                             CONCAT(RTRIM(s.Nombre), ' ', RTRIM(s.Paterno), ' ', ISNULL(RTRIM(s.Materno), '')) AS CandidatoNombre,
                             ISNULL(v.PuestoOfrecido, 'PUESTO CONFIDENCIAL') AS Puesto,
@@ -937,6 +937,9 @@ namespace Sivilab.WebApi.Controllers
                             e.Telefono AS EmpresaTelefono,
                             e.Email AS EmpresaEmail,
                             ISNULL(un.Nombre, 'UNIDAD DE ENLACE TUXTLA GUTIERREZ') AS UnidadEnlace,
+                            un.Direccion AS UnidadDireccion,
+                            un.Telefonos AS UnidadTelefono,
+                            un.DireccionHojaEnvio AS DireccionHojaEnvio,
                             CASE 
                                 WHEN (uEnv.IdRol = 6 OR uEnv.Rol LIKE '%Apoyo%' OR awEnv.Role = 'Apoyo_Consejero') AND uSup.CveUser IS NOT NULL THEN
                                     COALESCE(
@@ -958,9 +961,9 @@ namespace Sivilab.WebApi.Controllers
                         LEFT JOIN CatEmpresa e ON v.CveEmpresa = e.CveEmpresa
                         LEFT JOIN Users uEnv ON (es.CveUserEnvio = uEnv.CveUser OR es.CveConsejeroEnvio2 = uEnv.CveUser OR es.CveConsejeroEnvio = uEnv.user_name)
                         LEFT JOIN Acceso_Web awEnv ON uEnv.user_name = awEnv.UserName
-                        LEFT JOIN Users uSup ON uEnv.CveConsejero = uSup.CveUser
+                        LEFT JOIN Users uSup ON (uEnv.IdRol = 6 OR uEnv.Rol LIKE '%Apoyo%' OR awEnv.Role = 'Apoyo_Consejero') AND uEnv.CveConsejero = uSup.CveUser
                         LEFT JOIN Acceso_Web awSup ON uSup.user_name = awSup.UserName
-                        LEFT JOIN CatUnOperativa un ON un.CveUnOperativa = COALESCE(uSup.CveUnOperativa, uEnv.CveUnOperativa)
+                        LEFT JOIN CatUnOperativa un ON un.CveUnOperativa = COALESCE(uSup.CveUnOperativa, uEnv.CveUnOperativa, v.CveUnOpertiva)
                         WHERE es.CveEnvio = @CveEnvio;
                     ";
 
@@ -973,6 +976,11 @@ namespace Sivilab.WebApi.Controllers
                     return NotFound(new { error = "Envio/Postulación no encontrado." });
                 }
 
+                var unidadEnlace = (talon.UnidadEnlace ?? "UNIDAD DE ENLACE TUXTLA GUTIERREZ").Trim();
+                var lugarExpedicion = !string.IsNullOrWhiteSpace(talon.DireccionHojaEnvio)
+                    ? talon.DireccionHojaEnvio.Trim()
+                    : "TUXTLA GUTIERREZ, CHIAPAS";
+
                 return Ok(new
                 {
                     fechaStr = DateTime.Today.ToString("dd 'de' MMMM 'de' yyyy", new System.Globalization.CultureInfo("es-MX")),
@@ -980,7 +988,10 @@ namespace Sivilab.WebApi.Controllers
                     empresaDireccion = talon.EmpresaDireccion ?? "",
                     empresaTelefono = talon.EmpresaTelefono,
                     empresaEmail = talon.EmpresaEmail,
-                    unidadEnlace = talon.UnidadEnlace ?? "UNIDAD DE ENLACE TUXTLA GUTIERREZ",
+                    unidadEnlace,
+                    lugarExpedicion,
+                    unidadDireccion = talon.UnidadDireccion?.Trim() ?? "",
+                    unidadTelefono = talon.UnidadTelefono?.Trim() ?? "",
                     candidatoNombre = talon.CandidatoNombre?.ToUpper() ?? "",
                     puesto = talon.Puesto?.ToUpper() ?? "PUESTO CONFIDENCIAL",
                     folio = talon.Folio ?? $"POST-{id}",
@@ -3433,6 +3444,9 @@ namespace Sivilab.WebApi.Controllers
             public string? EmpresaTelefono { get; set; }
             public string? EmpresaEmail { get; set; }
             public string? UnidadEnlace { get; set; }
+            public string? UnidadDireccion { get; set; }
+            public string? UnidadTelefono { get; set; }
+            public string? DireccionHojaEnvio { get; set; }
             public string? ConsejeroNombre { get; set; }
         }
     }

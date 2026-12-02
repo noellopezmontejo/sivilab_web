@@ -29,6 +29,9 @@ namespace Sivilab.Core.Interfaces
         Task<BuetEnvioResultadoDto> EnviarEstadoPostulacionAlMicroservicioAsync(int cveEnvio, string? estatusOverride = null, string? motivoRechazo = null);
         Task<List<BuetEventoEnviadoItemDto>> ObtenerEventosEnviadosAsync(int top = 100);
         Task<bool> LimpiarEventosEnviadosAsync();
+        Task<bool> EliminarEventoEnviadoAsync(long id);
+        Task<bool> EliminarBackupAsync(long idBackup);
+        Task<int> EliminarBackupsLoteAsync(List<long> idsBackup);
         Task<BuetSyncResultDto> EjecutarCicloCompletoSyncAsync();
         Task<int> RegistrarSolicitanteEnBuzonAsync(Solicitante solicitante);
         Task<int> RegistrarEmpresaEnBuzonAsync(CatEmpresa empresa);
@@ -48,13 +51,18 @@ namespace Sivilab.Core.Interfaces
         // Salud Global del Motor y Notificaciones Multicanal
         Task<BuetSaludEstadisticasDto> ObtenerEstadisticasSaludAsync();
         Task NotificarAdministradoresAsync(string mensaje, string enlace = "/buzon-buet", int? cveUser = null);
+        Task NotificarOperadoresPorUbicacionAsync(string tipoEntidad, string referencia, string? titulo, string? codigoPostal, int? cveMunicipio, string enlace = "/validacion?tab=entrantes_buet");
 
         // Incorporación a SIVILAB desde Buzón
         Task<object> IncorporarEmpresaAsync(int idBuzon, string usuario);
         Task<object> IncorporarVacanteAsync(int idBuzon, string usuario);
         Task<object> IncorporarSolicitanteAsync(int idBuzon, string usuario);
+        Task<object> IncorporarPostulacionAsync(int idBuzon, string usuario);
+        Task<(bool Incorporado, int? CveEnvio, string? MotivoPendiente)> IntentarIncorporarPostulacionAutomaticaAsync(int idBuzon, string? idPostulacionBuet, string? vacanteIdBuet, string? candidatoIdBuet, string usuario = "BUET_AUTO");
         Task<bool> DescartarRegistroBuzonAsync(string tipo, int idBuzon, string usuario);
-        Task<List<BuetPendienteItemDto>> ObtenerTodosPendientesAsync();
+        Task<SivilabValidacionResponseDto> EmitirRespuestaValidacionAsync(string tipo, int idBuzon, string estadoValidacion, string? entidadIdSivilab = null, string? motivoRechazo = null);
+        Task<SivilabValidacionResponseDto> ProcesarRespuestaValidacionAsync(string correlationId, string tipoEntidad, string? entidadIdBuet, string? entidadIdSivilab, string estadoValidacion, string? motivoRechazo, string rawJson);
+        Task<List<BuetPendienteItemDto>> ObtenerTodosPendientesAsync(bool incluirTodosEstatus = false);
     }
 }
 

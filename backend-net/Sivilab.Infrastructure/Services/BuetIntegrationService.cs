@@ -28,6 +28,7 @@ namespace Sivilab.Infrastructure.Services
 
         private readonly string _defaultApiBaseUrl;
         private readonly string _defaultServiceToken;
+        private readonly string _defaultInternalApiKey;
         private readonly string _syncEndpoint;
         private readonly string _defaultUrlSource;
 
@@ -94,9 +95,34 @@ namespace Sivilab.Infrastructure.Services
                 ? envServiceToken
                 : (!string.IsNullOrWhiteSpace(configServiceToken) ? configServiceToken : "buet-sivilab-s2s-token-2026-secret-key");
 
+            var envInternalApiKey = Environment.GetEnvironmentVariable("INTERNAL_API_KEY")
+                                 ?? Environment.GetEnvironmentVariable("BUET_INTERNAL_API_KEY");
+            var configInternalApiKey = _configuration["BuetIntegration:InternalApiKey"];
+            _defaultInternalApiKey = !string.IsNullOrWhiteSpace(envInternalApiKey)
+                ? envInternalApiKey.Trim()
+                : (!string.IsNullOrWhiteSpace(configInternalApiKey)
+                    ? configInternalApiKey.Trim()
+                    : "buet-sivilab-s2s-token-2026-secret-key");
+
             _syncEndpoint = _configuration["BuetIntegration:SyncEndpoint"] ?? "/sync/pendientes";
 
             _httpClient.Timeout = TimeSpan.FromSeconds(25);
+        }
+
+        private async Task ApplyMicroserviceAuthHeadersAsync(HttpRequestMessage req, string? serviceToken)
+        {
+            var dbInternalKey = await GetConfigValueAsync("BUET_INTERNAL_API_KEY");
+            var internalKey = !string.IsNullOrWhiteSpace(dbInternalKey) ? dbInternalKey.Trim() : _defaultInternalApiKey;
+            if (!string.IsNullOrEmpty(internalKey))
+            {
+                // OutboxController del Microservicio acepta UN solo header (X-Internal-Api-Key o Authorization: Bearer <SIVILAB_INTERNAL_API_KEY>).
+                // No enviar SIVILAB_API_KEY en Authorization para evitar conflicto 401.
+                req.Headers.TryAddWithoutValidation("X-Internal-Api-Key", internalKey);
+            }
+            else if (!string.IsNullOrEmpty(serviceToken))
+            {
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", serviceToken);
+            }
         }
 
         // ==========================================
@@ -592,11 +618,7 @@ namespace Sivilab.Infrastructure.Services
             try
             {
                 var request = new HttpRequestMessage(HttpMethod.Get, targetUrl);
-                if (!string.IsNullOrEmpty(activeToken))
-                {
-                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", activeToken);
-                    request.Headers.TryAddWithoutValidation("X-Service-Token", activeToken);
-                }
+                await ApplyMicroserviceAuthHeadersAsync(request, activeToken);
 
                 var response = await _httpClient.SendAsync(request);
 
@@ -734,11 +756,7 @@ namespace Sivilab.Infrastructure.Services
                         {
                             Content = new StringContent(JsonSerializer.Serialize(ackPayload), Encoding.UTF8, "application/json")
                         };
-                        if (!string.IsNullOrEmpty(activeToken))
-                        {
-                            ackRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", activeToken);
-                            ackRequest.Headers.TryAddWithoutValidation("X-Service-Token", activeToken);
-                        }
+                        await ApplyMicroserviceAuthHeadersAsync(ackRequest, activeToken);
                         await _httpClient.SendAsync(ackRequest);
                     }
                     catch (Exception exAck)
@@ -889,8 +907,6 @@ namespace Sivilab.Infrastructure.Services
                                 Rfc = emp.Rfc ?? "XAXX010101000",
                                 ActividadEconomicaId = 1,
                                 TamanoEmpresaId = 1,
-                                EstadoId = 7,
-                                MunicipioId = 7101,
                                 DireccionFiscal = !string.IsNullOrWhiteSpace(emp.Direccion) ? emp.Direccion : "Domicilio Conocido",
                                 CodigoPostal = !string.IsNullOrWhiteSpace(emp.CodigoPostal) ? emp.CodigoPostal : "29000",
                                 TelefonoEmpresa = !string.IsNullOrWhiteSpace(emp.Telefono) ? emp.Telefono : "9610000000",
@@ -911,13 +927,7 @@ namespace Sivilab.Infrastructure.Services
                             Content = new StringContent(jsonEvt, Encoding.UTF8, "application/json")
                         };
                         req.Headers.TryAddWithoutValidation("X-Correlation-Id", corrId);
-
-                        if (!string.IsNullOrEmpty(activeToken))
-                        {
-                            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", activeToken);
-                            req.Headers.TryAddWithoutValidation("X-Service-Token", activeToken);
-                            req.Headers.TryAddWithoutValidation("X-Internal-Api-Key", activeToken);
-                        }
+                        await ApplyMicroserviceAuthHeadersAsync(req, activeToken);
 
                         var resp = await _httpClient.SendAsync(req);
                         if (resp.IsSuccessStatusCode)
@@ -1015,8 +1025,6 @@ namespace Sivilab.Infrastructure.Services
                     Rfc = !string.IsNullOrWhiteSpace(empresa.RFC) ? empresa.RFC.Trim() : "XAXX010101000",
                     ActividadEconomicaId = empresa.CveActividad.HasValue && empresa.CveActividad.Value > 0 ? empresa.CveActividad.Value : 1,
                     TamanoEmpresaId = empresa.CveNoTrab.HasValue && empresa.CveNoTrab.Value > 0 ? (int)empresa.CveNoTrab.Value : 1,
-                    EstadoId = empresa.CveEstados.HasValue && empresa.CveEstados.Value > 0 ? (int)empresa.CveEstados.Value : 7,
-                    MunicipioId = empresa.CveMunicipios.HasValue && empresa.CveMunicipios.Value > 0 ? (int)empresa.CveMunicipios.Value : 7101,
                     DireccionFiscal = !string.IsNullOrWhiteSpace($"{empresa.Direccion ?? ""} {empresa.NumExterior ?? ""}".Trim())
                         ? $"{empresa.Direccion ?? ""} {empresa.NumExterior ?? ""}".Trim()
                         : "Domicilio Conocido",
@@ -1049,13 +1057,7 @@ namespace Sivilab.Infrastructure.Services
                     Content = new StringContent(jsonEvt, Encoding.UTF8, "application/json")
                 };
                 req.Headers.TryAddWithoutValidation("X-Correlation-Id", correlationId);
-
-                if (!string.IsNullOrEmpty(activeToken))
-                {
-                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", activeToken);
-                    req.Headers.TryAddWithoutValidation("X-Service-Token", activeToken);
-                    req.Headers.TryAddWithoutValidation("X-Internal-Api-Key", activeToken);
-                }
+                await ApplyMicroserviceAuthHeadersAsync(req, activeToken);
 
                 var resp = await _httpClient.SendAsync(req);
                 res.StatusCode = (int)resp.StatusCode;
@@ -1142,13 +1144,7 @@ namespace Sivilab.Infrastructure.Services
                     Content = new StringContent(jsonEvt, Encoding.UTF8, "application/json")
                 };
                 req.Headers.TryAddWithoutValidation("X-Correlation-Id", corrId);
-
-                if (!string.IsNullOrEmpty(activeToken))
-                {
-                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", activeToken);
-                    req.Headers.TryAddWithoutValidation("X-Service-Token", activeToken);
-                    req.Headers.TryAddWithoutValidation("X-Internal-Api-Key", activeToken);
-                }
+                await ApplyMicroserviceAuthHeadersAsync(req, activeToken);
 
                 var resp = await _httpClient.SendAsync(req);
                 res.StatusCode = (int)resp.StatusCode;
@@ -1209,13 +1205,46 @@ namespace Sivilab.Infrastructure.Services
                 return new BuetEnvioResultadoDto { Exitoso = false, StatusCode = 404, Mensaje = $"Vacante #{cveVacante} no encontrada." };
             }
 
-            var vacUuid = !string.IsNullOrWhiteSpace(vacante.NoVacante) && Guid.TryParse(vacante.NoVacante, out _)
-                ? vacante.NoVacante.Trim().ToLower()
-                : Guid.NewGuid().ToString();
+            string vacUuid;
+            bool cambioIds = false;
+            if (!string.IsNullOrWhiteSpace(vacante.NoVacante) && Guid.TryParse(vacante.NoVacante.Trim(), out var parsedVacGuid))
+            {
+                vacUuid = parsedVacGuid.ToString().ToLower();
+            }
+            else
+            {
+                if (string.IsNullOrWhiteSpace(vacante.FolioSIISNE) && !string.IsNullOrWhiteSpace(vacante.NoVacante))
+                {
+                    vacante.FolioSIISNE = vacante.NoVacante.Trim();
+                }
+                vacUuid = Guid.NewGuid().ToString().ToLower();
+                vacante.NoVacante = vacUuid;
+                cambioIds = true;
+            }
 
-            var empUuid = vacante.Empresa != null && !string.IsNullOrWhiteSpace(vacante.Empresa.NoEmpresa) && Guid.TryParse(vacante.Empresa.NoEmpresa, out _)
-                ? vacante.Empresa.NoEmpresa.Trim().ToLower()
-                : Guid.NewGuid().ToString();
+            string empUuid;
+            if (vacante.Empresa != null && !string.IsNullOrWhiteSpace(vacante.Empresa.NoEmpresa) && Guid.TryParse(vacante.Empresa.NoEmpresa.Trim(), out var parsedEmpGuid))
+            {
+                empUuid = parsedEmpGuid.ToString().ToLower();
+            }
+            else
+            {
+                empUuid = Guid.NewGuid().ToString().ToLower();
+                if (vacante.Empresa != null)
+                {
+                    if (string.IsNullOrWhiteSpace(vacante.Empresa.FolioSIISNE) && !string.IsNullOrWhiteSpace(vacante.Empresa.NoEmpresa))
+                    {
+                        vacante.Empresa.FolioSIISNE = vacante.Empresa.NoEmpresa.Trim();
+                    }
+                    vacante.Empresa.NoEmpresa = empUuid;
+                    cambioIds = true;
+                }
+            }
+
+            if (cambioIds)
+            {
+                await db.SaveChangesAsync();
+            }
 
             var nowIso = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
             var payload = new BuetVacanteContractPayload
@@ -1250,7 +1279,10 @@ namespace Sivilab.Infrastructure.Services
                 TipoDiscapacidad = vacante.ObservacionDiscapacidad,
                 FechaRegistro = vacante.Fecha_dt?.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ") ?? nowIso,
                 FechaVigencia = vacante.Vigencia?.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ") ?? DateTime.UtcNow.AddDays(30).ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
-                EstadoVacante = vacante.Estatus == 1 ? "ABIERTA" : "CERRADA"
+                EstadoVacante = ((vacante.Estatus == 1 || vacante.Estatus == 8 || vacante.Estatus == null)
+                    && (vacante.Vigencia == null || vacante.Vigencia.Value.Date >= DateTime.Today))
+                    ? "ABIERTA"
+                    : "CERRADA"
             };
 
             return await DespacharOutboxGenericoAsync(
@@ -1266,15 +1298,48 @@ namespace Sivilab.Infrastructure.Services
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<SivilabDbContext>();
 
-            var sol = await db.Solicitantes.FirstOrDefaultAsync(s => s.CveSolicitante == cveSolicitante);
+            var sol = await db.Solicitantes
+                .Include(s => s.SolicitudHabilidades)
+                .FirstOrDefaultAsync(s => s.CveSolicitante == cveSolicitante);
             if (sol == null)
             {
                 return new BuetEnvioResultadoDto { Exitoso = false, StatusCode = 404, Mensaje = $"Candidato #{cveSolicitante} no encontrado." };
             }
 
-            var candUuid = !string.IsNullOrWhiteSpace(sol.NoCandidato) && Guid.TryParse(sol.NoCandidato, out _)
-                ? sol.NoCandidato.Trim().ToLower()
-                : Guid.NewGuid().ToString();
+            string candUuid;
+            if (!string.IsNullOrWhiteSpace(sol.NoCandidato) && Guid.TryParse(sol.NoCandidato.Trim(), out var parsedCandGuid))
+            {
+                candUuid = parsedCandGuid.ToString().ToLower();
+            }
+            else
+            {
+                candUuid = Guid.NewGuid().ToString().ToLower();
+                sol.NoCandidato = candUuid;
+                await db.SaveChangesAsync();
+            }
+
+            var habilidadesList = new List<object>();
+            if (!string.IsNullOrWhiteSpace(sol.Habilidades))
+            {
+                habilidadesList.Add(new
+                {
+                    tipo = "Habilidades",
+                    descripcion = sol.Habilidades.Trim(),
+                    rango_experiencia = "UNO_A_2_ANOS"
+                });
+            }
+            else if (sol.SolicitudHabilidades != null && sol.SolicitudHabilidades.Count > 0)
+            {
+                foreach (var h in sol.SolicitudHabilidades)
+                {
+                    habilidadesList.Add(new
+                    {
+                        tipo = "Habilidad",
+                        descripcion = $"Habilidad #{h.IdHabilidad}",
+                        rango_experiencia = "UNO_A_2_ANOS"
+                    });
+                }
+            }
 
             var emailValid = !string.IsNullOrWhiteSpace(sol.Email) && sol.Email.Contains("@")
                 ? sol.Email.Trim()
@@ -1293,11 +1358,9 @@ namespace Sivilab.Infrastructure.Services
                 SexoId = sol.CveSexo.HasValue && sol.CveSexo.Value > 0 ? (int)sol.CveSexo.Value : 1,
                 EstadoCivilId = sol.CveEdoCivil.HasValue && sol.CveEdoCivil.Value > 0 ? (int)sol.CveEdoCivil.Value : 1,
                 NacionalidadId = sol.CveNacionalidad.HasValue && sol.CveNacionalidad.Value > 0 ? (int)sol.CveNacionalidad.Value : 1,
-                EstadoId = sol.CveEstado.HasValue && sol.CveEstado.Value > 0 ? (int)sol.CveEstado.Value : 7,
-                MunicipioId = sol.CveMunicipio.HasValue && sol.CveMunicipio.Value > 0 ? (int)sol.CveMunicipio.Value : 7101,
                 EscolaridadId = sol.CveEscolaridad.HasValue && sol.CveEscolaridad.Value > 0 ? (int)sol.CveEscolaridad.Value : 4,
                 CarreraId = sol.CveCarreras.HasValue && sol.CveCarreras.Value > 0 ? (int)sol.CveCarreras.Value : null,
-                EstatusEstudioId = 1,
+                EstatusEstudioId = sol.Constancia.HasValue && sol.Constancia.Value > 0 ? sol.Constancia.Value : 1,
                 LicenciaManejoId = sol.CveLicenciaManejo,
                 DireccionCompleta = !string.IsNullOrWhiteSpace(sol.Direccion) ? sol.Direccion.Trim() : "Domicilio Conocido",
                 Colonia = !string.IsNullOrWhiteSpace(sol.Localizacion) ? sol.Localizacion.Trim() : "Centro",
@@ -1305,7 +1368,7 @@ namespace Sivilab.Infrastructure.Services
                 Telefono = !string.IsNullOrWhiteSpace(sol.Telefono) ? sol.Telefono.Trim() : "9610000000",
                 Email = emailValid,
                 ExperienciaAnios = 0,
-                HabilidadesJson = new List<object>(),
+                HabilidadesJson = habilidadesList,
                 IdiomasJson = new List<object>(),
                 VehiculoDisponible = false,
                 DisponibilidadMovilidad = false,
@@ -1504,6 +1567,86 @@ namespace Sivilab.Infrastructure.Services
             {
                 Console.WriteLine($"[BuetIntegration] Error al limpiar eventos enviados: {ex.Message}");
                 return false;
+            }
+        }
+
+        private static bool BackupIdMatches(long storedId, long requestedId)
+        {
+            // DateTime.Ticks (18 dígitos) pierde precisión en JS Number (IEEE 754 float64, ±128 alrededor de 6.39e17)
+            return storedId == requestedId || Math.Abs(storedId - requestedId) <= 256;
+        }
+
+        public async Task<bool> EliminarBackupAsync(long idBackup)
+        {
+            try
+            {
+                var cached = await ObtenerBackupsDesdeConfigAsync();
+                var toDeleteIds = cached.Where(b => BackupIdMatches(b.IdBackup, idBackup)).Select(b => b.IdBackup).ToList();
+                var filtrados = cached.Where(b => !BackupIdMatches(b.IdBackup, idBackup)).ToList();
+                await SetConfigValueAsync("BUET_BACKUPS_CACHE", JsonSerializer.Serialize(filtrados));
+
+                try
+                {
+                    using var conn = new SqlConnection(GetConnectionString());
+                    await conn.OpenAsync();
+                    var idsToDelete = toDeleteIds.Count > 0 ? toDeleteIds : new List<long> { idBackup };
+                    var idsCsv = string.Join(",", idsToDelete);
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = $"IF OBJECT_ID('Bue_Backups_Historial', 'U') IS NOT NULL DELETE FROM Bue_Backups_Historial WHERE IdBackup IN ({idsCsv})";
+                    await cmd.ExecuteNonQueryAsync();
+                }
+                catch { }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BuetIntegration] Error al eliminar backup #{idBackup}: {ex.Message}");
+                return false;
+            }
+        }
+
+        public async Task<bool> EliminarEventoEnviadoAsync(long id)
+        {
+            return await EliminarBackupAsync(id);
+        }
+
+        public async Task<int> EliminarBackupsLoteAsync(List<long> idsBackup)
+        {
+            if (idsBackup == null || idsBackup.Count == 0) return 0;
+
+            try
+            {
+                var cached = await ObtenerBackupsDesdeConfigAsync();
+                var toDeleteIds = cached
+                    .Where(b => idsBackup.Any(reqId => BackupIdMatches(b.IdBackup, reqId)))
+                    .Select(b => b.IdBackup)
+                    .ToList();
+                var filtrados = cached
+                    .Where(b => !idsBackup.Any(reqId => BackupIdMatches(b.IdBackup, reqId)))
+                    .ToList();
+                var eliminadosCache = cached.Count - filtrados.Count;
+                await SetConfigValueAsync("BUET_BACKUPS_CACHE", JsonSerializer.Serialize(filtrados));
+
+                int eliminadosDb = 0;
+                try
+                {
+                    using var conn = new SqlConnection(GetConnectionString());
+                    await conn.OpenAsync();
+                    var idsToDelete = toDeleteIds.Count > 0 ? toDeleteIds : idsBackup;
+                    var idsCsv = string.Join(",", idsToDelete.Distinct());
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = $"IF OBJECT_ID('Bue_Backups_Historial', 'U') IS NOT NULL DELETE FROM Bue_Backups_Historial WHERE IdBackup IN ({idsCsv})";
+                    eliminadosDb = await cmd.ExecuteNonQueryAsync();
+                }
+                catch { }
+
+                return Math.Max(eliminadosCache, Math.Max(eliminadosDb, 0));
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BuetIntegration] Error al eliminar backups en lote: {ex.Message}");
+                return 0;
             }
         }
 
@@ -1982,6 +2125,100 @@ namespace Sivilab.Infrastructure.Services
             }
         }
 
+        public async Task NotificarOperadoresPorUbicacionAsync(
+            string tipoEntidad,
+            string referencia,
+            string? titulo,
+            string? codigoPostal,
+            int? cveMunicipio,
+            string enlace = "/validacion?tab=entrantes_buet")
+        {
+            var etiquetaTipo = tipoEntidad switch
+            {
+                "EMPRESA" => "Empresa",
+                "VACANTE" => "Oferta",
+                "CANDIDATO" or "SOLICITANTE" => "Candidato",
+                "POSTULACION" => "Postulación",
+                _ => tipoEntidad
+            };
+            var desc = !string.IsNullOrWhiteSpace(titulo) ? $"{titulo} ({referencia})" : referencia;
+            var mensaje = $"📩 Nueva recepción BUET [{etiquetaTipo}]: {desc}".Trim();
+
+            try
+            {
+                using var conn = new SqlConnection(GetConnectionString());
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_Buzon_NotificarPorUbicacion";
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.Add(new SqlParameter("@Mensaje", mensaje));
+                cmd.Parameters.Add(new SqlParameter("@Enlace", enlace));
+                cmd.Parameters.Add(new SqlParameter("@CodigoPostal", (object?)codigoPostal ?? DBNull.Value));
+                cmd.Parameters.Add(new SqlParameter("@CveMunicipio", (object?)cveMunicipio ?? DBNull.Value));
+                await cmd.ExecuteNonQueryAsync();
+            }
+            catch
+            {
+                // Fallback resiliente si el SP aún no ha sido creado por el DBA
+                try
+                {
+                    using var conn = new SqlConnection(GetConnectionString());
+                    await conn.OpenAsync();
+
+                    int? cveUnOperativa = null;
+                    if (cveMunicipio.HasValue && cveMunicipio.Value > 0)
+                    {
+                        using var cmdMun = conn.CreateCommand();
+                        cmdMun.CommandText = "SELECT TOP 1 CveUnOperativa FROM MunicipiosUnidades WHERE CveMunicipio = @Mun";
+                        cmdMun.Parameters.Add(new SqlParameter("@Mun", cveMunicipio.Value));
+                        var obj = await cmdMun.ExecuteScalarAsync();
+                        if (obj != null && obj != DBNull.Value && int.TryParse(obj.ToString(), out var uId)) cveUnOperativa = uId;
+                    }
+
+                    if (!cveUnOperativa.HasValue && !string.IsNullOrWhiteSpace(codigoPostal))
+                    {
+                        using var cmdCp = conn.CreateCommand();
+                        cmdCp.CommandText = @"
+                            SELECT TOP 1 mu.CveUnOperativa
+                            FROM CatColoniaCS c
+                            INNER JOIN MunicipiosUnidades mu ON c.CveMunicipio = mu.CveMunicipio
+                            WHERE LTRIM(RTRIM(c.CP)) = @Cp";
+                        cmdCp.Parameters.Add(new SqlParameter("@Cp", codigoPostal.Trim()));
+                        var obj = await cmdCp.ExecuteScalarAsync();
+                        if (obj != null && obj != DBNull.Value && int.TryParse(obj.ToString(), out var uId)) cveUnOperativa = uId;
+                    }
+
+                    using var cmdIns = conn.CreateCommand();
+                    if (cveUnOperativa.HasValue)
+                    {
+                        cmdIns.CommandText = @"
+                            INSERT INTO NotificacionConsejero (CveUser, Mensaje, Fecha, Leida, Enlace)
+                            SELECT DISTINCT u.CveUser, @Msg, GETDATE(), 0, @Lnk
+                            FROM Users u
+                            WHERE u.Activo = 1
+                              AND (u.CveUnOperativa = @Unit OR (u.CveUnOperativa IS NULL AND (u.Rol LIKE '%Admin%' OR u.IdRol = 1)));";
+                        cmdIns.Parameters.Add(new SqlParameter("@Unit", cveUnOperativa.Value));
+                    }
+                    else
+                    {
+                        cmdIns.CommandText = @"
+                            INSERT INTO NotificacionConsejero (CveUser, Mensaje, Fecha, Leida, Enlace)
+                            SELECT DISTINCT u.CveUser, @Msg, GETDATE(), 0, @Lnk
+                            FROM Users u
+                            WHERE u.Activo = 1
+                              AND (u.Rol LIKE '%Admin%' OR u.Rol LIKE '%Consejero%' OR u.IdRol = 1 OR u.tipo = 4);";
+                    }
+                    cmdIns.Parameters.Add(new SqlParameter("@Msg", mensaje));
+                    cmdIns.Parameters.Add(new SqlParameter("@Lnk", enlace));
+                    await cmdIns.ExecuteNonQueryAsync();
+                }
+                catch (Exception ex2)
+                {
+                    Console.WriteLine($"[BuetIntegration] Error al notificar por ubicación: {ex2.Message}");
+                }
+            }
+        }
+
 
         // ==========================================
         // RECEPCIÓN DIRECTA EN STAGING VÍA STORED PROCEDURES
@@ -2119,11 +2356,14 @@ namespace Sivilab.Infrastructure.Services
             try
             {
                 var fullName = $"{solicitante.Nombre} {solicitante.Paterno} {solicitante.Materno}".Trim();
+                var candGuid = !string.IsNullOrWhiteSpace(solicitante.NoCandidato) && Guid.TryParse(solicitante.NoCandidato, out _)
+                    ? solicitante.NoCandidato.Trim().ToLower()
+                    : Guid.NewGuid().ToString();
                 var payload = new
                 {
                     idSivilab = solicitante.CveSolicitante,
                     noCandidato = solicitante.NoCandidato ?? "",
-                    guid = solicitante.NoCandidato ?? "",
+                    guid = candGuid,
                     curp = solicitante.Curp,
                     nombre = fullName,
                     email = solicitante.Email,
@@ -2171,11 +2411,14 @@ namespace Sivilab.Infrastructure.Services
             if (empresa == null || !empresa.PublicarBUE) return 0;
             try
             {
+                var empGuid = !string.IsNullOrWhiteSpace(empresa.NoEmpresa) && Guid.TryParse(empresa.NoEmpresa, out _)
+                    ? empresa.NoEmpresa.Trim().ToLower()
+                    : Guid.NewGuid().ToString();
                 var payload = new
                 {
                     idSivilab = empresa.CveEmpresa,
                     noEmpresa = empresa.NoEmpresa ?? "",
-                    guid = empresa.NoEmpresa ?? "",
+                    guid = empGuid,
                     rfc = empresa.RFC,
                     razonSocial = empresa.Nombre,
                     folioSILAP = empresa.FolioSIISNE ?? "",
@@ -2228,11 +2471,14 @@ namespace Sivilab.Infrastructure.Services
             if (vacante == null || !vacante.PublicarBUE) return 0;
             try
             {
+                var vacGuid = !string.IsNullOrWhiteSpace(vacante.NoVacante) && Guid.TryParse(vacante.NoVacante, out _)
+                    ? vacante.NoVacante.Trim().ToLower()
+                    : Guid.NewGuid().ToString();
                 var payload = new
                 {
                     idSivilab = vacante.CveVacante,
                     noVacante = vacante.NoVacante ?? "",
-                    guid = vacante.NoVacante ?? "",
+                    guid = vacGuid,
                     idEmpresaSivilab = vacante.CveEmpresa,
                     folioSILAP = vacante.FolioSIISNE ?? vacante.NoVacante ?? "",
                     puesto = vacante.PuestoOfrecido,
@@ -2294,11 +2540,7 @@ namespace Sivilab.Infrastructure.Services
             try
             {
                 var request = new HttpRequestMessage(HttpMethod.Get, targetUrl);
-                if (!string.IsNullOrEmpty(config.ActiveToken))
-                {
-                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.ActiveToken);
-                    request.Headers.TryAddWithoutValidation("X-Service-Token", config.ActiveToken);
-                }
+                await ApplyMicroserviceAuthHeadersAsync(request, config.ActiveToken);
 
                 var response = await _httpClient.SendAsync(request);
                 stopwatch.Stop();
@@ -2523,86 +2765,723 @@ namespace Sivilab.Infrastructure.Services
 
             int cveSolicitante = 0;
             string noCandidatoGuid = Guid.NewGuid().ToString().ToLower();
+
+            string? jsonCurp = null;
+            string? rfc = null;
+            string nombre = nombreCompleto ?? "CANDIDATO BUET";
+            string paterno = "";
+            string materno = "";
+            string? email = null;
+            string? telefono = null;
+            DateTime? fechaNac = null;
+            decimal? edad = null;
+            decimal? cveSexo = null;
+            decimal? cveEdoCivil = null;
+            decimal? cveNacionalidad = null;
+            decimal? cveEscolaridad = null;
+            short? constancia = null;
+            decimal? cp = null;
+            string? direccion = null;
+            string? colonia = null;
+            int? dependientes = null;
+            string? habilidadesTexto = null;
+            string? obsDiscapacidad = null;
+            DateTime? fechaRegistro = null;
+
             if (!string.IsNullOrEmpty(jsonData))
             {
                 try
                 {
                     using var doc = JsonDocument.Parse(jsonData);
                     var root = doc.RootElement;
-                    if (root.TryGetProperty("noCandidato", out var ncProp)) noCandidatoGuid = ncProp.GetString() ?? noCandidatoGuid;
-                    else if (root.TryGetProperty("guid", out var gProp)) noCandidatoGuid = gProp.GetString() ?? noCandidatoGuid;
-                    else if (root.TryGetProperty("entidadIdOrigen", out var eProp)) noCandidatoGuid = eProp.GetString() ?? noCandidatoGuid;
+                    var p = root.TryGetProperty("payload", out var payloadEl) && payloadEl.ValueKind == JsonValueKind.Object
+                        ? payloadEl
+                        : root;
+
+                    string? GetStr(JsonElement el, params string[] keys)
+                    {
+                        foreach (var k in keys)
+                        {
+                            if (el.TryGetProperty(k, out var prop) && prop.ValueKind == JsonValueKind.String)
+                            {
+                                var val = prop.GetString()?.Trim();
+                                if (!string.IsNullOrEmpty(val)) return val;
+                            }
+                        }
+                        return null;
+                    }
+
+                    int? GetInt(JsonElement el, params string[] keys)
+                    {
+                        foreach (var k in keys)
+                        {
+                            if (el.TryGetProperty(k, out var prop))
+                            {
+                                if (prop.ValueKind == JsonValueKind.Number && prop.TryGetInt32(out var iv)) return iv;
+                                if (prop.ValueKind == JsonValueKind.String && int.TryParse(prop.GetString(), out var sv)) return sv;
+                            }
+                        }
+                        return null;
+                    }
+
+                    bool? GetBool(JsonElement el, params string[] keys)
+                    {
+                        foreach (var k in keys)
+                        {
+                            if (el.TryGetProperty(k, out var prop))
+                            {
+                                if (prop.ValueKind == JsonValueKind.True) return true;
+                                if (prop.ValueKind == JsonValueKind.False) return false;
+                            }
+                        }
+                        return null;
+                    }
+
+                    noCandidatoGuid = GetStr(p, "id", "noCandidato", "guid")
+                        ?? GetStr(root, "entidadIdOrigen", "noCandidato", "guid")
+                        ?? noCandidatoGuid;
+
+                    jsonCurp = GetStr(p, "curp");
+                    if (!string.IsNullOrWhiteSpace(jsonCurp)) curp = jsonCurp;
+
+                    rfc = GetStr(p, "rfc");
+                    nombre = GetStr(p, "nombre") ?? nombre;
+                    paterno = GetStr(p, "apellido_paterno", "paterno") ?? "";
+                    materno = GetStr(p, "apellido_materno", "materno") ?? "";
+                    email = GetStr(p, "email");
+                    telefono = GetStr(p, "telefono");
+                    direccion = GetStr(p, "direccion_completa", "direccion");
+                    colonia = GetStr(p, "colonia");
+
+                    var cpStr = GetStr(p, "codigo_postal", "cp");
+                    if (!string.IsNullOrWhiteSpace(cpStr) && decimal.TryParse(cpStr, out var cpDec)) cp = cpDec;
+
+                    var fnStr = GetStr(p, "fecha_nacimiento");
+                    if (!string.IsNullOrWhiteSpace(fnStr) && DateTime.TryParse(fnStr, out var fnDt))
+                    {
+                        fechaNac = fnDt;
+                        var today = DateTime.Today;
+                        var calcAge = today.Year - fnDt.Year;
+                        if (fnDt.Date > today.AddYears(-calcAge)) calcAge--;
+                        if (calcAge >= 0 && calcAge < 120) edad = calcAge;
+                    }
+
+                    var frStr = GetStr(p, "fecha_registro");
+                    if (!string.IsNullOrWhiteSpace(frStr) && DateTime.TryParse(frStr, out var frDt)) fechaRegistro = frDt;
+
+                    cveSexo = GetInt(p, "sexo_id", "cveSexo");
+                    cveEdoCivil = GetInt(p, "estado_civil_id", "cveEdoCivil");
+                    cveNacionalidad = GetInt(p, "nacionalidad_id", "cveNacionalidad");
+                    cveEscolaridad = GetInt(p, "escolaridad_id", "cveEscolaridad");
+                    var estEstudio = GetInt(p, "estatus_estudio_id");
+                    if (estEstudio.HasValue) constancia = (short)estEstudio.Value;
+                    dependientes = GetInt(p, "dependencia_economica", "dependientes");
+
+                    var disc = GetBool(p, "discapacidad");
+                    if (disc == true)
+                    {
+                        obsDiscapacidad = GetStr(p, "tipo_discapacidad") ?? "Discapacidad reportada desde BUET";
+                    }
+
+                    var partesHab = new List<string>();
+                    var expAnios = GetInt(p, "experiencia_años", "experiencia_anios");
+                    if (expAnios.HasValue) partesHab.Add($"Experiencia: {expAnios.Value} año(s)");
+
+                    if (p.TryGetProperty("habilidades_json", out var habArr) && habArr.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var h in habArr.EnumerateArray())
+                        {
+                            var tipoHab = GetStr(h, "tipo", "area_tecnica", "nombre");
+                            var descHab = GetStr(h, "descripcion");
+                            var rangoHab = GetStr(h, "rango_experiencia", "nivel");
+                            var itemTxt = string.Join(" - ", new[] { tipoHab, descHab, rangoHab }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                            if (!string.IsNullOrWhiteSpace(itemTxt)) partesHab.Add(itemTxt);
+                        }
+                    }
+
+                    if (p.TryGetProperty("idiomas_json", out var idiArr) && idiArr.ValueKind == JsonValueKind.Array)
+                    {
+                        var idiomasList = new List<string>();
+                        foreach (var idItem in idiArr.EnumerateArray())
+                        {
+                            var idi = GetStr(idItem, "idioma");
+                            var niv = GetStr(idItem, "nivel");
+                            if (!string.IsNullOrWhiteSpace(idi))
+                                idiomasList.Add(!string.IsNullOrWhiteSpace(niv) ? $"{idi} ({niv})" : idi);
+                        }
+                        if (idiomasList.Count > 0) partesHab.Add($"Idiomas: {string.Join(", ", idiomasList)}");
+                    }
+
+                    if (partesHab.Count > 0)
+                    {
+                        habilidadesTexto = string.Join(" | ", partesHab);
+                    }
                 }
                 catch { }
             }
 
-            var solExistente = !string.IsNullOrEmpty(curp)
-                ? await _context.Solicitantes.FirstOrDefaultAsync(s => s.Curp == curp)
-                : null;
+            var solExistente = await _context.Solicitantes.FirstOrDefaultAsync(s =>
+                (!string.IsNullOrEmpty(noCandidatoGuid) && s.NoCandidato == noCandidatoGuid) ||
+                (!string.IsNullOrEmpty(curp) && s.Curp == curp));
 
             if (solExistente != null)
             {
                 solExistente.PublicarBUE = true;
                 solExistente.Estatus = "A";
+                if (!string.IsNullOrWhiteSpace(jsonCurp)) solExistente.Curp = jsonCurp.Length <= 50 ? jsonCurp : jsonCurp[..50];
                 if (string.IsNullOrEmpty(solExistente.FolioSiisne)) solExistente.FolioSiisne = idBue.ToString();
                 if (string.IsNullOrEmpty(solExistente.NoCandidato)) solExistente.NoCandidato = noCandidatoGuid;
+                if (!string.IsNullOrWhiteSpace(rfc)) solExistente.Rfc = rfc;
+                if (!string.IsNullOrWhiteSpace(nombre) && nombre != "CANDIDATO BUET") solExistente.Nombre = nombre;
+                if (!string.IsNullOrWhiteSpace(paterno)) solExistente.Paterno = paterno;
+                if (!string.IsNullOrWhiteSpace(materno)) solExistente.Materno = materno;
+                if (!string.IsNullOrWhiteSpace(email)) solExistente.Email = email;
+                if (!string.IsNullOrWhiteSpace(telefono)) solExistente.Telefono = telefono;
+                if (fechaNac.HasValue) solExistente.Fechanac = fechaNac;
+                if (edad.HasValue) solExistente.Edad = edad;
+                if (cveSexo.HasValue) solExistente.CveSexo = cveSexo;
+                if (cveEdoCivil.HasValue) solExistente.CveEdoCivil = cveEdoCivil;
+                if (cveNacionalidad.HasValue) solExistente.CveNacionalidad = cveNacionalidad;
+                if (cveEscolaridad.HasValue) solExistente.CveEscolaridad = cveEscolaridad;
+                if (constancia.HasValue) solExistente.Constancia = constancia;
+                if (cp.HasValue) solExistente.Cp = cp;
+                if (!string.IsNullOrWhiteSpace(direccion)) solExistente.Direccion = direccion;
+                if (!string.IsNullOrWhiteSpace(colonia)) solExistente.Localizacion = colonia;
+                if (dependientes.HasValue) solExistente.Dependientes = dependientes;
+                if (!string.IsNullOrWhiteSpace(habilidadesTexto)) solExistente.Habilidades = habilidadesTexto;
+                if (!string.IsNullOrWhiteSpace(obsDiscapacidad)) solExistente.ObservacionDiscapacidad = obsDiscapacidad;
+
                 cveSolicitante = solExistente.CveSolicitante;
                 await _context.SaveChangesAsync();
             }
             else
             {
-                var nextId = (await _context.Solicitantes.MaxAsync(s => (int?)s.CveSolicitante) ?? 0) + 1;
-                string nombre = nombreCompleto ?? "CANDIDATO BUET";
-                string paterno = "";
-                string materno = "";
-
-                if (!string.IsNullOrEmpty(jsonData))
-                {
-                    try
-                    {
-                        using var doc = JsonDocument.Parse(jsonData);
-                        var root = doc.RootElement;
-                        if (root.TryGetProperty("nombre", out var nProp)) nombre = nProp.GetString() ?? nombre;
-                        if (root.TryGetProperty("paterno", out var pProp)) paterno = pProp.GetString() ?? "";
-                        if (root.TryGetProperty("materno", out var mProp)) materno = mProp.GetString() ?? "";
-                    }
-                    catch { }
-                }
+                string? Trunc(string? v, int max) => string.IsNullOrEmpty(v) ? v : (v.Length <= max ? v : v[..max]);
 
                 var nuevoSol = new Solicitante
                 {
-                    CveSolicitante = nextId,
-                    Curp = curp ?? "",
-                    Nombre = nombre,
-                    Paterno = paterno,
-                    Materno = materno,
+                    Curp = Trunc(curp ?? "", 50),
+                    Rfc = Trunc(rfc, 15),
+                    Nombre = Trunc(nombre, 50),
+                    Paterno = Trunc(paterno, 50),
+                    Materno = Trunc(materno, 50),
+                    Email = Trunc(email, 50),
+                    Telefono = Trunc(telefono, 50),
+                    Fechanac = fechaNac,
+                    Edad = edad,
+                    CveSexo = cveSexo,
+                    CveEdoCivil = cveEdoCivil,
+                    CveNacionalidad = cveNacionalidad,
+                    CveEscolaridad = cveEscolaridad,
+                    Constancia = constancia,
+                    Cp = cp,
+                    Direccion = Trunc(direccion, 100),
+                    Localizacion = Trunc(colonia, 100),
+                    Dependientes = dependientes,
+                    Habilidades = habilidadesTexto,
+                    ObservacionDiscapacidad = obsDiscapacidad,
                     Estatus = "A",
                     PublicarBUE = true,
-                    FolioSiisne = idBue.ToString(),
-                    NoCandidato = noCandidatoGuid,
-                    Fecha_Alta = DateTime.Today
+                    FolioSiisne = Trunc(idBue.ToString(), 50),
+                    NoCandidato = Trunc(noCandidatoGuid, 50),
+                    Fecha_Alta = fechaRegistro ?? DateTime.Today
                 };
                 _context.Solicitantes.Add(nuevoSol);
                 await _context.SaveChangesAsync();
-                cveSolicitante = nextId;
+                cveSolicitante = nuevoSol.CveSolicitante;
             }
 
-            // Actualizar estatus en buzón vía Stored Procedure
+            // Actualizar estatus en buzón vía Stored Procedure (incluyendo duplicados pendientes del mismo IdBue)
             await _context.Database.ExecuteSqlRawAsync(
                 "EXEC sp_Bue_Buzon_ActualizarEstatusSolicitante @p0, @p1",
                 idBuzon, "Incorporado");
 
+            if (idBue > 0)
+            {
+                var duplicadosIds = new List<int>();
+                using (var cmdDup = conn.CreateCommand())
+                {
+                    cmdDup.CommandText = "SELECT Id FROM Bue_Solicitantes_Pendientes WHERE IdBue = @IdBue AND Id <> @Id AND Estatus = 'Pendiente'";
+                    cmdDup.Parameters.Add(new SqlParameter("@IdBue", idBue));
+                    cmdDup.Parameters.Add(new SqlParameter("@Id", idBuzon));
+                    using var rDup = await cmdDup.ExecuteReaderAsync();
+                    while (await rDup.ReadAsync())
+                    {
+                        duplicadosIds.Add(rDup.GetInt32(0));
+                    }
+                }
+
+                foreach (var dupId in duplicadosIds)
+                {
+                    await _context.Database.ExecuteSqlRawAsync(
+                        "EXEC sp_Bue_Buzon_ActualizarEstatusSolicitante @p0, @p1",
+                        dupId, "Incorporado");
+                }
+            }
+
             return new { success = true, cveSolicitante, idBuzon, mensaje = $"Candidato #{cveSolicitante} ({nombreCompleto ?? curp}) incorporado exitosamente a SIVILAB." };
+        }
+
+        public async Task<(bool Incorporado, int? CveEnvio, string? MotivoPendiente)> IntentarIncorporarPostulacionAutomaticaAsync(
+            int idBuzon,
+            string? idPostulacionBuet,
+            string? vacanteIdBuet,
+            string? candidatoIdBuet,
+            string usuario = "BUET_AUTO")
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<SivilabDbContext>();
+
+            var vacUuid = vacanteIdBuet?.Trim();
+            var candUuid = candidatoIdBuet?.Trim();
+
+            var vac = !string.IsNullOrWhiteSpace(vacUuid)
+                ? await db.Vacantes.AsNoTracking().FirstOrDefaultAsync(v => v.NoVacante == vacUuid)
+                : null;
+            var sol = !string.IsNullOrWhiteSpace(candUuid)
+                ? await db.Solicitantes.AsNoTracking().FirstOrDefaultAsync(s => s.NoCandidato == candUuid)
+                : null;
+
+            if (vac == null || sol == null)
+            {
+                var faltantes = new List<string>();
+                if (vac == null) faltantes.Add($"NoVacante '{vacUuid ?? "N/A"}' no existe en SIVILAB");
+                if (sol == null) faltantes.Add($"NoCandidato '{candUuid ?? "N/A"}' no existe en SIVILAB");
+                return (false, null, string.Join(" y ", faltantes));
+            }
+
+            var postUuid = !string.IsNullOrWhiteSpace(idPostulacionBuet) ? idPostulacionBuet.Trim() : Guid.NewGuid().ToString();
+            var existente = await db.EnvioSeguimientos.FirstOrDefaultAsync(e =>
+                (!string.IsNullOrEmpty(postUuid) && e.NoPostulacion == postUuid) ||
+                (e.CveVacante == vac.CveVacante && e.CveSolicitante == sol.CveSolicitante));
+
+            int cveEnvio;
+            if (existente != null)
+            {
+                cveEnvio = existente.CveEnvio;
+            }
+            else
+            {
+                var maxId = await db.EnvioSeguimientos.MaxAsync(e => (int?)e.CveEnvio) ?? 0;
+                cveEnvio = maxId + 1;
+                var nuevoEnvio = new EnvioSeguimiento
+                {
+                    CveEnvio = cveEnvio,
+                    CveSolicitante = sol.CveSolicitante,
+                    CveVacante = vac.CveVacante,
+                    NoVacante = vac.NoVacante,
+                    NoPostulacion = postUuid,
+                    FechaEnvio = DateTime.Today,
+                    HoraEnvio = DateTime.Now.ToString("HH:mm"),
+                    Status = 1,
+                    Observacion = "Postulación incorporada automáticamente desde BUET",
+                    CveConsejeroEnvio = "BUET"
+                };
+                db.EnvioSeguimientos.Add(nuevoEnvio);
+                await db.SaveChangesAsync();
+            }
+
+            if (idBuzon > 0)
+            {
+                try
+                {
+                    await _context.Database.ExecuteSqlRawAsync(
+                        "EXEC sp_Bue_Buzon_ActualizarEstatusPostulacion @p0, @p1, @p2",
+                        idBuzon, "Incorporado", usuario);
+                }
+                catch
+                {
+                    using var conn = new SqlConnection(GetConnectionString());
+                    await conn.OpenAsync();
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "UPDATE BuzonBuetPostulaciones SET Estado = 'Incorporado', ProcesadoPor = @U, FechaProcesamiento = GETDATE() WHERE IdBuzon = @Id";
+                    cmd.Parameters.Add(new SqlParameter("@U", usuario));
+                    cmd.Parameters.Add(new SqlParameter("@Id", idBuzon));
+                    await cmd.ExecuteNonQueryAsync();
+                }
+            }
+
+            return (true, cveEnvio, null);
+        }
+
+        public async Task<object> IncorporarPostulacionAsync(int idBuzon, string usuario)
+        {
+            string? idPost = null, vacId = null, candId = null;
+            using (var conn = new SqlConnection(GetConnectionString()))
+            {
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "SELECT TOP 1 IdPostulacionBuet, VacanteIdBuet, CandidatoIdBuet FROM BuzonBuetPostulaciones WHERE IdBuzon = @Id";
+                cmd.Parameters.Add(new SqlParameter("@Id", idBuzon));
+                using var r = await cmd.ExecuteReaderAsync();
+                if (await r.ReadAsync())
+                {
+                    idPost = r["IdPostulacionBuet"]?.ToString();
+                    vacId = r["VacanteIdBuet"]?.ToString();
+                    candId = r["CandidatoIdBuet"]?.ToString();
+                }
+            }
+
+            var (ok, cveEnvio, motivo) = await IntentarIncorporarPostulacionAutomaticaAsync(idBuzon, idPost, vacId, candId, usuario);
+            if (!ok)
+            {
+                throw new InvalidOperationException($"No se pudo incorporar la postulación #{idBuzon}: {motivo}. Incorpore primero la oferta y/o el candidato en SIVILAB.");
+            }
+
+            return new { success = true, cveEnvio, idBuzon, mensaje = $"Postulación #{idBuzon} vinculada a EnvioSeguimiento #{cveEnvio} e incorporada exitosamente." };
+        }
+
+        public async Task<SivilabValidacionResponseDto> EmitirRespuestaValidacionAsync(
+            string tipo,
+            int idBuzon,
+            string estadoValidacion,
+            string? entidadIdSivilab = null,
+            string? motivoRechazo = null)
+        {
+            var tipoNorm = (tipo ?? "").Trim().ToUpperInvariant();
+            if (tipoNorm == "SOLICITANTE") tipoNorm = "CANDIDATO";
+
+            var estadoNorm = (estadoValidacion ?? BuetEstadosValidacion.APROBADA).Trim().ToUpperInvariant();
+            var estadosValidos = new HashSet<string>
+            {
+                BuetEstadosValidacion.PENDIENTE,
+                BuetEstadosValidacion.EN_REVISION,
+                BuetEstadosValidacion.INFO_REQUERIDA,
+                BuetEstadosValidacion.APROBADA,
+                BuetEstadosValidacion.RECHAZADA,
+                BuetEstadosValidacion.VETADA
+            };
+            if (!estadosValidos.Contains(estadoNorm)) estadoNorm = BuetEstadosValidacion.APROBADA;
+
+            string? correlationId = null;
+            string? entidadIdOrigen = null;
+            string? rawJson = null;
+
+            try
+            {
+                using var conn = new SqlConnection(GetConnectionString());
+                await conn.OpenAsync();
+
+                if (tipoNorm == "POSTULACION")
+                {
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "SELECT TOP 1 CorrelationId, IdPostulacionBuet, RawJson FROM BuzonBuetPostulaciones WHERE IdBuzon = @Id";
+                    cmd.Parameters.Add(new SqlParameter("@Id", idBuzon));
+                    using var r = await cmd.ExecuteReaderAsync();
+                    if (await r.ReadAsync())
+                    {
+                        correlationId = r["CorrelationId"]?.ToString();
+                        entidadIdOrigen = r["IdPostulacionBuet"]?.ToString();
+                        rawJson = r["RawJson"]?.ToString();
+                    }
+                }
+                else
+                {
+                    var tabla = tipoNorm switch
+                    {
+                        "EMPRESA" => "Bue_Empresas_Pendientes",
+                        "VACANTE" => "Bue_Vacantes_Pendientes",
+                        _ => "Bue_Solicitantes_Pendientes"
+                    };
+                    var idCol = tipoNorm switch
+                    {
+                        "EMPRESA" => "IdEmpresaBue",
+                        "VACANTE" => "IdVacanteBue",
+                        _ => "IdSolicitanteBue"
+                    };
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = $"SELECT TOP 1 JsonData, CAST({idCol} AS VARCHAR(50)) AS IdBueStr FROM {tabla} WHERE Id = @Id";
+                    cmd.Parameters.Add(new SqlParameter("@Id", idBuzon));
+                    using var r = await cmd.ExecuteReaderAsync();
+                    if (await r.ReadAsync())
+                    {
+                        rawJson = r["JsonData"]?.ToString();
+                        entidadIdOrigen = r["IdBueStr"]?.ToString();
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(rawJson))
+                {
+                    try
+                    {
+                        using var doc = JsonDocument.Parse(rawJson);
+                        if (string.IsNullOrWhiteSpace(correlationId) && doc.RootElement.TryGetProperty("correlationId", out var cProp))
+                            correlationId = cProp.GetString();
+                        if (doc.RootElement.TryGetProperty("id", out var idProp) && idProp.ValueKind == JsonValueKind.String)
+                            entidadIdOrigen = idProp.GetString();
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+
+            if (string.IsNullOrWhiteSpace(correlationId))
+            {
+                correlationId = Guid.NewGuid().ToString();
+            }
+
+            var resolvedSivilabId = !string.IsNullOrWhiteSpace(entidadIdSivilab)
+                ? entidadIdSivilab
+                : $"SIV-{tipoNorm[..Math.Min(3, tipoNorm.Length)]}-{idBuzon}";
+
+            var responseDto = new SivilabValidacionResponseDto
+            {
+                CorrelationId = correlationId,
+                EstadoValidacion = estadoNorm,
+                EntidadIdSivilab = resolvedSivilabId,
+                MotivoRechazo = string.IsNullOrWhiteSpace(motivoRechazo) ? null : motivoRechazo.Trim()
+            };
+
+            // Actualizar log de idempotencia si existe
+            try
+            {
+                using var conn = new SqlConnection(GetConnectionString());
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = @"
+                    IF OBJECT_ID('BuetIdempotencyLog', 'U') IS NOT NULL
+                    UPDATE BuetIdempotencyLog
+                    SET EstadoValidacion = @Est, EntidadIdSivilab = @SivId, MotivoRechazo = @Motivo
+                    WHERE CorrelationId = @Corr";
+                cmd.Parameters.Add(new SqlParameter("@Est", responseDto.EstadoValidacion));
+                cmd.Parameters.Add(new SqlParameter("@SivId", (object?)responseDto.EntidadIdSivilab ?? DBNull.Value));
+                cmd.Parameters.Add(new SqlParameter("@Motivo", (object?)responseDto.MotivoRechazo ?? DBNull.Value));
+                cmd.Parameters.Add(new SqlParameter("@Corr", responseDto.CorrelationId));
+                await cmd.ExecuteNonQueryAsync();
+            }
+            catch { }
+
+            // Despachar respuesta hacia el Microservicio (best-effort sin bloquear la UI local)
+            try
+            {
+                var tipoEvento = tipoNorm == "POSTULACION"
+                    ? BuetTiposEvento.POSTULACION_ESTADO_ACTUALIZADO
+                    : BuetTiposEvento.VALIDACION_RESPUESTA_SIVILAB;
+
+                object outboxPayload = new
+                {
+                    entidadIdBuet = entidadIdOrigen ?? resolvedSivilabId,
+                    entidadIdSivilab = resolvedSivilabId,
+                    estadoValidacion = estadoNorm,
+                    motivoRechazo = responseDto.MotivoRechazo
+                };
+                if (tipoNorm == "POSTULACION" && !string.IsNullOrWhiteSpace(rawJson))
+                {
+                    try
+                    {
+                        using var pDoc = JsonDocument.Parse(rawJson);
+                        var pr = pDoc.RootElement;
+                        var postId = pr.TryGetProperty("id", out var pid) ? (pid.GetString() ?? entidadIdOrigen ?? resolvedSivilabId) : (entidadIdOrigen ?? resolvedSivilabId);
+                        var vacId = pr.TryGetProperty("vacante_id", out var vid) ? (vid.GetString() ?? "") : "";
+                        var candId = pr.TryGetProperty("candidato_id", out var cid) ? (cid.GetString() ?? "") : "";
+                        var fechaPost = pr.TryGetProperty("fecha_postulacion", out var fp) && !string.IsNullOrWhiteSpace(fp.GetString())
+                            ? fp.GetString()!
+                            : DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+                        var origPost = pr.TryGetProperty("origen_postulacion", out var op) ? (op.GetString() ?? "BUET") : "BUET";
+                        var estatusPost = estadoNorm switch
+                        {
+                            BuetEstadosValidacion.APROBADA => "ACEPTADA",
+                            BuetEstadosValidacion.RECHAZADA or BuetEstadosValidacion.VETADA => "RECHAZADO",
+                            BuetEstadosValidacion.EN_REVISION => "REVISION",
+                            _ => "PENDIENTE"
+                        };
+
+                        outboxPayload = new BuetPostulacionContractPayload
+                        {
+                            Id = postId,
+                            VacanteId = vacId,
+                            CandidatoId = candId,
+                            FechaPostulacion = fechaPost,
+                            EstatusPostulacion = estatusPost,
+                            OrigenPostulacion = origPost,
+                            MotivoRechazo = responseDto.MotivoRechazo
+                        };
+                    }
+                    catch { }
+                }
+
+                await DespacharOutboxGenericoAsync(
+                    tipoEvento,
+                    tipoNorm,
+                    entidadIdOrigen ?? resolvedSivilabId,
+                    outboxPayload,
+                    idBuzon,
+                    correlationId);
+            }
+            catch { }
+
+            return responseDto;
+        }
+
+        public async Task<SivilabValidacionResponseDto> ProcesarRespuestaValidacionAsync(
+            string correlationId,
+            string tipoEntidad,
+            string? entidadIdBuet,
+            string? entidadIdSivilab,
+            string estadoValidacion,
+            string? motivoRechazo,
+            string rawJson)
+        {
+            var tipoNorm = (tipoEntidad ?? "EMPRESA").Trim().ToUpperInvariant();
+            if (tipoNorm == "SOLICITANTE") tipoNorm = "CANDIDATO";
+
+            var estadoNorm = (estadoValidacion ?? BuetEstadosValidacion.APROBADA).Trim().ToUpperInvariant();
+            var motivoClean = string.IsNullOrWhiteSpace(motivoRechazo) ? null : motivoRechazo.Trim();
+
+            using var scope = _scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<SivilabDbContext>();
+
+            int? idNumerico = null;
+            if (!string.IsNullOrWhiteSpace(entidadIdSivilab))
+            {
+                var lastPart = entidadIdSivilab.Split('-').LastOrDefault();
+                if (int.TryParse(lastPart, out var parsed)) idNumerico = parsed;
+            }
+
+            try
+            {
+                bool? nuevoPublicarBue = estadoNorm switch
+                {
+                    "APROBADA" or "VALIDADA_FEDERAL" or "ACEPTADA" => true,
+                    "RECHAZADA" or "RECHAZADO" or "VETADA" => false,
+                    _ => null
+                };
+
+                if (tipoNorm == "EMPRESA")
+                {
+                    var emp = await db.Empresas.FirstOrDefaultAsync(e =>
+                        (!string.IsNullOrEmpty(entidadIdBuet) && e.NoEmpresa == entidadIdBuet) ||
+                        (!string.IsNullOrEmpty(entidadIdSivilab) && e.NoEmpresa == entidadIdSivilab) ||
+                        (idNumerico.HasValue && e.CveEmpresa == idNumerico.Value));
+                    if (emp != null && nuevoPublicarBue.HasValue)
+                    {
+                        emp.PublicarBUE = nuevoPublicarBue.Value;
+                        await db.SaveChangesAsync();
+                        idNumerico ??= emp.CveEmpresa;
+                    }
+                }
+                else if (tipoNorm == "VACANTE")
+                {
+                    var vac = await db.Vacantes.FirstOrDefaultAsync(v =>
+                        (!string.IsNullOrEmpty(entidadIdBuet) && v.NoVacante == entidadIdBuet) ||
+                        (!string.IsNullOrEmpty(entidadIdSivilab) && v.NoVacante == entidadIdSivilab) ||
+                        (idNumerico.HasValue && v.CveVacante == idNumerico.Value));
+                    if (vac != null && nuevoPublicarBue.HasValue)
+                    {
+                        vac.PublicarBUE = nuevoPublicarBue.Value;
+                        await db.SaveChangesAsync();
+                        idNumerico ??= vac.CveVacante;
+                    }
+                }
+                else if (tipoNorm == "CANDIDATO")
+                {
+                    var sol = await db.Solicitantes.FirstOrDefaultAsync(s =>
+                        (!string.IsNullOrEmpty(entidadIdBuet) && s.NoCandidato == entidadIdBuet) ||
+                        (!string.IsNullOrEmpty(entidadIdSivilab) && s.NoCandidato == entidadIdSivilab) ||
+                        (idNumerico.HasValue && s.CveSolicitante == idNumerico.Value));
+                    if (sol != null && nuevoPublicarBue.HasValue)
+                    {
+                        sol.PublicarBUE = nuevoPublicarBue.Value;
+                        await db.SaveChangesAsync();
+                        idNumerico ??= sol.CveSolicitante;
+                    }
+                }
+                else if (tipoNorm == "POSTULACION")
+                {
+                    var envio = await db.EnvioSeguimientos.FirstOrDefaultAsync(es =>
+                        (!string.IsNullOrEmpty(entidadIdBuet) && es.NoPostulacion == entidadIdBuet) ||
+                        (!string.IsNullOrEmpty(entidadIdSivilab) && es.NoPostulacion == entidadIdSivilab) ||
+                        (idNumerico.HasValue && es.CveEnvio == idNumerico.Value));
+                    if (envio != null)
+                    {
+                        envio.Status = estadoNorm switch
+                        {
+                            "ACEPTADA" or "APROBADA" => 4,
+                            "RECHAZADO" or "RECHAZADA" or "VETADA" => 3,
+                            "ENTREVISTA" or "VISTO" or "REVISION" or "EN_REVISION" => 2,
+                            _ => 1
+                        };
+                        await db.SaveChangesAsync();
+                        idNumerico ??= envio.CveEnvio;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BuetIntegration] Error al aplicar respuesta de validación: {ex.Message}");
+            }
+
+            try
+            {
+                using var conn = new SqlConnection(GetConnectionString());
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = @"
+                    IF OBJECT_ID('BuetIdempotencyLog', 'U') IS NOT NULL
+                    UPDATE BuetIdempotencyLog
+                    SET EstadoValidacion = @Est, EntidadIdSivilab = ISNULL(@SivId, EntidadIdSivilab), MotivoRechazo = @Motivo
+                    WHERE CorrelationId = @Corr";
+                cmd.Parameters.Add(new SqlParameter("@Est", estadoNorm));
+                cmd.Parameters.Add(new SqlParameter("@SivId", (object?)entidadIdSivilab ?? DBNull.Value));
+                cmd.Parameters.Add(new SqlParameter("@Motivo", (object?)motivoClean ?? DBNull.Value));
+                cmd.Parameters.Add(new SqlParameter("@Corr", correlationId));
+                await cmd.ExecuteNonQueryAsync();
+            }
+            catch { }
+
+            await CrearBackupInternoAsync(
+                tipoNorm,
+                idNumerico,
+                null,
+                idNumerico,
+                "ENTRANTE",
+                rawJson,
+                $"Respuesta BUET: {estadoNorm}",
+                $"CorrelationId: {correlationId} | EntidadSivilab: {entidadIdSivilab}");
+
+            await NotificarAdministradoresAsync(
+                $"🔄 Respuesta BUET [{tipoNorm}] → {estadoNorm}" + (string.IsNullOrWhiteSpace(motivoClean) ? "" : $" ({motivoClean})"),
+                "/buzonbuet");
+
+            return new SivilabValidacionResponseDto
+            {
+                CorrelationId = correlationId,
+                EstadoValidacion = estadoNorm,
+                EntidadIdSivilab = entidadIdSivilab ?? (idNumerico.HasValue ? $"SIV-{tipoNorm[..Math.Min(3, tipoNorm.Length)]}-{idNumerico}" : entidadIdBuet),
+                MotivoRechazo = motivoClean
+            };
         }
 
         public async Task<bool> DescartarRegistroBuzonAsync(string tipo, int idBuzon, string usuario)
         {
-            string sp = tipo.ToUpper() switch
+            var tipoUpper = tipo.ToUpper();
+            if (tipoUpper == "POSTULACION" || tipoUpper == "POSTULACIONES")
+            {
+                try
+                {
+                    await _context.Database.ExecuteSqlRawAsync(
+                        "EXEC sp_Bue_Buzon_ActualizarEstatusPostulacion @p0, @p1, @p2",
+                        idBuzon, "Descartado", usuario);
+                }
+                catch
+                {
+                    using var conn = new SqlConnection(GetConnectionString());
+                    await conn.OpenAsync();
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "UPDATE BuzonBuetPostulaciones SET Estado = 'Descartado', ProcesadoPor = @U, FechaProcesamiento = GETDATE() WHERE IdBuzon = @Id";
+                    cmd.Parameters.Add(new SqlParameter("@U", usuario));
+                    cmd.Parameters.Add(new SqlParameter("@Id", idBuzon));
+                    await cmd.ExecuteNonQueryAsync();
+                }
+                return true;
+            }
+
+            string sp = tipoUpper switch
             {
                 "EMPRESA" => "sp_Bue_Buzon_ActualizarEstatusEmpresa",
                 "VACANTE" => "sp_Bue_Buzon_ActualizarEstatusVacante",
-                "SOLICITANTE" => "sp_Bue_Buzon_ActualizarEstatusSolicitante",
-                _ => throw new ArgumentException("Tipo de entidad no válido. Debe ser EMPRESA, VACANTE o SOLICITANTE.")
+                "SOLICITANTE" or "CANDIDATO" => "sp_Bue_Buzon_ActualizarEstatusSolicitante",
+                _ => throw new ArgumentException("Tipo de entidad no válido. Debe ser EMPRESA, VACANTE, SOLICITANTE o POSTULACION.")
             };
 
             await _context.Database.ExecuteSqlRawAsync(
@@ -2612,28 +3491,48 @@ namespace Sivilab.Infrastructure.Services
             return true;
         }
 
-        public async Task<List<BuetPendienteItemDto>> ObtenerTodosPendientesAsync()
+        private static bool EsRegistroSalienteDeSivilab(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return false;
+            return json.Contains("\"origen\":\"SIVILAB", StringComparison.OrdinalIgnoreCase)
+                || json.Contains("\"origen\": \"SIVILAB", StringComparison.OrdinalIgnoreCase)
+                || json.Contains("\"sistemaOrigen\":\"SIVILAB\"", StringComparison.OrdinalIgnoreCase)
+                || json.Contains("\"sistemaOrigen\": \"SIVILAB\"", StringComparison.OrdinalIgnoreCase)
+                || json.Contains("\"idSivilab\":", StringComparison.OrdinalIgnoreCase)
+                || json.Contains("\"folioSILAP\":", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public async Task<List<BuetPendienteItemDto>> ObtenerTodosPendientesAsync(bool incluirTodosEstatus = false)
         {
             var list = new List<BuetPendienteItemDto>();
             using var conn = new SqlConnection(GetConnectionString());
             await conn.OpenAsync();
 
+            static bool CoincideEstatus(string estatus, bool incluirTodos) =>
+                incluirTodos ||
+                estatus.Equals("Pendiente", StringComparison.OrdinalIgnoreCase) ||
+                estatus.Equals("ENTRANTE_BUET", StringComparison.OrdinalIgnoreCase);
+
             // 1. Empresas
             try
             {
                 using var cmd = conn.CreateCommand();
-                cmd.CommandText = "sp_Bue_Buzon_ListarEmpresas";
-                cmd.CommandType = CommandType.StoredProcedure;
+                if (incluirTodosEstatus)
+                {
+                    cmd.CommandText = "SELECT TOP 200 Id, IdBue, RFC, RazonSocial, JsonData, Estatus, FechaRecepcion FROM Bue_Empresas_Pendientes ORDER BY Id DESC";
+                }
+                else
+                {
+                    cmd.CommandText = "sp_Bue_Buzon_ListarEmpresas";
+                    cmd.CommandType = CommandType.StoredProcedure;
+                }
                 using var r = await cmd.ExecuteReaderAsync();
                 while (await r.ReadAsync())
                 {
                     var estatus = r.GetString(5);
                     var json = r.GetString(4);
                     // Solo incluir eventos genuinamente entrantes desde BUET/Microservicio (no los salientes de SIVILAB)
-                    bool esSalienteDeSivilab = json.Contains("\"origen\":\"SIVILAB_VALIDACION\"") || 
-                                               json.Contains("\"origen\": \"SIVILAB_VALIDACION\"") ||
-                                               json.Contains("\"origen\":\"SIVILAB\"");
-                    if (!esSalienteDeSivilab && (estatus.Equals("Pendiente", StringComparison.OrdinalIgnoreCase) || estatus.Equals("ENTRANTE_BUET", StringComparison.OrdinalIgnoreCase)))
+                    if (!EsRegistroSalienteDeSivilab(json) && CoincideEstatus(estatus, incluirTodosEstatus))
                     {
                         list.Add(new BuetPendienteItemDto
                         {
@@ -2657,17 +3556,21 @@ namespace Sivilab.Infrastructure.Services
             try
             {
                 using var cmd = conn.CreateCommand();
-                cmd.CommandText = "sp_Bue_Buzon_ListarVacantes";
-                cmd.CommandType = CommandType.StoredProcedure;
+                if (incluirTodosEstatus)
+                {
+                    cmd.CommandText = "SELECT TOP 200 Id, IdBue, Titulo, IdEmpresaSivilab, JsonData, Estatus, FechaRecepcion FROM Bue_Vacantes_Pendientes ORDER BY Id DESC";
+                }
+                else
+                {
+                    cmd.CommandText = "sp_Bue_Buzon_ListarVacantes";
+                    cmd.CommandType = CommandType.StoredProcedure;
+                }
                 using var r = await cmd.ExecuteReaderAsync();
                 while (await r.ReadAsync())
                 {
                     var estatus = r.GetString(5);
                     var json = r.GetString(4);
-                    bool esSalienteDeSivilab = json.Contains("\"origen\":\"SIVILAB_VALIDACION\"") || 
-                                               json.Contains("\"origen\": \"SIVILAB_VALIDACION\"") ||
-                                               json.Contains("\"origen\":\"SIVILAB\"");
-                    if (!esSalienteDeSivilab && (estatus.Equals("Pendiente", StringComparison.OrdinalIgnoreCase) || estatus.Equals("ENTRANTE_BUET", StringComparison.OrdinalIgnoreCase)))
+                    if (!EsRegistroSalienteDeSivilab(json) && CoincideEstatus(estatus, incluirTodosEstatus))
                     {
                         list.Add(new BuetPendienteItemDto
                         {
@@ -2691,17 +3594,21 @@ namespace Sivilab.Infrastructure.Services
             try
             {
                 using var cmd = conn.CreateCommand();
-                cmd.CommandText = "sp_Bue_Buzon_ListarSolicitantes";
-                cmd.CommandType = CommandType.StoredProcedure;
+                if (incluirTodosEstatus)
+                {
+                    cmd.CommandText = "SELECT TOP 200 Id, IdBue, CURP, NombreCompleto, JsonData, Estatus, FechaRecepcion FROM Bue_Solicitantes_Pendientes ORDER BY Id DESC";
+                }
+                else
+                {
+                    cmd.CommandText = "sp_Bue_Buzon_ListarSolicitantes";
+                    cmd.CommandType = CommandType.StoredProcedure;
+                }
                 using var r = await cmd.ExecuteReaderAsync();
                 while (await r.ReadAsync())
                 {
                     var estatus = r.GetString(5);
                     var json = r.GetString(4);
-                    bool esSalienteDeSivilab = json.Contains("\"origen\":\"SIVILAB_VALIDACION\"") || 
-                                               json.Contains("\"origen\": \"SIVILAB_VALIDACION\"") ||
-                                               json.Contains("\"origen\":\"SIVILAB\"");
-                    if (!esSalienteDeSivilab && (estatus.Equals("Pendiente", StringComparison.OrdinalIgnoreCase) || estatus.Equals("ENTRANTE_BUET", StringComparison.OrdinalIgnoreCase)))
+                    if (!EsRegistroSalienteDeSivilab(json) && CoincideEstatus(estatus, incluirTodosEstatus))
                     {
                         list.Add(new BuetPendienteItemDto
                         {
@@ -2719,6 +3626,82 @@ namespace Sivilab.Infrastructure.Services
             catch (Exception ex)
             {
                 Console.WriteLine($"[BuetIntegration] ListarSolicitantes: {ex.Message}");
+            }
+
+            // 4. Postulaciones
+            try
+            {
+                using var cmd = conn.CreateCommand();
+                try
+                {
+                    if (incluirTodosEstatus) throw new InvalidOperationException("Consultar todos los estatus");
+                    cmd.CommandText = "sp_Bue_Buzon_ListarPostulaciones";
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    using var r = await cmd.ExecuteReaderAsync();
+                    while (await r.ReadAsync())
+                    {
+                        var estatus = r["Estado"]?.ToString() ?? "Pendiente";
+                        if (CoincideEstatus(estatus, incluirTodosEstatus))
+                        {
+                            var puesto = r["PuestoOfrecido"]?.ToString();
+                            var cand = r["CandidatoNombre"]?.ToString();
+                            var vacId = r["VacanteIdBuet"]?.ToString();
+                            var refText = !string.IsNullOrWhiteSpace(puesto)
+                                ? $"Postulado a: {puesto} ({cand})"
+                                : $"Postulado a oferta #{vacId}";
+                            list.Add(new BuetPendienteItemDto
+                            {
+                                Id = Convert.ToInt32(r["IdBuzon"]),
+                                IdBue = Math.Abs((r["IdPostulacionBuet"]?.ToString() ?? "").GetHashCode()),
+                                Referencia = refText.Trim(),
+                                JsonData = r["RawJson"]?.ToString() ?? "{}",
+                                Estatus = estatus,
+                                TipoEntidad = "POSTULACION",
+                                FechaRecepcion = r["FechaRecepcion"] != DBNull.Value ? Convert.ToDateTime(r["FechaRecepcion"]) : DateTime.Now
+                            });
+                        }
+                    }
+                }
+                catch
+                {
+                    using var cmdFb = conn.CreateCommand();
+                    cmdFb.CommandText = @"
+                        SELECT p.IdBuzon, ISNULL(p.IdPostulacionBuet,'') AS IdPostulacionBuet,
+                               ISNULL(p.VacanteIdBuet,'') AS VacanteIdBuet, ISNULL(p.CandidatoIdBuet,'') AS CandidatoIdBuet,
+                               ISNULL(p.RawJson,'{}') AS RawJson, ISNULL(p.Estado,'Pendiente') AS Estado,
+                               ISNULL(p.FechaRecepcion, GETDATE()) AS FechaRecepcion,
+                               ISNULL(v.PuestoOfrecido,'') AS PuestoOfrecido,
+                               LTRIM(RTRIM(ISNULL(s.Nombre,'') + ' ' + ISNULL(s.Paterno,'') + ' ' + ISNULL(s.Materno,''))) AS CandidatoNombre
+                        FROM BuzonBuetPostulaciones p
+                        LEFT JOIN Vacantes v ON TRY_CAST(v.NoVacante AS VARCHAR(100)) = p.VacanteIdBuet
+                        LEFT JOIN Solicitante s ON TRY_CAST(s.NoCandidato AS VARCHAR(100)) = p.CandidatoIdBuet
+                        WHERE (@Todos = 1 OR ISNULL(p.Estado,'Pendiente') IN ('Pendiente','ENTRANTE_BUET'))";
+                    cmdFb.Parameters.Add(new SqlParameter("@Todos", incluirTodosEstatus ? 1 : 0));
+                    using var r = await cmdFb.ExecuteReaderAsync();
+                    while (await r.ReadAsync())
+                    {
+                        var puesto = r["PuestoOfrecido"]?.ToString();
+                        var cand = r["CandidatoNombre"]?.ToString();
+                        var vacId = r["VacanteIdBuet"]?.ToString();
+                        var refText = !string.IsNullOrWhiteSpace(puesto)
+                            ? $"Postulado a: {puesto} ({cand})"
+                            : $"Postulado a oferta #{vacId}";
+                        list.Add(new BuetPendienteItemDto
+                        {
+                            Id = Convert.ToInt32(r["IdBuzon"]),
+                            IdBue = Math.Abs((r["IdPostulacionBuet"]?.ToString() ?? "").GetHashCode()),
+                            Referencia = refText.Trim(),
+                            JsonData = r["RawJson"]?.ToString() ?? "{}",
+                            Estatus = r["Estado"]?.ToString() ?? "Pendiente",
+                            TipoEntidad = "POSTULACION",
+                            FechaRecepcion = r["FechaRecepcion"] != DBNull.Value ? Convert.ToDateTime(r["FechaRecepcion"]) : DateTime.Now
+                        });
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BuetIntegration] ListarPostulaciones: {ex.Message}");
             }
 
             return list.OrderByDescending(x => x.FechaRecepcion).ToList();

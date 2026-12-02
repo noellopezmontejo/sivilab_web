@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -37,13 +38,22 @@ namespace Sivilab.WebApi.Controllers
             public bool? PublicarBUE { get; set; }
         }
 
+        public class ObservacionesOfertaRequest
+        {
+            public string Observaciones { get; set; } = string.Empty;
+            public string? Usuario { get; set; }
+        }
+
         [HttpGet("resumen")]
         public async Task<IActionResult> GetResumenValidacion()
         {
-            // 1. Vacantes activas y sujetas a validación (Estatus 1, 7, 8, null o PublicarBUE)
+            var hoy = DateTime.Today;
+
+            // 1. Solo vacantes vigentes (Estatus 1, 7, 8 o null y vigencia >= hoy o sin fecha de vencimiento)
             var vacantes = await _context.Vacantes
                 .Include(v => v.Empresa)
-                .Where(v => v.Estatus == 1 || v.Estatus == 7 || v.Estatus == 8 || v.Estatus == null || v.PublicarBUE == true)
+                .Where(v => (v.Estatus == 1 || v.Estatus == 7 || v.Estatus == 8 || v.Estatus == null)
+                         && (v.Vigencia == null || v.Vigencia >= hoy))
                 .OrderByDescending(v => v.Fecha ?? v.Fecha_dt)
                 .ThenByDescending(v => v.CveVacante)
                 .Take(1000)
@@ -61,6 +71,8 @@ namespace Sivilab.WebApi.Controllers
                     habilidades = v.Habilidades ?? "",
                     diasLaboralesTipo = v.DiasLaboralesTipo ?? "",
                     aclaracionesHorario = v.AclaracionesHorario ?? "",
+                    observaciones = v.Observaciones ?? "",
+                    vigencia = v.Vigencia,
                     estatus = v.Estatus ?? 1,
                     publicarBUE = v.PublicarBUE,
                     cveEmpresa = v.CveEmpresa,
@@ -73,14 +85,11 @@ namespace Sivilab.WebApi.Controllers
                 })
                 .ToListAsync();
 
-            // 2. IDs de empresas que tienen vacantes activas encontradas
-            var empIdsConVacantes = vacantes.Where(v => v.cveEmpresa.HasValue).Select(v => v.cveEmpresa!.Value).Distinct().ToList();
-
-            // 3. Empresas: aquellas con vacantes activas o verificadas para BUET
+            // 2. Todas las empresas registradas (para mostrar todas en validación de ofertas aunque tengan 0 vigentes)
             var empresas = await _context.Empresas
-                .Where(e => empIdsConVacantes.Contains(e.CveEmpresa) || e.PublicarBUE == true)
-                .OrderByDescending(e => e.CveEmpresa)
-                .Take(1000)
+                .OrderByDescending(e => e.Vacantes.Count(v => (v.Estatus == 1 || v.Estatus == 8 || v.Estatus == 7 || v.Estatus == null) && (v.Vigencia == null || v.Vigencia >= hoy)))
+                .ThenByDescending(e => e.CveEmpresa)
+                .Take(2000)
                 .Select(e => new
                 {
                     id = e.CveEmpresa,
@@ -107,13 +116,26 @@ namespace Sivilab.WebApi.Controllers
                     noEmpresa = e.NoEmpresa ?? "",
                     publicarBUE = e.PublicarBUE,
                     totalVacantes = e.Vacantes.Count,
-                    totalVacantesVigentes = e.Vacantes.Count(v => v.Estatus == 1 || v.Estatus == 8 || v.Estatus == 7 || v.Estatus == null),
+                    totalVacantesVigentes = e.Vacantes.Count(v => (v.Estatus == 1 || v.Estatus == 8 || v.Estatus == 7 || v.Estatus == null) && (v.Vigencia == null || v.Vigencia >= hoy)),
                     totalVacantesVerificadas = e.Vacantes.Count(v => v.Estatus == 8 || v.PublicarBUE)
                 })
                 .ToListAsync();
 
             // 4. Candidatos (Solicitantes)
-            var candidatos = await _context.Solicitantes
+            var buetSolicitantesIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var ids = await _context.Database
+                    .SqlQueryRaw<string>("SELECT DISTINCT CAST(IdBue AS VARCHAR(50)) AS Value FROM Bue_Solicitantes_Pendientes WHERE Estatus = 'Incorporado' AND IdBue > 0")
+                    .ToListAsync();
+                foreach (var bId in ids)
+                {
+                    if (!string.IsNullOrWhiteSpace(bId)) buetSolicitantesIds.Add(bId.Trim());
+                }
+            }
+            catch { }
+
+            var candidatosRaw = await _context.Solicitantes
                 .OrderByDescending(s => s.CveSolicitante)
                 .Take(500)
                 .Select(s => new
@@ -139,6 +161,30 @@ namespace Sivilab.WebApi.Controllers
                     fechaAlta = s.Fecha_Alta
                 })
                 .ToListAsync();
+
+            var candidatos = candidatosRaw.Select(c => new
+            {
+                c.id,
+                c.cveSolicitante,
+                c.folioSILAP,
+                c.nombre,
+                c.paterno,
+                c.materno,
+                c.nombreCompleto,
+                c.curp,
+                c.rfc,
+                c.email,
+                c.telefono,
+                c.direccion,
+                c.cp,
+                c.cveOcupacion,
+                c.cveEscolaridad,
+                c.noCandidato,
+                c.publicarBUE,
+                c.estatus,
+                c.fechaAlta,
+                origenBuet = !string.IsNullOrWhiteSpace(c.folioSILAP) && buetSolicitantesIds.Contains(c.folioSILAP.Trim())
+            }).ToList();
 
             var totalEmpresas = empresas.Count;
             var empresasVerificadas = empresas.Count(e => e.publicarBUE);
@@ -278,6 +324,55 @@ namespace Sivilab.WebApi.Controllers
                     : request.Estatus == 7 
                         ? "Oferta marcada como Solo para Colocación." 
                         : "Estatus de oferta actualizado."
+            });
+        }
+
+        [HttpPut("vacante/{id}/observaciones")]
+        public async Task<IActionResult> GuardarObservacionesOferta(int id, [FromBody] ObservacionesOfertaRequest request)
+        {
+            var vacante = await _context.Vacantes.FirstOrDefaultAsync(v => v.CveVacante == id);
+            if (vacante == null) return NotFound(new { error = "Oferta de empleo no encontrada." });
+
+            var nuevaObs = request?.Observaciones?.Trim();
+            if (string.IsNullOrWhiteSpace(nuevaObs))
+            {
+                return BadRequest(new { error = "Escribe una observación para agregar al seguimiento." });
+            }
+
+            var autor = User.FindFirst(ClaimTypes.Name)?.Value
+                ?? User.FindFirst("nombre")?.Value
+                ?? User.FindFirst("name")?.Value
+                ?? User.Identity?.Name
+                ?? (!string.IsNullOrWhiteSpace(request?.Usuario) ? request.Usuario.Trim() : null)
+                ?? User.FindFirst(ClaimTypes.Email)?.Value
+                ?? "Usuario SIVILAB";
+
+            var fechaHora = DateTime.Now.ToString("dd/MM/yyyy HH:mm");
+            var entrada = $"[{fechaHora} - {autor}] {nuevaObs}";
+
+            var existentes = vacante.Observaciones?.Trim();
+            var acumuladas = string.IsNullOrWhiteSpace(existentes)
+                ? entrada
+                : $"{existentes}\n{entrada}";
+
+            try
+            {
+                await _context.Database.ExecuteSqlRawAsync(
+                    "EXEC sp_Validacion_GuardarObservacionesOferta @p0, @p1",
+                    id, acumuladas);
+            }
+            catch
+            {
+                vacante.Observaciones = acumuladas;
+                await _context.SaveChangesAsync();
+            }
+
+            return Ok(new
+            {
+                success = true,
+                id,
+                observaciones = acumuladas,
+                message = "Observación agregada al historial de seguimiento."
             });
         }
 

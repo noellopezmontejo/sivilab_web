@@ -198,6 +198,45 @@ namespace Sivilab.WebApi.Controllers
             return Ok(new { success = ok, message = "Historial de eventos enviados de prueba limpiado correctamente." });
         }
 
+        [HttpDelete("enviados/{id:long}")]
+        [HttpPost("enviados/{id:long}/eliminar")]
+        public async Task<IActionResult> EliminarEventoEnviado(long id)
+        {
+            var ok = await _buetService.EliminarEventoEnviadoAsync(id);
+            return Ok(new { success = ok, message = ok ? $"Evento #{id} eliminado correctamente." : "No se pudo eliminar el evento." });
+        }
+
+        [HttpDelete("backups/{id:long}")]
+        [HttpPost("backups/{id:long}/eliminar")]
+        public async Task<IActionResult> EliminarBackup(long id)
+        {
+            var ok = await _buetService.EliminarBackupAsync(id);
+            return Ok(new { success = ok, message = ok ? $"Registro de historial #{id} eliminado correctamente." : "No se pudo eliminar el registro." });
+        }
+
+        public class EliminarBackupsLoteRequest
+        {
+            public List<long> Ids { get; set; } = new List<long>();
+        }
+
+        [HttpPost("backups/eliminar-lote")]
+        public async Task<IActionResult> EliminarBackupsLote([FromBody] EliminarBackupsLoteRequest request)
+        {
+            var ids = request?.Ids ?? new List<long>();
+            if (ids.Count == 0)
+            {
+                return BadRequest(new { success = false, message = "Debe seleccionar al menos un respaldo para eliminar." });
+            }
+
+            var eliminados = await _buetService.EliminarBackupsLoteAsync(ids);
+            return Ok(new
+            {
+                success = true,
+                eliminados,
+                message = $"{eliminados} registro(s) de historial eliminados correctamente."
+            });
+        }
+
         // ==========================================
         // CONSULTAS DE PENDIENTES (STORED PROCEDURES)
         // ==========================================
@@ -456,6 +495,8 @@ namespace Sivilab.WebApi.Controllers
         [HttpPost("webhook")]
         [HttpPost("webhook/validaciones")]
         [HttpPost("validaciones")]
+        [HttpPost("webhook/resultado")]
+        [HttpPost("validaciones/resultado")]
         [HttpPost("webhook/evento")]
         [HttpPost("webhook/eventos")]
         [HttpPost("webhook/events")]
@@ -523,6 +564,46 @@ namespace Sivilab.WebApi.Controllers
             }
             if (string.IsNullOrWhiteSpace(rawJson)) rawJson = System.Text.Json.JsonSerializer.Serialize(evento);
 
+            // Detectar si es una RESPUESTA / CALLBACK de estatus desde el Microservicio (VALIDACION_RESULTADO o POSTULACION_ESTADO_ACTUALIZADO)
+            var tipoEventoUpper = (evento.TipoEvento ?? "").Trim().ToUpperInvariant();
+            string? estadoValidacionCb = null;
+            string? entidadBuetCb = evento.EntidadIdOrigen;
+            string? entidadSivilabCb = null;
+            string? motivoRechazoCb = null;
+
+            if (evento.Payload.HasValue && evento.Payload.Value.ValueKind == System.Text.Json.JsonValueKind.Object)
+            {
+                var pCb = evento.Payload.Value;
+                if (pCb.TryGetProperty("estadoValidacion", out var ev1)) estadoValidacionCb = ev1.GetString();
+                else if (pCb.TryGetProperty("estado_validacion", out var ev2)) estadoValidacionCb = ev2.GetString();
+                else if (tipoEventoUpper == "POSTULACION_ESTADO_ACTUALIZADO" && pCb.TryGetProperty("estatus_postulacion", out var ep1))
+                    estadoValidacionCb = ep1.GetString();
+
+                if (pCb.TryGetProperty("entidadIdBuet", out var eb1)) entidadBuetCb = eb1.GetString();
+                if (pCb.TryGetProperty("entidadIdSivilab", out var es1)) entidadSivilabCb = es1.GetString();
+                if (pCb.TryGetProperty("motivoRechazo", out var mr1) && mr1.ValueKind == System.Text.Json.JsonValueKind.String) motivoRechazoCb = mr1.GetString();
+                else if (pCb.TryGetProperty("motivo_rechazo", out var mr2) && mr2.ValueKind == System.Text.Json.JsonValueKind.String) motivoRechazoCb = mr2.GetString();
+            }
+
+            bool esCallbackRespuesta =
+                tipoEventoUpper == "VALIDACION_RESULTADO" ||
+                tipoEventoUpper == "POSTULACION_ESTADO_ACTUALIZADO" ||
+                !string.IsNullOrWhiteSpace(estadoValidacionCb);
+
+            if (esCallbackRespuesta)
+            {
+                var cbResult = await _buetService.ProcesarRespuestaValidacionAsync(
+                    correlationId,
+                    string.IsNullOrWhiteSpace(tipoClean) ? "EMPRESA" : tipoClean,
+                    entidadBuetCb,
+                    entidadSivilabCb,
+                    estadoValidacionCb ?? BuetEstadosValidacion.APROBADA,
+                    motivoRechazoCb,
+                    rawJson);
+
+                return Ok(cbResult);
+            }
+
             string? entidadUuid = evento.EntidadIdOrigen;
 
             // Extraer metadatos si vienen dentro del objeto payload del microservicio
@@ -566,6 +647,9 @@ namespace Sivilab.WebApi.Controllers
             }
 
             int idBuzon = 0;
+            string estadoValidacionFinal = BuetEstadosValidacion.EN_REVISION;
+            string? motivoPendienteFinal = null;
+            int? cveEnvioAuto = null;
 
             switch (tipoClean)
             {
@@ -631,6 +715,23 @@ namespace Sivilab.WebApi.Controllers
                             await connPost.OpenAsync();
                             var scalar = await cmdPost.ExecuteScalarAsync();
                             if (scalar != null && int.TryParse(scalar.ToString(), out var parsedId)) idBuzon = parsedId;
+
+                            var (incOk, cveEnv, motivoInc) = await _buetService.IntentarIncorporarPostulacionAutomaticaAsync(
+                                idBuzon,
+                                entidadUuid,
+                                vacId,
+                                candId,
+                                "BUET_AUTO");
+                            if (incOk)
+                            {
+                                estadoValidacionFinal = BuetEstadosValidacion.APROBADA;
+                                cveEnvioAuto = cveEnv;
+                            }
+                            else
+                            {
+                                estadoValidacionFinal = BuetEstadosValidacion.PENDIENTE;
+                                motivoPendienteFinal = motivoInc;
+                            }
                         }
                         catch
                         {
@@ -648,9 +749,11 @@ namespace Sivilab.WebApi.Controllers
                     return BadRequest(new { message = $"Tipo de entidad '{tipoClean}' no reconocido. Tipos válidos: EMPRESA, VACANTE, CANDIDATO, POSTULACION." });
             }
 
-            var entidadIdSivilab = !string.IsNullOrWhiteSpace(entidadUuid)
-                ? entidadUuid
-                : $"SIV-{tipoClean[..Math.Min(3, tipoClean.Length)]}-{idBuzon}";
+            var entidadIdSivilab = cveEnvioAuto.HasValue
+                ? $"SIV-POS-{cveEnvioAuto.Value}"
+                : (!string.IsNullOrWhiteSpace(entidadUuid)
+                    ? entidadUuid
+                    : $"SIV-{tipoClean[..Math.Min(3, tipoClean.Length)]}-{idBuzon}");
 
             // Persistir registro de idempotencia
             if (!string.IsNullOrWhiteSpace(connStr))
@@ -666,9 +769,9 @@ namespace Sivilab.WebApi.Controllers
                     cmdSave.Parameters.AddWithValue("@TipoEvento", evento.TipoEvento ?? $"{tipoClean}_VALIDACION_SOLICITADA");
                     cmdSave.Parameters.AddWithValue("@TipoEntidad", tipoClean);
                     cmdSave.Parameters.AddWithValue("@EntidadIdOrigen", (object?)entidadUuid ?? DBNull.Value);
-                    cmdSave.Parameters.AddWithValue("@EstadoValidacion", BuetEstadosValidacion.PENDIENTE);
+                    cmdSave.Parameters.AddWithValue("@EstadoValidacion", estadoValidacionFinal);
                     cmdSave.Parameters.AddWithValue("@EntidadIdSivilab", entidadIdSivilab);
-                    cmdSave.Parameters.AddWithValue("@MotivoRechazo", DBNull.Value);
+                    cmdSave.Parameters.AddWithValue("@MotivoRechazo", (object?)motivoPendienteFinal ?? DBNull.Value);
                     cmdSave.Parameters.AddWithValue("@IdBuzon", idBuzon);
                     await connSave.OpenAsync();
                     await cmdSave.ExecuteNonQueryAsync();
@@ -679,13 +782,44 @@ namespace Sivilab.WebApi.Controllers
                 }
             }
 
+            // Notificar a los operadores correspondientes a la Unidad Operativa / ubicación del registro recibido
+            try
+            {
+                string? codigoPostal = null;
+                int? cveMunicipio = null;
+                if (evento.Payload.HasValue && evento.Payload.Value.ValueKind == System.Text.Json.JsonValueKind.Object)
+                {
+                    var p = evento.Payload.Value;
+                    if (p.TryGetProperty("codigo_postal", out var cp1) && cp1.ValueKind == System.Text.Json.JsonValueKind.String) codigoPostal = cp1.GetString();
+                    else if (p.TryGetProperty("codigoPostal", out var cp2) && cp2.ValueKind == System.Text.Json.JsonValueKind.String) codigoPostal = cp2.GetString();
+                    else if (p.TryGetProperty("cp", out var cp3) && cp3.ValueKind == System.Text.Json.JsonValueKind.String) codigoPostal = cp3.GetString();
+
+                    if (p.TryGetProperty("municipio_id", out var m1) && m1.TryGetInt32(out var mi1)) cveMunicipio = mi1;
+                    else if (p.TryGetProperty("cveMunicipios", out var m2) && m2.TryGetInt32(out var mi2)) cveMunicipio = mi2;
+                }
+
+                var tituloNotif = cveEnvioAuto.HasValue
+                    ? $"{evento.Titulo ?? "Postulación"} (Incorporada automáticamente #{cveEnvioAuto.Value})"
+                    : (!string.IsNullOrWhiteSpace(motivoPendienteFinal)
+                        ? $"{evento.Titulo ?? "Postulación"} (Pendiente: {motivoPendienteFinal})"
+                        : evento.Titulo);
+
+                await _buetService.NotificarOperadoresPorUbicacionAsync(
+                    tipoClean,
+                    evento.Referencia ?? entidadUuid ?? $"#{idBuzon}",
+                    tituloNotif,
+                    codigoPostal,
+                    cveMunicipio);
+            }
+            catch { }
+
             // Respuesta obligatoria pactada en Manual de Integración (Sección 5.1)
             return Ok(new SivilabValidacionResponseDto
             {
                 CorrelationId = correlationId,
-                EstadoValidacion = BuetEstadosValidacion.PENDIENTE,
+                EstadoValidacion = estadoValidacionFinal,
                 EntidadIdSivilab = entidadIdSivilab,
-                MotivoRechazo = null
+                MotivoRechazo = motivoPendienteFinal
             });
         }
 
@@ -693,16 +827,18 @@ namespace Sivilab.WebApi.Controllers
         // INCORPORACIÓN MANUAL DESDE EL MÓDULO DE VALIDACIÓN
         // ==========================================
         [HttpGet("pendientes-incorporacion")]
-        public async Task<IActionResult> GetPendientesIncorporacion()
+        public async Task<IActionResult> GetPendientesIncorporacion([FromQuery] bool todos = false)
         {
-            var list = await _buetService.ObtenerTodosPendientesAsync();
+            var list = await _buetService.ObtenerTodosPendientesAsync(todos);
             return Ok(list);
         }
 
         public class IncorporarBuzonRequest
         {
-            public string Tipo { get; set; } = null!; // EMPRESA, VACANTE, SOLICITANTE
-            public int Id { get; set; } // Id en tabla Bue_*_Pendientes
+            public string Tipo { get; set; } = null!; // EMPRESA, VACANTE, SOLICITANTE, POSTULACION
+            public int Id { get; set; } // Id en tabla Bue_*_Pendientes o BuzonBuetPostulaciones
+            public string? EstadoValidacion { get; set; } // PENDIENTE, EN_REVISION, INFO_REQUERIDA, APROBADA, RECHAZADA, VETADA
+            public string? MotivoRechazo { get; set; }
         }
 
         [HttpPost("incorporar")]
@@ -711,19 +847,61 @@ namespace Sivilab.WebApi.Controllers
             var user = User?.Identity?.Name ?? "Consejero SIVILAB";
             try
             {
-                object resultado = (request.Tipo ?? "").ToUpper() switch
-                {
-                    "EMPRESA" => await _buetService.IncorporarEmpresaAsync(request.Id, user),
-                    "VACANTE" => await _buetService.IncorporarVacanteAsync(request.Id, user),
-                    "SOLICITANTE" => await _buetService.IncorporarSolicitanteAsync(request.Id, user),
-                    _ => throw new ArgumentException("Tipo no válido. Debe ser EMPRESA, VACANTE o SOLICITANTE.")
-                };
+                var estado = string.IsNullOrWhiteSpace(request.EstadoValidacion)
+                    ? Sivilab.Core.DTOs.Buet.BuetEstadosValidacion.APROBADA
+                    : request.EstadoValidacion.Trim().ToUpperInvariant();
 
-                return Ok(resultado);
+                object resultado;
+                if (estado == Sivilab.Core.DTOs.Buet.BuetEstadosValidacion.APROBADA)
+                {
+                    resultado = (request.Tipo ?? "").ToUpper() switch
+                    {
+                        "EMPRESA" => await _buetService.IncorporarEmpresaAsync(request.Id, user),
+                        "VACANTE" => await _buetService.IncorporarVacanteAsync(request.Id, user),
+                        "SOLICITANTE" or "CANDIDATO" => await _buetService.IncorporarSolicitanteAsync(request.Id, user),
+                        "POSTULACION" => await _buetService.IncorporarPostulacionAsync(request.Id, user),
+                        _ => throw new ArgumentException("Tipo no válido. Debe ser EMPRESA, VACANTE, SOLICITANTE o POSTULACION.")
+                    };
+                }
+                else
+                {
+                    if (estado == Sivilab.Core.DTOs.Buet.BuetEstadosValidacion.RECHAZADA || estado == Sivilab.Core.DTOs.Buet.BuetEstadosValidacion.VETADA)
+                    {
+                        await _buetService.DescartarRegistroBuzonAsync(request.Tipo ?? "", request.Id, user);
+                    }
+                    resultado = new { success = true, idBuzon = request.Id, mensaje = $"Dictamen '{estado}' aplicado al registro #{request.Id}." };
+                }
+
+                string? entidadSivilabId = null;
+                try
+                {
+                    var json = System.Text.Json.JsonSerializer.Serialize(resultado);
+                    using var doc = System.Text.Json.JsonDocument.Parse(json);
+                    if (doc.RootElement.TryGetProperty("cveEmpresa", out var ce)) entidadSivilabId = $"SIV-EMP-{ce}";
+                    else if (doc.RootElement.TryGetProperty("cveVacante", out var cv)) entidadSivilabId = $"SIV-VAC-{cv}";
+                    else if (doc.RootElement.TryGetProperty("cveSolicitante", out var cs)) entidadSivilabId = $"SIV-CAN-{cs}";
+                }
+                catch { }
+
+                var validacionResponse = await _buetService.EmitirRespuestaValidacionAsync(
+                    request.Tipo ?? "",
+                    request.Id,
+                    estado,
+                    entidadSivilabId,
+                    request.MotivoRechazo);
+
+                return Ok(new
+                {
+                    success = true,
+                    resultado,
+                    validacionResponse,
+                    mensaje = $"Dictamen {validacionResponse.EstadoValidacion} emitido (CorrelationId: {validacionResponse.CorrelationId})."
+                });
             }
             catch (Exception ex)
             {
-                return BadRequest(new { success = false, message = ex.Message });
+                var detail = ex.InnerException?.Message ?? ex.Message;
+                return BadRequest(new { success = false, message = detail });
             }
         }
 
@@ -734,11 +912,27 @@ namespace Sivilab.WebApi.Controllers
             try
             {
                 var ok = await _buetService.DescartarRegistroBuzonAsync(request.Tipo, request.Id, user);
-                return Ok(new { success = ok, message = "Registro descartado del buzón de sincronización." });
+                var estado = string.IsNullOrWhiteSpace(request.EstadoValidacion)
+                    ? Sivilab.Core.DTOs.Buet.BuetEstadosValidacion.RECHAZADA
+                    : request.EstadoValidacion.Trim().ToUpperInvariant();
+                var validacionResponse = await _buetService.EmitirRespuestaValidacionAsync(
+                    request.Tipo,
+                    request.Id,
+                    estado,
+                    null,
+                    request.MotivoRechazo);
+
+                return Ok(new
+                {
+                    success = ok,
+                    validacionResponse,
+                    message = "Registro descartado del buzón de sincronización."
+                });
             }
             catch (Exception ex)
             {
-                return BadRequest(new { success = false, message = ex.Message });
+                var detail = ex.InnerException?.Message ?? ex.Message;
+                return BadRequest(new { success = false, message = detail });
             }
         }
     }

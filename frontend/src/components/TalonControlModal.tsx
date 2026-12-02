@@ -232,7 +232,7 @@ export const TalonControlModal: React.FC<TalonControlModalProps> = ({ envioId, o
 
               {/* Fecha */}
               <div className="text-right mb-2 pr-12">
-                <p className="uppercase">TUXTLA GUTIERREZ, CHIAPAS A {data.fechaStr}</p>
+                <p className="uppercase">{data.lugarExpedicion || 'TUXTLA GUTIERREZ, CHIAPAS'} A {data.fechaStr}</p>
               </div>
 
               {/* Datos Empresa */}
@@ -261,7 +261,15 @@ export const TalonControlModal: React.FC<TalonControlModalProps> = ({ envioId, o
                 En atención y apegándonos al perfil que tuvo a bien comunicarnos. Asimismo, y con el propósito de servirle de la mejor 
                 manera posible, en caso de contratación, rechazo o nuevas demandas de empleo, le rogamos sea tan amable de informarnos 
                 la decisión que tome respecto a esta candidatura, llenando el talón de control de candidatos que va al pie de la presente, 
-                desprendiéndolo y remitiéndolo a esta oficina, ubicada en la
+                desprendiéndolo y remitiéndolo a esta oficina, ubicada en{' '}
+                {data.unidadDireccion ? (
+                  <span className="font-semibold">
+                    {data.unidadDireccion}
+                    {data.unidadTelefono ? ` (Tel: ${data.unidadTelefono})` : ''}.
+                  </span>
+                ) : (
+                  <span>la ____________________________.</span>
+                )}
               </div>
 
               {/* Despedida */}
