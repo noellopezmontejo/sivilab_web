@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { User, GraduationCap, Users, Briefcase, FileText, Download, Upload, Trash2, Sparkles, CheckCircle, AlertCircle, Save, ArrowDown, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { api } from '../services/api';
+import { LICENCIAS_MANEJO_MEXICO } from '../utils/vacancyUtils';
 import { InclusiveJobTitleInput } from './InclusiveJobTitleInput';
 import { useAppContext } from '../context/AppContext';
 
@@ -516,20 +517,28 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
 
             setFormData((prev: any) => {
               if (!prev) return prev;
-              const rawCol = typeof prev.colonia === 'object' ? (prev.colonia?.nombre || '') : (prev.colonia || prev.localizacion || '');
-              const currentStoredColonia = String(rawCol || '').trim().toLowerCase();
+              const rawCol = typeof prev.colonia === 'object' ? (prev.colonia?.nombre || '') : (prev.colonia || '');
+              const candidates = [prev.localizacion, rawCol]
+                .map(v => String(v || '').trim())
+                .filter(Boolean);
 
-              // Escenario 1: La colonia almacenada coincide (exacta o parcialmente) con alguna de c_Colonia para este CP
-              const matchingColoniaObj = coloniasList.find(c =>
-                c.nombre && (
-                  c.nombre.trim().toLowerCase() === currentStoredColonia ||
-                  (currentStoredColonia.length > 2 && c.nombre.trim().toLowerCase().includes(currentStoredColonia)) ||
-                  (currentStoredColonia.length > 2 && currentStoredColonia.includes(c.nombre.trim().toLowerCase()))
-                )
-              );
+              // Escenario 1: La colonia almacenada (Localizacion o colonia) coincide con alguna de c_Colonia para este CP
+              let matchingColoniaObj: any = null;
+              for (const cand of candidates) {
+                const candLower = cand.toLowerCase();
+                matchingColoniaObj = coloniasList.find(c =>
+                  c.nombre && (
+                    c.nombre.trim().toLowerCase() === candLower ||
+                    (candLower.length > 2 && c.nombre.trim().toLowerCase().includes(candLower)) ||
+                    (candLower.length > 2 && candLower.includes(c.nombre.trim().toLowerCase()))
+                  )
+                );
+                if (matchingColoniaObj) break;
+              }
 
-              // Escenario 2: Si no concuerda con la base de datos de c_Colonia, no mostrarla (vacío)
-              const resolvedColonia = matchingColoniaObj ? matchingColoniaObj.nombre : (prev.colonia || '');
+              // Escenario 2: Mantener string plano si no concuerda con el catálogo (nunca objeto)
+              const fallbackStr = candidates[0] || '';
+              const resolvedColonia = matchingColoniaObj ? matchingColoniaObj.nombre : fallbackStr;
 
               return {
                 ...prev,
@@ -639,8 +648,31 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
   // We could fetch catalogs here, but for now we will just render standard fields
   // since the DB has hardcoded IDs (e.g. CveSexo = 1 (Hombre) / 2 (Mujer))
 
+  const calculateAgeFromDate = (dateStr?: string): number | '' => {
+    if (!dateStr) return '';
+    const datePart = dateStr.split('T')[0];
+    const parts = datePart.split('-');
+    if (parts.length !== 3) return '';
+    const year = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10);
+    const day = parseInt(parts[2], 10);
+    if (!year || !month || !day) return '';
+    const today = new Date();
+    let age = today.getFullYear() - year;
+    const monthDiff = today.getMonth() + 1 - month;
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < day)) {
+      age--;
+    }
+    return age >= 0 && age <= 120 ? age : '';
+  };
+
   const handleInputChange = (field: string, value: any) => {
-    setFormData({ ...formData, [field]: value });
+    if (field === 'fechanac') {
+      const computedAge = calculateAgeFromDate(value);
+      setFormData((prev: any) => ({ ...prev, fechanac: value, edad: computedAge }));
+      return;
+    }
+    setFormData((prev: any) => ({ ...prev, [field]: value }));
   };
 
   const handleCheckboxListChange = (field: string, value: string, checked: boolean) => {
@@ -664,7 +696,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
   return (
     <div className="flex flex-col h-full bg-white">
       {/* Tabs */}
-      <div className="flex border-b border-slate-300 bg-slate-100 p-2.5 gap-2 text-xs font-bold uppercase tracking-wider overflow-x-auto shrink-0 shadow-inner">
+      <div className="flex flex-wrap border-b border-slate-300 bg-slate-100 p-2 sm:p-2.5 gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold uppercase tracking-wider shrink-0 shadow-inner">
         <button
           onClick={() => {
             setActiveTab('datos');
@@ -746,40 +778,61 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
         {activeTab === 'datos' && (
           <div className="flex flex-col gap-4">
             {/* Banner Institucional BUET en Datos Personales */}
-            <div className="bg-emerald-50/70 border border-emerald-200/90 rounded-xl p-4 flex items-center justify-between gap-4 shadow-xs">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-[#235b4e] flex items-center justify-center text-[#f5d085] font-black text-xs shrink-0 shadow-sm">
-                  BUET
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-2">
-                    Publicar en BUET (Bolsa Única de Empleo)
-                    {formData.publicarBUE && (
-                      <span className="px-2 py-0.5 text-[9px] bg-emerald-700 text-white font-bold rounded-full">
-                        Activo para Sincronización
+            {formData.origenBuet ? (
+              <div className="bg-indigo-50/80 border border-indigo-200 rounded-xl p-4 flex items-center justify-between gap-4 shadow-xs">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-indigo-700 flex items-center justify-center text-white font-black text-xs shrink-0 shadow-sm">
+                    BUET
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-indigo-950 uppercase tracking-wide flex items-center gap-2 flex-wrap">
+                      Candidato Procedente de BUET
+                      <span className="px-2 py-0.5 text-[9px] bg-indigo-700 text-white font-bold rounded-full">
+                        Origen: BUET (Validado en SIVILAB)
                       </span>
-                    )}
-                  </h4>
-                  <p className="text-[11px] text-slate-600 mt-0.5 font-normal">
-                    Permite difundir el perfil del candidato en la Bolsa Única de Empleo y habilitar el intercambio digital de talento.
-                  </p>
+                    </h4>
+                    <p className="text-[11px] text-indigo-800/80 mt-0.5 font-normal">
+                      Este buscador proviene de la Bolsa Única de Empleo (BUET) y ya fue incorporado al padrón de SIVILAB. No requiere sincronizarse nuevamente hacia BUET.
+                    </p>
+                  </div>
                 </div>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                <input
-                  type="checkbox"
-                  id="perfilPublicarBUET"
-                  checked={Boolean(formData.publicarBUE)}
-                  onChange={(e) => handleInputChange('publicarBUE', e.target.checked)}
-                  className="sr-only peer"
-                />
-                <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#235b4e]"></div>
-              </label>
-            </div>
+            ) : (
+              <div className="bg-emerald-50/70 border border-emerald-200/90 rounded-xl p-4 flex items-center justify-between gap-4 shadow-xs">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-[#235b4e] flex items-center justify-center text-[#f5d085] font-black text-xs shrink-0 shadow-sm">
+                    BUET
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-2">
+                      Publicar en BUET (Bolsa Única de Empleo)
+                      {formData.publicarBUE && (
+                        <span className="px-2 py-0.5 text-[9px] bg-emerald-700 text-white font-bold rounded-full">
+                          Activo para Sincronización
+                        </span>
+                      )}
+                    </h4>
+                    <p className="text-[11px] text-slate-600 mt-0.5 font-normal">
+                      Permite difundir el perfil del candidato en la Bolsa Única de Empleo y habilitar el intercambio digital de talento.
+                    </p>
+                  </div>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    id="perfilPublicarBUET"
+                    checked={Boolean(formData.publicarBUE)}
+                    onChange={(e) => handleInputChange('publicarBUE', e.target.checked)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#235b4e]"></div>
+                </label>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="flex flex-col gap-1 md:col-span-1">
-                <label className="text-slate-500 uppercase text-[10px]">Folio SIISNE</label>
+                <label className="text-slate-500 uppercase text-[10px]">Folio SILAP</label>
                 <input
                   type="text"
                   value={formData.folioSiisne || ''}
@@ -966,7 +1019,7 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
               <label className="text-slate-500 uppercase text-[10px] font-bold">Colonia / Asentamiento</label>
               {catColonias.length > 0 ? (
                 <select
-                  value={formData.colonia || formData.localizacion || ''}
+                  value={typeof formData.colonia === 'string' ? formData.colonia : (formData.colonia?.nombre || formData.localizacion || '')}
                   onChange={(e) => {
                     const val = e.target.value;
                     setFormData({ ...formData, colonia: val, localizacion: val });
@@ -1031,9 +1084,16 @@ export const BuscadorProfileForm: React.FC<BuscadorProfileFormProps> = ({ formDa
               <label className="text-slate-500 uppercase text-[10px]">Licencia de Manejo</label>
               <select value={formData.cveLicenciaManejo || 0} onChange={(e) => handleInputChange('cveLicenciaManejo', Number(e.target.value))} className="p-2.5 border border-gob-border rounded bg-white focus:outline-none focus:border-[#4a90e2]">
                 <option value={0}>Ninguna</option>
-                <option value={1}>Automovilista</option>
-                <option value={2}>Chofer</option>
-                <option value={3}>Motociclista</option>
+                <optgroup label="Locales / Estatales">
+                  {LICENCIAS_MANEJO_MEXICO.filter(l => l.grupo === 'Locales / Estatales').map(l => (
+                    <option key={l.id} value={l.id}>{l.descripcion}</option>
+                  ))}
+                </optgroup>
+                <optgroup label="Federales (SICT)">
+                  {LICENCIAS_MANEJO_MEXICO.filter(l => l.grupo === 'Federales (SICT)').map(l => (
+                    <option key={l.id} value={l.id}>{l.descripcion}</option>
+                  ))}
+                </optgroup>
               </select>
             </div>
 

@@ -230,11 +230,11 @@ namespace Sivilab.WebApi.Controllers
                 }
             }
 
-            // 4. Extraer Colonia desde c_Colonia según el CP o la Dirección registrada
+            // 4. Extraer Colonia desde Localizacion guardada o desde c_Colonia según el CP
             string coloniaNombre = "";
-            if (!string.IsNullOrWhiteSpace(seeker.Direccion))
+            if (!string.IsNullOrWhiteSpace(seeker.Localizacion))
             {
-                coloniaNombre = seeker.Direccion.Trim();
+                coloniaNombre = seeker.Localizacion.Trim();
             }
             else if (!string.IsNullOrEmpty(rawCpStr))
             {
@@ -253,6 +253,27 @@ namespace Sivilab.WebApi.Controllers
                 .OrderByDescending(sol => sol.FechaSolicitud)
                 .ThenByDescending(sol => sol.CveSolicitud)
                 .FirstOrDefaultAsync();
+
+            // Determinar si el candidato proviene de BUET (incorporado desde el buzón)
+            bool origenBuet = false;
+            try
+            {
+                var folioTrim = (seeker.FolioSiisne ?? "").Trim();
+                var curpTrim = (seeker.Curp ?? "").Trim();
+                if (!string.IsNullOrEmpty(folioTrim) || !string.IsNullOrEmpty(curpTrim))
+                {
+                    var matchCount = await _context.Database
+                        .SqlQueryRaw<int>(
+                            @"SELECT COUNT(1) AS Value FROM Bue_Solicitantes_Pendientes
+                              WHERE Estatus = 'Incorporado'
+                                AND ((@p0 <> '' AND CAST(IdBue AS VARCHAR(50)) = @p0)
+                                     OR (@p1 <> '' AND UPPER(LTRIM(RTRIM(CURP))) = UPPER(@p1)))",
+                            folioTrim, curpTrim)
+                        .FirstOrDefaultAsync();
+                    origenBuet = matchCount > 0;
+                }
+            }
+            catch { }
 
             return Ok(new
             {
@@ -315,6 +336,7 @@ namespace Sivilab.WebApi.Controllers
                 cvePerfilamiento = seeker.CvePerfilamiento,
                 cveEstatusPerfilamiento = seeker.CveEstatusPerfilamiento,
                 publicarBUE = seeker.PublicarBUE,
+                origenBuet,
                 
                 lat = GeoLocationService.GetCoordinates((int?)seeker.CveMunicipio, municipioNombre).Lat,
                 lng = GeoLocationService.GetCoordinates((int?)seeker.CveMunicipio, municipioNombre).Lng,
@@ -1155,6 +1177,18 @@ namespace Sivilab.WebApi.Controllers
             if (vacancy == null)
             {
                 return NotFound(new { error = "La vacante no existe." });
+            }
+
+            var seekerForCheck = await _context.Solicitantes.FirstOrDefaultAsync(s => s.CveSolicitante == seekerId);
+            bool vacanteCertificada = vacancy.PublicarBUE || vacancy.Estatus == 8 || vacancy.Estatus == 7 || vacancy.Estatus == 9;
+            bool candidatoCertificado = seekerForCheck?.PublicarBUE == true;
+            if (!vacanteCertificada)
+            {
+                return BadRequest(new { error = "La oferta debe contar con certificación (BUET, Solo Colocación o Bolsa Interna) para recibir postulaciones." });
+            }
+            if (!candidatoCertificado)
+            {
+                return BadRequest(new { error = "Para postularte debes contar con tu certificado BUET vigente." });
             }
 
             // Check if already applied

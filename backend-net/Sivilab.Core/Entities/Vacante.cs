@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Sivilab.Core.Entities
 {
@@ -16,6 +17,8 @@ namespace Sivilab.Core.Entities
         public int? CveEscolaridadMin { get; set; }
         public int? CveEscolaridadMax { get; set; }
         public int? NoPlazas { get; set; }
+        [NotMapped]
+        public int? MaxPostulaciones { get; set; }
         public int? CveEstado { get; set; }
         public int? CveMunicipio { get; set; }
         public int? CveLocalidad { get; set; }

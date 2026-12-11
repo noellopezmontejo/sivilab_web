@@ -146,6 +146,15 @@ namespace Sivilab.WebApi.Controllers
             return Ok(result);
         }
 
+        [HttpGet("licencias")]
+        public async Task<IActionResult> GetLicenciasManejo()
+        {
+            using var connection = new SqlConnection(_context.Database.GetConnectionString());
+            var query = "SELECT CveLicenciaManejo as Id, Descripcion FROM CatLicenciaManejo ORDER BY CveLicenciaManejo";
+            var result = await connection.QueryAsync<CatalogoDto>(query);
+            return Ok(result);
+        }
+
         [HttpGet("tipo-contrato")]
         public async Task<IActionResult> GetTipoContrato()
         {

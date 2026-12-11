@@ -28,16 +28,21 @@ import { InstitutionalLogos } from './InstitutionalLogos';
 interface QrOfertaModalProps {
   isOpen: boolean;
   onClose: () => void;
-  vacante: any;
+  vacante?: any;
+  empresa?: any;
   token?: string;
+  isInline?: boolean;
 }
 
 export const QrOfertaModal: React.FC<QrOfertaModalProps> = ({
   isOpen,
   onClose,
   vacante,
-  token
+  empresa,
+  token,
+  isInline = false
 }) => {
+  const isEmpresaMode = Boolean(empresa && !vacante);
   const [activeTab, setActiveTab] = useState<'qr' | 'postulaciones'>('qr');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState<boolean>(false);
@@ -46,29 +51,47 @@ export const QrOfertaModal: React.FC<QrOfertaModalProps> = ({
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const posterRef = useRef<HTMLDivElement>(null);
 
-  // Determinar identificador público (GUID NoVacante preferente si es GUID real, o CveVacante / id numérico)
+  // Determinar identificador público (GUID preferente si es GUID real, o numérico)
   const isGuid = vacante?.noVacante && vacante.noVacante.length >= 32 && !vacante.noVacante.startsWith('VAC-');
   const vacanteIdentificador = isGuid 
     ? vacante.noVacante 
     : (vacante?.cveVacante || vacante?.id || (vacante?.noVacante ? String(vacante.noVacante).replace(/^VAC-/i, '') : ''));
-  const vacanteFolio = vacante?.cveVacante || vacante?.id || (vacante?.noVacante ? String(vacante.noVacante).replace(/^VAC-/i, '') : '—');
+  const isEmpresaGuid = empresa?.noEmpresa && String(empresa.noEmpresa).length >= 32;
+  const empresaIdentificador = isEmpresaGuid
+    ? empresa.noEmpresa
+    : (empresa?.cveEmpresa || empresa?.id || '');
+
+  const vacanteFolio = isEmpresaMode
+    ? (empresa?.cveEmpresa || empresa?.id || '—')
+    : (vacante?.cveVacante || vacante?.id || (vacante?.noVacante ? String(vacante.noVacante).replace(/^VAC-/i, '') : '—'));
   const vacanteIdNumerico = vacante?.cveVacante || vacante?.id || (vacante?.noVacante ? String(vacante.noVacante).replace(/\D/g, '') : '');
-  const vacantePuesto = vacante?.puestoOfrecido || vacante?.puesto || 'Oferta de Empleo';
-  const vacanteEmpresa = vacante?.empresa?.nombre || vacante?.empresaNombre || 'Empresa Registrada en SNE';
-  const vacanteSalario = vacante?.salario ? `$${Number(vacante.salario).toLocaleString()} MXN / mes` : 'Salario a convenir';
-  const vacanteMunicipio = vacante?.municipio?.nombre || vacante?.municipioNombre || 'Chiapas';
+  const vacantePuesto = isEmpresaMode
+    ? 'Portal de Ofertas Certificadas'
+    : (vacante?.puestoOfrecido || vacante?.puesto || 'Oferta de Empleo');
+  const vacanteEmpresa = isEmpresaMode
+    ? (empresa?.nombre || empresa?.razonSocial || 'Empresa Registrada en SNE')
+    : (vacante?.empresa?.nombre || vacante?.empresaNombre || 'Empresa Registrada en SNE');
+  const vacanteSalario = isEmpresaMode
+    ? 'Múltiples vacantes certificadas vigentes'
+    : (vacante?.salario ? `$${Number(vacante.salario).toLocaleString()} MXN / mes` : 'Salario a convenir');
+  const vacanteMunicipio = isEmpresaMode
+    ? (empresa?.municipio?.nombre || empresa?.municipioNombre || 'Chiapas')
+    : (vacante?.municipio?.nombre || vacante?.municipioNombre || 'Chiapas');
   const vacantePlazas = vacante?.noPlazas || 1;
 
   // Token activo (prop o localStorage)
   const authToken = token || localStorage.getItem('token') || localStorage.getItem('sivilab_token') || '';
 
-  // URL pública de la oferta (compatible con el host actual y base path institucional /sivilab/)
+  // URL pública de la oferta o del portal genérico de empresa
   const basePath = (import.meta.env.BASE_URL || '/sivilab/').replace(/\/$/, '');
-  const publicUrl = `${window.location.origin}${basePath}/oferta/${vacanteIdentificador}`;
+  const activeIdentificador = isEmpresaMode ? empresaIdentificador : vacanteIdentificador;
+  const publicUrl = isEmpresaMode
+    ? `${window.location.origin}${basePath}/empresa-qr/${empresaIdentificador}`
+    : `${window.location.origin}${basePath}/oferta/${vacanteIdentificador}`;
 
   // Generar código QR en alta resolución cuando el modal se abre
   useEffect(() => {
-    if (!isOpen || !vacanteIdentificador) return;
+    if (!isOpen || !activeIdentificador) return;
 
     QRCode.toDataURL(publicUrl, {
       width: 480,
@@ -82,8 +105,8 @@ export const QrOfertaModal: React.FC<QrOfertaModalProps> = ({
       .then((url) => setQrDataUrl(url))
       .catch((err) => console.error('Error generando código QR:', err));
 
-    // Consultar postulantes que han aplicado por QR
-    if (vacanteIdNumerico) {
+    // Consultar postulantes que han aplicado por QR (solo modo vacante individual)
+    if (!isEmpresaMode && vacanteIdNumerico) {
       cargarPostulaciones();
     }
   }, [isOpen, vacanteIdentificador, publicUrl, vacanteIdNumerico]);
@@ -138,7 +161,7 @@ export const QrOfertaModal: React.FC<QrOfertaModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 text-left animate-fade-in">
+    <div className={isInline ? 'w-full text-left animate-fade-in' : 'fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 text-left animate-fade-in'}>
       <style>{`
         @media print {
           * {
@@ -166,7 +189,7 @@ export const QrOfertaModal: React.FC<QrOfertaModalProps> = ({
         }
       `}</style>
 
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full relative overflow-hidden flex flex-col max-h-[92vh]">
+      <div className={`bg-white rounded-2xl border border-slate-200 relative overflow-hidden flex flex-col ${isInline ? 'w-full shadow-md' : 'shadow-2xl max-w-3xl w-full max-h-[92vh]'}`}>
         {/* Cabecera del Modal */}
         <div className="bg-gradient-to-r from-[#235b4e] via-[#1a473d] to-[#bc955c] px-6 py-4 flex items-center justify-between text-white shrink-0">
           <div className="flex items-center gap-3">
@@ -210,25 +233,27 @@ export const QrOfertaModal: React.FC<QrOfertaModalProps> = ({
             <span>Código QR y Cartel Oficial</span>
           </button>
 
-          <button
-            onClick={() => {
-              setActiveTab('postulaciones');
-              cargarPostulaciones();
-            }}
-            className={`pb-3 px-3 flex items-center gap-2 border-b-2 transition-all cursor-pointer ${
-              activeTab === 'postulaciones'
-                ? 'border-[#235b4e] text-[#235b4e]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>Candidatos Postulados por QR</span>
-            <span className={`px-2 py-0.2 rounded-full text-[10px] font-black ${
-              postulaciones.length > 0 ? 'bg-[#235b4e] text-white' : 'bg-slate-200 text-slate-600'
-            }`}>
-              {postulaciones.length}
-            </span>
-          </button>
+          {!isEmpresaMode && (
+            <button
+              onClick={() => {
+                setActiveTab('postulaciones');
+                cargarPostulaciones();
+              }}
+              className={`pb-3 px-3 flex items-center gap-2 border-b-2 transition-all cursor-pointer ${
+                activeTab === 'postulaciones'
+                  ? 'border-[#235b4e] text-[#235b4e]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              <span>Candidatos Postulados por QR</span>
+              <span className={`px-2 py-0.2 rounded-full text-[10px] font-black ${
+                postulaciones.length > 0 ? 'bg-[#235b4e] text-white' : 'bg-slate-200 text-slate-600'
+              }`}>
+                {postulaciones.length}
+              </span>
+            </button>
+          )}
         </div>
 
         {/* Contenido según pestaña */}

@@ -57,7 +57,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
           mappedRole = 'ADMIN';
         } else if (rawRole === 'CALL CENTER' || rawRole === 'CALL_CENTER') {
           mappedRole = 'CALL_CENTER';
-        } else if (res.user.idRol === 8 || rawRole === 'CONSULTOR') {
+        } else if (res.user.idRol === 8 || rawRole === 'CONSULTOR' || res.user.idRol === 9 || rawRole.includes('OSNE')) {
           mappedRole = 'ESTADISTICA';
         } else if ((res.user.idRol && res.user.idRol >= 2 && res.user.idRol <= 6) || rawRole.includes('CONSEJERO') || rawRole === 'OPERADOR OFICINA') {
           mappedRole = 'CONSEJERO';
@@ -107,7 +107,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       mappedRole = 'ADMIN';
     } else if (rawRole === 'CALL CENTER' || rawRole === 'CALL_CENTER' || data.user.idRol === 5) {
       mappedRole = 'CALL_CENTER';
-    } else if (data.user.idRol === 8 || rawRole === 'CONSULTOR') {
+    } else if (data.user.idRol === 8 || rawRole === 'CONSULTOR' || data.user.idRol === 9 || rawRole.includes('OSNE')) {
       mappedRole = 'ESTADISTICA';
     } else if ((data.user.idRol && data.user.idRol >= 2 && data.user.idRol <= 6) || rawRole.includes('CONSEJERO') || rawRole === 'OPERADOR OFICINA') {
       mappedRole = 'CONSEJERO';
@@ -428,8 +428,10 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
 
   const [newVacancyForm, setNewVacancyForm] = useState<any>({
     puestoOfrecido: '',
-    idOcupacion: 2281, // Por defecto programador
+    idClasificacionOcupacion: 0,
+    idOcupacion: 0,
     noPlazas: 1,
+    maxPostulaciones: '' as number | string,
     salario: 15000,
     idEscolaridadMin: 5,
     idEscolaridadMax: 5,
@@ -440,6 +442,11 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     horarioDe: '09:00',
     horarioA: '18:00',
     habilidades: '',
+    habilidadesList: [] as string[],
+    competencias: [] as string[],
+    competenciasList: [] as string[],
+    idiomasList: [] as any[],
+    constanciaDocumento: 'No cuenta con constancia',
     modalidades: ['Presencial'] as string[],
 
     // New detailed fields from screenshots
@@ -971,9 +978,10 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const resetNewVacancyForm = () => {
     setNewVacancyForm({
       puestoOfrecido: '',
-      idClasificacionOcupacion: 1,
-      idOcupacion: 2281,
+      idClasificacionOcupacion: 0,
+      idOcupacion: 0,
       noPlazas: 1,
+      maxPostulaciones: '' as number | string,
       salario: 15000,
       idEscolaridadMin: 5,
       idEscolaridadMax: 5,
@@ -984,6 +992,11 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       horarioDe: '09:00',
       horarioA: '18:00',
       habilidades: '',
+      habilidadesList: [] as string[],
+      competencias: [] as string[],
+      competenciasList: [] as string[],
+      idiomasList: [] as any[],
+      constanciaDocumento: 'No cuenta con constancia',
       modalidades: ['Presencial'] as string[],
       fechaRegistro: new Date().toISOString().split('T')[0],
       folioSilap: '',
@@ -1098,16 +1111,25 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     if (newVacancyForm.disponibilidadRadicarFuera) modalities.push('Disponibilidad para Radicar Fuera');
     if (newVacancyForm.licenciaMotociclista) modalities.push('Licencia de Motociclista');
     if (newVacancyForm.pasaporte) modalities.push('Pasaporte');
+    if (newVacancyForm.jornadaLaboral) {
+      const jornadaMod = newVacancyForm.jornadaLaboral.startsWith('Modalidad mixta')
+        ? 'Modalidad mixta'
+        : newVacancyForm.jornadaLaboral;
+      modalities.push(jornadaMod);
+    }
     modalities.push('Presencial');
 
     const payload: any = {
       puestoOfrecido: newVacancyForm.puestoOfrecido,
-      cveOcupacion: newVacancyForm.idOcupacion || 2281,
+      cveOcupacion: Number(newVacancyForm.idOcupacion) > 0 ? Number(newVacancyForm.idOcupacion) : null,
       noPlazas: Number(newVacancyForm.noPlazas) > 0 ? Number(newVacancyForm.noPlazas) : 1,
+      maxPostulaciones: Number(newVacancyForm.maxPostulaciones) > 0 ? Number(newVacancyForm.maxPostulaciones) : null,
       salario: newVacancyForm.salario,
       cveEscolaridadMin: newVacancyForm.idEscolaridadMin,
       cveEscolaridadMax: newVacancyForm.idEscolaridadMax || 5,
       cveEstado: newVacancyForm.ubicacionEstado || 30,
+      cveMunicipio: Number(newVacancyForm.ubicacionMunicipio || newVacancyForm.idMunicipio) || 1,
+      modalidades: modalities,
       habilidades: [
         newVacancyForm.habilidades,
         ((newVacancyForm.competencias && newVacancyForm.competencias.length > 0)

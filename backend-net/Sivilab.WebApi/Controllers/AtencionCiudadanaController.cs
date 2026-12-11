@@ -38,6 +38,17 @@ namespace Sivilab.WebApi.Controllers
             return Ok(new { Message = "Memorándum cerrado exitosamente." });
         }
 
+        [HttpPut("memorandum/{id}/reaperturar")]
+        public async Task<IActionResult> ReaperturarMemorandum(int id)
+        {
+            var reopened = await _service.ReaperturarMemorandumAsync(id);
+            if (!reopened)
+            {
+                return BadRequest(new { message = "No se pudo reaperturar el memorándum. Verifica que exista y se encuentre en estado Cerrado." });
+            }
+            return Ok(new { message = "Memorándum reaperturado exitosamente." });
+        }
+
         [HttpGet("memorandum/dashboard")]
         public async Task<IActionResult> ObtenerListado([FromQuery] string? estado)
         {

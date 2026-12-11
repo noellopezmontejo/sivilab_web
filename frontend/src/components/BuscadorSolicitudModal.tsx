@@ -15,6 +15,7 @@ interface BuscadorSolicitudModalProps {
   onSolicitudUpdated?: () => void;
   isBuscadorView?: boolean;
   isInline?: boolean;
+  previewSolicitud?: any;
 }
 
 
@@ -64,7 +65,8 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
   seekerName,
   onSolicitudUpdated,
   isBuscadorView = false,
-  isInline = false
+  isInline = false,
+  previewSolicitud
 }) => {
   const { catalogs } = useAppContext();
   const [solicitudes, setSolicitudes] = useState<any[]>([]);
@@ -167,7 +169,11 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
   // Fetch Solicitudes list, Occupation Catalogs, and Experiencias when opened
   useEffect(() => {
     if (isOpen && token) {
-      if (seekerId) {
+      if (previewSolicitud) {
+        setSolicitudes([previewSolicitud]);
+        selectSolicitudForEditing(previewSolicitud);
+        setIsCreatingNew(false);
+      } else if (seekerId) {
         loadSolicitudes();
         loadExperiencias();
       }
@@ -177,7 +183,7 @@ export const BuscadorSolicitudModal: React.FC<BuscadorSolicitudModalProps> = ({
           .catch(console.error);
       }
     }
-  }, [isOpen, token, seekerId]);
+  }, [isOpen, token, seekerId, previewSolicitud]);
 
   // Fetch Detalle Ocupaciones when cveClasificacionOcupacion changes
   useEffect(() => {

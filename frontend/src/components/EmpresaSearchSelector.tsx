@@ -6,6 +6,7 @@ import { EmpresaModal } from './EmpresaModal';
 
 interface EmpresaSearchSelectorProps {
   onSelect?: (empresa: any) => void;
+  onOpenInlineEmpresa?: (empresaToEdit: any | null) => void;
   placeholder?: string;
   className?: string;
   showRecent?: boolean;
@@ -15,6 +16,7 @@ interface EmpresaSearchSelectorProps {
 
 export const EmpresaSearchSelector: React.FC<EmpresaSearchSelectorProps> = ({
   onSelect,
+  onOpenInlineEmpresa,
   placeholder = "Buscar empresa por Razón Social, Nombre Comercial o RFC...",
   className = "",
   showRecent = true,
@@ -225,8 +227,13 @@ export const EmpresaSearchSelector: React.FC<EmpresaSearchSelectorProps> = ({
         <button
           type="button"
           onClick={() => {
-            setModalEmpresa(null);
-            setShowEmpresaModal(true);
+            if (onOpenInlineEmpresa) {
+              setIsOpen(false);
+              onOpenInlineEmpresa(null);
+            } else {
+              setModalEmpresa(null);
+              setShowEmpresaModal(true);
+            }
           }}
           className="bg-gradient-to-r from-[#13322e] to-[#1e4a43] hover:from-[#0d2320] hover:to-[#173d37] text-white font-bold text-xs uppercase tracking-wider px-3.5 py-3 rounded-xl transition-all shadow-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
           title="Registrar una nueva empresa ante el SNE"
@@ -342,8 +349,13 @@ export const EmpresaSearchSelector: React.FC<EmpresaSearchSelectorProps> = ({
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setModalEmpresa(empresa);
-                            setShowEmpresaModal(true);
+                            if (onOpenInlineEmpresa) {
+                              setIsOpen(false);
+                              onOpenInlineEmpresa(empresa);
+                            } else {
+                              setModalEmpresa(empresa);
+                              setShowEmpresaModal(true);
+                            }
                           }}
                           className="p-1.5 rounded-lg border border-slate-200 hover:border-[#13322e] hover:bg-slate-100 text-slate-500 hover:text-[#13322e] transition-colors cursor-pointer"
                           title="Modificar datos de esta empresa en modal"
@@ -382,8 +394,14 @@ export const EmpresaSearchSelector: React.FC<EmpresaSearchSelectorProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          setModalEmpresa({ nombre: query.trim() });
-                          setShowEmpresaModal(true);
+                          const draft = { nombre: query.trim() };
+                          if (onOpenInlineEmpresa) {
+                            setIsOpen(false);
+                            onOpenInlineEmpresa(draft);
+                          } else {
+                            setModalEmpresa(draft);
+                            setShowEmpresaModal(true);
+                          }
                         }}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#13322e] hover:bg-[#1e4a43] text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer"
                       >

@@ -190,6 +190,90 @@ namespace Sivilab.WebApi.Controllers
             return Ok(enviados);
         }
 
+        [HttpGet("resumen-estados")]
+        public async Task<IActionResult> GetResumenEstados([FromQuery] int top = 150)
+        {
+            var errores = new List<object>();
+            var reintentos = new List<object>();
+            var recibidosExito = new List<object>();
+
+            try
+            {
+                var connStr = _context.Database.GetConnectionString();
+                using var conn = new SqlConnection(connStr);
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "sp_Bue_Buzon_ObtenerResumenEstados";
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.Add(new SqlParameter("@Top", top));
+
+                using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    errores.Add(new
+                    {
+                        id = reader.GetInt64(0),
+                        tipoEntidad = reader.IsDBNull(1) ? "" : reader.GetString(1),
+                        idSivilab = reader.IsDBNull(2) ? (int?)null : reader.GetInt32(2),
+                        referencia = reader.IsDBNull(3) ? "" : reader.GetString(3),
+                        statusCode = reader.IsDBNull(4) ? 0 : reader.GetInt32(4),
+                        errorDetalle = reader.IsDBNull(5) ? "" : reader.GetString(5),
+                        fecha = reader.IsDBNull(6) ? DateTime.Now : reader.GetDateTime(6),
+                        origen = reader.IsDBNull(7) ? "MICROSERVICIO" : reader.GetString(7)
+                    });
+                }
+
+                if (await reader.NextResultAsync())
+                {
+                    while (await reader.ReadAsync())
+                    {
+                        reintentos.Add(new
+                        {
+                            id = reader.GetInt32(0),
+                            tipoEntidad = reader.IsDBNull(1) ? "" : reader.GetString(1),
+                            idBue = reader.IsDBNull(2) ? 0 : reader.GetInt32(2),
+                            referencia = reader.IsDBNull(3) ? "" : reader.GetString(3),
+                            estatus = reader.IsDBNull(4) ? "" : reader.GetString(4),
+                            reintentos = reader.IsDBNull(5) ? 0 : reader.GetInt32(5),
+                            ultimoError = reader.IsDBNull(6) ? "" : reader.GetString(6),
+                            proximoReintento = reader.IsDBNull(7) ? (DateTime?)null : reader.GetDateTime(7),
+                            fecha = reader.IsDBNull(8) ? DateTime.Now : reader.GetDateTime(8),
+                            jsonData = reader.IsDBNull(9) ? "" : reader.GetString(9)
+                        });
+                    }
+                }
+
+                if (await reader.NextResultAsync())
+                {
+                    while (await reader.ReadAsync())
+                    {
+                        recibidosExito.Add(new
+                        {
+                            id = reader.GetInt32(0),
+                            tipoEntidad = reader.IsDBNull(1) ? "" : reader.GetString(1),
+                            idBue = reader.IsDBNull(2) ? 0 : reader.GetInt32(2),
+                            referencia = reader.IsDBNull(3) ? "" : reader.GetString(3),
+                            estatus = reader.IsDBNull(4) ? "Incorporado" : reader.GetString(4),
+                            fecha = reader.IsDBNull(5) ? DateTime.Now : reader.GetDateTime(5),
+                            jsonData = reader.IsDBNull(6) ? "" : reader.GetString(6)
+                        });
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                return Ok(new
+                {
+                    errores,
+                    reintentos,
+                    recibidosExito,
+                    spWarning = ex.Message
+                });
+            }
+
+            return Ok(new { errores, reintentos, recibidosExito });
+        }
+
         [HttpPost("enviados/limpiar")]
         [HttpDelete("enviados")]
         public async Task<IActionResult> LimpiarEventosEnviados()
@@ -927,6 +1011,44 @@ namespace Sivilab.WebApi.Controllers
                     success = ok,
                     validacionResponse,
                     message = "Registro descartado del buzón de sincronización."
+                });
+            }
+            catch (Exception ex)
+            {
+                var detail = ex.InnerException?.Message ?? ex.Message;
+                return BadRequest(new { success = false, message = detail });
+            }
+        }
+
+        public class DescartarLoteRequest
+        {
+            public string Tipo { get; set; } = string.Empty;
+            public List<int> Ids { get; set; } = new();
+        }
+
+        [HttpPost("descartar-lote")]
+        public async Task<IActionResult> DescartarLote([FromBody] DescartarLoteRequest request)
+        {
+            var user = User?.Identity?.Name ?? "Consejero SIVILAB";
+            if (request == null || string.IsNullOrWhiteSpace(request.Tipo) || request.Ids == null || request.Ids.Count == 0)
+            {
+                return BadRequest(new { success = false, message = "Debe especificar el tipo y al menos un ID para descartar." });
+            }
+
+            try
+            {
+                int descartados = 0;
+                foreach (var id in request.Ids.Distinct())
+                {
+                    var ok = await _buetService.DescartarRegistroBuzonAsync(request.Tipo, id, user);
+                    if (ok) descartados++;
+                }
+
+                return Ok(new
+                {
+                    success = true,
+                    descartados,
+                    message = $"{descartados} registro(s) descartados del buzón de sincronización."
                 });
             }
             catch (Exception ex)

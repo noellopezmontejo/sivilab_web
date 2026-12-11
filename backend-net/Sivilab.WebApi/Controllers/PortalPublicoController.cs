@@ -116,6 +116,85 @@ namespace Sivilab.WebApi.Controllers
         }
 
         /// <summary>
+        /// Consulta pública de empresa por NoEmpresa (GUID) o CveEmpresa (ID numérico) con sus ofertas vigentes y certificadas.
+        /// </summary>
+        [AllowAnonymous]
+        [HttpGet("empresa/{identificador}")]
+        public async Task<IActionResult> ObtenerEmpresaPublicaConOfertas(string identificador)
+        {
+            if (string.IsNullOrWhiteSpace(identificador))
+            {
+                return BadRequest(new { error = "Identificador de empresa no válido." });
+            }
+
+            try
+            {
+                using var connection = new SqlConnection(_connectionString);
+                var parameters = new DynamicParameters();
+                parameters.Add("@Identificador", identificador.Trim());
+
+                using var multi = await connection.QueryMultipleAsync(
+                    "sp_Public_GetEmpresaConOfertasCertificadas",
+                    parameters,
+                    commandType: System.Data.CommandType.StoredProcedure
+                );
+
+                var empresa = await multi.ReadFirstOrDefaultAsync<dynamic>();
+                if (empresa == null)
+                {
+                    return NotFound(new { error = "La empresa solicitada no existe o no se encuentra disponible." });
+                }
+
+                var ofertasRaw = (await multi.ReadAsync<dynamic>()).ToList();
+                var ofertas = ofertasRaw.Select(v => new
+                {
+                    cveVacante = (int)v.CveVacante,
+                    noVacante = (string)v.NoVacante,
+                    puestoOfrecido = (string)v.PuestoOfrecido,
+                    noPlazas = (int)v.NoPlazas,
+                    salario = (decimal)v.Salario,
+                    diasLaboralesTipo = (string?)v.DiasLaboralesTipo,
+                    aclaracionesHorario = (string?)v.AclaracionesHorario,
+                    actividades = (string?)v.Actividades,
+                    resumenOferta = (string?)v.ResumenOferta,
+                    habilidades = (string?)v.Habilidades,
+                    competencias = (string?)v.Competencias,
+                    otrasPrest = (string?)v.OtrasPrest,
+                    prestacionesLey = v.PrestacionesLey != null ? (int)v.PrestacionesLey : 0,
+                    capacitacion = v.Capacitacion != null ? (int)v.Capacitacion : 0,
+                    planta = v.Planta != null ? (int)v.Planta : 0,
+                    promocion = v.Promocion != null ? (int)v.Promocion : 0,
+                    edadMin = v.Edad1 != null ? (int)v.Edad1 : 0,
+                    edadMax = v.Edad2 != null ? (int)v.Edad2 : 0,
+                    vigencia = (DateTime?)v.Vigencia,
+                    fechaRegistro = (DateTime?)v.Fecha_dt,
+                    estatus = (int)v.Estatus,
+                    empresaNombre = (string)v.EmpresaNombre,
+                    giroEmpresa = (string?)v.GiroEmpresa,
+                    municipioNombre = (string)v.MunicipioNombre,
+                    escolaridadMinima = (string)v.EscolaridadMinima,
+                    totalPostulacionesPublicas = (int)v.TotalPostulacionesPublicas
+                }).ToList();
+
+                return Ok(new
+                {
+                    empresa = new
+                    {
+                        cveEmpresa = (int)empresa.CveEmpresa,
+                        noEmpresa = (string)empresa.NoEmpresa,
+                        nombre = (string)empresa.Nombre,
+                        municipioNombre = (string)empresa.MunicipioNombre
+                    },
+                    ofertas
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = "Error al consultar las ofertas certificadas de la empresa.", details = ex.Message });
+            }
+        }
+
+        /// <summary>
         /// Recibe la postulación pública enviada por el candidato a través del formulario web/QR.
         /// Permite adjuntar CV opcional (PDF, Word, imagen).
         /// </summary>

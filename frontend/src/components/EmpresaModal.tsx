@@ -28,6 +28,7 @@ interface EmpresaModalProps {
   empresaToEdit?: any | null;
   buzonItem?: any | null;
   onSuccess?: (savedEmpresa: any) => void;
+  isInline?: boolean;
 }
 
 export const EmpresaModal: React.FC<EmpresaModalProps> = ({
@@ -35,7 +36,8 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
   onClose,
   empresaToEdit = null,
   buzonItem = null,
-  onSuccess
+  onSuccess,
+  isInline = false
 }) => {
   const { token, handleSelectProxyEmpresa } = useAppContext();
 
@@ -51,6 +53,8 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
   const [colonias, setColonias] = useState<{ code: string; nombre: string }[]>([]);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [estadoValidacion, setEstadoValidacion] = useState<'APROBADA' | 'EN_REVISION' | 'INFO_REQUERIDA' | 'RECHAZADA' | 'VETADA'>('APROBADA');
+  const [motivoRechazo, setMotivoRechazo] = useState('');
 
   const initialForm = {
     nombre: '',
@@ -84,6 +88,8 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setErrorMsg(null);
+      setEstadoValidacion('APROBADA');
+      setMotivoRechazo('');
       if (empresaToEdit) {
         setFormData({
           nombre: empresaToEdit.nombre || empresaToEdit.razonSocial || '',
@@ -161,6 +167,40 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
 
     setSaving(true);
     try {
+      if (isBuet && estadoValidacion !== 'APROBADA') {
+        if ((estadoValidacion === 'RECHAZADA' || estadoValidacion === 'VETADA') && !motivoRechazo.trim()) {
+          setErrorMsg(`El motivo de rechazo / observaciones es requerido para el dictamen ${estadoValidacion}.`);
+          setSaving(false);
+          return;
+        }
+        if (idBuzon) {
+          const dictRes = await api.incorporarItemBuet(
+            token,
+            'EMPRESA',
+            idBuzon,
+            estadoValidacion,
+            motivoRechazo.trim() || undefined
+          );
+          const vr = dictRes?.validacionResponse;
+          await Swal.fire({
+            icon: estadoValidacion === 'RECHAZADA' || estadoValidacion === 'VETADA' ? 'warning' : 'success',
+            title: `Dictamen ${estadoValidacion} Enviado`,
+            html: `<div class="text-left text-xs space-y-2">
+              <p>${dictRes?.mensaje || 'Dictamen enviado al Microservicio BUET.'}</p>
+              ${vr ? `<div class="p-2.5 bg-slate-50 border border-slate-200 rounded-lg font-mono text-[11px] space-y-0.5">
+                <div><strong>correlationId:</strong> ${vr.correlationId}</div>
+                <div><strong>estadoValidacion:</strong> ${vr.estadoValidacion}</div>
+                ${vr.motivoRechazo ? `<div><strong>motivoRechazo:</strong> ${vr.motivoRechazo}</div>` : ''}
+              </div>` : ''}
+            </div>`,
+            confirmButtonColor: '#13322e'
+          });
+          onSuccess?.(empresaToEdit);
+          onClose();
+          return;
+        }
+      }
+
       const payload: any = {
         nombre: formData.nombre.trim(),
         rfc: formData.rfc.trim().toUpperCase(),
@@ -221,25 +261,23 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
         razonSocial: payload.nombre
       };
 
-      // Si proviene del Buzón BUET, ejecutar incorporación en buzón y retorno a microservicio BUET
+      // Si proviene del Buzón BUET, emitir únicamente VALIDACION_RESPUESTA_SIVILAB (Regla 1: no reenviar como EMPRESA_MIGRADA_DESDE_SIVILAB)
       if (isBuet) {
+        let buetNotice = '';
         if (idBuzon) {
           try {
-            await api.incorporarItemBuet(token, 'EMPRESA', idBuzon);
+            const incRes = await api.incorporarItemBuet(
+              token,
+              'EMPRESA',
+              idBuzon,
+              estadoValidacion,
+              motivoRechazo.trim() || undefined
+            );
+            if (incRes?.validacionResponse?.correlationId) {
+              buetNotice = `Dictamen ${incRes.validacionResponse.estadoValidacion} emitido al Microservicio BUET (CorrelationId: ${incRes.validacionResponse.correlationId}).`;
+            }
           } catch (e) {
             console.warn('Aviso: Estatus de buzón actualizado previamente o vía integración', e);
-          }
-        }
-
-        let buetNotice = '';
-        if (formData.publicarBUE && finalEmpresaId) {
-          try {
-            const microRes = await api.verificarEmpresa(token, finalEmpresaId, true);
-            if (microRes?.envioMicroservicio?.remoteId) {
-              buetNotice = `Notificado al Microservicio BUET con Folio Outbox #${microRes.envioMicroservicio.remoteId}.`;
-            }
-          } catch (e: any) {
-            console.warn('Aviso notificando microservicio BUET:', e);
           }
         }
 
@@ -282,11 +320,12 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 md:p-6 animate-fade-in text-slate-800 text-left font-sans">
-      <div className="bg-white rounded-2xl border border-gob-border max-w-4xl w-full flex flex-col shadow-2xl overflow-hidden max-h-[92vh]">
+  const modalCard = (
+      <div className={`bg-white rounded-2xl border border-gob-border w-full flex flex-col overflow-hidden text-slate-800 text-left font-sans animate-fade-in ${
+        isInline ? 'shadow-md' : 'max-w-4xl shadow-2xl max-h-[92vh]'
+      }`}>
         {/* Header Institucional Premium */}
-        <div className="bg-gradient-to-r from-[#13322e] via-[#1e4a43] to-[#285c54] text-white p-5 flex justify-between items-center border-b-2 border-[#bc955c] shadow-md shrink-0">
+        <div className="bg-gradient-to-r from-[#13322e] via-[#1e4a43] to-[#285c54] text-white p-4 sm:p-5 flex justify-between items-center border-b-2 border-[#bc955c] shadow-md shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-[#f5d085] shadow-xs">
               <Building2 className="w-6 h-6" />
@@ -455,6 +494,45 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
                   Datos Correctos & Verificada
                 </span>
               </label>
+            </div>
+          )}
+
+          {isBuet && (
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <label className="text-[11px] font-black uppercase tracking-wider text-slate-700">
+                  Dictamen de Validación (Respuesta al Microservicio BUET)
+                </label>
+                <span className="text-[10px] font-mono text-slate-500">SivilabValidacionResponse</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-500 block mb-1">Estado de Validación</label>
+                  <select
+                    value={estadoValidacion}
+                    onChange={(e) => setEstadoValidacion(e.target.value as any)}
+                    className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#13322e]"
+                  >
+                    <option value="APROBADA">APROBADA (Incorporar a SIVILAB)</option>
+                    <option value="EN_REVISION">EN_REVISION (Mantener en revisión)</option>
+                    <option value="INFO_REQUERIDA">INFO_REQUERIDA (Solicitar información)</option>
+                    <option value="RECHAZADA">RECHAZADA (Rechazar registro)</option>
+                    <option value="VETADA">VETADA (Vetar registro)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                    Motivo de Rechazo / Observaciones
+                  </label>
+                  <input
+                    type="text"
+                    value={motivoRechazo}
+                    onChange={(e) => setMotivoRechazo(e.target.value)}
+                    placeholder="Opcional (requerido si rechaza o veta)"
+                    className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#13322e]"
+                  />
+                </div>
+              </div>
             </div>
           )}
 
@@ -864,7 +942,9 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
                     )}
                     <span>
                       {isBuet 
-                        ? 'Validar, Verificar e Incorporar a SIVILAB' 
+                        ? estadoValidacion === 'APROBADA'
+                          ? 'Validar, Verificar e Incorporar a SIVILAB'
+                          : `Enviar Dictamen (${estadoValidacion})`
                         : isEditing 
                           ? 'Guardar Cambios' 
                           : 'Registrar Empresa'}
@@ -876,6 +956,15 @@ export const EmpresaModal: React.FC<EmpresaModalProps> = ({
           </div>
         </form>
       </div>
+  );
+
+  if (isInline) {
+    return modalCard;
+  }
+
+  return (
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 md:p-6 animate-fade-in text-slate-800 text-left font-sans">
+      {modalCard}
     </div>
   );
 };

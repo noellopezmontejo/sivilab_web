@@ -17,6 +17,7 @@ interface InhabilitarExpedienteModalProps {
   onClose: () => void;
   onSuccess?: () => void;
   onInhabilitado?: () => void;
+  isInline?: boolean;
 }
 
 export const MOTIVOS_INHABILITACION = [
@@ -40,7 +41,8 @@ export default function InhabilitarExpedienteModal({
   candidatoTelefono,
   onClose,
   onSuccess,
-  onInhabilitado
+  onInhabilitado,
+  isInline = false
 }: InhabilitarExpedienteModalProps) {
   const effectiveId = Number(buscadorId || solicitanteId || 0);
   const effectiveNombre = buscadorNombre || candidatoNombre || 'Candidato';
@@ -93,10 +95,9 @@ export default function InhabilitarExpedienteModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+  const cardContent = (
       <div 
-        className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden flex flex-col max-h-[92vh]"
+        className={`bg-white rounded-2xl border border-slate-200 w-full overflow-hidden flex flex-col ${isInline ? 'shadow-md' : 'shadow-2xl max-w-xl max-h-[92vh]'}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header de Alerta */}
@@ -256,6 +257,15 @@ export default function InhabilitarExpedienteModal({
           </div>
         </form>
       </div>
+  );
+
+  if (isInline) {
+    return cardContent;
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+      {cardContent}
     </div>
   );
 }

@@ -36,6 +36,9 @@ namespace Sivilab.Core.Interfaces
         Task<int> RegistrarSolicitanteEnBuzonAsync(Solicitante solicitante);
         Task<int> RegistrarEmpresaEnBuzonAsync(CatEmpresa empresa);
         Task<int> RegistrarVacanteEnBuzonAsync(Vacante vacante);
+        Task<int> RegistrarSolicitanteEnBuzonAsync(Solicitante solicitante, string? validadoPor);
+        Task<int> RegistrarEmpresaEnBuzonAsync(CatEmpresa empresa, string? validadoPor);
+        Task<int> RegistrarVacanteEnBuzonAsync(Vacante vacante, string? validadoPor);
         Task<BuetConnectionTestResultDto> ProbarConexionMicroservicioAsync();
 
         // Backup automático y Auditoría

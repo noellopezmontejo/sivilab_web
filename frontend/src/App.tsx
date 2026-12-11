@@ -33,6 +33,7 @@ import EstadisticaView from './views/EstadisticaView';
 import AdminView from './views/AdminView';
 import EventosView from './views/EventosView';
 import ReportesView from './views/ReportesView';
+import ReportesForapeView from './views/ReportesForapeView';
 import TalonControlPrintView from './views/TalonControlPrintView';
 import OfertaPublicaView from './views/OfertaPublicaView';
 import BolsaPublicaView from './views/BolsaPublicaView';
@@ -159,6 +160,7 @@ function AppContent() {
   const isPublicStandaloneRoute = 
     location.pathname.startsWith('/oferta/') || 
     location.pathname.startsWith('/postulacion/') || 
+    location.pathname.startsWith('/empresa-qr/') || 
     location.pathname.startsWith('/imprimir-talon/') ||
     location.pathname === '/vacantes' ||
     location.pathname.startsWith('/vacantes') ||
@@ -168,19 +170,19 @@ function AppContent() {
     location.pathname.startsWith('/seguimiento-empresa');
 
   return (
-    <div className="min-h-screen bg-white text-gob-text flex flex-col font-sans relative">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-white text-gob-text flex flex-col font-sans relative">
 
       {/* 1. CABECERA FLOTANTE INSTITUCIONAL PREMIUM GOB.MX / SIVILAB (Solo para usuarios internos autenticados) */}
       {!isPublicStandaloneRoute && <FloatingNavbar />}
 
       {/* BREADCRUMBS OFICIALES (Migas de Pan) */}
       {!isPublicStandaloneRoute && (
-        <div className="bg-[#f5f5f7] border-b border-gob-border px-6 py-2">
-          <div className="w-full text-[10px] sm:text-xs text-slate-500 flex items-center gap-1.5 font-medium">
+        <div className="bg-[#f5f5f7] border-b border-gob-border px-3 sm:px-6 py-2">
+          <div className="w-full text-[10px] sm:text-xs text-slate-500 flex flex-wrap items-center gap-1.5 font-medium">
             <Link to="/" className="hover:text-gob-wine">Inicio</Link>
-            <ChevronRight className="w-3 h-3" />
+            <ChevronRight className="w-3 h-3 shrink-0" />
             <Link to="/" className="hover:text-gob-wine">Trámites</Link>
-            <ChevronRight className="w-3 h-3" />
+            <ChevronRight className="w-3 h-3 shrink-0" />
             <span className="text-slate-800 font-semibold">SIVILAB - Bolsa de Trabajo</span>
           </div>
         </div>
@@ -188,8 +190,8 @@ function AppContent() {
 
       {/* 2. SUBHEADER DE LA APLICACIÓN SIVILAB */}
       {!isPublicStandaloneRoute && (
-        <header className="bg-white border-b border-gob-border px-6 py-5 shadow-sm">
-          <div className="w-full flex flex-col md:flex-row items-center justify-between gap-4">
+        <header className="bg-white border-b border-gob-border px-3 sm:px-6 py-3 sm:py-5 shadow-sm">
+          <div className="w-full flex flex-col md:flex-row items-start md:items-center justify-between gap-3 sm:gap-4">
             <div className="flex items-center gap-3">
               <div className="bg-[#009887] p-2.5 rounded border border-[#d3c2b4]/30">
                 <Briefcase className="w-5.5 h-5.5 text-white" />
@@ -212,7 +214,7 @@ function AppContent() {
         </header>
       )}
 
-      <main className={isPublicStandaloneRoute ? "flex-1 w-full p-0" : "flex-1 w-full px-6 py-8"}>
+      <main className={isPublicStandaloneRoute ? "flex-1 w-full min-w-0 p-0" : "flex-1 w-full min-w-0 px-2.5 sm:px-6 py-4 sm:py-8"}>
         <Routes>
           <Route path="/" element={
             token ? <LandingView /> : <LoginView />
@@ -258,13 +260,15 @@ function AppContent() {
           <Route path="/estadistica" element={token && activeRole === 'ESTADISTICA' ? <EstadisticaView /> : <Navigate to="/" replace />} />
           <Route path="/eventos" element={token ? <EventosView /> : <Navigate to="/" replace />} />
           <Route path="/reportes" element={token && (hasPermission('VER_REPORTES') || hasPermission('REPORTE_ATENCION')) ? <ReportesView /> : <Navigate to="/" replace />} />
+          <Route path="/reportes-forape" element={token && hasPermission('REPORTES_FORAPE') ? <ReportesForapeView /> : <Navigate to="/" replace />} />
           <Route path="/admin" element={token && activeRole === 'ADMIN' ? <AdminView /> : <Navigate to="/" replace />} />
-          <Route path="/buzonbuet" element={token && activeRole === 'ADMIN' ? <BuzonBuetView /> : <Navigate to="/" replace />} />
+          <Route path="/buzonbuet" element={token && (activeRole === 'ADMIN' || hasPermission('BUZON_SIVILAB')) ? <BuzonBuetView /> : <Navigate to="/" replace />} />
           <Route path="/buzonbue" element={<Navigate to="/buzonbuet" replace />} />
-          <Route path="/validacion" element={token && (activeRole === 'ADMIN' || activeRole === 'CONSEJERO' || hasPermission('ADMIN_EMPRESAS') || hasPermission('ADMIN_OFERTAS')) ? <ValidacionView /> : <Navigate to="/" replace />} />
+          <Route path="/validacion" element={token && (activeRole === 'ADMIN' || hasPermission('VALIDACION_BUET')) ? <ValidacionView /> : <Navigate to="/" replace />} />
           <Route path="/imprimir-talon/:id" element={<TalonControlPrintView />} />
           <Route path="/oferta/:id" element={<OfertaPublicaView />} />
           <Route path="/postulacion/:id" element={<OfertaPublicaView />} />
+          <Route path="/empresa-qr/:empresaId" element={<OfertaPublicaView />} />
           <Route path="/vacantes" element={<BolsaPublicaView />} />
           <Route path="/publicar-oferta" element={<PublicarOfertaView />} />
           <Route path="/seguimiento-empresa" element={<SeguimientoEmpresaView />} />
@@ -581,9 +585,11 @@ function AppContent() {
         </div>
       </div>
 
-      {/* PIE DE PÁGINA PREMIUM DINÁMICO */}
-      <footer className={`text-white py-4 px-6 border-t border-white/20 shadow-inner transition-colors duration-300 ${
-        palette === 'jade' ? 'bg-[#009887]' : 'bg-[#bc955c]'
+      {/* PIE DE PÁGINA INSTITUCIONAL */}
+      <footer className={`text-white/90 py-3.5 px-6 border-t transition-colors duration-300 ${
+        palette === 'jade'
+          ? 'bg-[#102e28] border-[#bc955c]/30'
+          : 'bg-[#7d6035] border-[#f0dfc2]/30'
       }`}>
         <div className="w-full flex flex-col sm:flex-row justify-between items-center gap-4 text-xs font-semibold">
           {/* Links */}

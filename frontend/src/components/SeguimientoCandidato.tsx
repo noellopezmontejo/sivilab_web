@@ -503,7 +503,10 @@ export function SeguimientoCandidato({ token, buscadorId, buscadorNombre, onOpen
     );
   };
 
-  const postulaciones = items.filter(item => item.tipo.toUpperCase() === 'POSTULACION');
+  const postulaciones = items.filter(item => {
+    const tipo = (item.tipo || '').toUpperCase();
+    return tipo === 'POSTULACION' || tipo === 'COLOCACION';
+  });
   const lastCita = items.find(item => item.tipo.toUpperCase() === 'CITA');
 
   return (

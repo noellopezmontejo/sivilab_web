@@ -16,6 +16,7 @@ interface DistintivoEmpresaModalProps {
   isOpen: boolean;
   onClose: () => void;
   empresa: EmpresaDistintivoData | null;
+  isInline?: boolean;
 }
 
 function wrapCanvasText(
@@ -60,7 +61,7 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-export function DistintivoEmpresaModal({ isOpen, onClose, empresa }: DistintivoEmpresaModalProps) {
+export function DistintivoEmpresaModal({ isOpen, onClose, empresa, isInline = false }: DistintivoEmpresaModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [nombreEmpresa, setNombreEmpresa] = useState('');
   const [vacantesCount, setVacantesCount] = useState(1);
@@ -326,7 +327,7 @@ export function DistintivoEmpresaModal({ isOpen, onClose, empresa }: DistintivoE
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 print:p-0 print:bg-white">
+    <div className={isInline ? 'w-full print:p-0 print:bg-white animate-fade-in' : 'fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 print:p-0 print:bg-white'}>
       <style>{`
         @media print {
           body * {
@@ -348,7 +349,7 @@ export function DistintivoEmpresaModal({ isOpen, onClose, empresa }: DistintivoE
         }
       `}</style>
 
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 print:border-0 print:shadow-none">
+      <div className={`bg-white rounded-2xl flex flex-col overflow-hidden border border-slate-200 print:border-0 print:shadow-none ${isInline ? 'w-full shadow-md' : 'shadow-2xl w-full max-w-4xl max-h-[92vh]'}`}>
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-[#235b4e] to-[#1a473d] text-white print:hidden">
           <div className="flex items-center gap-3">

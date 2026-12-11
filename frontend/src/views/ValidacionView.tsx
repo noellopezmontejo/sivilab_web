@@ -47,17 +47,23 @@ import {
   Send,
   Code,
   MessageSquare,
-  Clock
+  Clock,
+  ArrowLeft,
+  Save,
+  RotateCcw
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { api } from '../services/api';
 import { EmpresaModal } from '../components/EmpresaModal';
 import { VacanteFormModal } from '../components/VacanteFormModal';
 import { BuetEvaluacionModal } from '../components/BuetEvaluacionModal';
-import { parseVacancyToForm } from '../utils/vacancyUtils';
+import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
+import { BuscadorSolicitudModal } from '../components/BuscadorSolicitudModal';
+import { parseVacancyToForm, mapBuetVacanteToForm, mapBuetCandidatoToForms } from '../utils/vacancyUtils';
+import { OfertaCertificacionMenu, EmpresaCertificacionMenu } from '../components/OfertaCertificacionMenu';
 
-// Salario Mínimo General Vigente para México (30 días a $248.93 = $7,468 MXN)
-const SALARIO_MINIMO_MENSUAL_MEXICO = 7468;
+// Valor de respaldo para Salario Mínimo General Vigente en México (se actualiza dinámicamente desde Admin -> Datos Claves)
+const DEFAULT_SALARIO_MINIMO_MENSUAL_MEXICO = 7468;
 
 function getVigenciaInfo(vigenciaStr?: string | null) {
   if (!vigenciaStr) {
@@ -174,6 +180,7 @@ export default function ValidacionView() {
       totalVacantes: 0,
       vacantesVerificadas: 0,
       vacantesSoloColocacion: 0,
+      vacantesBolsaInterna: 0,
       vacantesVigentes: 0,
       vacantesPendientes: 0,
       porcentajeVacantesVerificadas: 0,
@@ -185,8 +192,35 @@ export default function ValidacionView() {
   });
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [remoteCandidatos, setRemoteCandidatos] = useState<any[] | null>(null);
+  const [searchingCandidatos, setSearchingCandidatos] = useState(false);
   const [filtroVerificacion, setFiltroVerificacion] = useState<'TODOS' | 'VERIFICADOS' | 'PENDIENTES'>('TODOS');
   const [expandedEmpresas, setExpandedEmpresas] = useState<Record<number, boolean>>({});
+  const [openCertMenuKey, setOpenCertMenuKey] = useState<string | null>(null);
+  const [salarioMinimoMensual, setSalarioMinimoMensual] = useState<number>(DEFAULT_SALARIO_MINIMO_MENSUAL_MEXICO);
+
+  useEffect(() => {
+    api.getDatosClaves(token)
+      .then((res) => {
+        if (res && typeof res.salarioMinimoMensual === 'number' && res.salarioMinimoMensual > 0) {
+          setSalarioMinimoMensual(res.salarioMinimoMensual);
+        }
+      })
+      .catch(() => {
+        // Mantiene el valor de respaldo si falla la consulta
+      });
+  }, [token]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('[data-cert-menu="true"]')) {
+        setOpenCertMenuKey(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
   
   // Estados para Entrantes BUET (Buzón Inbound Webhook)
   const [entrantesBuet, setEntrantesBuet] = useState<any[]>([]);
@@ -204,9 +238,70 @@ export default function ValidacionView() {
   const [selectedBuzonItem, setSelectedBuzonItem] = useState<any | null>(null);
   const [showEvaluacionModal, setShowEvaluacionModal] = useState(false);
   const [selectedEvaluacionItem, setSelectedEvaluacionItem] = useState<any | null>(null);
+  const [isVacancyPreviewReadOnly, setIsVacancyPreviewReadOnly] = useState(false);
+  const [showBuetCandidateFormModal, setShowBuetCandidateFormModal] = useState(false);
+  const [buetCandidateFormTab, setBuetCandidateFormTab] = useState<'perfil' | 'solicitud'>('perfil');
+  const [buetCandidateFormData, setBuetCandidateFormData] = useState<any>({});
+  const [buetSolicitudPreview, setBuetSolicitudPreview] = useState<any>(null);
+  const [buetCandidateModalTitle, setBuetCandidateModalTitle] = useState<string>('');
+  const [selectedBuetFormSourceItem, setSelectedBuetFormSourceItem] = useState<any | null>(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<number | null>(null);
   const [copiedCurp, setCopiedCurp] = useState<string | null>(null);
+  const [selectedVacanteIds, setSelectedVacanteIds] = useState<number[]>([]);
+  const [selectedCandidatoIds, setSelectedCandidatoIds] = useState<number[]>([]);
+  const [selectedEmpresaIds, setSelectedEmpresaIds] = useState<number[]>([]);
+  const [sendingLoteBuzon, setSendingLoteBuzon] = useState(false);
+
+  // Perfil embebido de Candidato (sin modal)
+  const [inlineCandidatoId, setInlineCandidatoId] = useState<number | null>(null);
+  const [inlineCandidatoMeta, setInlineCandidatoMeta] = useState<any | null>(null);
+  const [inlineCandidatoData, setInlineCandidatoData] = useState<any | null>(null);
+  const [loadingInlineCandidato, setLoadingInlineCandidato] = useState(false);
+  const [savingInlineCandidato, setSavingInlineCandidato] = useState(false);
+
+  const handleOpenInlineCandidato = async (c: any) => {
+    const seekerId = Number(c.cveSolicitante || c.id);
+    if (!seekerId) return;
+    setInlineCandidatoId(seekerId);
+    setInlineCandidatoMeta(c);
+    setInlineCandidatoData(null);
+    setLoadingInlineCandidato(true);
+    try {
+      const profile = await api.getBuscadorProfileById(token, seekerId);
+      setInlineCandidatoData({
+        ...profile,
+        id: profile?.id || seekerId,
+        cveSolicitante: seekerId,
+        origenBuet: Boolean(profile?.origenBuet ?? c.origenBuet)
+      });
+    } catch (err: any) {
+      Swal.fire('Error', err?.message || 'No se pudo cargar el perfil del candidato.', 'error');
+      setInlineCandidatoId(null);
+    } finally {
+      setLoadingInlineCandidato(false);
+    }
+  };
+
+  const handleSaveInlineCandidato = async () => {
+    if (!inlineCandidatoId || !inlineCandidatoData) return;
+    setSavingInlineCandidato(true);
+    try {
+      await api.updateBuscador(token, inlineCandidatoId, inlineCandidatoData);
+      Swal.fire({
+        icon: 'success',
+        title: 'Perfil actualizado',
+        text: 'Los datos del candidato se guardaron correctamente.',
+        timer: 1800,
+        showConfirmButton: false
+      });
+      fetchResumen();
+    } catch (err: any) {
+      Swal.fire('Error al guardar', err?.message || 'No se pudieron guardar los cambios.', 'error');
+    } finally {
+      setSavingInlineCandidato(false);
+    }
+  };
 
   const fetchResumen = async () => {
     setLoading(true);
@@ -215,12 +310,55 @@ export default function ValidacionView() {
       if (res) {
         setData(res);
       }
+      if (activeTab === 'candidatos' && searchQuery.trim().length >= 2) {
+        const buscados = await api.buscarCandidatosValidacion(token, searchQuery.trim());
+        setRemoteCandidatos(Array.isArray(buscados) ? buscados : []);
+      }
     } catch (err) {
       console.error('Error al cargar resumen de validación:', err);
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (activeTab !== 'candidatos' && inlineCandidatoId !== null) {
+      setInlineCandidatoId(null);
+      setInlineCandidatoData(null);
+      setInlineCandidatoMeta(null);
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    const term = searchQuery.trim();
+    if (activeTab !== 'candidatos' || term.length < 2) {
+      setRemoteCandidatos(null);
+      setSearchingCandidatos(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchingCandidatos(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.buscarCandidatosValidacion(token, term);
+        if (!cancelled) {
+          setRemoteCandidatos(Array.isArray(res) ? res : []);
+        }
+      } catch (err) {
+        console.error('Error buscando candidatos en servidor:', err);
+      } finally {
+        if (!cancelled) {
+          setSearchingCandidatos(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [activeTab, searchQuery, token]);
 
   const fetchEntrantesBuet = async () => {
     setLoadingEntrantes(true);
@@ -337,6 +475,7 @@ export default function ValidacionView() {
         horarioEntr: p.horario_entrevistas || p.horarioEntr || existingEmpresa?.horarioEntr || '',
         diaEntr: p.dias_entrevista || p.diaEntr || existingEmpresa?.diaEntr || '',
         folioSIISNE: item.idBue ? item.idBue.toString() : (p.id || existingEmpresa?.folioSIISNE || ''),
+        noEmpresa: p.id || existingEmpresa?.noEmpresa || '',
         publicarBUE: true, // Dictaminar como Verificada para BUET
         _buzonItem: item,
         _idBuzon: item.id,
@@ -352,6 +491,41 @@ export default function ValidacionView() {
     // Para VACANTE (Módulo de Ofertas), SOLICITANTE/CANDIDATO (Perfil del Candidato) y POSTULACION (Indicativo de postulado a oferta)
     setSelectedEvaluacionItem(item);
     setShowEvaluacionModal(true);
+  };
+
+  const handleOpenBuzonInForm = async (item: any) => {
+    const tipo = (item?.tipoEntidad || '').toUpperCase();
+    setSelectedBuetFormSourceItem(item);
+    if (tipo === 'VACANTE') {
+      let extraEmpresas = data.empresas || [];
+      try {
+        const raw = typeof item?.jsonData === 'string' ? JSON.parse(item.jsonData) : (item?.jsonData || {});
+        const p = raw?.payload && typeof raw.payload === 'object' ? raw.payload : raw;
+        const empUuid = String(p?.empresa_id || '').trim().toLowerCase();
+        if (empUuid && !extraEmpresas.some((e: any) => String(e?.noEmpresa || '').trim().toLowerCase() === empUuid)) {
+          const foundApi = await api.searchEmpresas(token, empUuid);
+          if (Array.isArray(foundApi) && foundApi.length > 0) {
+            extraEmpresas = [...extraEmpresas, ...foundApi];
+          }
+        }
+      } catch {
+        // ignore fallback lookup error
+      }
+      const mapped = mapBuetVacanteToForm(item, extraEmpresas, entrantesBuet || []);
+      setNewVacancyForm(mapped);
+      setEditingVacancyId(null);
+      setIsVacancyPreviewReadOnly(true);
+      setShowNewVacancyModal(true);
+      return;
+    }
+    if (tipo === 'SOLICITANTE' || tipo === 'CANDIDATO') {
+      const { fullName, profileFormData, solicitudPreview } = mapBuetCandidatoToForms(item);
+      setBuetCandidateModalTitle(fullName);
+      setBuetCandidateFormData(profileFormData);
+      setBuetSolicitudPreview(solicitudPreview);
+      setBuetCandidateFormTab('perfil');
+      setShowBuetCandidateFormModal(true);
+    }
   };
 
   const handleGestionarCandidatoBuzon = async (item: any, parsedJson: any) => {
@@ -474,25 +648,48 @@ export default function ValidacionView() {
     setTimeout(() => setCopiedCurp(null), 2500);
   };
 
-  // Toggle verificación Empresa
-  const handleToggleVerificarEmpresa = async (empresa: any) => {
-    const nextStatus = !empresa.publicarBUE;
+  // Certificación Empresa (BUET | BOLSA_INTERNA | REVOCAR)
+  const handleToggleVerificarEmpresa = async (
+    empresa: any,
+    tipo?: 'BUET' | 'BOLSA_INTERNA' | 'REVOCAR'
+  ) => {
+    setOpenCertMenuKey(null);
+    const targetTipo: 'BUET' | 'BOLSA_INTERNA' | 'REVOCAR' =
+      tipo || (empresa.publicarBUE ? 'REVOCAR' : 'BUET');
+    const nextPublicarBUE = targetTipo === 'BUET';
+    const nextCertTipo = targetTipo === 'REVOCAR' ? null : targetTipo;
+    const wasVerificada = Boolean(empresa.publicarBUE);
+
     setProcessingId(empresa.id);
     try {
-      await api.verificarEmpresa(token, empresa.id, nextStatus);
-      showToast(nextStatus ? `Empresa "${empresa.nombre}" verificada con éxito para BUET.` : `Verificación de "${empresa.nombre}" revocada.`);
+      await api.verificarEmpresa(token, empresa.id, nextPublicarBUE, targetTipo);
+      showToast(
+        targetTipo === 'BUET'
+          ? `Empresa "${empresa.nombre}" certificada en BUET.`
+          : targetTipo === 'BOLSA_INTERNA'
+            ? `Empresa "${empresa.nombre}" certificada en Bolsa Interna.`
+            : `Certificación de "${empresa.nombre}" revocada.`
+      );
       setData((prev: any) => ({
         ...prev,
-        empresas: prev.empresas.map((e: any) => e.id === empresa.id ? { ...e, publicarBUE: nextStatus } : e),
-        vacantes: prev.vacantes.map((v: any) => v.cveEmpresa === empresa.id ? { ...v, empresaVerificada: nextStatus } : v),
+        empresas: prev.empresas.map((e: any) =>
+          e.id === empresa.id ? { ...e, publicarBUE: nextPublicarBUE, certificacionTipo: nextCertTipo } : e
+        ),
+        vacantes: prev.vacantes.map((v: any) =>
+          v.cveEmpresa === empresa.id
+            ? { ...v, empresaVerificada: nextPublicarBUE, empresaCertificacionTipo: nextCertTipo }
+            : v
+        ),
         metricas: {
           ...prev.metricas,
-          empresasVerificadas: prev.metricas.empresasVerificadas + (nextStatus ? 1 : -1),
-          empresasPendientes: prev.metricas.empresasPendientes + (nextStatus ? -1 : 1)
+          empresasVerificadas:
+            prev.metricas.empresasVerificadas + (nextPublicarBUE === wasVerificada ? 0 : nextPublicarBUE ? 1 : -1),
+          empresasPendientes:
+            prev.metricas.empresasPendientes + (nextPublicarBUE === wasVerificada ? 0 : nextPublicarBUE ? -1 : 1)
         }
       }));
     } catch (err: any) {
-      alert(err.message || 'Error al actualizar verificación de la empresa.');
+      alert(err.message || 'Error al actualizar certificación de la empresa.');
     } finally {
       setProcessingId(null);
     }
@@ -559,11 +756,19 @@ export default function ValidacionView() {
 
   // Cambiar estatus de oferta
   const handleUpdateOfertaStatus = async (vacante: any, newStatus: number) => {
+    setOpenCertMenuKey(null);
     setProcessingId(vacante.id);
     try {
-      const willPublish = newStatus === 8 ? true : undefined;
+      const willPublish = newStatus === 8;
       await api.updateOfertaEstatus(token, vacante.id, newStatus, willPublish);
-      const label = newStatus === 8 ? 'VERIFICADA con Sello Oficial' : newStatus === 7 ? 'SOLO PARA COLOCACIÓN' : 'VIGENTE';
+      const label =
+        newStatus === 8
+          ? 'BUET (Sello Oficial · Estatus 8)'
+          : newStatus === 7
+            ? 'Solo Colocación SNE (Estatus 7)'
+            : newStatus === 9
+              ? 'Bolsa Interna SIVILAB (Estatus 9)'
+              : 'Certificación Revocada · Vigente (Estatus 1)';
       showToast(`Oferta "${vacante.puestoOfrecido}" actualizada a: ${label}`);
       
       setData((prev: any) => ({
@@ -571,12 +776,27 @@ export default function ValidacionView() {
         vacantes: prev.vacantes.map((v: any) => v.id === vacante.id ? { 
           ...v, 
           estatus: newStatus, 
-          publicarBUE: newStatus === 8 ? true : v.publicarBUE 
+          publicarBUE: willPublish 
         } : v)
       }));
       fetchResumen();
     } catch (err: any) {
-      alert(err.message || 'Error al actualizar estatus de la oferta.');
+      let msg = err?.message || 'Error al actualizar estatus de la oferta.';
+      const jsonMatch = msg.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        try {
+          const parsed = JSON.parse(jsonMatch[0]);
+          if (parsed?.error) msg = parsed.error;
+          else if (parsed?.message) msg = parsed.message;
+        } catch {}
+      }
+      Swal.fire({
+        icon: 'warning',
+        title: 'Acción no permitida',
+        text: msg,
+        confirmButtonColor: '#13322e',
+        confirmButtonText: 'Entendido'
+      });
     } finally {
       setProcessingId(null);
     }
@@ -703,12 +923,14 @@ export default function ValidacionView() {
       const parsed = parseVacancyToForm(fullVacante || vacanteSummary);
       setNewVacancyForm(parsed);
       setEditingVacancyId(vacanteId);
+      setIsVacancyPreviewReadOnly(false);
       setShowNewVacancyModal(true);
     } catch (err) {
       console.warn('Fallback al resumen de vacante:', err);
       const parsed = parseVacancyToForm(vacanteSummary);
       setNewVacancyForm(parsed);
       setEditingVacancyId(vacanteId);
+      setIsVacancyPreviewReadOnly(false);
       setShowNewVacancyModal(true);
     } finally {
       setProcessingId(null);
@@ -757,7 +979,7 @@ export default function ValidacionView() {
   const validateOferta = (v: any) => {
     const hasFolioSilap = Boolean((v.folioSIISNE && v.folioSIISNE.trim().length > 0) || (v.noVacante && v.noVacante.trim().length > 0));
     const salarioNum = Number(v.salario || 0);
-    const isSalarioMayorMinimo = salarioNum >= SALARIO_MINIMO_MENSUAL_MEXICO;
+    const isSalarioMayorMinimo = salarioNum >= salarioMinimoMensual;
     const hasPrestacionesLey = Boolean(v.prestacionesLey);
 
     const hasPuesto = Boolean(v.puestoOfrecido && v.puestoOfrecido.trim().length >= 3);
@@ -888,21 +1110,106 @@ export default function ValidacionView() {
 
   const filteredCandidatos = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    return (data.candidatos || []).filter((c: any) => {
-      const matchesSearch = !q || 
-        (c.nombreCompleto && c.nombreCompleto.toLowerCase().includes(q)) || 
+    const source = remoteCandidatos !== null ? remoteCandidatos : (data.candidatos || []);
+    return source.filter((c: any) => {
+      const matchesSearch = !q ||
+        (c.cveSolicitante != null && String(c.cveSolicitante).toLowerCase().includes(q)) ||
+        (c.nombreCompleto && c.nombreCompleto.toLowerCase().includes(q)) ||
         (c.curp && c.curp.toLowerCase().includes(q)) ||
         (c.email && c.email.toLowerCase().includes(q)) ||
         (c.telefono && c.telefono.includes(q)) ||
-        (c.folioSILAP && c.folioSILAP.toLowerCase().includes(q));
-      const matchesFilter = filtroVerificacion === 'TODOS' 
-        ? true 
-        : filtroVerificacion === 'VERIFICADOS' 
-          ? Boolean(c.publicarBUE) 
+        (c.folioSILAP && c.folioSILAP.toLowerCase().includes(q)) ||
+        (c.noCandidato && c.noCandidato.toLowerCase().includes(q));
+      const matchesFilter = filtroVerificacion === 'TODOS'
+        ? true
+        : filtroVerificacion === 'VERIFICADOS'
+          ? Boolean(c.publicarBUE)
           : !c.publicarBUE;
       return matchesSearch && matchesFilter;
     });
-  }, [data.candidatos, searchQuery, filtroVerificacion]);
+  }, [data.candidatos, remoteCandidatos, searchQuery, filtroVerificacion]);
+
+  const currentTabIds = useMemo(() => {
+    if (activeTab === 'vacantes') return filteredVacantes.map((v: any) => Number(v.id)).filter((id: number) => !Number.isNaN(id));
+    if (activeTab === 'candidatos') return filteredCandidatos.map((c: any) => Number(c.id)).filter((id: number) => !Number.isNaN(id));
+    if (activeTab === 'empresas') return filteredEmpresas.map((e: any) => Number(e.id)).filter((id: number) => !Number.isNaN(id));
+    return [] as number[];
+  }, [activeTab, filteredVacantes, filteredCandidatos, filteredEmpresas]);
+
+  const currentSelectedIds =
+    activeTab === 'vacantes'
+      ? selectedVacanteIds
+      : activeTab === 'candidatos'
+        ? selectedCandidatoIds
+        : activeTab === 'empresas'
+          ? selectedEmpresaIds
+          : [];
+
+  const setCurrentSelectedIds = (ids: number[]) => {
+    if (activeTab === 'vacantes') setSelectedVacanteIds(ids);
+    else if (activeTab === 'candidatos') setSelectedCandidatoIds(ids);
+    else if (activeTab === 'empresas') setSelectedEmpresaIds(ids);
+  };
+
+  const allCurrentSelected =
+    currentTabIds.length > 0 && currentTabIds.every((id: number) => currentSelectedIds.includes(id));
+
+  const handleToggleSelectAllTab = () => {
+    if (allCurrentSelected) {
+      setCurrentSelectedIds([]);
+    } else {
+      setCurrentSelectedIds(currentTabIds);
+    }
+  };
+
+  const handleEnviarSeleccionadosAlBuzon = async () => {
+    const idsToSend = currentSelectedIds.length > 0 ? currentSelectedIds : currentTabIds;
+    if (idsToSend.length === 0) {
+      showToast('No hay registros visibles para mandar al Buzón SIVILAB.');
+      return;
+    }
+
+    const tipo: 'EMPRESA' | 'VACANTE' | 'CANDIDATO' =
+      activeTab === 'empresas' ? 'EMPRESA' : activeTab === 'vacantes' ? 'VACANTE' : 'CANDIDATO';
+    const labelEntidad =
+      activeTab === 'empresas' ? 'empresas' : activeTab === 'vacantes' ? 'ofertas laborales' : 'candidatos';
+
+    const confirm = await Swal.fire({
+      title: `¿Mandar ${idsToSend.length} ${labelEntidad} al Buzón SIVILAB?`,
+      text: `Se validarán para BUET y se enviarán al Buzón SIVILAB para su despacho al Microservicio BUET.`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#13322e',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Sí, mandar al Buzón',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!confirm.isConfirmed) return;
+
+    setSendingLoteBuzon(true);
+    try {
+      const res = await api.enviarLoteAlBuzonSivilab(token, tipo, idsToSend);
+      setCurrentSelectedIds([]);
+      await fetchResumen();
+      const result = await Swal.fire({
+        icon: 'success',
+        title: 'Enviado al Buzón SIVILAB',
+        text: res.message || `${res.procesados} ${labelEntidad} enviados al Buzón SIVILAB.`,
+        showCancelButton: true,
+        confirmButtonColor: '#13322e',
+        cancelButtonColor: '#64748b',
+        confirmButtonText: 'Ir al Buzón SIVILAB',
+        cancelButtonText: 'Seguir aquí'
+      });
+      if (result.isConfirmed) {
+        navigate('/buzonbuet');
+      }
+    } catch (err: any) {
+      Swal.fire('Error', err.message || 'No se pudo enviar el lote al Buzón SIVILAB.', 'error');
+    } finally {
+      setSendingLoteBuzon(false);
+    }
+  };
 
   const pendientesBuzonCount = useMemo(() => {
     return (entrantesBuet || []).filter((item: any) => {
@@ -983,21 +1290,22 @@ export default function ValidacionView() {
   return (
     <div className="space-y-6 animate-fade-in text-slate-800 text-left font-sans pb-16">
       {/* 1. Header Institucional */}
-      <div className="bg-gradient-to-r from-[#13322e] via-[#1e4a43] to-[#285c54] rounded-2xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden border border-[#bc955c]/30">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-radial from-white/10 to-transparent pointer-events-none" />
+      <div className="bg-gradient-to-r from-[#0e2923] via-[#13322e] to-[#1a443e] rounded-xl p-6 sm:p-7 text-white shadow-md relative overflow-hidden border border-[#bc955c]/40">
+        <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#98733d] via-[#e2c99f] to-[#98733d]" />
+        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-radial from-[#bc955c]/10 to-transparent pointer-events-none" />
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative z-10">
           <div>
             <div className="flex items-center gap-2 mb-2 flex-wrap">
-              <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-[#bc955c] text-slate-950 flex items-center gap-1 shadow-sm">
+              <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-widest bg-[#bc955c] text-[#0f241f] flex items-center gap-1">
                 <Award className="w-3.5 h-3.5" />
                 Certificación Institucional BUET
               </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/15 text-slate-100 border border-white/20">
-                SIVILAB • SNE Chiapas
+              <span className="px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-white/10 text-[#e8d5b2] border border-[#bc955c]/30">
+                SIVILAB · SNE Chiapas
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white flex items-center gap-3">
-              <ShieldCheck className="w-8 h-8 text-[#f5d085]" />
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white flex items-center gap-2.5 border-none pb-0 mb-0">
+              <ShieldCheck className="w-7 h-7 text-[#e2c99f]" />
               Módulo de Validación Institucional
             </h1>
             <p className="text-xs sm:text-sm text-slate-200 mt-1 max-w-3xl leading-relaxed">
@@ -1084,6 +1392,25 @@ export default function ValidacionView() {
             <p className="text-3xl font-black text-slate-900">{data.metricas.vacantesVerificadas}</p>
             <p className="text-xs text-slate-500 font-medium">de {data.metricas.totalVacantes} ofertas</p>
           </div>
+          <div className="flex items-center justify-between bg-amber-50/80 border border-amber-200/80 rounded-lg px-2.5 py-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-900">
+              No. Plazas enviadas a BUET
+            </span>
+            <span className="text-xs font-black font-mono text-amber-950">
+              {data.metricas.plazasVerificadas ??
+                (data.vacantes || [])
+                  .filter((v: any) => v.estatus === 8 || v.publicarBUE)
+                  .reduce((acc: number, v: any) => acc + (Number(v.noPlazas) > 0 ? Number(v.noPlazas) : 1), 0)}{' '}
+              <span className="font-semibold text-amber-800/80 text-[10px]">
+                de{' '}
+                {data.metricas.totalPlazas ??
+                  (data.vacantes || []).reduce(
+                    (acc: number, v: any) => acc + (Number(v.noPlazas) > 0 ? Number(v.noPlazas) : 1),
+                    0
+                  )}
+              </span>
+            </span>
+          </div>
           <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
             <div 
               className="bg-amber-500 h-full transition-all duration-500 rounded-full" 
@@ -1096,30 +1423,42 @@ export default function ValidacionView() {
           </p>
         </div>
 
-        {/* Solo para Colocación */}
+        {/* Solo Colocación / Bolsa Interna */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
               <Users className="w-4 h-4 text-indigo-600" />
-              Solo Colocación SNE
+              Colocación / Interna
             </span>
             <span className="text-xs font-black font-mono px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">
-              Estatus 7
+              Est. 7 · 9
             </span>
           </div>
-          <div className="flex items-baseline justify-between">
-            <p className="text-3xl font-black text-indigo-900">{data.metricas.vacantesSoloColocacion}</p>
-            <p className="text-xs text-slate-500 font-medium">ofertas internas</p>
+          <div className="flex items-baseline justify-between gap-2">
+            <div>
+              <p className="text-3xl font-black text-indigo-900">
+                {(data.metricas.vacantesSoloColocacion || 0) + (data.metricas.vacantesBolsaInterna || 0)}
+              </p>
+              <p className="text-[10px] text-slate-500 font-medium">ofertas internas</p>
+            </div>
+            <div className="text-right space-y-0.5">
+              <div className="text-[10px] font-bold text-indigo-700">
+                Solo Colocación (7): <span className="font-mono font-black">{data.metricas.vacantesSoloColocacion || 0}</span>
+              </div>
+              <div className="text-[10px] font-bold text-[#235b4e]">
+                Bolsa Interna (9): <span className="font-mono font-black">{data.metricas.vacantesBolsaInterna || 0}</span>
+              </div>
+            </div>
           </div>
           <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
             <div 
               className="bg-indigo-600 h-full transition-all duration-500 rounded-full" 
-              style={{ width: `${data.metricas.totalVacantes > 0 ? (data.metricas.vacantesSoloColocacion * 100 / data.metricas.totalVacantes) : 0}%` }} 
+              style={{ width: `${data.metricas.totalVacantes > 0 ? (((data.metricas.vacantesSoloColocacion || 0) + (data.metricas.vacantesBolsaInterna || 0)) * 100 / data.metricas.totalVacantes) : 0}%` }} 
             />
           </div>
           <p className="text-[10px] text-indigo-700 font-semibold flex items-center gap-1">
             <Target className="w-3 h-3 text-indigo-600" />
-            Vinculación exclusiva por consejero
+            Certificación SNE e Interna
           </p>
         </div>
 
@@ -1153,30 +1492,33 @@ export default function ValidacionView() {
         {/* 5. Buzón Entrante BUET */}
         <div 
           onClick={() => setActiveTab('entrantes_buet')}
-          className="bg-gradient-to-br from-indigo-50 to-purple-50 p-5 rounded-2xl border-2 border-indigo-200 shadow-sm space-y-3 relative overflow-hidden cursor-pointer hover:border-indigo-400 transition-all group"
+          className="bg-white p-5 rounded-xl border border-[#bc955c]/50 border-l-4 border-l-[#bc955c] shadow-xs space-y-3 relative overflow-hidden cursor-pointer hover:border-[#13322e]/40 hover:shadow-sm transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
-              <Inbox className="w-4 h-4 text-indigo-600 group-hover:scale-110 transition-transform" />
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#13322e] flex items-center gap-1.5">
+              <Inbox className="w-4 h-4 text-[#98733d] transition-transform" />
               Buzón Entrante BUET
             </span>
-            <span className="text-xs font-black font-mono px-2 py-0.5 rounded-full bg-indigo-600 text-white">
+            <span className="text-xs font-bold font-mono tabular-nums px-2 py-0.5 rounded-md bg-[#13322e] text-[#e8cf9b]">
               {pendientesBuzonCount}
             </span>
           </div>
           <div className="flex items-baseline justify-between">
-            <p className="text-3xl font-black text-indigo-950">{pendientesBuzonCount}</p>
-            <p className="text-xs text-indigo-700 font-medium">por incorporar</p>
+            <p className="text-3xl font-extrabold tabular-nums text-[#13322e]">{pendientesBuzonCount}</p>
+            <p className="text-xs text-slate-500 font-medium">por incorporar</p>
           </div>
-          <div className="w-full bg-indigo-100 h-2 rounded-full overflow-hidden">
+          <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
             <div 
-              className="bg-indigo-600 h-full transition-all duration-500 rounded-full" 
+              className="bg-[#bc955c] h-full transition-all duration-500 rounded-full" 
               style={{ width: `${Math.min(100, pendientesBuzonCount * 20)}%` }} 
             />
           </div>
-          <p className="text-[10px] text-indigo-800 font-bold flex items-center justify-between">
-            <span>📥 Eventos vía Webhook</span>
-            <span className="text-[9px] underline group-hover:text-indigo-900">Ver pendientes →</span>
+          <p className="text-[10.5px] text-slate-600 font-semibold flex items-center justify-between">
+            <span className="flex items-center gap-1">
+              <Share2 className="w-3 h-3 text-[#98733d]" />
+              Eventos vía Webhook
+            </span>
+            <span className="text-[10px] font-bold text-[#13322e] group-hover:underline">Ver pendientes →</span>
           </p>
         </div>
       </div>
@@ -1209,7 +1551,7 @@ export default function ValidacionView() {
             </div>
             <ul className="space-y-1 text-[11px] text-slate-600 pl-1">
               <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">1.</span> <span>Folio SILAP / SIISNE activo.</span></li>
-              <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">2.</span> <span>Salario mayor al mínimo legal en México (${SALARIO_MINIMO_MENSUAL_MEXICO.toLocaleString()} MXN).</span></li>
+              <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">2.</span> <span>Salario mayor al mínimo legal en México (${salarioMinimoMensual.toLocaleString()} MXN).</span></li>
               <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">3.</span> <span>Prestaciones de Ley otorgadas.</span></li>
               <li className="flex items-start gap-1.5"><span className="font-bold text-[#13322e]">4.</span> <span>Campos completos con datos válidos (Plazas, Escolaridad, Clasificación y Actividades).</span></li>
             </ul>
@@ -1277,16 +1619,16 @@ export default function ValidacionView() {
             <button
               type="button"
               onClick={() => setActiveTab('entrantes_buet')}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shadow-2xs relative ${
+              className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer relative border ${
                 activeTab === 'entrantes_buet'
-                  ? 'bg-gradient-to-r from-indigo-900 to-indigo-800 text-white shadow-sm font-black'
-                  : 'bg-indigo-50/80 text-indigo-900 hover:bg-indigo-100 border border-indigo-200'
+                  ? 'bg-[#13322e] text-white border-[#bc955c]/60 shadow-sm font-bold'
+                  : 'bg-[#faf8f4] text-[#13322e] hover:bg-[#f2ede2] border-[#bc955c]/40'
               }`}
             >
-              <Inbox className="w-4 h-4 text-amber-300" />
-              <span>4. 📥 Buzón SIVILAB ({pendientesBuzonCount})</span>
+              <Inbox className={`w-4 h-4 ${activeTab === 'entrantes_buet' ? 'text-[#e2c99f]' : 'text-[#98733d]'}`} />
+              <span>4. Buzón SIVILAB ({pendientesBuzonCount})</span>
               {pendientesBuzonCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 ml-1">
+                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-[#bc955c] text-[#0f241f] ml-1">
                   {pendientesBuzonCount}
                 </span>
               )}
@@ -1404,16 +1746,24 @@ export default function ValidacionView() {
                 activeTab === 'vacantes' 
                   ? 'ofertas o empresas...' 
                   : activeTab === 'candidatos' 
-                    ? 'candidatos por nombre, CURP, teléfono...' 
+                    ? 'candidatos por folio, nombre, CURP, teléfono...' 
                     : activeTab === 'empresas' 
                       ? 'empresas...' 
                       : 'entrantes del buzón por referencia, ID BUET...'
               }`}
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#13322e] focus:ring-1 focus:ring-[#13322e]/20 text-slate-800 font-medium"
+              className={`w-full pl-9 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#13322e] focus:ring-1 focus:ring-[#13322e]/20 text-slate-800 font-medium ${
+                activeTab === 'candidatos' && searchingCandidatos ? 'pr-28' : 'pr-4'
+              }`}
             />
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+            {activeTab === 'candidatos' && searchingCandidatos && (
+              <span className="absolute right-2.5 top-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-50 text-[#13322e] border border-emerald-200 text-[11px] font-bold pointer-events-none">
+                <RefreshCw className="w-3 h-3 animate-spin" />
+                Buscando...
+              </span>
+            )}
           </div>
 
           {activeTab === 'entrantes_buet' ? (
@@ -1464,8 +1814,44 @@ export default function ValidacionView() {
               </div>
             </div>
           ) : (
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+            <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
+              <button
+                type="button"
+                onClick={handleToggleSelectAllTab}
+                disabled={currentTabIds.length === 0}
+                className={`px-3 py-1.5 rounded-xl font-bold text-[11px] uppercase tracking-wider border transition-all cursor-pointer disabled:opacity-40 flex items-center gap-1.5 ${
+                  allCurrentSelected
+                    ? 'bg-[#13322e] text-white border-[#13322e] shadow-xs'
+                    : 'bg-white text-[#13322e] border-slate-300 hover:bg-slate-50'
+                }`}
+                title="Seleccionar o deseleccionar todos los registros filtrados de esta pestaña"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>
+                  {allCurrentSelected
+                    ? `Deseleccionar (${currentSelectedIds.length})`
+                    : `Seleccionar todas (${currentTabIds.length})`}
+                </span>
+              </button>
+
+              {currentSelectedIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleEnviarSeleccionadosAlBuzon}
+                  disabled={sendingLoteBuzon}
+                  className="px-3.5 py-1.5 rounded-xl font-bold text-[11px] uppercase tracking-wider bg-[#bc955c] hover:bg-[#a37e47] text-white shadow-xs transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                  title="Validar y mandar los registros seleccionados al Buzón SIVILAB"
+                >
+                  <Inbox className={`w-3.5 h-3.5 ${sendingLoteBuzon ? 'animate-pulse' : ''}`} />
+                  <span>
+                    {sendingLoteBuzon
+                      ? 'Enviando al Buzón...'
+                      : `Mandar al Buzón (${currentSelectedIds.length})`}
+                  </span>
+                </button>
+              )}
+
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1 ml-1">
                 <Sliders className="w-3 h-3" />
                 Filtrar Certificación:
               </span>
@@ -1542,6 +1928,11 @@ export default function ValidacionView() {
                                       <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                                       Empresa Verificada BUET
                                     </span>
+                                  ) : empresa.certificacionTipo === 'BOLSA_INTERNA' ? (
+                                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#13322e] text-[#e8cf9b] border border-[#bc955c]/40 inline-flex items-center gap-1 shadow-2xs">
+                                      <Building2 className="w-3 h-3 text-[#bc955c]" />
+                                      Certificada · Bolsa Interna
+                                    </span>
                                   ) : (
                                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200 inline-flex items-center gap-1">
                                       <AlertTriangle className="w-3 h-3 text-amber-600" />
@@ -1611,28 +2002,17 @@ export default function ValidacionView() {
 
                           {/* Acciones de la Empresa */}
                           <div className="flex items-center gap-2 self-stretch lg:self-center justify-between lg:justify-end pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
-                            <button
-                              type="button"
-                              onClick={() => handleToggleVerificarEmpresa(empresa)}
-                              disabled={processingId === empresa.id}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5 ${
-                                isEmpresaVerificada
-                                  ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
-                                  : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                              }`}
-                            >
-                              {isEmpresaVerificada ? (
-                                <>
-                                  <X className="w-3.5 h-3.5" />
-                                  <span>Revocar Empresa</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Award className="w-3.5 h-3.5 text-[#f5d085]" />
-                                  <span>Verificar Empresa</span>
-                                </>
-                              )}
-                            </button>
+                            <EmpresaCertificacionMenu
+                              empresa={empresa}
+                              isOpen={openCertMenuKey === `emp-card-${empresa.id}`}
+                              isWorking={processingId === empresa.id}
+                              onToggle={() =>
+                                setOpenCertMenuKey((prev) =>
+                                  prev === `emp-card-${empresa.id}` ? null : `emp-card-${empresa.id}`
+                                )
+                              }
+                              onSelectTipo={(tipo) => handleToggleVerificarEmpresa(empresa, tipo)}
+                            />
 
                             {isEmpresaVerificada && (
                               <button
@@ -1689,8 +2069,9 @@ export default function ValidacionView() {
                             {vacantes.map((v: any) => {
                               const checkOferta = validateOferta(v);
                               const vigenciaInfo = getVigenciaInfo(v.vigencia);
-                              const isVerificada = v.estatus === 8 || Boolean(v.publicarBUE);
+                              const isVerificada = v.estatus === 8;
                               const isSoloColocacion = v.estatus === 7;
+                              const isBolsaInterna = v.estatus === 9;
                               const isWorking = processingId === v.id;
 
                               return (
@@ -1701,7 +2082,9 @@ export default function ValidacionView() {
                                       ? 'border-amber-300/80 bg-gradient-to-r from-amber-50/30 to-white' 
                                       : isSoloColocacion
                                         ? 'border-indigo-200 bg-indigo-50/20'
-                                        : 'border-slate-200 bg-white hover:border-slate-300'
+                                        : isBolsaInterna
+                                          ? 'border-emerald-200 bg-emerald-50/20'
+                                          : 'border-slate-200 bg-white hover:border-slate-300'
                                   }`}
                                 >
                                   <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
@@ -1715,7 +2098,7 @@ export default function ValidacionView() {
                                         {isVerificada && (
                                           <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-white text-[9px] font-black uppercase tracking-wider shadow-xs inline-flex items-center gap-1">
                                             <Award className="w-3 h-3 text-amber-200 fill-amber-200" />
-                                            Sello Oficial Verificada (8)
+                                            Certificación BUET (8)
                                           </span>
                                         )}
 
@@ -1723,6 +2106,13 @@ export default function ValidacionView() {
                                           <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[9px] font-black uppercase tracking-wider inline-flex items-center gap-1">
                                             <Users className="w-3 h-3 text-indigo-600" />
                                             Solo Colocación SNE (7)
+                                          </span>
+                                        )}
+
+                                        {isBolsaInterna && (
+                                          <span className="px-2.5 py-0.5 rounded-full bg-[#13322e] text-[#e8cf9b] text-[9px] font-black uppercase tracking-wider inline-flex items-center gap-1 border border-[#bc955c]/40">
+                                            <Building2 className="w-3 h-3 text-[#bc955c]" />
+                                            Bolsa Interna SIVILAB (9)
                                           </span>
                                         )}
                                       </div>
@@ -1778,7 +2168,7 @@ export default function ValidacionView() {
                                           checkOferta.isSalarioMayorMinimo 
                                             ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
                                             : 'bg-rose-50 text-rose-700 border-rose-200'
-                                        }`} title={checkOferta.isSalarioMayorMinimo ? 'Salario igual o mayor al mínimo ($7,468 MXN)' : '¡Alerta! Salario por debajo del mínimo legal en México'}>
+                                        }`} title={checkOferta.isSalarioMayorMinimo ? `Salario igual o mayor al mínimo ($${salarioMinimoMensual.toLocaleString()} MXN)` : '¡Alerta! Salario por debajo del mínimo legal en México'}>
                                           {checkOferta.isSalarioMayorMinimo ? <Check className="w-2.5 h-2.5 text-emerald-600" /> : <AlertTriangle className="w-2.5 h-2.5 text-rose-600" />}
                                           2. Salario &gt; Mínimo
                                         </span>
@@ -1807,43 +2197,24 @@ export default function ValidacionView() {
 
                                     {/* Botones de Acción para la Oferta */}
                                     <div className="flex items-center gap-2 self-end md:self-center shrink-0">
-                                      {v.estatus !== 8 && (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleUpdateOfertaStatus(v, 8)}
-                                          disabled={isWorking}
-                                          className="px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white transition-all cursor-pointer shadow-xs inline-flex items-center gap-1"
-                                          title="Asignar Estatus 8 y Sello Oficial Verificada"
-                                        >
-                                          <Award className="w-3.5 h-3.5 text-amber-100 fill-amber-100" />
-                                          <span>Otorgar Sello (8)</span>
-                                        </button>
-                                      )}
-
-                                      {v.estatus !== 7 && (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleUpdateOfertaStatus(v, 7)}
-                                          disabled={isWorking}
-                                          className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold uppercase tracking-wider bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition-all cursor-pointer inline-flex items-center gap-1"
-                                          title="Marcar como Solo para Colocación interna SNE"
-                                        >
-                                          <Users className="w-3 h-3 text-indigo-600" />
-                                          <span>Solo Colocación (7)</span>
-                                        </button>
-                                      )}
-
-                                      {v.estatus === 8 && (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleUpdateOfertaStatus(v, 1)}
-                                          disabled={isWorking}
-                                          className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all cursor-pointer"
-                                          title="Regresar a estatus 1 Vigente"
-                                        >
-                                          Revocar Sello
-                                        </button>
-                                      )}
+                                      <OfertaCertificacionMenu
+                                        vacante={v}
+                                        isOpen={openCertMenuKey === `card-${v.id}`}
+                                        isWorking={isWorking}
+                                        empresaCertificacion={
+                                          empresa?.publicarBUE
+                                            ? 'BUET'
+                                            : empresa?.certificacionTipo === 'BOLSA_INTERNA'
+                                              ? 'BOLSA_INTERNA'
+                                              : null
+                                        }
+                                        onToggle={() =>
+                                          setOpenCertMenuKey((prev) =>
+                                            prev === `card-${v.id}` ? null : `card-${v.id}`
+                                          )
+                                        }
+                                        onSelectStatus={(newStatus) => handleUpdateOfertaStatus(v, newStatus)}
+                                      />
 
                                       {isVerificada && (
                                         <button
@@ -1991,11 +2362,15 @@ export default function ValidacionView() {
                             <td className="p-4 font-sans">
                               {v.estatus === 8 ? (
                                 <span className="px-2.5 py-0.5 text-[9px] font-black bg-amber-100 text-amber-950 rounded-full border border-amber-300 uppercase">
-                                  8 - Verificada
+                                  8 - BUET
                                 </span>
                               ) : v.estatus === 7 ? (
                                 <span className="px-2.5 py-0.5 text-[9px] font-black bg-indigo-100 text-indigo-800 rounded-full border border-indigo-300 uppercase">
                                   7 - Solo Colocación
+                                </span>
+                              ) : v.estatus === 9 ? (
+                                <span className="px-2.5 py-0.5 text-[9px] font-black bg-[#13322e] text-[#e8cf9b] rounded-full border border-[#bc955c]/40 uppercase">
+                                  9 - Bolsa Interna
                                 </span>
                               ) : v.estatus === 1 ? (
                                 <span className="px-2.5 py-0.5 text-[9px] font-bold bg-emerald-100 text-emerald-700 rounded border border-emerald-300 uppercase">
@@ -2008,39 +2383,22 @@ export default function ValidacionView() {
                               )}
                             </td>
                             <td className="p-4 text-right space-x-1.5">
-                              {v.estatus !== 8 && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateOfertaStatus(v, 8)}
-                                  disabled={isWorking}
-                                  className="px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white transition-all cursor-pointer shadow-xs inline-flex items-center gap-1"
-                                >
-                                  <Award className="w-3 h-3 text-amber-100 fill-amber-100" />
-                                  <span>Sello (8)</span>
-                                </button>
-                              )}
+                              <OfertaCertificacionMenu
+                                vacante={v}
+                                isOpen={openCertMenuKey === `table-${v.id}`}
+                                isWorking={isWorking}
+                                compact
+                                onToggle={() =>
+                                  setOpenCertMenuKey((prev) =>
+                                    prev === `table-${v.id}` ? null : `table-${v.id}`
+                                  )
+                                }
+                                onSelectStatus={(newStatus) => handleUpdateOfertaStatus(v, newStatus)}
+                              />
 
-                              {v.estatus !== 7 && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateOfertaStatus(v, 7)}
-                                  disabled={isWorking}
-                                  className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition-all cursor-pointer"
-                                >
-                                  Colocación (7)
-                                </button>
-                              )}
 
-                              {v.estatus === 8 && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateOfertaStatus(v, 1)}
-                                  disabled={isWorking}
-                                  className="px-2 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all cursor-pointer"
-                                >
-                                  Revocar
-                                </button>
-                              )}
+
+
 
                               {isVerificada && (
                                 <button
@@ -2107,7 +2465,79 @@ export default function ValidacionView() {
       {/* ========================================================================= */}
       {activeTab === 'candidatos' && (
         <div className="space-y-6">
-          {candidatosViewMode === 'tarjetas' ? (
+          {inlineCandidatoId !== null ? (
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-fade-in">
+              {/* Barra superior del Perfil Embebido */}
+              <div className="bg-gradient-to-r from-[#13322e] via-[#1c4640] to-[#235b4e] text-white px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#bc955c]/30">
+                <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInlineCandidatoId(null);
+                      setInlineCandidatoData(null);
+                      setInlineCandidatoMeta(null);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Volver</span>
+                  </button>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm sm:text-base font-black tracking-tight uppercase truncate">
+                        {inlineCandidatoMeta?.nombreCompleto || inlineCandidatoData?.nombre || 'Perfil del Candidato'}
+                      </h3>
+                      <span className="px-2 py-0.5 rounded-full bg-[#bc955c]/25 border border-[#f5d085]/40 text-[#f5d085] text-[10px] font-mono font-bold">
+                        ID #{inlineCandidatoId}
+                      </span>
+                      {(inlineCandidatoData?.origenBuet || inlineCandidatoMeta?.origenBuet) && (
+                        <span className="px-2 py-0.5 rounded-full bg-indigo-500/30 border border-indigo-300/50 text-indigo-100 text-[10px] font-bold uppercase">
+                          Origen: BUET
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-emerald-100/80 font-mono truncate">
+                      {inlineCandidatoMeta?.curp ? `CURP: ${inlineCandidatoMeta.curp}` : ''}
+                      {inlineCandidatoMeta?.folioSILAP ? ` • Folio SILAP: ${inlineCandidatoMeta.folioSILAP}` : ''}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleSaveInlineCandidato}
+                    disabled={loadingInlineCandidato || savingInlineCandidato || !inlineCandidatoData}
+                    className="px-4 py-2 rounded-xl bg-[#bc955c] hover:bg-[#a88249] text-[#13322e] text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    {savingInlineCandidato ? (
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Save className="w-3.5 h-3.5" />
+                    )}
+                    <span>{savingInlineCandidato ? 'Guardando...' : 'Guardar Cambios'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Contenido del Perfil Embebido */}
+              <div className="p-4 sm:p-6 bg-slate-50/40">
+                {loadingInlineCandidato || !inlineCandidatoData ? (
+                  <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-500">
+                    <RefreshCw className="w-7 h-7 animate-spin text-[#235b4e]" />
+                    <p className="text-xs font-bold uppercase tracking-wider">Cargando perfil completo del candidato...</p>
+                  </div>
+                ) : (
+                  <BuscadorProfileForm
+                    formData={inlineCandidatoData}
+                    setFormData={setInlineCandidatoData}
+                    token={token}
+                    isBuscadorView={false}
+                  />
+                )}
+              </div>
+            </div>
+          ) : candidatosViewMode === 'tarjetas' ? (
             /* MODO TARJETAS EJECUTIVAS: DISEÑO PROFESIONAL Y DESCANSADO */
             filteredCandidatos.length > 0 ? (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -2332,42 +2762,63 @@ export default function ValidacionView() {
                           )}
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          {isVerificado && (
-                            <button
-                              type="button"
-                              onClick={() => handleEnviarCandidatoMicroservicio(c)}
-                              disabled={isWorking}
-                              className="px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-indigo-600 hover:bg-indigo-700 text-white transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5"
-                              title="Enviar candidato certificado directamente al Microservicio BUET (outbox/events)"
-                            >
-                              <Send className={`w-3.5 h-3.5 ${isWorking ? 'animate-spin' : ''}`} />
-                              <span>Enviar a BUET</span>
-                            </button>
-                          )}
-
+                        <div className="flex items-center gap-2 flex-wrap">
                           <button
                             type="button"
-                            onClick={() => handleToggleVerificarCandidato(c)}
-                            disabled={isWorking}
-                            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5 ${
-                              isVerificado
-                                ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
-                                : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
-                            }`}
+                            onClick={() => handleOpenInlineCandidato(c)}
+                            className="px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5"
+                            title="Abrir perfil del candidato embebido en esta página"
                           >
-                          {isVerificado ? (
-                            <>
-                              <X className="w-3.5 h-3.5" />
-                              <span>Revocar Sello</span>
-                            </>
+                            <Eye className="w-3.5 h-3.5 text-[#13322e]" />
+                            <span>Ver Perfil</span>
+                          </button>
+                          {c.origenBuet ? (
+                            <span
+                              className="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 inline-flex items-center gap-1.5"
+                              title="Candidato procedente de BUET; ya fue validado e incorporado a SIVILAB y no requiere re-sincronización"
+                            >
+                              <Share2 className="w-3.5 h-3.5 text-indigo-600" />
+                              <span>Incorporado desde BUET</span>
+                            </span>
                           ) : (
                             <>
-                              <BadgeCheck className="w-4 h-4 text-[#f5d085]" />
-                              <span>Certificar para BUET</span>
+                              {isVerificado && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleEnviarCandidatoMicroservicio(c)}
+                                  disabled={isWorking}
+                                  className="px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-indigo-600 hover:bg-indigo-700 text-white transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5"
+                                  title="Enviar candidato certificado directamente al Microservicio BUET (outbox/events)"
+                                >
+                                  <Send className={`w-3.5 h-3.5 ${isWorking ? 'animate-spin' : ''}`} />
+                                  <span>Enviar a BUET</span>
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => handleToggleVerificarCandidato(c)}
+                                disabled={isWorking}
+                                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5 ${
+                                  isVerificado
+                                    ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+                                    : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+                                }`}
+                              >
+                                {isVerificado ? (
+                                  <>
+                                    <X className="w-3.5 h-3.5" />
+                                    <span>Revocar Sello</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <BadgeCheck className="w-4 h-4 text-[#f5d085]" />
+                                    <span>Certificar para BUET</span>
+                                  </>
+                                )}
+                              </button>
                             </>
                           )}
-                        </button>
                         </div>
                       </div>
                     </div>
@@ -2376,7 +2827,14 @@ export default function ValidacionView() {
               </div>
             ) : (
               <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400 italic">
-                No se encontraron candidatos con los criterios seleccionados.
+                {searchingCandidatos ? (
+                  <span className="inline-flex items-center gap-2 text-[#13322e] font-semibold not-italic">
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    Buscando candidatos en el padrón...
+                  </span>
+                ) : (
+                  'No se encontraron candidatos con los criterios seleccionados.'
+                )}
               </div>
             )
           ) : (
@@ -2464,41 +2922,62 @@ export default function ValidacionView() {
                               )}
                             </td>
                             <td className="p-4 text-right space-x-1.5">
-                              {isVerificado && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleEnviarCandidatoMicroservicio(c)}
-                                  disabled={isWorking}
-                                  className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-indigo-600 hover:bg-indigo-700 text-white transition-all cursor-pointer inline-flex items-center gap-1"
-                                  title="Enviar candidato certificado al Microservicio BUET"
-                                >
-                                  <Send className={`w-3 h-3 ${isWorking ? 'animate-spin' : ''}`} />
-                                  <span>BUET</span>
-                                </button>
-                              )}
-
                               <button
                                 type="button"
-                                onClick={() => handleToggleVerificarCandidato(c)}
-                                disabled={isWorking}
-                                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs inline-flex items-center gap-1 ${
-                                  isVerificado
-                                    ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
-                                    : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                                }`}
+                                onClick={() => handleOpenInlineCandidato(c)}
+                                className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition-all cursor-pointer inline-flex items-center gap-1"
+                                title="Abrir perfil del candidato embebido en esta página"
                               >
-                                {isVerificado ? (
-                                  <>
-                                    <X className="w-3 h-3" />
-                                    <span>Revocar</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <BadgeCheck className="w-3.5 h-3.5 text-[#f5d085]" />
-                                    <span>Certificar BUET</span>
-                                  </>
-                                )}
+                                <Eye className="w-3 h-3 text-[#13322e]" />
+                                <span>Perfil</span>
                               </button>
+                              {c.origenBuet ? (
+                                <span
+                                  className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 inline-flex items-center gap-1"
+                                  title="Candidato procedente de BUET; no requiere re-sincronización"
+                                >
+                                  <Share2 className="w-3 h-3 text-indigo-600" />
+                                  <span>Origen BUET</span>
+                                </span>
+                              ) : (
+                                <>
+                                  {isVerificado && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleEnviarCandidatoMicroservicio(c)}
+                                      disabled={isWorking}
+                                      className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-indigo-600 hover:bg-indigo-700 text-white transition-all cursor-pointer inline-flex items-center gap-1"
+                                      title="Enviar candidato certificado al Microservicio BUET"
+                                    >
+                                      <Send className={`w-3 h-3 ${isWorking ? 'animate-spin' : ''}`} />
+                                      <span>BUET</span>
+                                    </button>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleVerificarCandidato(c)}
+                                    disabled={isWorking}
+                                    className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs inline-flex items-center gap-1 ${
+                                      isVerificado
+                                        ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+                                        : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                                    }`}
+                                  >
+                                    {isVerificado ? (
+                                      <>
+                                        <X className="w-3 h-3" />
+                                        <span>Revocar</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <BadgeCheck className="w-3.5 h-3.5 text-[#f5d085]" />
+                                        <span>Certificar BUET</span>
+                                      </>
+                                    )}
+                                  </button>
+                                </>
+                              )}
                             </td>
                           </tr>
                         );
@@ -2506,7 +2985,14 @@ export default function ValidacionView() {
                     ) : (
                       <tr>
                         <td colSpan={8} className="p-8 text-center text-slate-400 italic">
-                          No se encontraron candidatos con los criterios seleccionados.
+                          {searchingCandidatos ? (
+                            <span className="inline-flex items-center gap-2 text-[#13322e] font-semibold not-italic">
+                              <RefreshCw className="w-4 h-4 animate-spin" />
+                              Buscando candidatos en el padrón...
+                            </span>
+                          ) : (
+                            'No se encontraron candidatos con los criterios seleccionados.'
+                          )}
                         </td>
                       </tr>
                     )}
@@ -2592,7 +3078,12 @@ export default function ValidacionView() {
                           {isVerificada ? (
                             <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1 shadow-2xs">
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                              Verificada BUET
+                              BUET
+                            </span>
+                          ) : e.certificacionTipo === 'BOLSA_INTERNA' ? (
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#13322e] text-[#e8cf9b] border border-[#bc955c]/40 inline-flex items-center gap-1 shadow-2xs">
+                              <Building2 className="w-3.5 h-3.5 text-[#bc955c]" />
+                              Bolsa Interna
                             </span>
                           ) : (
                             <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200 inline-flex items-center gap-1">
@@ -2602,28 +3093,18 @@ export default function ValidacionView() {
                           )}
                         </td>
                         <td className="p-4 text-right space-x-2">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleVerificarEmpresa(e)}
-                            disabled={isWorking}
-                            className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs inline-flex items-center gap-1 ${
-                              isVerificada
-                                ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
-                                : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                            }`}
-                          >
-                            {isVerificada ? (
-                              <>
-                                <X className="w-3 h-3" />
-                                <span>Revocar</span>
-                              </>
-                            ) : (
-                              <>
-                                <Award className="w-3 h-3 text-[#f5d085]" />
-                                <span>Verificar BUET</span>
-                              </>
-                            )}
-                          </button>
+                          <EmpresaCertificacionMenu
+                            empresa={e}
+                            isOpen={openCertMenuKey === `emp-table-${e.id}`}
+                            isWorking={isWorking}
+                            compact
+                            onToggle={() =>
+                              setOpenCertMenuKey((prev) =>
+                                prev === `emp-table-${e.id}` ? null : `emp-table-${e.id}`
+                              )
+                            }
+                            onSelectTipo={(tipo) => handleToggleVerificarEmpresa(e, tipo)}
+                          />
 
                           {isVerificada && (
                             <button
@@ -2672,22 +3153,22 @@ export default function ValidacionView() {
       {activeTab === 'entrantes_buet' && (
         <div className="space-y-4">
           {/* Banner Informativo */}
-          <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-purple-900 rounded-2xl p-5 text-white shadow-md border border-indigo-500/30 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div className="bg-gradient-to-r from-[#0e2923] via-[#13322e] to-[#1a443e] rounded-xl p-5 text-white shadow-sm border border-[#bc955c]/40 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-400 text-slate-950 flex items-center gap-1 shadow-xs">
+                <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#bc955c] text-[#0f241f] flex items-center gap-1">
                   <Inbox className="w-3 h-3" />
-                  Buzón SIVILAB • Recepción BUET
+                  Buzón SIVILAB · Recepción BUET
                 </span>
-                <span className="text-[11px] font-mono text-indigo-200">
+                <span className="text-[11px] font-mono text-[#e2c99f] tabular-nums">
                   Pendientes: <strong>{pendientesBuzonCount}</strong> · Historial total: <strong>{entrantesBuet.length}</strong>
                 </span>
               </div>
-              <h2 className="text-lg font-black text-white flex items-center gap-2">
+              <h2 className="text-lg font-bold text-white flex items-center gap-2 mb-0">
                 Novedades de BUET en Buzón SIVILAB
               </h2>
-              <p className="text-xs text-indigo-200 max-w-2xl leading-relaxed">
-                Registros notificados vía Webhook desde el Microservicio de BUET (<code className="bg-indigo-950/60 px-1 py-0.5 rounded text-amber-300">api.interop.seyt.gob.mx</code>). Al pulsar <strong>Incorporar a SIVILAB</strong>, el sistema inserta el registro formalmente con <strong>Sello Oficial para BUET</strong>.
+              <p className="text-xs text-slate-200 max-w-2xl leading-relaxed">
+                Registros notificados vía Webhook desde el Microservicio de BUET (<code className="bg-black/25 px-1.5 py-0.5 rounded text-[#e2c99f] font-mono">api.interop.seyt.gob.mx</code>). Al pulsar <strong>Incorporar a SIVILAB</strong>, el sistema inserta el registro formalmente con <strong>Sello Oficial para BUET</strong>.
               </p>
             </div>
 
@@ -2695,9 +3176,9 @@ export default function ValidacionView() {
               <button
                 type="button"
                 onClick={() => setShowApiDocModal(true)}
-                className="bg-white hover:bg-slate-100 text-indigo-900 font-black px-4 py-2 rounded-xl text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                className="bg-white hover:bg-[#faf8f4] text-[#13322e] font-bold px-4 py-2 rounded-lg text-xs uppercase tracking-wider transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer border border-[#bc955c]/40"
               >
-                <Share2 className="w-4 h-4 text-indigo-700" />
+                <Share2 className="w-4 h-4 text-[#98733d]" />
                 <span>Ver API Webhook</span>
               </button>
             </div>
@@ -2817,7 +3298,55 @@ export default function ValidacionView() {
                       </div>
 
                       {/* Detalles Rápidos del Payload */}
-                      {parsedJson && typeof parsedJson === 'object' && (
+                      {isPostulacion && (() => {
+                        const postPayload = (parsedJson && typeof parsedJson === 'object' && parsedJson.payload) ? parsedJson.payload : parsedJson;
+                        const vacId = postPayload?.vacante_id || '—';
+                        const candId = postPayload?.candidato_id || '—';
+                        return (
+                          <div className="bg-indigo-50/70 p-3 rounded-xl border border-indigo-200/80 text-[11px] space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className="text-[10px] font-bold uppercase text-indigo-500 block">Oferta</span>
+                                <strong className="text-slate-900 break-words">
+                                  {item.ofertaNombre || `Oferta #${vacId}`}
+                                </strong>
+                              </div>
+                              <span className={`shrink-0 px-2 py-0.5 rounded-full text-[9px] font-bold border ${
+                                item.ofertaExiste
+                                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                  : 'bg-amber-100 text-amber-800 border-amber-300'
+                              }`}>
+                                {item.ofertaExiste ? '✓ En SIVILAB' : '⚠ No existe en SIVILAB'}
+                              </span>
+                            </div>
+
+                            <div>
+                              <span className="text-[10px] font-bold uppercase text-indigo-500 block">Empresa</span>
+                              <span className="font-semibold text-slate-800">
+                                {item.empresaNombre || 'No identificada en SIVILAB'}
+                              </span>
+                            </div>
+
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className="text-[10px] font-bold uppercase text-indigo-500 block">Candidato</span>
+                                <strong className="text-slate-900 break-words">
+                                  {item.candidatoNombre || `Candidato #${candId}`}
+                                </strong>
+                              </div>
+                              <span className={`shrink-0 px-2 py-0.5 rounded-full text-[9px] font-bold border ${
+                                item.candidatoExiste
+                                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                  : 'bg-amber-100 text-amber-800 border-amber-300'
+                              }`}>
+                                {item.candidatoExiste ? '✓ En SIVILAB' : '⚠ No existe en SIVILAB'}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      {!isPostulacion && parsedJson && typeof parsedJson === 'object' && (
                         <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 text-[11px] space-y-1 font-mono">
                           {parsedJson.curp && (
                             <p className="truncate"><span className="text-slate-400 font-bold">CURP:</span> <strong className="text-slate-800">{parsedJson.curp}</strong></p>
@@ -2837,7 +3366,21 @@ export default function ValidacionView() {
                         </div>
                       )}
 
-                      {/* Visor Plegable de JSON */}
+                        {/* Visor Plegable de JSON */}
+                        {(isVacante || isSolicitante) && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenBuzonInForm(item)}
+                            className="w-full mb-1.5 text-left text-[11px] font-bold text-[#13322e] bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-200 flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer"
+                            title="Abrir los datos recibidos de BUET dentro del formulario correspondiente para verificar el mapeo"
+                          >
+                            <span className="flex items-center gap-1.5">
+                              <Edit3 className="w-3.5 h-3.5 text-[#235b4e]" />
+                              <span>{isVacante ? 'Verificar en Form. Vacante' : 'Verificar en Form. Candidato / Solicitud'}</span>
+                            </span>
+                            <span className="text-[10px] font-mono text-emerald-700">→</span>
+                          </button>
+                        )}
                       <div>
                         <button
                           type="button"
@@ -3321,6 +3864,10 @@ export class SivilabWebhookClientService {
           setShowEvaluacionModal(false);
           setSelectedEvaluacionItem(null);
         }}
+        onVerEnFormulario={(item) => {
+          setShowEvaluacionModal(false);
+          handleOpenBuzonInForm(item);
+        }}
         onIncorporar={handleConfirmarIncorporacionModal}
         onDescartar={(item, motivo) => {
           setShowEvaluacionModal(false);
@@ -3329,8 +3876,105 @@ export class SivilabWebhookClientService {
         }}
       />
 
-      {/* VacanteFormModal para editar ofertas completas */}
-      {showNewVacancyModal && <VacanteFormModal />}
+      {/* VacanteFormModal para editar ofertas completas o verificar mapeo BUET */}
+      {showNewVacancyModal && <VacanteFormModal isReadOnly={isVacancyPreviewReadOnly} />}
+
+      {/* Modal de Verificación en Formularios de Candidato y Solicitud (Buzón BUET) */}
+      {showBuetCandidateFormModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div className="bg-gradient-to-r from-[#13322e] to-[#235b4e] px-6 py-4 flex items-center justify-between text-white shrink-0">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-200 block">
+                  Verificación de Datos BUET en Formularios SIVILAB
+                </span>
+                <h3 className="text-lg font-black leading-tight">{buetCandidateModalTitle}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBuetCandidateFormModal(false)}
+                className="p-1.5 rounded-lg hover:bg-white/15 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="px-6 py-2.5 bg-slate-100 border-b border-slate-200 flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setBuetCandidateFormTab('perfil')}
+                className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  buetCandidateFormTab === 'perfil'
+                    ? 'bg-[#235b4e] text-white shadow-xs'
+                    : 'bg-white text-slate-600 hover:bg-slate-200/70 border border-slate-200'
+                }`}
+              >
+                1. Formulario de Candidato
+              </button>
+              <button
+                type="button"
+                onClick={() => setBuetCandidateFormTab('solicitud')}
+                className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  buetCandidateFormTab === 'solicitud'
+                    ? 'bg-[#235b4e] text-white shadow-xs'
+                    : 'bg-white text-slate-600 hover:bg-slate-200/70 border border-slate-200'
+                }`}
+              >
+                2. Formulario de Solicitud
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-slate-50/40">
+              {buetCandidateFormTab === 'perfil' ? (
+                <BuscadorProfileForm
+                  formData={buetCandidateFormData}
+                  setFormData={setBuetCandidateFormData}
+                  token={token}
+                  isBuscadorView={true}
+                />
+              ) : (
+                <BuscadorSolicitudModal
+                  isOpen={true}
+                  isInline={true}
+                  onClose={() => {}}
+                  token={token}
+                  seekerId={0}
+                  seekerName={buetCandidateModalTitle}
+                  previewSolicitud={buetSolicitudPreview}
+                />
+              )}
+            </div>
+
+            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
+              <span className="text-[11px] text-slate-500">
+                Vista de verificación de campos capturados desde el JSON de BUET.
+              </span>
+              <div className="flex items-center gap-2">
+                {selectedBuetFormSourceItem && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowBuetCandidateFormModal(false);
+                      setSelectedEvaluacionItem(selectedBuetFormSourceItem);
+                      setShowEvaluacionModal(true);
+                    }}
+                    className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#13322e] hover:bg-[#0d2421] cursor-pointer"
+                  >
+                    Ir a Dictamen / Incorporar
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowBuetCandidateFormModal(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

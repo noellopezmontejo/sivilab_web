@@ -60,6 +60,7 @@ namespace Sivilab.WebApi.Controllers
                 if (string.Equals(rc, "Apoyo_Consejero", StringComparison.OrdinalIgnoreCase)) { roleId = 6; break; }
                 if (string.Equals(rc, "Estadistica", StringComparison.OrdinalIgnoreCase)) { roleId = 7; break; }
                 if (string.Equals(rc, "Consultor", StringComparison.OrdinalIgnoreCase) || string.Equals(rc, "CONSULTOR", StringComparison.OrdinalIgnoreCase)) { roleId = 8; break; }
+                if (rc != null && rc.Contains("OSNE", StringComparison.OrdinalIgnoreCase)) { roleId = 9; break; }
             }
 
             // 2. Si no se resolvió por claim de rol, buscar en claims numéricos
@@ -91,6 +92,7 @@ namespace Sivilab.WebApi.Controllers
                         else if (aw.Role.Equals("Apoyo_Consejero", StringComparison.OrdinalIgnoreCase)) roleId = 6;
                         else if (aw.Role.Equals("Estadistica", StringComparison.OrdinalIgnoreCase)) roleId = 7;
                         else if (aw.Role.Equals("Consultor", StringComparison.OrdinalIgnoreCase)) roleId = 8;
+                        else if (aw.Role.Contains("OSNE", StringComparison.OrdinalIgnoreCase)) roleId = 9;
                     }
                 }
             }
@@ -2564,6 +2566,530 @@ namespace Sivilab.WebApi.Controllers
             catch (Exception exGlobal)
             {
                 return StatusCode(500, new { success = false, message = "Error de conexión con la base de datos: " + exGlobal.Message });
+            }
+        }
+
+        // =========================================================================
+        // REPORTES FORAPE (Cuaderno Dirección de Vinculación e Información Ocupacional)
+        // =========================================================================
+
+        private static readonly string[] ForapeOficinas = new[]
+        {
+            "Comitán de Domínguez",
+            "Palenque",
+            "San Cristóbal de Las Casas",
+            "Tapachula",
+            "Tuxtla Gutiérrez"
+        };
+
+        private static readonly string[] ForapeMeses = new[]
+        {
+            "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+            "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+        };
+
+        private async Task<(
+            List<dynamic> PrimeraInfancia,
+            List<dynamic> AbriendoEspacios,
+            List<dynamic> BolsaTrabajo,
+            List<dynamic> TalleresEmpleadores,
+            List<dynamic> TalleresBuscadores,
+            List<dynamic> FeriasEventos
+        )> FetchForapeDataAsync(int anio, int mesCorte)
+        {
+            using var connection = new SqlConnection(_connectionString);
+            using var multi = await connection.QueryMultipleAsync(
+                "dbo.sp_Reportes_FORAPE",
+                new { Anio = anio, MesCorte = mesCorte },
+                commandType: CommandType.StoredProcedure
+            );
+
+            var primeraInfancia = (await multi.ReadAsync()).ToList();
+            var abriendoEspacios = (await multi.ReadAsync()).ToList();
+            var bolsaTrabajo = (await multi.ReadAsync()).ToList();
+            var talleresEmpleadores = (await multi.ReadAsync()).ToList();
+            var talleresBuscadores = (await multi.ReadAsync()).ToList();
+            var feriasEventos = (await multi.ReadAsync()).ToList();
+
+            return (primeraInfancia, abriendoEspacios, bolsaTrabajo, talleresEmpleadores, talleresBuscadores, feriasEventos);
+        }
+
+        [HttpGet("forape")]
+        public async Task<IActionResult> GetForapeReport([FromQuery] int anio = 0, [FromQuery] int mesCorte = 0)
+        {
+            if (!await HasTaskPermissionAsync("REPORTES_FORAPE")) return Forbid();
+            if (anio <= 0) anio = DateTime.Now.Year;
+            if (mesCorte < 1 || mesCorte > 12) mesCorte = DateTime.Now.Month;
+
+            try
+            {
+                var data = await FetchForapeDataAsync(anio, mesCorte);
+                return Ok(new
+                {
+                    anio,
+                    mesCorte,
+                    mesNombre = ForapeMeses[mesCorte - 1],
+                    oficinas = ForapeOficinas,
+                    primeraInfancia = data.PrimeraInfancia,
+                    abriendoEspacios = data.AbriendoEspacios,
+                    bolsaTrabajo = data.BolsaTrabajo,
+                    talleresEmpleadores = data.TalleresEmpleadores,
+                    talleresBuscadores = data.TalleresBuscadores,
+                    feriasEventos = data.FeriasEventos
+                });
+            }
+            catch (SqlException ex) when (ex.Number == 2812)
+            {
+                return StatusCode(500, new
+                {
+                    error = "El procedimiento almacenado 'dbo.sp_Reportes_FORAPE' aún no ha sido creado en la base de datos. Ejecute scripBD/sprint61_sp_reportes_forape.sql con un usuario administrador."
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = "Error al consultar datos FORAPE: " + ex.Message });
+            }
+        }
+
+        [HttpGet("exportar-excel/forape")]
+        public async Task<IActionResult> ExportarForapeExcel([FromQuery] int anio = 0, [FromQuery] int mesCorte = 0)
+        {
+            if (!await HasTaskPermissionAsync("REPORTES_FORAPE")) return Forbid();
+            if (anio <= 0) anio = DateTime.Now.Year;
+            if (mesCorte < 1 || mesCorte > 12) mesCorte = DateTime.Now.Month;
+
+            try
+            {
+                var data = await FetchForapeDataAsync(anio, mesCorte);
+                var mesCorteNombre = ForapeMeses[mesCorte - 1].ToLower();
+                var periodoTexto = $"Avances del periodo enero a {mesCorteNombre} del {anio}.";
+
+                using var package = new ExcelPackage();
+
+                void AddInstitutionalHeader(ExcelWorksheet ws, string tituloReporte, int startRow, int totalCols)
+                {
+                    string[] titles = new[]
+                    {
+                        "Gobierno del Estado de Chiapas",
+                        "Secretaría de Economía y del Trabajo",
+                        "Subsecretaría del Servicio Nacional de Empleo Chiapas",
+                        "Dirección de Vinculación e Información Ocupacional",
+                        tituloReporte
+                    };
+                    for (int i = 0; i < titles.Length; i++)
+                    {
+                        int r = startRow + i;
+                        ws.Cells[r, 1, r, totalCols].Merge = true;
+                        ws.Cells[r, 1].Value = titles[i];
+                        ws.Cells[r, 1].Style.Font.Bold = true;
+                        ws.Cells[r, 1].Style.Font.Size = i == 4 ? 11 : 10;
+                        ws.Cells[r, 1].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+                        ws.Cells[r, 1].Style.Font.Color.SetColor(i == 4 ? System.Drawing.Color.FromArgb(35, 91, 78) : System.Drawing.Color.FromArgb(40, 40, 40));
+                    }
+                }
+
+                void StyleHeaderBand(ExcelRange rng)
+                {
+                    rng.Style.Fill.PatternType = ExcelFillStyle.Solid;
+                    rng.Style.Fill.BackgroundColor.SetColor(System.Drawing.Color.FromArgb(35, 91, 78));
+                    rng.Style.Font.Color.SetColor(System.Drawing.Color.White);
+                    rng.Style.Font.Bold = true;
+                    rng.Style.Font.Size = 9;
+                    rng.Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+                    rng.Style.VerticalAlignment = ExcelVerticalAlignment.Center;
+                    rng.Style.WrapText = true;
+                    rng.Style.Border.Top.Style = ExcelBorderStyle.Thin;
+                    rng.Style.Border.Bottom.Style = ExcelBorderStyle.Thin;
+                    rng.Style.Border.Left.Style = ExcelBorderStyle.Thin;
+                    rng.Style.Border.Right.Style = ExcelBorderStyle.Thin;
+                }
+
+                void StyleTotalRow(ExcelRange rng)
+                {
+                    rng.Style.Fill.PatternType = ExcelFillStyle.Solid;
+                    rng.Style.Fill.BackgroundColor.SetColor(System.Drawing.Color.FromArgb(241, 245, 249));
+                    rng.Style.Font.Bold = true;
+                    rng.Style.Border.Top.Style = ExcelBorderStyle.Thin;
+                    rng.Style.Border.Bottom.Style = ExcelBorderStyle.Double;
+                }
+
+                void AddFooterSignature(ExcelWorksheet ws, int row, int totalCols)
+                {
+                    ws.Cells[row, 1, row, totalCols].Merge = true;
+                    ws.Cells[row, 1].Value = periodoTexto;
+                    ws.Cells[row, 1].Style.Font.Italic = true;
+                    ws.Cells[row, 1].Style.Font.Size = 9;
+
+                    ws.Cells[row + 3, 1, row + 3, totalCols].Merge = true;
+                    ws.Cells[row + 3, 1].Value = "C. Luis Fernando Camacho Morales";
+                    ws.Cells[row + 3, 1].Style.Font.Bold = true;
+                    ws.Cells[row + 3, 1].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+
+                    ws.Cells[row + 4, 1, row + 4, totalCols].Merge = true;
+                    ws.Cells[row + 4, 1].Value = "Director de Vinculación e Información Ocupacional";
+                    ws.Cells[row + 4, 1].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+                    ws.Cells[row + 4, 1].Style.Font.Size = 9;
+                }
+
+                // =============================================================
+                // HOJA 1: Pacto por la Primera Infancia
+                // =============================================================
+                var wsPI = package.Workbook.Worksheets.Add("Primera Infancia");
+                string[] programasPI = new[]
+                {
+                    "Apoyos de Capacitación para la Empleabilidad",
+                    "Movilidad Laboral Interna de Jornaleros Agrícolas",
+                    "Programa de Trabajadores Agrícolas Temporales (PTAT)",
+                    "Mecanismo de Movilidad Laboral Externa de Jornaleros Agrícolas",
+                    "Mecanismo de Movilidad Laboral Externa para Trabajadores no Agrícolas",
+                    "Servicios de Vinculación Laboral"
+                };
+
+                int rowPI = 1;
+                // Bloques mensuales (1..mesCorte) + Acumulado Anual
+                for (int m = 0; m <= mesCorte; m++)
+                {
+                    bool isAcum = (m == 0);
+                    int mesTarget = m;
+                    string subtitulo = isAcum
+                        ? $"Pacto por la Primera Infancia — Acumulado {anio}"
+                        : $"Pacto por la Primera Infancia — {ForapeMeses[mesTarget - 1]} {anio}";
+
+                    AddInstitutionalHeader(wsPI, subtitulo, rowPI, 18);
+                    int h1 = rowPI + 5;
+                    int h2 = rowPI + 6;
+
+                    wsPI.Cells[h1, 1].Value = "No.";
+                    wsPI.Cells[h1, 2].Value = "Programa / Mecanismo";
+                    wsPI.Cells[h1, 3].Value = "No. de Trabajadores";
+                    wsPI.Cells[h1, 4].Value = "No. de Hijos en el Rango";
+                    wsPI.Cells[h1, 5, h1, 7].Merge = true; wsPI.Cells[h1, 5].Value = "Sexo";
+                    wsPI.Cells[h1, 8, h1, 14].Merge = true; wsPI.Cells[h1, 8].Value = "Edad";
+                    wsPI.Cells[h1, 15, h1, 18].Merge = true; wsPI.Cells[h1, 15].Value = "Escolaridad";
+
+                    wsPI.Cells[h2, 5].Value = "M"; wsPI.Cells[h2, 6].Value = "H"; wsPI.Cells[h2, 7].Value = "Total";
+                    for (int a = 0; a <= 5; a++) wsPI.Cells[h2, 8 + a].Value = a;
+                    wsPI.Cells[h2, 14].Value = "Total";
+                    wsPI.Cells[h2, 15].Value = "NEEE"; wsPI.Cells[h2, 16].Value = "Preescolar"; wsPI.Cells[h2, 17].Value = "Primaria"; wsPI.Cells[h2, 18].Value = "Total";
+                    StyleHeaderBand(wsPI.Cells[h1, 1, h2, 18]);
+
+                    var matchingPI = data.PrimeraInfancia
+                        .Where(x => (int)x.Ejercicio == anio && (isAcum || (int)x.Mes == mesTarget))
+                        .ToList();
+
+                    int startData = h2 + 1;
+                    for (int i = 0; i < programasPI.Length; i++)
+                    {
+                        int r = startData + i;
+                        wsPI.Cells[r, 1].Value = i + 1;
+                        wsPI.Cells[r, 2].Value = programasPI[i];
+                        if (i == 5) // Fila 6: Servicios de Vinculación Laboral
+                        {
+                            wsPI.Cells[r, 3].Value = matchingPI.Sum(x => (int)x.NoTrabajadores);
+                            wsPI.Cells[r, 4].Value = matchingPI.Sum(x => (int)x.NoHijos);
+                            wsPI.Cells[r, 5].Value = matchingPI.Sum(x => (int)x.Mujeres);
+                            wsPI.Cells[r, 6].Value = matchingPI.Sum(x => (int)x.Hombres);
+                            wsPI.Cells[r, 8].Value = matchingPI.Sum(x => (int)x.Edad0);
+                            wsPI.Cells[r, 9].Value = matchingPI.Sum(x => (int)x.Edad1);
+                            wsPI.Cells[r, 10].Value = matchingPI.Sum(x => (int)x.Edad2);
+                            wsPI.Cells[r, 11].Value = matchingPI.Sum(x => (int)x.Edad3);
+                            wsPI.Cells[r, 12].Value = matchingPI.Sum(x => (int)x.Edad4);
+                            wsPI.Cells[r, 13].Value = matchingPI.Sum(x => (int)x.Edad5);
+                            wsPI.Cells[r, 15].Value = matchingPI.Sum(x => (int)x.NEEE);
+                            wsPI.Cells[r, 16].Value = matchingPI.Sum(x => (int)x.Preescolar);
+                            wsPI.Cells[r, 17].Value = matchingPI.Sum(x => (int)x.Primaria);
+                        }
+                        else
+                        {
+                            for (int c = 3; c <= 17; c++) wsPI.Cells[r, c].Value = 0;
+                        }
+                        wsPI.Cells[r, 7].Formula = $"SUM(E{r}:F{r})";
+                        wsPI.Cells[r, 14].Formula = $"SUM(H{r}:M{r})";
+                        wsPI.Cells[r, 18].Formula = $"SUM(O{r}:Q{r})";
+                    }
+
+                    int totalRow = startData + programasPI.Length;
+                    wsPI.Cells[totalRow, 1].Value = "Totales";
+                    for (int c = 3; c <= 18; c++)
+                    {
+                        string colL = wsPI.Cells[totalRow, c].Address.Substring(0, wsPI.Cells[totalRow, c].Address.Length - totalRow.ToString().Length);
+                        wsPI.Cells[totalRow, c].Formula = $"SUM({colL}{startData}:{colL}{totalRow - 1})";
+                    }
+                    StyleTotalRow(wsPI.Cells[totalRow, 1, totalRow, 18]);
+
+                    if (isAcum)
+                    {
+                        wsPI.Cells[totalRow + 1, 1].Value = "NEEE: No Está en Edad Escolar.";
+                        wsPI.Cells[totalRow + 1, 1].Style.Font.Size = 8;
+                        AddFooterSignature(wsPI, totalRow + 2, 18);
+                        rowPI = totalRow + 8;
+                    }
+                    else
+                    {
+                        rowPI = totalRow + 3;
+                    }
+                }
+                wsPI.Cells[wsPI.Dimension.Address].AutoFitColumns();
+
+                // Helper para hojas municipales (Abriendo Espacios, Bolsa de Trabajo, Talleres)
+                void BuildMunicipioSheet(
+                    string sheetName,
+                    string reportTitle,
+                    string[] groupHeaders,
+                    string[] subHeaders,
+                    int totalCols,
+                    Func<int, string, double[]> rowValuesResolver)
+                {
+                    var ws = package.Workbook.Worksheets.Add(sheetName);
+                    int rPtr = 1;
+                    for (int m = 0; m <= mesCorte; m++)
+                    {
+                        bool isAcum = (m == 0);
+                        string title = isAcum ? $"{reportTitle} — Acumulado {anio}" : $"{reportTitle} — {ForapeMeses[m - 1]} {anio}";
+                        AddInstitutionalHeader(ws, title, rPtr, totalCols);
+                        int h1 = rPtr + 5;
+                        int h2 = rPtr + 6;
+
+                        ws.Cells[h1, 1].Value = "No.";
+                        ws.Cells[h1, 2].Value = "Municipio";
+                        for (int c = 0; c < groupHeaders.Length; c++)
+                        {
+                            if (!string.IsNullOrEmpty(groupHeaders[c]))
+                                ws.Cells[h1, 3 + c].Value = groupHeaders[c];
+                        }
+                        for (int c = 0; c < subHeaders.Length; c++)
+                        {
+                            ws.Cells[h2, 3 + c].Value = subHeaders[c];
+                        }
+                        StyleHeaderBand(ws.Cells[h1, 1, h2, totalCols]);
+
+                        int startData = h2 + 1;
+                        for (int i = 0; i < ForapeOficinas.Length; i++)
+                        {
+                            int r = startData + i;
+                            ws.Cells[r, 1].Value = i + 1;
+                            ws.Cells[r, 2].Value = ForapeOficinas[i];
+                            var vals = rowValuesResolver(m, ForapeOficinas[i]);
+                            for (int c = 0; c < vals.Length; c++)
+                            {
+                                ws.Cells[r, 3 + c].Value = vals[c];
+                            }
+                        }
+
+                        int tRow = startData + ForapeOficinas.Length;
+                        ws.Cells[tRow, 1].Value = "Totales";
+                        for (int c = 3; c <= totalCols; c++)
+                        {
+                            string colL = ws.Cells[tRow, c].Address.Substring(0, ws.Cells[tRow, c].Address.Length - tRow.ToString().Length);
+                            ws.Cells[tRow, c].Formula = $"SUM({colL}{startData}:{colL}{tRow - 1})";
+                        }
+                        StyleTotalRow(ws.Cells[tRow, 1, tRow, totalCols]);
+
+                        if (isAcum)
+                        {
+                            AddFooterSignature(ws, tRow + 1, totalCols);
+                            rPtr = tRow + 7;
+                        }
+                        else
+                        {
+                            rPtr = tRow + 3;
+                        }
+                    }
+                    ws.Cells[ws.Dimension.Address].AutoFitColumns();
+                }
+
+                // =============================================================
+                // HOJA 2: Programa Abriendo Espacios
+                // =============================================================
+                BuildMunicipioSheet(
+                    "Abriendo Espacios",
+                    "Programa Abriendo Espacios",
+                    new[] { "Adultos Mayores (At.)", "", "Discapacitados (At.)", "", "Migrantes (At.)", "", "Personas Atendidas", "", "", "Adultos Mayores (Col.)", "", "Discapacitados (Col.)", "", "Migrantes (Col.)", "", "Personas Colocadas", "", "" },
+                    new[] { "M", "H", "M", "H", "M", "H", "M", "H", "Total", "M", "H", "M", "H", "M", "H", "M", "H", "Total" },
+                    20,
+                    (m, ofi) =>
+                    {
+                        var rows = data.AbriendoEspacios.Where(x => (string)x.Municipio == ofi && (m == 0 || (int)x.Mes == m)).ToList();
+                        double amM = rows.Sum(x => (int)x.AdultosMayoresM), amH = rows.Sum(x => (int)x.AdultosMayoresH);
+                        double diM = rows.Sum(x => (int)x.DiscapacitadosM), diH = rows.Sum(x => (int)x.DiscapacitadosH);
+                        double miM = rows.Sum(x => (int)x.MigrantesM), miH = rows.Sum(x => (int)x.MigrantesH);
+                        double atM = amM + diM + miM, atH = amH + diH + miH;
+                        double camM = rows.Sum(x => (int)x.ColAdultosMayoresM), camH = rows.Sum(x => (int)x.ColAdultosMayoresH);
+                        double cdiM = rows.Sum(x => (int)x.ColDiscapacitadosM), cdiH = rows.Sum(x => (int)x.ColDiscapacitadosH);
+                        double cmiM = rows.Sum(x => (int)x.ColMigrantesM), cmiH = rows.Sum(x => (int)x.ColMigrantesH);
+                        double colM = camM + cdiM + cmiM, colH = camH + cdiH + cmiH;
+                        return new[] { amM, amH, diM, diH, miM, miH, atM, atH, atM + atH, camM, camH, cdiM, cdiH, cmiM, cmiH, colM, colH, colM + colH };
+                    }
+                );
+
+                // =============================================================
+                // HOJA 3: Bolsa de Trabajo
+                // =============================================================
+                BuildMunicipioSheet(
+                    "Bolsa de Trabajo",
+                    "Bolsa de Trabajo",
+                    new[] { "Número de Vacantes", "Plazas Asociadas", "Personas Atendidas", "", "", "Personas Colocadas", "", "" },
+                    new[] { "", "", "Mujeres", "Hombres", "Total", "Mujeres", "Hombres", "Total" },
+                    10,
+                    (m, ofi) =>
+                    {
+                        var rows = data.BolsaTrabajo.Where(x => (string)x.Municipio == ofi && (m == 0 || (int)x.Mes == m)).ToList();
+                        double vac = rows.Sum(x => (int)x.NumVacantes), plz = rows.Sum(x => (int)x.PlazasAsociadas);
+                        double atM = rows.Sum(x => (int)x.AtendidosM), atH = rows.Sum(x => (int)x.AtendidosH);
+                        double colM = rows.Sum(x => (int)x.ColocadosM), colH = rows.Sum(x => (int)x.ColocadosH);
+                        return new[] { vac, plz, atM, atH, atM + atH, colM, colH, colM + colH };
+                    }
+                );
+
+                // =============================================================
+                // HOJA 4: Talleres para Empleadores
+                // =============================================================
+                BuildMunicipioSheet(
+                    "Talleres Empleadores",
+                    "Talleres para Empleadores",
+                    new[] { "Número de Talleres", "Personas Atendidas", "", "", "Personas Colocadas", "", "" },
+                    new[] { "", "Mujeres", "Hombres", "Total", "Mujeres", "Hombres", "Total" },
+                    9,
+                    (m, ofi) =>
+                    {
+                        var rows = data.TalleresEmpleadores.Where(x => (string)x.Municipio == ofi && (m == 0 || (int)x.Mes == m)).ToList();
+                        double tal = rows.Sum(x => (int)x.NumTalleres);
+                        double atM = rows.Sum(x => (int)x.AtendidosM), atH = rows.Sum(x => (int)x.AtendidosH);
+                        double colM = rows.Sum(x => (int)x.ColocadosM), colH = rows.Sum(x => (int)x.ColocadosH);
+                        return new[] { tal, atM, atH, atM + atH, colM, colH, colM + colH };
+                    }
+                );
+
+                // =============================================================
+                // HOJA 5: Talleres para Buscadores de Empleo
+                // =============================================================
+                BuildMunicipioSheet(
+                    "Talleres Buscadores",
+                    "Talleres para Buscadores de Empleo",
+                    new[] { "Número de Talleres", "Personas Atendidas", "", "", "Personas Colocadas", "", "" },
+                    new[] { "", "Mujeres", "Hombres", "Total", "Mujeres", "Hombres", "Total" },
+                    9,
+                    (m, ofi) =>
+                    {
+                        var rows = data.TalleresBuscadores.Where(x => (string)x.Municipio == ofi && (m == 0 || (int)x.Mes == m)).ToList();
+                        double tal = rows.Sum(x => (int)x.NumTalleres);
+                        double atM = rows.Sum(x => (int)x.AtendidosM), atH = rows.Sum(x => (int)x.AtendidosH);
+                        double colM = rows.Sum(x => (int)x.ColocadosM), colH = rows.Sum(x => (int)x.ColocadosH);
+                        return new[] { tal, atM, atH, atM + atH, colM, colH, colM + colH };
+                    }
+                );
+
+                // =============================================================
+                // HOJA 6: Ferias de Empleo, Días por el Empleo y Reclutamientos
+                // =============================================================
+                var wsFerias = package.Workbook.Worksheets.Add("Ferias y Reclutamientos");
+                int rF = 1;
+                for (int m = 0; m <= mesCorte; m++)
+                {
+                    bool isAcum = (m == 0);
+                    string title = isAcum
+                        ? $"Ferias de empleo - Ferias municipales - Días por el empleo - Reclutamientos especiales — Acumulado {anio}"
+                        : $"Ferias de empleo - Ferias municipales - Días por el empleo - Reclutamientos especiales — {ForapeMeses[m - 1]} {anio}";
+                    AddInstitutionalHeader(wsFerias, title, rF, 9);
+                    int h1 = rF + 5;
+                    wsFerias.Cells[h1, 1].Value = "No.";
+                    wsFerias.Cells[h1, 2].Value = "Evento";
+                    wsFerias.Cells[h1, 3].Value = "Municipio";
+                    wsFerias.Cells[h1, 4].Value = "Mujeres (At.)";
+                    wsFerias.Cells[h1, 5].Value = "Hombres (At.)";
+                    wsFerias.Cells[h1, 6].Value = "Personas Atendidas";
+                    wsFerias.Cells[h1, 7].Value = "Mujeres (Col.)";
+                    wsFerias.Cells[h1, 8].Value = "Hombres (Col.)";
+                    wsFerias.Cells[h1, 9].Value = "Personas Colocadas";
+                    StyleHeaderBand(wsFerias.Cells[h1, 1, h1, 9]);
+
+                    var evRows = data.FeriasEventos.Where(x => isAcum || (int)x.Mes == m).ToList();
+                    int startData = h1 + 1;
+                    if (evRows.Count == 0)
+                    {
+                        wsFerias.Cells[startData, 1].Value = 1;
+                        wsFerias.Cells[startData, 2].Value = "Sin eventos registrados en el periodo";
+                        for (int c = 4; c <= 9; c++) wsFerias.Cells[startData, c].Value = 0;
+                    }
+                    else
+                    {
+                        for (int i = 0; i < evRows.Count; i++)
+                        {
+                            int r = startData + i;
+                            var ev = evRows[i];
+                            wsFerias.Cells[r, 1].Value = i + 1;
+                            wsFerias.Cells[r, 2].Value = (string)ev.Evento;
+                            wsFerias.Cells[r, 3].Value = (string)ev.Municipio;
+                            wsFerias.Cells[r, 4].Value = (int)ev.AtendidosM;
+                            wsFerias.Cells[r, 5].Value = (int)ev.AtendidosH;
+                            wsFerias.Cells[r, 6].Formula = $"SUM(D{r}:E{r})";
+                            wsFerias.Cells[r, 7].Value = (int)ev.ColocadosM;
+                            wsFerias.Cells[r, 8].Value = (int)ev.ColocadosH;
+                            wsFerias.Cells[r, 9].Formula = $"SUM(G{r}:H{r})";
+                        }
+                    }
+
+                    int rowCount = Math.Max(1, evRows.Count);
+                    int tRow = startData + rowCount;
+                    wsFerias.Cells[tRow, 1].Value = "Totales";
+                    for (int c = 4; c <= 9; c++)
+                    {
+                        string colL = wsFerias.Cells[tRow, c].Address.Substring(0, wsFerias.Cells[tRow, c].Address.Length - tRow.ToString().Length);
+                        wsFerias.Cells[tRow, c].Formula = $"SUM({colL}{startData}:{colL}{tRow - 1})";
+                    }
+                    StyleTotalRow(wsFerias.Cells[tRow, 1, tRow, 9]);
+
+                    if (isAcum)
+                    {
+                        AddFooterSignature(wsFerias, tRow + 1, 9);
+                        int resStart = tRow + 7;
+                        string[] cats = new[] { "Ferias", "Días por el Empleo", "Reclutamientos" };
+                        for (int c = 0; c < cats.Length; c++)
+                        {
+                            int rr = resStart + c;
+                            var catRows = evRows.Where(x => (string)x.TipoCategoria == cats[c]).ToList();
+                            wsFerias.Cells[rr, 3].Value = cats[c];
+                            wsFerias.Cells[rr, 3].Style.Font.Bold = true;
+                            wsFerias.Cells[rr, 4].Value = catRows.Sum(x => (int)x.AtendidosM);
+                            wsFerias.Cells[rr, 5].Value = catRows.Sum(x => (int)x.AtendidosH);
+                            wsFerias.Cells[rr, 6].Formula = $"SUM(D{rr}:E{rr})";
+                            wsFerias.Cells[rr, 7].Value = catRows.Sum(x => (int)x.ColocadosM);
+                            wsFerias.Cells[rr, 8].Value = catRows.Sum(x => (int)x.ColocadosH);
+                            wsFerias.Cells[rr, 9].Formula = $"SUM(G{rr}:H{rr})";
+                        }
+                        int resTotal = resStart + cats.Length;
+                        for (int col = 4; col <= 9; col++)
+                        {
+                            string colL = wsFerias.Cells[resTotal, col].Address.Substring(0, wsFerias.Cells[resTotal, col].Address.Length - resTotal.ToString().Length);
+                            wsFerias.Cells[resTotal, col].Formula = $"SUM({colL}{resStart}:{colL}{resTotal - 1})";
+                        }
+                        StyleTotalRow(wsFerias.Cells[resTotal, 3, resTotal, 9]);
+                        rF = resTotal + 3;
+                    }
+                    else
+                    {
+                        rF = tRow + 3;
+                    }
+                }
+                wsFerias.Cells[wsFerias.Dimension.Address].AutoFitColumns();
+
+                var bytes = package.GetAsByteArray();
+                return File(
+                    bytes,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    $"Cuaderno_FORAPE_DVIO_{anio}_{mesCorteNombre}.xlsx"
+                );
+            }
+            catch (SqlException ex) when (ex.Number == 2812)
+            {
+                return StatusCode(500, new
+                {
+                    error = "El procedimiento almacenado 'dbo.sp_Reportes_FORAPE' aún no ha sido creado en la base de datos. Ejecute scripBD/sprint61_sp_reportes_forape.sql con un usuario administrador."
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = "Error al exportar cuaderno FORAPE: " + ex.Message });
             }
         }
     }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { LICENCIAS_MANEJO_MEXICO } from '../utils/vacancyUtils';
 import { 
   Briefcase, 
   Trash2, 
@@ -23,9 +24,10 @@ import { InstitutionalModal } from './common/InstitutionalModal';
 
 interface VacanteFormModalProps {
   isReadOnly?: boolean;
+  isInline?: boolean;
 }
 
-export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly = false }) => {
+export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly = false, isInline = false }) => {
   const {
     newVacancyForm,
     setNewVacancyForm,
@@ -120,15 +122,24 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
 
   useEffect(() => {
     if (showNewVacancyModal) {
-      const clasifId = newVacancyForm.idClasificacionOcupacion || 0;
+      const clasifId = Number(newVacancyForm.idClasificacionOcupacion) || 0;
       api.getDetalleClasificacionOcupacion(token, clasifId)
         .then(res => {
           const list = res || [];
           setCatDetalleOcupaciones(list);
           if (list.length > 0) {
-            const exists = list.some((item: any) => item.id === newVacancyForm.idOcupacion);
-            if (!exists) {
-              setNewVacancyForm((prev: any) => ({ ...prev, idOcupacion: list[0].id }));
+            const currentOcupId = Number(newVacancyForm.idOcupacion) || 0;
+            if (clasifId === 0 && currentOcupId > 0) {
+              const found = list.find((item: any) => Number(item.id) === currentOcupId);
+              const clasif = Number(found?.cveClasificacion ?? found?.cveClasificacionOcupacion) || 0;
+              if (clasif > 0) {
+                setNewVacancyForm((prev: any) => ({ ...prev, idClasificacionOcupacion: clasif }));
+              }
+            } else if (clasifId > 0) {
+              const exists = list.some((item: any) => Number(item.id) === currentOcupId);
+              if (!exists) {
+                setNewVacancyForm((prev: any) => ({ ...prev, idOcupacion: Number(list[0].id) }));
+              }
             }
           }
         })
@@ -318,10 +329,17 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
           subtitle="Establezca los requisitos, prestaciones e información complementaria"
           icon={<Briefcase className="w-5 h-5 text-[#f5d085]" />}
           tag="SISTEMA ESTATAL Y FEDERAL DE EMPLEO • CHIAPAS"
-          maxWidth="5xl"
-          maxHeight="max-h-[92vh]"
+          isInline={isInline}
+          maxWidth={isInline ? 'full' : '5xl'}
+          maxHeight={isInline ? '' : 'max-h-[92vh]'}
+          className={isInline ? 'shadow-md border border-slate-200 rounded-2xl' : ''}
           headerExtra={
             <div className="flex items-center gap-2 flex-wrap">
+              {newVacancyForm.origenBuet && (
+                <span className="bg-indigo-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-xs uppercase tracking-wider flex items-center gap-1">
+                  Origen: BUET
+                </span>
+              )}
               {Number(newVacancyForm.estatus) === 8 && (
                 <span className="bg-gradient-to-r from-amber-500 to-amber-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-xs uppercase tracking-wider flex items-center gap-1">
                   <Award className="w-3.5 h-3.5 text-amber-200 fill-amber-200" />
@@ -346,29 +364,17 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
           }
           footer={
             <div className="flex flex-wrap justify-between items-center w-full gap-3">
-              {!isReadOnly && (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    id="publicarBUEVacante"
-                    className="h-4 w-4 rounded border-gray-300 text-[#13322e] focus:ring-[#bc955c] cursor-pointer"
-                    checked={Boolean(newVacancyForm.publicarBUE)}
-                    onChange={e => setNewVacancyForm({ ...newVacancyForm, publicarBUE: e.target.checked })}
-                  />
-                  <label htmlFor="publicarBUEVacante" className="text-xs font-bold text-slate-700 cursor-pointer flex flex-col">
-                    <span className="flex items-center gap-1">
-                      <span>Publicar Oferta en BUET</span>
-                      {Number(newVacancyForm.estatus) === 8 && (
-                        <Award className="w-3.5 h-3.5 text-amber-500 fill-amber-500 inline" />
-                      )}
-                    </span>
-                    <span className="text-[10px] font-normal text-slate-500 font-mono">
-                      {Number(newVacancyForm.estatus) === 8 ? 'Oferta verificada y certificada para difusión federal' : 'Envío automático a Bolsa Única'}
-                    </span>
-                  </label>
+              {!isReadOnly && newVacancyForm.origenBuet ? (
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900">
+                  <span className="px-1.5 py-0.5 rounded bg-indigo-700 text-white text-[9px] font-black uppercase">BUET</span>
+                  <div className="flex flex-col">
+                    <span className="text-xs font-bold">Oferta procedente de BUET</span>
+                    <span className="text-[10px] text-indigo-700 font-mono">Ya incorporada a SIVILAB; no requiere re-sincronización</span>
+                  </div>
                 </div>
+              ) : (
+                <div />
               )}
-              {isReadOnly && <div />}
               
               <div className="flex items-center gap-2 ml-auto">
                 <button 
@@ -391,10 +397,10 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
               </div>
             </div>
           }
-          bodyClassName="p-0 flex flex-col overflow-hidden"
+          bodyClassName={isInline ? 'p-0 flex flex-col' : 'p-0 flex flex-col overflow-hidden'}
         >
             {/* Sub-navigation Tabs */}
-            <div className="flex border-b border-[#13322e]/10 bg-slate-100/90 px-4 py-2.5 gap-2 text-xs font-bold uppercase tracking-wider shrink-0 overflow-x-auto">
+            <div className="flex flex-wrap border-b border-[#13322e]/10 bg-slate-100/90 px-3 sm:px-4 py-2 sm:py-2.5 gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold uppercase tracking-wider shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -671,7 +677,7 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-semibold font-sans">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-semibold font-sans">
                       <div className="flex flex-col gap-1">
                         <label className="text-slate-500 uppercase text-[9px] font-bold">Salario Mensual (MXN)</label>
                         <input
@@ -701,6 +707,34 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                             }
                           }}
                         />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="text-slate-500 uppercase text-[9px] font-bold">
+                          Máx. Postulaciones Permitidas
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          placeholder={`Por defecto: ${(Number(newVacancyForm.noPlazas) || 1) * 3}`}
+                          className="border border-gob-border p-2.5 rounded text-slate-800 font-bold bg-white"
+                          value={
+                            newVacancyForm.maxPostulaciones === 0 ||
+                            newVacancyForm.maxPostulaciones === null ||
+                            newVacancyForm.maxPostulaciones === undefined
+                              ? ''
+                              : newVacancyForm.maxPostulaciones
+                          }
+                          onChange={e => {
+                            const val = e.target.value;
+                            setNewVacancyForm({
+                              ...newVacancyForm,
+                              maxPostulaciones: val === '' ? '' : Math.max(1, parseInt(val) || 1)
+                            });
+                          }}
+                        />
+                        <span className="text-[10px] text-slate-400 font-normal">
+                          Vacío = {(Number(newVacancyForm.noPlazas) || 1) * 3} (3 por plaza)
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -1096,11 +1130,16 @@ export const VacanteFormModal: React.FC<VacanteFormModalProps> = ({ isReadOnly =
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, licenciaManejo: e.target.value })}
                         >
                           <option value="No requerida">No requerida</option>
-                          <option value="Tipo A (Particular)">Tipo A (Particular)</option>
-                          <option value="Tipo B (Servicio Público)">Tipo B (Servicio Público)</option>
-                          <option value="Tipo C (Carga)">Tipo C (Carga)</option>
-                          <option value="Tipo D (Motocicleta)">Tipo D (Motocicleta)</option>
-                          <option value="Tipo Federal">Tipo Federal</option>
+                          <optgroup label="Locales / Estatales">
+                            {LICENCIAS_MANEJO_MEXICO.filter(l => l.grupo === 'Locales / Estatales').map(l => (
+                              <option key={l.id} value={l.descripcion}>{l.descripcion}</option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Federales (SICT)">
+                            {LICENCIAS_MANEJO_MEXICO.filter(l => l.grupo === 'Federales (SICT)').map(l => (
+                              <option key={l.id} value={l.descripcion}>{l.descripcion}</option>
+                            ))}
+                          </optgroup>
                         </select>
                       </div>
 

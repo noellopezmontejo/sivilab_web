@@ -56,6 +56,7 @@ namespace Sivilab.Infrastructure.Services
                 else if (string.Equals(role, "Apoyo_Consejero", StringComparison.OrdinalIgnoreCase)) claims.Add(new Claim("idRol", "6"));
                 else if (string.Equals(role, "Estadistica", StringComparison.OrdinalIgnoreCase)) claims.Add(new Claim("idRol", "7"));
                 else if (string.Equals(role, "Consultor", StringComparison.OrdinalIgnoreCase)) claims.Add(new Claim("idRol", "8"));
+                else if (role != null && role.Contains("OSNE", StringComparison.OrdinalIgnoreCase)) claims.Add(new Claim("idRol", "9"));
             }
 
             var secretKey = _config["Jwt:Secret"] ?? "SivilabSuperSecretSecurityKey2026!!!";

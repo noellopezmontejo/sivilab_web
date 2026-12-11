@@ -32,8 +32,9 @@ namespace Sivilab.WebApi.Controllers
         public class CreateVacanteRequest
         {
             public string PuestoOfrecido { get; set; } = null!;
-            public decimal CveOcupacion { get; set; }
+            public decimal? CveOcupacion { get; set; }
             public int NoPlazas { get; set; }
+            public int? MaxPostulaciones { get; set; }
             public decimal Salario { get; set; }
             public short CveEscolaridadMin { get; set; }
             public short CveEscolaridadMax { get; set; }
@@ -190,6 +191,12 @@ namespace Sivilab.WebApi.Controllers
                     noPlazas = vacante.NoPlazas ?? 1,
                     salario = vacante.Salario ?? 0,
                     cveOcupacion = vacante.CveOcupacion,
+                    cveClasificacionOcupacion = vacante.CveOcupacion.HasValue
+                        ? await _context.DetalleClasificacionOcupacion
+                            .Where(d => d.CveDetalleClasificacion == (int)vacante.CveOcupacion.Value)
+                            .Select(d => (int?)d.CveClasificacion)
+                            .FirstOrDefaultAsync()
+                        : null,
                     cveEscolaridadMin = vacante.CveEscolaridadMin,
                     cveEscolaridadMax = vacante.CveEscolaridadMax,
                     cveEstado = vacante.CveEstado,
@@ -232,6 +239,7 @@ namespace Sivilab.WebApi.Controllers
                     cartilla = UnmapCartilla(vacante.CveCartilla),
                     edadMin = vacante.Edad1 ?? 18,
                     edadMax = vacante.Edad2 ?? 60,
+                    maxPostulaciones = (await GetVacanteMaxPostulacionesMapAsync(vacante.CveVacante)).TryGetValue(vacante.CveVacante, out var mp1) ? mp1 : (int?)null,
                     documentoAcredita = vacante.DocumentoAcredita ?? "No cuenta con constancia",
                     constanciaDocumento = vacante.DocumentoAcredita ?? "No cuenta con constancia",
                     prestacionesLey = vacante.PrestacionesLey == 1,
@@ -308,18 +316,53 @@ namespace Sivilab.WebApi.Controllers
                 // Internal roles (CONSEJERO, ADMIN) querying a specific company
                 companyId = empresaId.Value;
             }
-            else
+
+            // Cargar identificadores de vacantes incorporadas desde BUET
+            var buetVacIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var buetVacJsons = new List<string>();
+            try
+            {
+                var ids = await _context.Database
+                    .SqlQueryRaw<string>("SELECT DISTINCT CAST(IdBue AS VARCHAR(50)) AS Value FROM Bue_Vacantes_Pendientes WHERE Estatus = 'Incorporado' AND IdBue > 0")
+                    .ToListAsync();
+                foreach (var bId in ids)
+                {
+                    if (!string.IsNullOrWhiteSpace(bId)) buetVacIds.Add(bId.Trim());
+                }
+                var jsons = await _context.Database
+                    .SqlQueryRaw<string>("SELECT ISNULL(JsonData, '') AS Value FROM Bue_Vacantes_Pendientes WHERE Estatus = 'Incorporado'")
+                    .ToListAsync();
+                buetVacJsons.AddRange(jsons.Where(j => !string.IsNullOrWhiteSpace(j)));
+            }
+            catch { }
+
+            bool EsVacanteOrigenBuet(string? folioSiisne, string? noVacante)
+            {
+                if (!string.IsNullOrWhiteSpace(folioSiisne) && buetVacIds.Contains(folioSiisne.Trim())) return true;
+                if (!string.IsNullOrWhiteSpace(noVacante) && buetVacJsons.Any(j => j.Contains(noVacante.Trim(), StringComparison.OrdinalIgnoreCase))) return true;
+                return false;
+            }
+
+            if (companyId == 0)
             {
                 // For demonstration or internal roles, return all vacancies
                 var allVacs = await _context.Vacantes
+                    .AsNoTracking()
                     .Include(v => v.Empresa)
                     .Include(v => v.VacanteModalidades)
                     .Include(v => v.Discapacidades)
+                    .Include(v => v.IdiomasVacante)
                     .Include(v => v.EnvioSeguimientos)
+                    .OrderByDescending(v => v.CveVacante)
+                    .Take(500)
                     .ToListAsync();
 
                 var allMunList = await _context.CatMunicipios.AsNoTracking().ToListAsync();
                 var munDict = allMunList.GroupBy(m => m.CveMunicipios).ToDictionary(g => g.Key, g => g.First().Nombre ?? "");
+                var maxPostMapAll = await GetVacanteMaxPostulacionesMapAsync();
+                var ocupClasifMapAll = (await _context.DetalleClasificacionOcupacion.AsNoTracking().ToListAsync())
+                    .GroupBy(d => d.CveDetalleClasificacion)
+                    .ToDictionary(g => g.Key, g => g.First().CveClasificacion);
 
                 var resultAll = new List<object>();
                 foreach (var v in allVacs)
@@ -344,6 +387,7 @@ namespace Sivilab.WebApi.Controllers
                         salario = v.Salario ?? 0,
                         postuladosCount = v.EnvioSeguimientos.Count(e => e.Status.HasValue && e.Status.Value >= 1 && e.Status.Value <= 4),
                         cveOcupacion = v.CveOcupacion,
+                        cveClasificacionOcupacion = v.CveOcupacion.HasValue && ocupClasifMapAll.TryGetValue((int)v.CveOcupacion.Value, out var ocAll) ? ocAll : (int?)null,
                         cveEscolaridadMin = v.CveEscolaridadMin,
                         cveEstado = v.CveEstado,
                         cveMunicipio = v.CveMunicipio,
@@ -366,7 +410,9 @@ namespace Sivilab.WebApi.Controllers
                             puestoEntr = v.Empresa?.PuestoEntr ?? "",
                             horarioEntr = v.Empresa?.HorarioEntr ?? "",
                             diaEntr = v.Empresa?.DiaEntr ?? "",
-                            email = v.Empresa?.Email ?? ""
+                            email = v.Empresa?.Email ?? "",
+                            publicarBUE = v.Empresa?.PublicarBUE ?? false,
+                            certificacionTipo = v.Empresa?.PublicarBUE == true ? "BUET" : v.Empresa?.CertificacionTipo
                         },
                         estatus = v.Estatus ?? 1,
                         createdAt = v.Fecha_dt ?? v.Fecha ?? DateTime.Now,
@@ -384,6 +430,7 @@ namespace Sivilab.WebApi.Controllers
                         cartilla = UnmapCartilla(v.CveCartilla),
                         edadMin = v.Edad1 ?? 18,
                         edadMax = v.Edad2 ?? 60,
+                        maxPostulaciones = maxPostMapAll.TryGetValue(v.CveVacante, out var mpAll) ? mpAll : (int?)null,
                         documentoAcredita = v.DocumentoAcredita ?? "No cuenta con constancia",
                         constanciaDocumento = v.DocumentoAcredita ?? "No cuenta con constancia",
                         prestacionesLey = v.PrestacionesLey == 1,
@@ -413,9 +460,18 @@ namespace Sivilab.WebApi.Controllers
                         vigencia = v.Vigencia?.ToString("yyyy-MM-dd") ?? "",
                         modalidades = v.VacanteModalidades.Select(vm => vm.Modalidad).ToList(),
                         discapacidades = v.Discapacidades.Where(d => d.CveDiscapacidad.HasValue).Select(d => MapDiscapacidadIdToString(d.CveDiscapacidad!.Value)).ToList(),
+                        observacionDiscapacidad = v.ObservacionDiscapacidad ?? "",
+                        idiomas = v.IdiomasVacante?.Select(i => new
+                        {
+                            idioma = i.Idioma,
+                            nivel = i.Nivel,
+                            certificacion = i.Certificacion,
+                            urlCertificacion = i.UrlCertificacion
+                        }).Cast<object>().ToList() ?? new List<object>(),
                         cpUbicacion = v.CPUbicacion,
                         cveLocalidad = v.CveLocalidad,
-                        publicarBUE = v.PublicarBUE
+                        publicarBUE = v.PublicarBUE,
+                        origenBuet = EsVacanteOrigenBuet(v.FolioSIISNE, v.NoVacante)
                     });
                 }
                 return Ok(resultAll);
@@ -425,6 +481,7 @@ namespace Sivilab.WebApi.Controllers
                 .Include(v => v.Empresa)
                 .Include(v => v.VacanteModalidades)
                 .Include(v => v.Discapacidades)
+                .Include(v => v.IdiomasVacante)
                 .Where(v => v.CveEmpresa == companyId)
                 .OrderByDescending(v => v.CveVacante)
                 .Select(v => new 
@@ -436,6 +493,10 @@ namespace Sivilab.WebApi.Controllers
 
             var allMunListQuery = await _context.CatMunicipios.AsNoTracking().ToListAsync();
             var munDictQuery = allMunListQuery.GroupBy(m => m.CveMunicipios).ToDictionary(g => g.Key, g => g.First().Nombre ?? "");
+            var maxPostMapQuery = await GetVacanteMaxPostulacionesMapAsync();
+            var ocupClasifMapQuery = (await _context.DetalleClasificacionOcupacion.AsNoTracking().ToListAsync())
+                .GroupBy(d => d.CveDetalleClasificacion)
+                .ToDictionary(g => g.Key, g => g.First().CveClasificacion);
 
             var result = new List<object>();
             foreach (var item in vacanciesQuery)
@@ -461,6 +522,7 @@ namespace Sivilab.WebApi.Controllers
                     salario = v.Salario ?? 0,
                     postuladosCount = item.PostuladosCount,
                     cveOcupacion = v.CveOcupacion,
+                    cveClasificacionOcupacion = v.CveOcupacion.HasValue && ocupClasifMapQuery.TryGetValue((int)v.CveOcupacion.Value, out var ocQ) ? ocQ : (int?)null,
                     cveEscolaridadMin = v.CveEscolaridadMin,
                     cveEstado = v.CveEstado,
                     cveMunicipio = v.CveMunicipio,
@@ -501,6 +563,7 @@ namespace Sivilab.WebApi.Controllers
                     cartilla = UnmapCartilla(v.CveCartilla),
                     edadMin = v.Edad1 ?? 18,
                     edadMax = v.Edad2 ?? 60,
+                    maxPostulaciones = maxPostMapQuery.TryGetValue(v.CveVacante, out var mpQ) ? mpQ : (int?)null,
                     documentoAcredita = v.DocumentoAcredita ?? "No cuenta con constancia",
                     constanciaDocumento = v.DocumentoAcredita ?? "No cuenta con constancia",
                     prestacionesLey = v.PrestacionesLey == 1,
@@ -530,9 +593,18 @@ namespace Sivilab.WebApi.Controllers
                     vigencia = v.Vigencia?.ToString("yyyy-MM-dd") ?? "",
                     modalidades = v.VacanteModalidades.Select(vm => vm.Modalidad).ToList(),
                     discapacidades = v.Discapacidades.Where(d => d.CveDiscapacidad.HasValue).Select(d => MapDiscapacidadIdToString(d.CveDiscapacidad!.Value)).ToList(),
+                    observacionDiscapacidad = v.ObservacionDiscapacidad ?? "",
+                    idiomas = v.IdiomasVacante?.Select(i => new
+                    {
+                        idioma = i.Idioma,
+                        nivel = i.Nivel,
+                        certificacion = i.Certificacion,
+                        urlCertificacion = i.UrlCertificacion
+                    }).Cast<object>().ToList() ?? new List<object>(),
                     cpUbicacion = v.CPUbicacion,
                     cveLocalidad = v.CveLocalidad,
-                    publicarBUE = v.PublicarBUE
+                    publicarBUE = v.PublicarBUE,
+                    origenBuet = EsVacanteOrigenBuet(v.FolioSIISNE, v.NoVacante)
                 });
             }
 
@@ -581,17 +653,21 @@ namespace Sivilab.WebApi.Controllers
                 parsedVigencia = tempVig;
             }
 
+            var company = (request.CveEstado <= 0 || request.CveMunicipio <= 0)
+                ? await _context.Empresas.FindAsync(companyId)
+                : null;
+
             var vacancy = new Vacante
             {
                 NoVacante = noVacante,
                 PuestoOfrecido = request.PuestoOfrecido,
-                CveOcupacion = request.CveOcupacion,
+                CveOcupacion = request.CveOcupacion.HasValue && request.CveOcupacion.Value > 0 ? request.CveOcupacion : null,
                 NoPlazas = request.NoPlazas > 0 ? request.NoPlazas : 1,
                 Salario = request.Salario,
                 CveEscolaridadMin = request.CveEscolaridadMin,
                 CveEscolaridadMax = request.CveEscolaridadMax,
-                CveEstado = request.CveEstado,
-                CveMunicipio = request.CveMunicipio,
+                CveEstado = request.CveEstado > 0 ? request.CveEstado : (company?.CveEstados.HasValue == true ? Convert.ToInt32(company.CveEstados.Value) : request.CveEstado),
+                CveMunicipio = request.CveMunicipio > 0 ? request.CveMunicipio : (company?.CveMunicipios.HasValue == true ? Convert.ToInt32(company.CveMunicipios.Value) : request.CveMunicipio),
                 Habilidades = request.Habilidades,
                 Competencias = (request.CompetenciasList != null && request.CompetenciasList.Count > 0) ? string.Join(", ", request.CompetenciasList) : request.Competencias,
                 DiasLaboralesTipo = request.DiasLaboralesTipo,
@@ -641,6 +717,7 @@ namespace Sivilab.WebApi.Controllers
 
             _context.Vacantes.Add(vacancy);
             await _context.SaveChangesAsync();
+            await SaveVacanteMaxPostulacionesAsync(vacancy.CveVacante, request.MaxPostulaciones);
 
             // Push to BUE API if needed
             if (vacancy.PublicarBUE)
@@ -847,9 +924,17 @@ namespace Sivilab.WebApi.Controllers
                 );
             }
 
+            var rawList = rawCandidates.ToList();
+            var seekerIds = rawList.Select(c => c.SeekerId).Distinct().ToList();
+            var buetMap = seekerIds.Count > 0
+                ? await _context.Solicitantes
+                    .Where(s => seekerIds.Contains(s.CveSolicitante))
+                    .ToDictionaryAsync(s => s.CveSolicitante, s => s.PublicarBUE)
+                : new Dictionary<int, bool>();
+
             var candidateMatches = new List<object>();
 
-            foreach (var c in rawCandidates)
+            foreach (var c in rawList)
             {
                 var seekerObj = new Solicitante
                 {
@@ -898,6 +983,7 @@ namespace Sivilab.WebApi.Controllers
                     cveEscolaridad = c.CveEscolaridad,
                     cveOcupacion = c.CveOcupacion,
                     cveMunicipio = c.CveMunicipio,
+                    publicarBUE = buetMap.TryGetValue(c.SeekerId, out var isBuet) && isBuet,
                     solicitud = new
                     {
                         cveSolicitud = c.CveSolicitud,
@@ -944,6 +1030,15 @@ namespace Sivilab.WebApi.Controllers
 
             var seeker = await _context.Solicitantes.FirstOrDefaultAsync(s => s.CveSolicitante == request.SeekerId);
             if (seeker == null) return NotFound(new { error = "Candidato no encontrado." });
+
+            bool vacanteVerificada = vacancy.PublicarBUE || vacancy.Estatus == 8 || vacancy.Estatus == 7 || vacancy.Estatus == 9;
+            bool candidatoVerificado = seeker.PublicarBUE;
+            if (!vacanteVerificada && !candidatoVerificado)
+                return BadRequest(new { error = "No se puede canalizar o postular: la oferta debe tener certificación (BUET, Solo Colocación o Bolsa Interna) y el candidato debe contar con certificado BUET." });
+            if (!vacanteVerificada)
+                return BadRequest(new { error = "No se puede canalizar o postular: la oferta debe contar con certificación (BUET, Solo Colocación o Bolsa Interna)." });
+            if (!candidatoVerificado)
+                return BadRequest(new { error = "No se puede canalizar o postular: el candidato debe contar con el certificado BUET." });
 
             var alreadyApplied = await _context.EnvioSeguimientos.AnyAsync(e => e.CveVacante == id && e.CveSolicitante == request.SeekerId);
             if (alreadyApplied) return BadRequest(new { error = "El candidato ya está vinculado o postulado a esta vacante." });
@@ -1192,10 +1287,17 @@ namespace Sivilab.WebApi.Controllers
 
             application.Status = request.Status;
             
-            // If status is 4 (Colocado), mark as placed
+            // If status is 4 (Colocado), validate 72h rule and mark as placed
             if (request.Status == 4)
             {
+                var error72h = ConsejerosController.ValidateMin72HoursColocacion(application);
+                if (error72h != null)
+                {
+                    return BadRequest(new { error = error72h });
+                }
                 application.Colocado = "S";
+                application.FechaCol = DateTime.Today;
+                application.HoraCol = DateTime.Now.ToString("hh:mm tt");
             }
             else
             {
@@ -1232,6 +1334,7 @@ namespace Sivilab.WebApi.Controllers
             public string? DiaEntr { get; set; }
             public string? FolioSIISNE { get; set; }
             public bool PublicarBUE { get; set; }
+            public string? NoEmpresa { get; set; }
         }
 
         private object MapEmpresaDto(CatEmpresa e)
@@ -1261,6 +1364,7 @@ namespace Sivilab.WebApi.Controllers
                 folioSIISNE = e.FolioSIISNE ?? "",
                 password = e.Password ?? "",
                 publicarBUE = e.PublicarBUE,
+                certificacionTipo = e.PublicarBUE ? "BUET" : e.CertificacionTipo,
                 noEmpresa = e.NoEmpresa ?? ""
             };
         }
@@ -1337,7 +1441,9 @@ namespace Sivilab.WebApi.Controllers
                 DiaEntr = request.DiaEntr,
                 FolioSIISNE = request.FolioSIISNE,
                 PublicarBUE = request.PublicarBUE,
-                NoEmpresa = Guid.NewGuid().ToString().ToLower()
+                NoEmpresa = !string.IsNullOrWhiteSpace(request.NoEmpresa)
+                    ? request.NoEmpresa.Trim().ToLower()
+                    : Guid.NewGuid().ToString().ToLower()
             };
 
             _context.Empresas.Add(empresa);
@@ -1442,20 +1548,24 @@ namespace Sivilab.WebApi.Controllers
         {
             try
             {
-                var vacancy = await _context.Vacantes.FirstOrDefaultAsync(v => v.CveVacante == id);
+                var vacancy = await _context.Vacantes.Include(v => v.Empresa).FirstOrDefaultAsync(v => v.CveVacante == id);
                 if (vacancy == null)
                 {
                     return NotFound(new { error = "Vacante no encontrada." });
                 }
 
                 vacancy.PuestoOfrecido = TruncateStr(request.PuestoOfrecido, 100) ?? vacancy.PuestoOfrecido;
-                vacancy.CveOcupacion = request.CveOcupacion;
+                vacancy.CveOcupacion = request.CveOcupacion.HasValue && request.CveOcupacion.Value > 0 ? request.CveOcupacion : null;
                 vacancy.NoPlazas = request.NoPlazas > 0 ? request.NoPlazas : 1;
                 vacancy.Salario = request.Salario;
                 vacancy.CveEscolaridadMin = request.CveEscolaridadMin;
                 vacancy.CveEscolaridadMax = request.CveEscolaridadMax;
-                vacancy.CveEstado = request.CveEstado;
-                vacancy.CveMunicipio = request.CveMunicipio;
+                vacancy.CveEstado = request.CveEstado > 0
+                    ? request.CveEstado
+                    : (vacancy.Empresa?.CveEstados.HasValue == true ? Convert.ToInt32(vacancy.Empresa.CveEstados.Value) : vacancy.CveEstado);
+                vacancy.CveMunicipio = request.CveMunicipio > 0
+                    ? request.CveMunicipio
+                    : (vacancy.Empresa?.CveMunicipios.HasValue == true ? Convert.ToInt32(vacancy.Empresa.CveMunicipios.Value) : vacancy.CveMunicipio);
                 vacancy.Habilidades = request.Habilidades;
                 vacancy.Competencias = (request.CompetenciasList != null && request.CompetenciasList.Count > 0) ? string.Join(", ", request.CompetenciasList) : request.Competencias;
                 vacancy.DiasLaboralesTipo = TruncateStr(request.DiasLaboralesTipo, 50);
@@ -1507,6 +1617,7 @@ namespace Sivilab.WebApi.Controllers
 
                 _context.Entry(vacancy).Property(v => v.Fecha_dt).IsModified = false;
                 await _context.SaveChangesAsync();
+                await SaveVacanteMaxPostulacionesAsync(vacancy.CveVacante, request.MaxPostulaciones);
 
                 var modalidadesList = request.Modalidades ?? new List<string>();
                 try
@@ -1605,7 +1716,7 @@ namespace Sivilab.WebApi.Controllers
         {
             try
             {
-                var vacancy = await _context.Vacantes.FirstOrDefaultAsync(v => v.CveVacante == id);
+                var vacancy = await _context.Vacantes.Include(v => v.Empresa).FirstOrDefaultAsync(v => v.CveVacante == id);
                 if (vacancy == null)
                 {
                     return NotFound(new { error = "Vacante no encontrada." });
@@ -1640,7 +1751,7 @@ namespace Sivilab.WebApi.Controllers
         {
             try
             {
-                var vacancy = await _context.Vacantes.FirstOrDefaultAsync(v => v.CveVacante == id);
+                var vacancy = await _context.Vacantes.Include(v => v.Empresa).FirstOrDefaultAsync(v => v.CveVacante == id);
                 if (vacancy == null)
                 {
                     return NotFound(new { error = "Vacante no encontrada." });
@@ -1984,6 +2095,66 @@ namespace Sivilab.WebApi.Controllers
             };
         }
 
+        private async Task<Dictionary<int, int?>> GetVacanteMaxPostulacionesMapAsync(int? singleVacId = null)
+        {
+            var map = new Dictionary<int, int?>();
+            try
+            {
+                if (singleVacId.HasValue)
+                {
+                    var pId = new Microsoft.Data.SqlClient.SqlParameter("@Id", singleVacId.Value);
+                    var rows = await _context.Database
+                        .SqlQueryRaw<string>(@"
+                            IF COL_LENGTH('dbo.Vacantes', 'MaxPostulaciones') IS NOT NULL
+                                SELECT CAST(CveVacante AS VARCHAR(20)) + '|' + ISNULL(CAST(MaxPostulaciones AS VARCHAR(20)), '') AS Value
+                                FROM dbo.Vacantes WHERE CveVacante = @Id
+                            ELSE
+                                SELECT CAST(NULL AS VARCHAR(50)) AS Value WHERE 1 = 0", pId)
+                        .ToListAsync();
+                    foreach (var r in rows)
+                    {
+                        var parts = (r ?? "").Split('|', 2);
+                        if (parts.Length == 2 && int.TryParse(parts[0], out var vid))
+                            map[vid] = int.TryParse(parts[1], out var mp) && mp > 0 ? mp : null;
+                    }
+                }
+                else
+                {
+                    var rows = await _context.Database
+                        .SqlQueryRaw<string>(@"
+                            IF COL_LENGTH('dbo.Vacantes', 'MaxPostulaciones') IS NOT NULL
+                                SELECT CAST(CveVacante AS VARCHAR(20)) + '|' + CAST(MaxPostulaciones AS VARCHAR(20)) AS Value
+                                FROM dbo.Vacantes WHERE MaxPostulaciones IS NOT NULL AND MaxPostulaciones > 0
+                            ELSE
+                                SELECT CAST(NULL AS VARCHAR(50)) AS Value WHERE 1 = 0")
+                        .ToListAsync();
+                    foreach (var r in rows)
+                    {
+                        var parts = (r ?? "").Split('|', 2);
+                        if (parts.Length == 2 && int.TryParse(parts[0], out var vid) && int.TryParse(parts[1], out var mp))
+                            map[vid] = mp > 0 ? mp : null;
+                    }
+                }
+            }
+            catch { }
+            return map;
+        }
+
+        private async Task SaveVacanteMaxPostulacionesAsync(int cveVacante, int? maxPostulaciones)
+        {
+            try
+            {
+                var pId = new Microsoft.Data.SqlClient.SqlParameter("@Id", cveVacante);
+                var pMax = new Microsoft.Data.SqlClient.SqlParameter(
+                    "@MaxP",
+                    maxPostulaciones.HasValue && maxPostulaciones.Value > 0 ? maxPostulaciones.Value : (object)DBNull.Value);
+                await _context.Database.ExecuteSqlRawAsync(@"
+                    IF COL_LENGTH('dbo.Vacantes', 'MaxPostulaciones') IS NOT NULL
+                        UPDATE dbo.Vacantes SET MaxPostulaciones = @MaxP WHERE CveVacante = @Id;", pId, pMax);
+            }
+            catch { }
+        }
+
         private static int? MapTurnoLaboral(string? value)
         {
             if (string.IsNullOrEmpty(value)) return 6;
@@ -2111,23 +2282,50 @@ namespace Sivilab.WebApi.Controllers
 
         private static int? MapLicenciaManejo(string? value)
         {
-            if (string.IsNullOrEmpty(value)) return 3;
-            return value.ToLower() switch
-            {
-                string s when s.Contains("federal") => 1,
-                string s when s.Contains("no") || s.Contains("ninguna") => 3,
-                _ => 2
-            };
+            if (string.IsNullOrWhiteSpace(value)) return 3;
+            var v = value.Trim().ToLowerInvariant();
+            if (int.TryParse(v, out int numericId) && numericId >= 1 && numericId <= 16) return numericId;
+
+            if (v.Contains("no requerida") || v.Contains("ninguna")) return 3;
+            if (v.Contains("categoría a") || v.Contains("categoria a") || v.Contains("federal tipo a")) return 10;
+            if (v.Contains("categoría b") || v.Contains("categoria b") || v.Contains("federal tipo b")) return 11;
+            if (v.Contains("categoría c") || v.Contains("categoria c") || v.Contains("federal tipo c")) return 12;
+            if (v.Contains("categoría d") || v.Contains("categoria d") || v.Contains("federal tipo d")) return 13;
+            if (v.Contains("categoría e") || v.Contains("categoria e") || v.Contains("federal tipo e")) return 14;
+            if (v.Contains("categoría f") || v.Contains("categoria f") || v.Contains("federal tipo f")) return 15;
+            if (v.Contains("internacional")) return 16;
+            if (v.Contains("federal")) return 1;
+            if (v.Contains("automovilista") || v.Contains("tipo a")) return 4;
+            if (v.Contains("motociclista") || v.Contains("tipo m") || v.Contains("tipo d")) return 5;
+            if (v.Contains("chofer particular")) return 6;
+            if (v.Contains("servicio público") || v.Contains("servicio publico") || v.Contains("tipo b")) return 7;
+            if (v.Contains("carga local") || v.Contains("tipo c")) return 8;
+            if (v.Contains("provisional") || v.Contains("menor")) return 9;
+            if (v.Contains("estatal")) return 2;
+            return 2;
         }
 
         private static string UnmapLicenciaManejo(int? value)
         {
             return value switch
             {
-                1 => "Tipo Federal",
-                2 => "Tipo A (Particular)",
-                3 => "No requerida",
-                _ => "No requerida"
+                1 => "Federal",
+                2 => "Estatal",
+                3 => "Ninguna",
+                4 => "Automovilista (Particular / Tipo A)",
+                5 => "Motociclista (Tipo M / D)",
+                6 => "Chofer Particular",
+                7 => "Chofer Servicio Público / Transporte (Tipo B)",
+                8 => "Chofer de Carga Local (Tipo C)",
+                9 => "Permiso Provisional (Menor de Edad)",
+                10 => "Federal Tipo A (Pasajeros y Privado)",
+                11 => "Federal Tipo B (Carga General y Especializada)",
+                12 => "Federal Tipo C (2 o más Ejes, sin Mat. Pel.)",
+                13 => "Federal Tipo D (Turismo / Chofer-Guía)",
+                14 => "Federal Tipo E (Mat. Peligrosos / Doble Art.)",
+                15 => "Federal Tipo F (Puertos y Aeropuertos)",
+                16 => "Federal Internacional",
+                _ => "Ninguna"
             };
         }
 
@@ -2190,7 +2388,7 @@ namespace Sivilab.WebApi.Controllers
             if (val.Contains("auditiv")) return 2;
             if (val.Contains("visual")) return 3;
             if (val.Contains("habla") || val.Contains("comunic")) return 4;
-            if (val.Contains("motriz")) return 5;
+            if (val.Contains("motriz") || val.Contains("motor")) return 5;
             if (val.Contains("intel")) return 6;
             return 7;
         }

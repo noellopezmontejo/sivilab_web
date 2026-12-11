@@ -68,6 +68,22 @@ namespace Sivilab.Infrastructure.Data.Repositories
             );
         }
 
+        public async Task<bool> ReaperturarMemorandumAsync(int idMemorandum)
+        {
+            using var command = _context.Database.GetDbConnection().CreateCommand();
+            command.CommandText = "sp_Memorandum_Reaperturar";
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add(new SqlParameter("@IdMemorandum", idMemorandum));
+
+            if (command.Connection!.State != ConnectionState.Open)
+            {
+                await command.Connection.OpenAsync();
+            }
+
+            var result = await command.ExecuteScalarAsync();
+            return result != null && result != DBNull.Value && System.Convert.ToInt32(result) > 0;
+        }
+
         public async Task<IEnumerable<MemorandumListadoDto>> ObtenerListadoAsync(string? estado)
         {
             var results = new List<MemorandumListadoDto>();

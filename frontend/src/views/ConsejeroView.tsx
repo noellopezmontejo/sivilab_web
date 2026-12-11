@@ -21,6 +21,7 @@ import { PsicometriaManager } from '../components/PsicometriaManager';
 import { BuscadorSearchSelector } from '../components/BuscadorSearchSelector';
 import { NuevoBuscadorModal } from '../components/NuevoBuscadorModal';
 import { EmpresaSearchSelector } from '../components/EmpresaSearchSelector';
+import { EmpresaModal } from '../components/EmpresaModal';
 import { ConsejeroDashboard } from '../components/ConsejeroDashboard';
 import CitaExpedienteModal from '../components/CitaExpedienteModal';
 import { CallCenterProspectosTab } from '../components/CallCenterProspectosTab';
@@ -32,9 +33,10 @@ import { WhatsAppPlantillasModal } from '../components/WhatsAppPlantillasModal';
 import { DistintivoEmpresaModal } from '../components/DistintivoEmpresaModal';
 import { MatchInstantaneoPanel } from '../components/MatchInstantaneoPanel';
 import { SolicitudesEmpresaModal } from '../components/SolicitudesEmpresaModal';
+import { OfertaCertificacionMenu } from '../components/OfertaCertificacionMenu';
 
 
-import { parseVacancyToForm } from '../utils/vacancyUtils';
+import { parseVacancyToForm, isOfertaVerificadaBuet, isOfertaCertificada, isCandidatoVerificadoBuet, getCanalizacionBuetError, LICENCIAS_MANEJO_MEXICO } from '../utils/vacancyUtils';
 
 import { MapContainer, TileLayer, Marker, Popup, Circle, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -327,11 +329,26 @@ export default function ConsejeroView() {
   const [selectedVacancyForCandidates, setSelectedVacancyForCandidates] = useState<number | null>(null);
   const [showQrModal, setShowQrModal] = useState(false);
   const [selectedVacancyForQr, setSelectedVacancyForQr] = useState<any>(null);
+  const [openCertMenuKey, setOpenCertMenuKey] = useState<string | null>(null);
+  const [certifyingVacancyId, setCertifyingVacancyId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('[data-cert-menu="true"]')) {
+        setOpenCertMenuKey(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+  const [selectedEmpresaForQr, setSelectedEmpresaForQr] = useState<any>(null);
   const [showWhatsAppPanel, setShowWhatsAppPanel] = useState(false);
   const [whatsappTemplate, setWhatsappTemplate] = useState<any>(null);
   const [showDistintivoModal, setShowDistintivoModal] = useState(false);
   const [selectedEmpresaForDistintivo, setSelectedEmpresaForDistintivo] = useState<any>(null);
   const [showSolicitudesEmpresaModal, setShowSolicitudesEmpresaModal] = useState(false);
+  const [inlineSearchEmpresaModal, setInlineSearchEmpresaModal] = useState<{ open: boolean; empresa: any | null }>({ open: false, empresa: null });
   const [nuevasSolicitudesEmpresaCount, setNuevasSolicitudesEmpresaCount] = useState(0);
   const [matchInstantaneoData, setMatchInstantaneoData] = useState<{ total: number; vacante: any } | null>(null);
   const matchPanelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1304,14 +1321,38 @@ export default function ConsejeroView() {
 
   const handleVincularCandidateToVacante = async (candidateId: number) => {
     if (!matchingVacancyModal) return;
+    const matchItem = matchingCandidatesList.find((c: any) => {
+      const s = c?.buscador || c;
+      return Number(s?.id || s?.cveSolicitante || s?.seekerId) === Number(candidateId);
+    });
+    const candidateObj = matchItem?.buscador || matchItem;
+    const buetError = getCanalizacionBuetError(matchingVacancyModal, candidateObj);
+    if (buetError) {
+      toast.error(buetError);
+      await Swal.fire({
+        icon: 'warning',
+        title: 'Certificación BUET Requerida',
+        text: buetError,
+        confirmButtonColor: '#235b4e',
+        confirmButtonText: 'Entendido'
+      });
+      return;
+    }
     setLinkingCandidateId(candidateId);
     try {
       await api.vincularCandidatoToVacante(token, matchingVacancyModal.id || matchingVacancyModal.cveVacante, candidateId);
-      alert('¡Candidato vinculado exitosamente!');
+      toast.success('¡Candidato vinculado/canalizado exitosamente!');
       handleOpenMatchingCandidatesModal(matchingVacancyModal); // Recargar la lista
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error al vincular candidato:', err);
-      alert('Hubo un error al vincular el candidato.');
+      const errMsg = err?.message || 'Hubo un error al vincular el candidato.';
+      toast.error(errMsg);
+      Swal.fire({
+        icon: 'error',
+        title: 'No se pudo canalizar',
+        text: errMsg,
+        confirmButtonColor: '#235b4e'
+      });
     } finally {
       setLinkingCandidateId(null);
     }
@@ -1755,7 +1796,12 @@ export default function ConsejeroView() {
     }
     if (seguimientoForm.contacto) observacionCompleta += ` | Contacto: ${seguimientoForm.contacto}`;
     if (causasNombres) observacionCompleta += ` | Causas: ${causasNombres}`;
-    if (seguimientoForm.observaciones) observacionCompleta += ` | Obs: ${seguimientoForm.observaciones}`;
+    const cleanObs = (seguimientoForm.observaciones || '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (cleanObs) observacionCompleta += ` | Obs: ${cleanObs}`;
 
     const payload = {
       cveVacante: seguimientoCandidatoInfo.vacante?.id || seguimientoCandidatoInfo.vacanteId || seguimientoCandidatoInfo.cveVacante || seguimientoCandidatoInfo.CveVacante || 0,
@@ -1847,17 +1893,21 @@ export default function ConsejeroView() {
       setLoadingProxyCP(true);
       api.lookupCP(token, proxyCompanyForm.cp)
         .then(res => {
-          setProxyCompanyForm((prev: any) => ({
-            ...prev,
-            cveEstados: res.estadoId,
-            cveMunicipios: res.municipioId,
-            cveLocalidad: res.colonias[0]?.id || 1,
-            estado: res.estadoNombre,
-            municipio: res.municipioNombre,
-            colonia: res.colonias[0]?.nombre || prev.colonia
-          }));
-          setProxyColonias(res.colonias);
-          setIsNuevaColoniaProxy(res.colonias.length === 0);
+          setProxyCompanyForm((prev: any) => {
+            if (!prev) return prev;
+            const matchedColonia = res.colonias?.find((c: any) => Number(c.id) === Number(prev.cveLocalidad));
+            return {
+              ...prev,
+              cveEstados: res.estadoId || prev.cveEstados,
+              cveMunicipios: res.municipioId || prev.cveMunicipios,
+              cveLocalidad: matchedColonia ? matchedColonia.id : (res.colonias[0]?.id || prev.cveLocalidad || 1),
+              estado: res.estadoNombre || prev.estado || '',
+              municipio: res.municipioNombre || prev.municipio || '',
+              colonia: matchedColonia ? matchedColonia.nombre : (res.colonias[0]?.nombre || prev.colonia || '')
+            };
+          });
+          setProxyColonias(res.colonias || []);
+          setIsNuevaColoniaProxy((res.colonias || []).length === 0);
         })
         .catch(err => {
           console.warn("CP no encontrado en catálogo:", err);
@@ -1865,7 +1915,7 @@ export default function ConsejeroView() {
         })
         .finally(() => setLoadingProxyCP(false));
     }
-  }, [proxyCompanyForm?.cp, token]);
+  }, [proxyCompanyForm?.cp, proxyEmpresa?.id, token]);
 
   const handleCreateEmpresaSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1881,10 +1931,10 @@ export default function ConsejeroView() {
     }
   };
 
-  const handleEditVacancyClick = async (vArg: any) => {
+  const handleEditVacancyClick = async (vArg: any, asTemplate: boolean = false) => {
     setIsVacancyReadOnly(false);
     let v = vArg;
-    if (v.id && v.salario === undefined) {
+    if (v.id) {
       try {
         const fullData = await api.getVacanteById(token, v.id);
         if (fullData) v = fullData;
@@ -1945,11 +1995,19 @@ export default function ConsejeroView() {
       else parsedDiasTipo = 'Sólo algunos días';
     }
 
+    const jornadaFromMods = (v.modalidades || []).find((m: string) =>
+      ['Tiempo completo', 'Medio tiempo', 'Fines de semana', 'Teletrabajo', 'Modalidad mixta'].some(j => m.startsWith(j))
+    );
+    const parsedJornadaLaboral = jornadaFromMods
+      ? (jornadaFromMods.startsWith('Modalidad mixta') ? 'Modalidad mixta (presencial y teletrabajo)' : jornadaFromMods)
+      : (v.jornadaLaboral || 'Tiempo completo');
+
     setNewVacancyForm({
       puestoOfrecido: v.puestoOfrecido || '',
-      idClasificacionOcupacion: v.cveClasificacionOcupacion || 0,
-      idOcupacion: v.cveOcupacion || 2281,
+      idClasificacionOcupacion: Number(v.cveClasificacionOcupacion || v.idClasificacionOcupacion) || 0,
+      idOcupacion: Number(v.cveOcupacion || v.idOcupacion) || 0,
       noPlazas: v.noPlazas || 1,
+      maxPostulaciones: v.maxPostulaciones && Number(v.maxPostulaciones) > 0 ? Number(v.maxPostulaciones) : '',
       salario: v.salario || 0,
       idEscolaridadMin: v.cveEscolaridadMin || 5,
       idEscolaridadMax: v.cveEscolaridadMax || 5,
@@ -1963,12 +2021,25 @@ export default function ConsejeroView() {
       diasSeleccionados: parsedDiasSeleccionados,
       aclaracionesHorario: v.aclaracionesHorario || '',
       habilidades: conocimientosText,
+      competencias: competenciasList,
       competenciasList: competenciasList,
       habilidadesList: habilidadesList,
+      constanciaDocumento: v.constanciaDocumento || v.documentoAcredita || 'No cuenta con constancia',
+      idiomasList: Array.isArray(v.idiomas)
+        ? v.idiomas.map((i: any, idx: number) => ({
+            id: i.id || Date.now() + idx,
+            idioma: i.idioma || '',
+            nivel: i.nivel || '',
+            certificacion: i.certificacion || '',
+            urlCertificacion: i.urlCertificacion || ''
+          }))
+        : [],
       modalidades: v.modalidades || ['Presencial'],
 
-      fechaRegistro: v.createdAt ? new Date(v.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-      folioSilap: v.folioSilap || '',
+      fechaRegistro: asTemplate
+        ? new Date().toISOString().split('T')[0]
+        : (v.createdAt ? new Date(v.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]),
+      folioSilap: asTemplate ? '' : (v.folioSilap || ''),
       tipoVacante: v.tipoVacante || 'Normal',
       tipoContrato: v.tipoContrato || 'Planta',
       turnoLaboral: v.turnoLaboral || 'Matutino',
@@ -1977,7 +2048,8 @@ export default function ConsejeroView() {
       horarioACompleto: parsedHorarioA,
       edoCivil: v.edoCivil || 'Indistinto',
       genero: v.genero || 'Indistinto',
-      licenciaManejo: v.licenciaManejo || 'No requerida',
+      licenciaManejo: (!v.licenciaManejo || v.licenciaManejo === 'Ninguna') ? 'No requerida' : v.licenciaManejo,
+      jornadaLaboral: parsedJornadaLaboral,
       cartilla: v.cartilla || 'No requerida',
       disponibilidadViajar: v.modalidades?.includes('Disponibilidad para Viajar') || false,
       disponibilidadRadicarFuera: v.modalidades?.includes('Disponibilidad para Radicar Fuera') || false,
@@ -1986,13 +2058,16 @@ export default function ConsejeroView() {
       describeOferta: v.resumenOferta || v.describeOferta || '',
       actividadesRealizar: v.actividadesRealizar || v.actividades || '',
       otrasPrestaciones: v.otrasPrestaciones || '',
-      vigencia: v.vigencia || (v.createdAt ? new Date(v.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]),
-      estatus: v.estatus || 1,
+      vigencia: asTemplate
+        ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+        : (v.vigencia || (v.createdAt ? new Date(v.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0])),
+      estatus: asTemplate ? 1 : (v.estatus || 1),
       experienciaAños: v.experienciaAños || 'Sin experiencia',
       experienciaPuesto: v.experienciaPuesto || 'Ninguna',
       comoEnteroSne: v.comoEnteroSne || 'Redes Sociales',
       discapacidades: v.discapacidades || [],
       tipoDiscapacidadSeleccionada: 'Ninguna',
+      observacionDiscapacidad: v.observacionDiscapacidad || '',
       observaciones: v.observaciones || '',
 
       prestacionesLey: v.prestacionesLey !== undefined ? v.prestacionesLey : true,
@@ -2003,7 +2078,7 @@ export default function ConsejeroView() {
       ubicacionCP: v.cpUbicacion ? String(v.cpUbicacion) : (v.empresa?.codigoPostal ? String(v.empresa.codigoPostal) : (v.empresa?.cp ? String(v.empresa.cp) : (proxyEmpresa?.codigoPostal ? String(proxyEmpresa.codigoPostal) : (proxyEmpresa?.cp ? String(proxyEmpresa.cp) : '')))),
       ubicacionEstado: v.cveEstado || v.empresa?.cveEstado || proxyEmpresa?.cveEstado || 30,
       ubicacionMunicipio: v.cveMunicipio || v.empresa?.cveMunicipio || proxyEmpresa?.cveMunicipio || 1,
-      ubicacionEstadoNombre: v.cveEstado === 30 ? 'Veracruz' : (v.empresa?.estado?.nombre || proxyEmpresa?.estado?.nombre || ''),
+      ubicacionEstadoNombre: v.cveEstado === 7 ? 'Chiapas' : (v.cveEstado === 30 ? 'Veracruz' : (v.empresa?.estado?.nombre || proxyEmpresa?.estado?.nombre || '')),
       ubicacionMunicipioNombre: v.municipio?.nombre || v.empresa?.municipio?.nombre || proxyEmpresa?.municipio?.nombre || '',
       ubicacionColonia: v.ubicacionColonia || v.colonia || v.empresa?.colonia || proxyEmpresa?.colonia || 'Centro',
       ubicacionCalleNum: v.ubicacionCalleNum || v.direccion || v.empresa?.direccion || proxyEmpresa?.direccion || '',
@@ -2021,18 +2096,25 @@ export default function ConsejeroView() {
       horarioEntrevista: `${parsedHorarioDe} - ${parsedHorarioA}`,
       diasEntrevista: parsedDiasSeleccionados.join(', '),
       ubicacionTelefono: v.ubicacionTelefono || v.empresa?.telefono || proxyEmpresa?.telefono || '',
-      ubicacionCorreo: v.ubicacionCorreo || v.empresa?.email || proxyEmpresa?.email || ''
+      ubicacionCorreo: v.ubicacionCorreo || v.empresa?.email || proxyEmpresa?.email || '',
+      origenBuet: Boolean(!asTemplate && v.origenBuet)
     });
 
-    setEditingVacancyId(v.id);
+    setEditingVacancyId(asTemplate ? null : v.id);
     setShowNewVacancyModal(true);
     setVacancyModalTab('generales');
+    if (asTemplate) {
+      toast.info('Oferta cargada como plantilla. Ajusta los datos y guarda para registrar una nueva oferta.');
+    }
   };
+
+  const handleUseVacancyAsTemplate = (vArg: any) => handleEditVacancyClick(vArg, true);
 
   const [seguimientoSubTab, setSeguimientoSubTab] = useState<'vinculados' | 'sin-vinculacion'>('vinculados');
   const [empresaProxyTab, setEmpresaProxyTab] = useState<'perfil' | 'ofertas'>('perfil');
   const [empresaVacancyViewMode, setEmpresaVacancyViewMode] = useState<'cards' | 'table'>('cards');
   const [empresaVacancyFilter, setEmpresaVacancyFilter] = useState<'todas' | 'proximas' | 'vencidas' | 'sin_postulaciones' | 'salario_alto'>('todas');
+  const [empresaVacancyYearFilter, setEmpresaVacancyYearFilter] = useState<'todos' | 'actual'>('todos');
   const [empresaVacancySearch, setEmpresaVacancySearch] = useState<string>('');
 
   useEffect(() => {
@@ -2085,7 +2167,8 @@ export default function ConsejeroView() {
   // Sync proxy company form when proxyEmpresa changes
   useEffect(() => {
     if (proxyEmpresa) {
-      setProxyCompanyForm({
+      const nextCp = proxyEmpresa.codigoPostal || proxyEmpresa.cp || '';
+      setProxyCompanyForm((prev: any) => ({
         nombre: proxyEmpresa.nombre || proxyEmpresa.razonSocial || '',
         rfc: proxyEmpresa.rfc || '',
         correo: proxyEmpresa.email || proxyEmpresa.correo || '',
@@ -2093,9 +2176,12 @@ export default function ConsejeroView() {
         cveEstados: proxyEmpresa.cveEstados || 30,
         cveMunicipios: proxyEmpresa.cveMunicipios || 1,
         cveLocalidad: proxyEmpresa.cveLocalidad || 1,
+        estado: prev?.cp === nextCp ? (prev?.estado || '') : '',
+        municipio: prev?.cp === nextCp ? (prev?.municipio || '') : '',
+        colonia: prev?.cp === nextCp ? (prev?.colonia || '') : '',
         direccion: proxyEmpresa.direccion || '',
         numExterior: proxyEmpresa.numExterior || '',
-        cp: proxyEmpresa.codigoPostal || proxyEmpresa.cp || '',
+        cp: nextCp,
         cveActividad: proxyEmpresa.cveActividad || 1,
         cveNoTrab: proxyEmpresa.cveNoTrab || 1,
         contactoNombre: proxyEmpresa.psServicio || proxyEmpresa.contactoNombre || '',
@@ -2106,7 +2192,7 @@ export default function ConsejeroView() {
         diasEntrevista: proxyEmpresa.diaEntr || proxyEmpresa.diasEntrevista || '',
         folioSIISNE: proxyEmpresa.folioSIISNE || '',
         password: proxyEmpresa.password || ''
-      });
+      }));
     }
   }, [proxyEmpresa]);
 
@@ -2122,6 +2208,7 @@ export default function ConsejeroView() {
       cveMunicipios: Number(proxyCompanyForm.cveMunicipios) || 1,
       cveLocalidad: Number(proxyCompanyForm.cveLocalidad) || 1,
       direccion: proxyCompanyForm.direccion || '',
+      numExterior: proxyCompanyForm.numExterior || '',
       codigoPostal: proxyCompanyForm.cp || '',
       cveActividad: Number(proxyCompanyForm.cveActividad) || 1,
       cveNoTrab: Number(proxyCompanyForm.cveNoTrab) || 1,
@@ -2131,17 +2218,89 @@ export default function ConsejeroView() {
       puestoEntr: proxyCompanyForm.entrevistaPuesto || '',
       horarioEntr: proxyCompanyForm.horarioEntrevista || '',
       diaEntr: proxyCompanyForm.diasEntrevista || '',
-      folioSIISNE: proxyCompanyForm.folioSIISNE || ''
+      folioSIISNE: proxyCompanyForm.folioSIISNE || '',
+      publicarBUE: proxyEmpresa?.publicarBUE ?? false
     };
 
     try {
-      await api.updateCompanyProfile(token, proxyEmpresa.id, payload);
+      const empresaId = proxyEmpresa.id || proxyEmpresa.cveEmpresa;
+      await api.updateCompanyProfile(token, empresaId, payload);
       setProxyCompanySuccess(true);
       setTimeout(() => setProxyCompanySuccess(false), 4000);
-      const updated = await api.getCompanyProfileById(token, proxyEmpresa.id);
+      const updated = await api.getCompanyProfileById(token, empresaId);
       setProxyEmpresa(updated);
+      toast.success('Expediente de la empresa actualizado correctamente.');
     } catch (err: any) {
       alert(err.message || "Error al actualizar la empresa.");
+    }
+  };
+
+  const handleCambiarCertificacionVacante = async (v: any, newStatus: number) => {
+    setOpenCertMenuKey(null);
+    const vacId = Number(v.id || v.cveVacante);
+    if (!vacId || !token) return;
+
+    const config =
+      newStatus === 8
+        ? {
+            title: '¿Certificar oferta para BUET?',
+            html: `<p class="text-sm text-slate-600">La vacante <strong>${v.puestoOfrecido || `#${vacId}`}</strong> será certificada para <strong>BUET (Estatus 8)</strong> y registrada en el Buzón BUET, habilitando su Código QR y Distintivo Digital.</p>`,
+            confirmText: 'Sí, certificar BUET',
+            toastMsg: 'Oferta certificada para BUET (Sello Oficial · Estatus 8).',
+          }
+        : newStatus === 7
+          ? {
+              title: '¿Certificar como Solo Colocación?',
+              html: `<p class="text-sm text-slate-600">La vacante <strong>${v.puestoOfrecido || `#${vacId}`}</strong> quedará marcada como <strong>Solo Colocación SNE (Estatus 7)</strong> para vinculación exclusiva por consejero.</p>`,
+              confirmText: 'Sí, Solo Colocación',
+              toastMsg: 'Oferta certificada como Solo Colocación (Estatus 7).',
+            }
+          : newStatus === 9
+            ? {
+                title: '¿Certificar para Bolsa Interna?',
+                html: `<p class="text-sm text-slate-600">La vacante <strong>${v.puestoOfrecido || `#${vacId}`}</strong> quedará certificada para <strong>Bolsa Interna SIVILAB (Estatus 9)</strong>.</p>`,
+                confirmText: 'Sí, Bolsa Interna',
+                toastMsg: 'Oferta certificada para Bolsa Interna (Estatus 9).',
+              }
+            : {
+                title: '¿Revocar certificación de la oferta?',
+                html: `<p class="text-sm text-slate-600">La vacante <strong>${v.puestoOfrecido || `#${vacId}`}</strong> perderá su certificación actual y regresará a <strong>Estatus 1 (Vigente)</strong>.</p>`,
+                confirmText: 'Sí, revocar certificación',
+                toastMsg: 'Certificación revocada. La oferta regresó a Estatus 1 (Vigente).',
+              };
+
+    const confirm = await Swal.fire({
+      title: config.title,
+      html: config.html,
+      icon: newStatus === 1 ? 'warning' : 'question',
+      showCancelButton: true,
+      confirmButtonColor: newStatus === 1 ? '#be123c' : '#235b4e',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: config.confirmText,
+      cancelButtonText: 'Cancelar'
+    });
+    if (!confirm.isConfirmed) return;
+
+    setCertifyingVacancyId(vacId);
+    try {
+      const willPublish = newStatus === 8;
+      await api.updateOfertaEstatus(token, vacId, newStatus, willPublish);
+      toast.success(config.toastMsg);
+      const targetEmpId = proxyEmpresa?.id || proxyEmpresa?.cveEmpresa;
+      if (targetEmpId) {
+        const freshVacancies = await api.getEmpresaVacantesById(token, targetEmpId);
+        if (Array.isArray(freshVacancies)) {
+          setProxyEmpresaVacancies(freshVacancies);
+          return;
+        }
+      }
+      setProxyEmpresaVacancies((prev: any[]) =>
+        prev.map((item: any) => (Number(item.id || item.cveVacante) === vacId ? { ...item, estatus: newStatus, publicarBUE: willPublish } : item))
+      );
+    } catch (err: any) {
+      toast.error(err?.message || 'No se pudo actualizar la certificación de la vacante.');
+    } finally {
+      setCertifyingVacancyId(null);
     }
   };
 
@@ -2190,14 +2349,16 @@ export default function ConsejeroView() {
   };
 
   const getVacancyStatusColor = (v: any) => {
+    if (v.origenBuet) return { bg: 'bg-indigo-100', text: 'text-indigo-900 font-black border-indigo-300', label: 'Origen: BUET' };
     if (v.estatus === 8 || v.publicarBUE) return { bg: 'bg-gradient-to-r from-amber-100 to-yellow-100', text: 'text-amber-950 font-black border-amber-300', label: 'Verificada BUET' };
     if (v.estatus === 7) return { bg: 'bg-blue-100', text: 'text-blue-900 font-bold border-blue-300', label: 'Solo Colocación' };
+    if (v.estatus === 9) return { bg: 'bg-emerald-100', text: 'text-[#13322e] font-bold border-emerald-300', label: 'Bolsa Interna' };
     if (v.estatus === 4) return { bg: 'bg-amber-100', text: 'text-amber-800', label: 'Vencida' };
     if (v.estatus === 5) return { bg: 'bg-green-100', text: 'text-green-800', label: 'Colocada' };
     if (v.estatus === 6) return { bg: 'bg-purple-100', text: 'text-purple-700', label: 'Privada' };
     if (v.estatus === 3) return { bg: 'bg-red-100', text: 'text-red-700', label: 'Cancelada' };
     if (v.estatus === 2) return { bg: 'bg-slate-100', text: 'text-slate-500', label: 'Cerrada' };
-    if (v.estatus !== 1 && v.estatus !== 7 && v.estatus !== 8 && v.estatus !== null && v.estatus !== undefined) return { bg: 'bg-slate-100', text: 'text-slate-500', label: 'Inactiva' };
+    if (v.estatus !== 1 && v.estatus !== 7 && v.estatus !== 8 && v.estatus !== 9 && v.estatus !== null && v.estatus !== undefined) return { bg: 'bg-slate-100', text: 'text-slate-500', label: 'Inactiva' };
     const targetVacId = Number(v.id || v.cveVacante);
     const placedCount = proxyEmpresaApplicants.filter((a: any) => Number(a.vacante?.id || a.vacante?.cveVacante || a.cveVacante) === targetVacId && (a.colocado === 'S' || a.status === 4)).length;
     const matchedApplicantsCount = proxyEmpresaApplicants.filter((a: any) => Number(a.vacante?.id || a.vacante?.cveVacante || a.cveVacante) === targetVacId).length;
@@ -2239,57 +2400,8 @@ export default function ConsejeroView() {
     return `${vigencia} (vence hoy)`;
   };
 
-  const handleToggleOfertaValidacion = async (v: any) => {
-    const targetVacId = Number(v.id || v.cveVacante);
-    const { value: selectedStatus } = await Swal.fire({
-      title: 'Validación Oficial de Oferta',
-      text: `Seleccione el estatus para "${v.puestoOfrecido}" (#${v.id || v.cveVacante || targetVacId}):`,
-      icon: 'question',
-      showCancelButton: true,
-      cancelButtonText: 'Cancelar',
-      confirmButtonText: 'Aplicar Estatus',
-      confirmButtonColor: '#009887',
-      input: 'radio',
-      inputOptions: {
-        '8': '🛡️ Verificada con Sello Oficial (Publicar en BUET)',
-        '7': '💼 Solo para Colocación (Uso Interno SIVILAB)',
-        '1': '📋 Vigente General (Sin Sello Oficial)'
-      },
-      inputValue: (v.estatus === 8 || v.publicarBUE) ? '8' : (v.estatus === 7 ? '7' : '1')
-    });
-
-    if (selectedStatus) {
-      const newStatus = Number(selectedStatus);
-      try {
-        await api.actualizarEstatusOferta(token, targetVacId, newStatus);
-        toast.success(
-          newStatus === 8 
-            ? '¡Oferta Verificada con Sello Oficial para sincronizar con BUET!' 
-            : newStatus === 7 
-              ? 'Oferta marcada como Solo para Colocación.' 
-              : 'Estatus actualizado a Vigente.'
-        );
-        
-        // Actualizar en el estado local de proxyEmpresaVacancies
-        setProxyEmpresaVacancies((prev: any[]) => prev.map((item: any) => {
-          if (Number(item.id || item.cveVacante) === targetVacId) {
-            return {
-              ...item,
-              estatus: newStatus,
-              publicarBUE: newStatus === 8
-            };
-          }
-          return item;
-        }));
-      } catch (err: any) {
-        toast.error(err?.message || 'Error al actualizar la validación de la oferta.');
-      }
-    }
-  };
-
-
   return (
-    <div className="space-y-8 animate-fade-in gob-card p-8 bg-white text-left">
+    <div className="space-y-5 sm:space-y-8 animate-fade-in gob-card p-3 sm:p-6 md:p-8 bg-white text-left">
       <div className="pb-6 border-b border-gob-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-2xl font-bold text-[#545454]">Bandeja de Atención</h2>
@@ -2314,7 +2426,7 @@ export default function ConsejeroView() {
       </div>
 
       {/* Expediente Buscador Modal */}
-      {showExpedienteModal && (selectedExpedienteBuscador || proxyBuscador) && (
+      {showExpedienteModal && (selectedExpedienteBuscador || proxyBuscador) && (!(consejeroTab === 'gestion' && consejeroSubView === 'buscador' && buscadorProxyTab === 'perfil') || Boolean(selectedExpedienteBuscador)) && (
         <ExpedienteBuscadorModal
           token={token || ''}
           buscadorId={selectedExpedienteBuscador ? selectedExpedienteBuscador.id : (proxyBuscador.id || proxyBuscador.cveSolicitante)}
@@ -2334,7 +2446,7 @@ export default function ConsejeroView() {
       )}
 
       {/* Registrar Llamada Expediente Modal */}
-      {showRegistrarLlamadaExpediente && proxyBuscador && (
+      {showRegistrarLlamadaExpediente && proxyBuscador && !(consejeroTab === 'gestion' && consejeroSubView === 'buscador' && buscadorProxyTab === 'perfil') && (
         <RegistrarLlamadaExpedienteModal
           token={token || ''}
           solicitanteId={proxyBuscador.id || proxyBuscador.cveSolicitante}
@@ -2350,7 +2462,7 @@ export default function ConsejeroView() {
       )}
 
       {/* Inhabilitar Expediente Modal */}
-      {showInhabilitarModal && proxyBuscador && (
+      {showInhabilitarModal && proxyBuscador && !(consejeroTab === 'gestion' && consejeroSubView === 'buscador' && buscadorProxyTab === 'perfil') && (
         <InhabilitarExpedienteModal
           token={token || ''}
           solicitanteId={proxyBuscador.id || proxyBuscador.cveSolicitante || proxyBuscador.CveSolicitante || proxyBuscador.folio}
@@ -2376,7 +2488,7 @@ export default function ConsejeroView() {
       )}
 
       {/* Apertura de Expediente Modal */}
-      {showAperturaModal && proxyBuscador && (
+      {showAperturaModal && proxyBuscador && !(consejeroTab === 'gestion' && consejeroSubView === 'buscador' && buscadorProxyTab === 'perfil') && (
         <AperturaExpedienteModal
           token={token || ''}
           solicitanteId={proxyBuscador.id || proxyBuscador.cveSolicitante || proxyBuscador.CveSolicitante || proxyBuscador.folio}
@@ -2776,20 +2888,20 @@ export default function ConsejeroView() {
                       <div key={app.id} className="bg-white rounded-lg border border-gob-border hover:border-[#4a90e2] hover:shadow-md transition-all duration-300 flex flex-col overflow-hidden">
                         
                         {/* Header: Name and Status */}
-                        <div className="p-4 pb-0 flex justify-between items-start gap-4">
-                          <div>
-                            <h4 className="font-bold text-slate-800 font-sans text-sm sm:text-base flex items-center gap-1.5">
-                              <User size={16} className="text-[#bc955c]" />
-                              {app.buscador?.nombre} {app.buscador?.paterno || ''} {app.buscador?.materno || ''}
+                        <div className="p-3 sm:p-4 pb-0 flex flex-wrap justify-between items-start gap-2 sm:gap-4">
+                          <div className="min-w-0 flex-1">
+                            <h4 className="font-bold text-slate-800 font-sans text-sm sm:text-base flex items-center gap-1.5 break-words">
+                              <User size={16} className="text-[#bc955c] shrink-0" />
+                              <span>{app.buscador?.nombre} {app.buscador?.paterno || ''} {app.buscador?.materno || ''}</span>
                             </h4>
                             <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                              <span className="text-xs text-slate-500 font-mono bg-slate-50 px-2 py-0.5 rounded border border-slate-200">CURP: {app.buscador?.curp}</span>
+                              <span className="text-xs text-slate-500 font-mono bg-slate-50 px-2 py-0.5 rounded border border-slate-200 break-all">CURP: {app.buscador?.curp}</span>
                               <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-[#f5f5f7] text-slate-600 border border-slate-200 shadow-xs">
                                 {app.tipoCita}
                               </span>
                             </div>
                           </div>
-                          <div className="flex flex-col items-end gap-1.5 shrink-0">
+                          <div className="flex flex-row sm:flex-col items-center sm:items-end gap-2 sm:gap-1.5 shrink-0">
                             {/* Status Badge */}
                             {app.estatus === 'Atendido' ? (
                               <span className="px-3 py-1 text-[10px] sm:text-xs font-bold bg-emerald-50 text-emerald-700 rounded-full border border-emerald-200 uppercase tracking-wider shadow-sm flex items-center gap-1">
@@ -5186,6 +5298,509 @@ export default function ConsejeroView() {
               )}
               {consejeroSubView === 'menu' && (
                 <div className="space-y-6">
+                  {showNewBuscadorModal ? (
+                    <NuevoBuscadorModal
+                      isInline={true}
+                      onClose={() => setShowNewBuscadorModal(false)}
+                      onSuccess={(nuevoId, candidateData) => {
+                        setShowNewBuscadorModal(false);
+                        if (nuevoId) {
+                          toast.success('Candidato registrado exitosamente.');
+                          handleNavigateToManageBuscador(nuevoId);
+
+                          const candidateName = candidateData
+                            ? `${candidateData.nombre || ''} ${candidateData.paterno || ''} ${candidateData.materno || ''}`.trim()
+                            : '';
+
+                          setCitaForm(prev => ({
+                            ...prev,
+                            buscadorId: nuevoId,
+                            fecha: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+                            cveHorario: 1,
+                            cveOrigen: 1,
+                            cveUserConsejero: userInfo?.id || prev?.cveUserConsejero || 0,
+                            cveUnOperativa: centrosAtencion?.[0]?.id || userInfo?.cveUnOperativa || 1,
+                            cveTipoCita: programasCitas?.[0]?.id || 1,
+                            chkEvento: 0,
+                            cveEvento: 0,
+                            cveEstatus: 1,
+                            observaciones: 'Cita generada tras registro del candidato'
+                          }));
+
+                          if (candidateName) {
+                            handleSearchBuscadores(candidateName);
+                          }
+
+                          setShowNewCitaModal(true);
+                        }
+                      }}
+                    />
+                  ) : inlineSearchEmpresaModal.open ? (
+                    <EmpresaModal
+                      isOpen={true}
+                      isInline={true}
+                      onClose={() => setInlineSearchEmpresaModal({ open: false, empresa: null })}
+                      empresaToEdit={inlineSearchEmpresaModal.empresa}
+                      onSuccess={(savedEmpresa) => {
+                        setInlineSearchEmpresaModal({ open: false, empresa: null });
+                        handleSelectProxyEmpresa(savedEmpresa);
+                      }}
+                    />
+                  ) : showNewCompanyModal ? (
+                  <div className="bg-slate-50 rounded-2xl border border-slate-200/90 shadow-md w-full flex flex-col overflow-hidden">
+            {/* Header Institucional Chiapas / SIVILAB */}
+            <div className="bg-gradient-to-r from-[#235b4e] via-[#78183e] to-[#4a0d26] text-white px-4 sm:px-6 py-3.5 sm:py-4.5 border-b-2 border-[#C5A572] flex items-center justify-between shrink-0 shadow-md">
+              <div className="flex items-center gap-3.5">
+                <div className="p-2.5 rounded-xl bg-white/10 border border-[#C5A572]/40 text-[#C5A572] shadow-inner flex items-center justify-center">
+                  <Building2 className="w-6 h-6 text-[#C5A572]" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base md:text-lg font-black tracking-wide text-white uppercase font-sans">
+                      Registrar Nueva Empresa
+                    </h3>
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#C5A572]/20 text-amber-200 border border-[#C5A572]/40 uppercase tracking-wider hidden sm:inline-block">
+                      SIVILAB SNE
+                    </span>
+                  </div>
+                  <p className="text-xs text-amber-100/80 font-normal mt-0.5">
+                    Alta oficial de empresa empleadora en el catálogo del Sistema Estatal de Empleo
+                  </p>
+                </div>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setShowNewCompanyModal(false)}
+                className="text-white/70 hover:text-white hover:bg-white/15 p-2 rounded-xl transition-all duration-200 cursor-pointer"
+                title="Cerrar ventana"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateEmpresaSubmit} className="flex flex-col flex-1 overflow-hidden">
+              <div className="p-3 sm:p-6 space-y-5 flex-1">
+                {/* 1. Identificación y Acceso */}
+                <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-[#235b4e]/10 text-[#235b4e] flex items-center justify-center font-bold text-xs">
+                        1
+                      </div>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-[#235b4e] flex items-center gap-2">
+                        <Building className="w-4 h-4 text-[#C5A572]" />
+                        Identificación y Credenciales de Acceso
+                      </h4>
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">Datos de cuenta y razón social</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Folio SIISNE */}
+                    <div className="flex flex-col gap-1 md:col-span-2">
+                      <div className="flex justify-between items-center">
+                        <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Folio SIISNE</label>
+                        <span className="text-[10px] text-slate-400 font-medium">Opcional</span>
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="Ingrese Folio SIISNE (opcional)"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        value={newCompanyForm.folioSIISNE}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, folioSIISNE: e.target.value })}
+                      />
+                    </div>
+
+                    {/* Nombre / Razón Social */}
+                    <div className="flex flex-col gap-1 md:col-span-2">
+                      <div className="flex justify-between items-center">
+                        <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+                          Nombre / Razón Social <span className="text-red-500">*</span>
+                        </label>
+                        <span className="text-[10px] text-[#235b4e] font-semibold">Obligatorio</span>
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Ej. Innovación Tecnológica del Sureste S.A. de C.V."
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs font-semibold transition-all shadow-sm bg-white"
+                        value={newCompanyForm.nombre}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, nombre: e.target.value })}
+                      />
+                    </div>
+
+                    {/* RFC */}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex justify-between items-center">
+                        <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+                          RFC <span className="text-red-500">*</span>
+                        </label>
+                        <span className="text-[9px] text-slate-400">12 o 13 caracteres</span>
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        placeholder="RFC de la Empresa"
+                        maxLength={13}
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs font-bold uppercase tracking-wider transition-all shadow-sm bg-white"
+                        value={newCompanyForm.rfc}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, rfc: e.target.value.toUpperCase() })}
+                      />
+                    </div>
+
+                    {/* Password Acceso */}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex justify-between items-center">
+                        <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+                          Contraseña de Acceso <span className="text-red-500">*</span>
+                        </label>
+                        <span className="text-[9px] text-slate-400">Portal Empresa</span>
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          required
+                          placeholder="Ingrese Contraseña para la Empresa"
+                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white font-mono"
+                          value={newCompanyForm.password}
+                          onChange={e => setNewCompanyForm({ ...newCompanyForm, password: e.target.value })}
+                        />
+                        <Key className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Ubicación Geográfica */}
+                <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-[#003B5C]/10 text-[#003B5C] flex items-center justify-center font-bold text-xs">
+                        2
+                      </div>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-[#003B5C] flex items-center gap-2">
+                        <MapPin className="w-4 h-4 text-[#003B5C]" />
+                        Ubicación Geográfica y Domicilio Fiscal
+                      </h4>
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">Autocompletado inteligente por C.P.</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Código Postal */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Código Postal (C.P.)</label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          maxLength={5}
+                          placeholder="Ej. 29000"
+                          className="w-full border border-slate-200 p-2.5 pr-24 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs font-bold transition-all shadow-sm bg-white"
+                          value={newCompanyForm.codigoPostal || ''}
+                          onChange={e => setNewCompanyForm({ ...newCompanyForm, codigoPostal: e.target.value.replace(/\D/g, '') })}
+                        />
+                        <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5 pointer-events-none">
+                          {loadingNewCompanyCP ? (
+                            <span className="text-[10px] text-amber-600 font-bold animate-pulse flex items-center gap-1">
+                              <RefreshCw className="w-3 h-3 animate-spin" /> Buscando...
+                            </span>
+                          ) : (
+                            <span className="text-[9px] uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold border border-slate-200">
+                              SEPOMEX
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Colonia */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Colonia</label>
+                      {newCompanyColonias.length === 0 ? (
+                        <input
+                          type="text"
+                          placeholder="Escriba la colonia"
+                          className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                          value={newCompanyForm.colonia || ''}
+                          onChange={e => setNewCompanyForm({ ...newCompanyForm, colonia: e.target.value })}
+                        />
+                      ) : (
+                        <select
+                          className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs bg-white font-medium cursor-pointer transition-all shadow-sm"
+                          value={newCompanyForm.cveLocalidad || ''}
+                          onChange={e => {
+                            const selId = Number(e.target.value);
+                            const name = newCompanyColonias.find(c => c.id === selId)?.nombre || '';
+                            setNewCompanyForm({ ...newCompanyForm, cveLocalidad: selId, colonia: name });
+                          }}
+                        >
+                          {newCompanyColonias.map((col) => (
+                            <option key={col.id} value={col.id}>{col.nombre}</option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+
+                    {/* Estado */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Estado</label>
+                      <input
+                        type="text"
+                        className="border border-slate-200 p-2.5 rounded-xl text-slate-600 bg-slate-100/80 cursor-not-allowed text-xs font-semibold"
+                        value={newCompanyForm.estado || ''}
+                        disabled
+                      />
+                    </div>
+
+                    {/* Municipio */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Municipio / Alcaldía</label>
+                      <input
+                        type="text"
+                        className="border border-slate-200 p-2.5 rounded-xl text-slate-600 bg-slate-100/80 cursor-not-allowed text-xs font-semibold"
+                        value={newCompanyForm.municipio || ''}
+                        disabled
+                      />
+                    </div>
+
+                    {/* Calle / Dirección */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Calle / Dirección</label>
+                      <input
+                        type="text"
+                        placeholder="Calle, Avenida o Boulevard..."
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        value={newCompanyForm.direccion || ''}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, direccion: e.target.value })}
+                      />
+                    </div>
+
+                    {/* No. Exterior */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">No. Exterior / Interior</label>
+                      <input
+                        type="text"
+                        placeholder="No. Exterior, Manzana o Lote"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        value={newCompanyForm.numExterior || ''}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, numExterior: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Perfil Empresarial y Contacto */}
+                <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-700/10 text-emerald-800 flex items-center justify-center font-bold text-xs">
+                        3
+                      </div>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-emerald-900 flex items-center gap-2">
+                        <Briefcase className="w-4 h-4 text-emerald-700" />
+                        Perfil Económico y Canales de Contacto
+                      </h4>
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">Comunicación y giro de negocio</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Teléfono */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+                        Teléfono Directo <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          required
+                          placeholder="10 dígitos telefónicos"
+                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs font-semibold transition-all shadow-sm bg-white"
+                          value={newCompanyForm.telefono}
+                          onChange={e => setNewCompanyForm({ ...newCompanyForm, telefono: e.target.value })}
+                        />
+                        <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                      </div>
+                    </div>
+
+                    {/* Email */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+                        Correo Electrónico <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="email"
+                          required
+                          placeholder="contacto@empresa.com"
+                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                          value={newCompanyForm.email}
+                          onChange={e => setNewCompanyForm({ ...newCompanyForm, email: e.target.value })}
+                        />
+                        <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                      </div>
+                    </div>
+
+                    {/* Actividad Económica */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Actividad Económica</label>
+                      <select
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs bg-white font-medium cursor-pointer transition-all shadow-sm"
+                        value={newCompanyForm.cveActividad}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, cveActividad: Number(e.target.value) })}
+                      >
+                        <option value={1}>Agricultura, Ganadería, Silvicultura, Caza y Pesca</option>
+                        <option value={2}>Industrias Extractivas</option>
+                        <option value={3}>Industrias de Transformación</option>
+                        <option value={4}>Construcción</option>
+                        <option value={5}>Electricidad, Gas y Agua</option>
+                        <option value={6}>Comercio</option>
+                        <option value={7}>Transportes, Comunicaciones y Servicios</option>
+                      </select>
+                    </div>
+
+                    {/* No. Trabajadores */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Número de Trabajadores</label>
+                      <select
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs bg-white font-medium cursor-pointer transition-all shadow-sm"
+                        value={newCompanyForm.cveNoTrab}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, cveNoTrab: Number(e.target.value) })}
+                      >
+                        <option value={1}>1 a 10 trabajadores (Microempresa)</option>
+                        <option value={2}>11 a 50 trabajadores (Pequeña)</option>
+                        <option value={3}>51 a 250 trabajadores (Mediana)</option>
+                        <option value={4}>Más de 250 trabajadores (Grande)</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. Esquema de Atención y Entrevistas */}
+                <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-amber-600/10 text-amber-800 flex items-center justify-center font-bold text-xs">
+                        4
+                      </div>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-amber-900 flex items-center gap-2">
+                        <Users className="w-4 h-4 text-[#C5A572]" />
+                        Enlace Institucional y Esquema de Entrevistas
+                      </h4>
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">Coordinación de postulaciones y reclutamiento</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Solicita Servicio (Nombre) */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Solicita Servicio (Nombre)</label>
+                      <input
+                        type="text"
+                        placeholder="Nombre del solicitante o representante"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        value={newCompanyForm.psServicio}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, psServicio: e.target.value })}
+                      />
+                    </div>
+
+                    {/* Puesto (Solicita) */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Puesto del Solicitante</label>
+                      <input
+                        type="text"
+                        placeholder="Ej. Gerente de Recursos Humanos"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        value={newCompanyForm.puestoPSS}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, puestoPSS: e.target.value })}
+                      />
+                    </div>
+
+                    {/* Entrevista (Nombre) */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Responsable de Entrevista (Nombre)</label>
+                      <input
+                        type="text"
+                        placeholder="Nombre del reclutador o entrevistador"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        value={newCompanyForm.entrevistador}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, entrevistador: e.target.value })}
+                      />
+                    </div>
+
+                    {/* Puesto (Entrevista) */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Puesto del Entrevistador</label>
+                      <input
+                        type="text"
+                        placeholder="Ej. Coordinador de Selección"
+                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                        value={newCompanyForm.puestoEntr}
+                        onChange={e => setNewCompanyForm({ ...newCompanyForm, puestoEntr: e.target.value })}
+                      />
+                    </div>
+
+                    {/* Hrio. Entrevista */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Horario de Entrevistas</label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          placeholder="Ej. 09:00 a 14:00 hrs"
+                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                          value={newCompanyForm.horarioEntr}
+                          onChange={e => setNewCompanyForm({ ...newCompanyForm, horarioEntr: e.target.value })}
+                        />
+                        <Clock className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                      </div>
+                    </div>
+
+                    {/* Días Entrevista */}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Días de Entrevista</label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          placeholder="Ej. Lunes a Viernes"
+                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
+                          value={newCompanyForm.diaEntr}
+                          onChange={e => setNewCompanyForm({ ...newCompanyForm, diaEntr: e.target.value })}
+                        />
+                        <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer Institucional Sticky */}
+              <div className="bg-white px-6 py-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0 shadow-lg">
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <Shield className="w-4 h-4 text-[#235b4e] shrink-0" />
+                  <span className="font-medium text-[11px]">
+                    Campos con <strong className="text-red-500 font-bold">*</strong> son obligatorios para el registro en SIVILAB.
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowNewCompanyModal(false)}
+                    className="px-5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs uppercase tracking-wider transition-all cursor-pointer shadow-sm"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#235b4e] to-[#8a1a48] hover:from-[#4d0d27] hover:to-[#73153c] text-white font-bold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all flex items-center gap-2 transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
+                  >
+                    <CheckCircle className="w-4 h-4 text-emerald-300" />
+                    Registrar Empresa
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+                  ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Tarjeta Buscador */}
                     {hasPermission('ADMIN_BUSCADORES') && (
@@ -5275,11 +5890,13 @@ export default function ConsejeroView() {
                             placeholder="Buscar empresa por Razón Social, Nombre Comercial o RFC..."
                             showRecent={true}
                             onSelect={(emp) => handleSelectProxyEmpresa(emp)}
+                            onOpenInlineEmpresa={(emp) => setInlineSearchEmpresaModal({ open: true, empresa: emp })}
                           />
                         </div>
                       </div>
                     )}
                   </div>
+                  )}
                 </div>
               )}
 
@@ -5367,7 +5984,7 @@ export default function ConsejeroView() {
                     )}
 
                     {/* Navegación Tabstrip */}
-                    <div className="flex items-center gap-1 bg-white p-1.5 rounded-lg border border-slate-200 overflow-x-auto shadow-sm">
+                    <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 bg-white p-1.5 rounded-lg border border-slate-200 shadow-sm">
                       {[
                         { id: 'perfil', label: 'Perfil', icon: User },
                         { id: 'ofertas', label: 'Ofertas (Match)', icon: Zap },
@@ -5378,7 +5995,7 @@ export default function ConsejeroView() {
                         <button
                           key={tab.id}
                           onClick={() => setBuscadorProxyTab(tab.id as any)}
-                          className={`flex items-center gap-2 px-4 py-2.5 rounded-md font-bold text-[11px] uppercase tracking-wider transition-all whitespace-nowrap ${
+                          className={`flex items-center gap-1.5 sm:gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-md font-bold text-[10.5px] sm:text-[11px] uppercase tracking-wider transition-all whitespace-nowrap ${
                             buscadorProxyTab === tab.id
                               ? 'bg-[#235b4e] text-white shadow-md transform scale-[1.02]'
                               : 'text-slate-600 hover:bg-slate-50 hover:text-[#235b4e]'
@@ -5391,13 +6008,456 @@ export default function ConsejeroView() {
                     </div>
 
                     {/* CONTENIDO TABS */}
-                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm min-h-[500px]">
+                    <div className="bg-white p-3 sm:p-6 rounded-xl border border-slate-200 shadow-sm min-h-[500px]">
                     
                     {/* TAB 1: PERFIL (Acciones + Grid de Datos) */}
                     {buscadorProxyTab === 'perfil' && (
-                      <div className="animate-fade-in space-y-6">
+                      <div className="animate-fade-in space-y-4 sm:space-y-6">
+                        {showEditBuscadorModal ? (
+                          <div className="bg-white rounded-2xl border border-gob-border w-full flex flex-col shadow-md overflow-hidden">
+            {/* Modal Header con alto contraste institucional */}
+            <div className="bg-gradient-to-r from-[#17463b] via-[#235b4e] to-[#17463b] text-white p-4.5 flex justify-between items-center border-b-2 border-[#bc955c] shadow-md shrink-0">
+              <div className="flex-1 mr-4">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <h3 className="text-base font-black uppercase tracking-wider flex items-center gap-2.5 text-white drop-shadow-sm">
+                    <User className="w-5 h-5 text-[#f5d085]" />
+                    Perfil del Candidato: {proxyBuscador.nombre} {proxyBuscador.paterno || ''}
+                  </h3>
+                  {(proxyBuscador.id || proxyBuscador.cveSolicitante) && (
+                    <span className="bg-[#bc955c] text-white text-xs font-black px-3 py-1 rounded-md shadow-sm uppercase tracking-wider flex items-center gap-1.5 border border-white/40">
+                      <span className="opacity-90">ID Buscador:</span>
+                      <span className="text-white font-mono text-sm underline decoration-white/60 font-black">#{proxyBuscador.id || proxyBuscador.cveSolicitante}</span>
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-emerald-100 font-medium uppercase mt-1 tracking-wide">
+                  Edición integral de datos personales, estudios, entorno socioeconómico y perfilamiento
+                </p>
+              </div>
+              <button 
+                onClick={() => setShowEditBuscadorModal(false)}
+                className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-1.5 text-2xl font-bold cursor-pointer transition-colors ml-4 leading-none"
+                title="Cerrar modal"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="flex flex-col p-3 sm:p-6 pt-2">
+              <BuscadorProfileForm 
+                formData={editBuscadorForm} 
+                setFormData={setEditBuscadorForm} 
+                token={token}
+                isBuscadorView={false} 
+              />
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-3 p-4 border-t border-gob-border bg-slate-50/70 shrink-0">
+              <button 
+                onClick={() => setShowEditBuscadorModal(false)}
+                disabled={isSavingProxyBuscador}
+                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded transition-colors uppercase cursor-pointer disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button 
+                disabled={isSavingProxyBuscador}
+                onClick={async () => {
+                  const scrollEl = document.getElementById('buscador-profile-scroll-container');
+                  if (scrollEl && scrollEl.scrollHeight > scrollEl.clientHeight + 40) {
+                    const isAtBottom = scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 60;
+                    if (!isAtBottom) {
+                      scrollEl.scrollTo({ top: scrollEl.scrollHeight, behavior: 'smooth' });
+                      showToast('Atención: Campos Inferiores', 'Por favor revisa y valida los campos de la parte inferior antes de guardar.');
+                      return;
+                    }
+                  }
+                  await handleUpdateProxyBuscador();
+                  if (editBuscadorForm.solPuestoSol) {
+                    try {
+                      await api.createSolicitud(token, proxyBuscador.id, {
+                        puestoSol: editBuscadorForm.solPuestoSol,
+                        conocimientoyHabilidades: editBuscadorForm.solConocimiento,
+                        salario: editBuscadorForm.solSalario,
+                        viajar: editBuscadorForm.solViajar,
+                        radicar: editBuscadorForm.solRadicar,
+                        cveTipoEmp: editBuscadorForm.solTipoEmp,
+                        cveTurno: editBuscadorForm.solTurno,
+                        cveExperiencia: editBuscadorForm.solExperiencia,
+                        fechaDisponible: editBuscadorForm.solFechaDisponible
+                      });
+                    } catch (e: any) {
+                      console.error("Error al crear bitácora:", e);
+                    }
+                  }
+                }}
+                className="bg-[#235b4e] hover:bg-[#1a473d] disabled:bg-slate-400 text-white font-bold text-xs uppercase tracking-wider px-6 py-2.5 rounded transition-all cursor-pointer shadow-sm flex items-center gap-2"
+              >
+                {isSavingProxyBuscador ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                    Guardando información del candidato...
+                  </>
+                ) : (
+                  'Guardar Cambios y Bitácora'
+                )}
+              </button>
+            </div>
+          </div>
+                        ) : showExpedienteModal ? (
+                          <ExpedienteBuscadorModal
+                            token={token || ''}
+                            buscadorId={proxyBuscador.id || proxyBuscador.cveSolicitante}
+                            buscadorNombre={`${proxyBuscador.nombre || ''} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`.trim()}
+                            inline={true}
+                            fromCitadosEventos={expedienteFromCitadosEventos}
+                            onBuscadorStatusChanged={() => {
+                              if (seguimientoFilterMonth) {
+                                loadSeguimientoContent(seguimientoMainTab, seguimientoBuscadoresSubTab, seguimientoOfertasSubTab, seguimientoFilterOffice, seguimientoFilterMonth);
+                              }
+                            }}
+                            onClose={() => {
+                              setShowExpedienteModal(false);
+                              setSelectedExpedienteBuscador(null);
+                              setExpedienteFromCitadosEventos(false);
+                            }}
+                          />
+                        ) : showSolicitudModal ? (
+                          <BuscadorSolicitudModal
+                            isOpen={true}
+                            isInline={true}
+                            onClose={() => setShowSolicitudModal(false)}
+                            token={token || ''}
+                            seekerId={proxyBuscador.id || proxyBuscador.cveSolicitante}
+                            seekerName={`${proxyBuscador.nombre || ''} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`.trim()}
+                            onSolicitudUpdated={refreshSeekerSolicitudes}
+                          />
+                        ) : showGenerarCvModal ? (
+                          <div className="bg-white rounded-2xl border border-gob-border w-full flex flex-col p-4 md:p-6 space-y-4 shadow-md print:h-auto print:max-h-none print:w-full print:shadow-none print:border-none print:p-0">
+            {/* Header del Modal (Oculto en Impresión) */}
+            <div className="flex justify-between items-center border-b border-gob-border pb-3 shrink-0 print:hidden">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-[#235b4e]/10 border border-[#235b4e]/20">
+                  <Printer className="w-5 h-5 text-[#235b4e]" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[#235b4e] uppercase tracking-wider">
+                    Curriculum Vitae — Bolsa de Trabajo (SNE)
+                  </h3>
+                  <p className="text-xs text-slate-500 font-medium">
+                    Formato oficial de expediente laboral para el candidato {proxyBuscador.nombre} {proxyBuscador.paterno}
+                  </p>
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-2">
+                {/* Selector de Plantilla Visual */}
+                <div className="flex items-center bg-slate-100 p-1 rounded border border-slate-200 text-xs">
+                  <button
+                    onClick={() => setCvStyleTemplate('classic')}
+                    className={`px-3 py-1 font-bold rounded cursor-pointer transition-all ${
+                      cvStyleTemplate === 'classic' ? 'bg-[#235b4e] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Plantilla Clasica (Guinda)
+                  </button>
+                  <button
+                    onClick={() => setCvStyleTemplate('modern')}
+                    className={`px-3 py-1 font-bold rounded cursor-pointer transition-all ${
+                      cvStyleTemplate === 'modern' ? 'bg-[#005f73] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Plantilla Moderna (Teal)
+                  </button>
+                </div>
+
+                <button
+                  onClick={() => {
+                    const cvElem = document.getElementById('cv-printable-area');
+                    if (!cvElem) {
+                      window.print();
+                      return;
+                    }
+                    const printWin = window.open('', '_blank', 'width=900,height=1000');
+                    if (!printWin) {
+                      window.print();
+                      return;
+                    }
+                    printWin.document.write(`
+                      <!DOCTYPE html>
+                      <html lang="es">
+                        <head>
+                          <meta charset="utf-8" />
+                          <title>Curriculum Vitae - ${proxyBuscador?.nombre || ''} ${proxyBuscador?.paterno || ''}</title>
+                          <script src="https://cdn.tailwindcss.com"></script>
+                          <style>
+                            @page { size: letter portrait; margin: 10mm 15mm 10mm 15mm; }
+                            body { font-family: system-ui, -apple-system, sans-serif; background: #ffffff; color: #1e293b; margin: 0; padding: 0; }
+                          </style>
+                        </head>
+                        <body class="bg-white p-6">
+                          <div class="max-w-4xl mx-auto">
+                            ${cvElem.innerHTML}
+                          </div>
+                          <script>
+                            window.onload = function() {
+                              setTimeout(function() {
+                                window.print();
+                                window.close();
+                              }, 350);
+                            };
+                          </script>
+                        </body>
+                      </html>
+                    `);
+                    printWin.document.close();
+                  }}
+                  className="bg-[#175247] hover:bg-[#0f3830] text-white font-bold text-xs uppercase tracking-wider px-4 py-2 rounded cursor-pointer transition-all shadow-sm flex items-center gap-1.5"
+                >
+                  <Printer className="w-4 h-4 text-white" />
+                  Imprimir / Guardar PDF
+                </button>
+
+                <button
+                  onClick={() => setShowGenerarCvModal(false)}
+                  className="text-slate-400 hover:text-slate-600 text-2xl font-bold cursor-pointer ml-2"
+                >
+                  &times;
+                </button>
+              </div>
+            </div>
+
+            {/* DOCUMENTO CV IMPRIMIBLE */}
+            <div className="flex-1 overflow-y-auto p-4 md:p-8 bg-slate-100 print:bg-white print:p-0 print:overflow-visible">
+              <div id="cv-printable-area" className="max-w-4xl mx-auto bg-white shadow-lg border border-slate-200 rounded-sm p-8 text-slate-800 font-sans print:shadow-none print:border-none print:p-0 print:max-w-none">
+                
+                {(() => {
+                  const puestoSolicitado = cvActiveSolicitud?.puestoSol || editBuscadorForm.puestoSolicitado || proxyBuscador.ocupacionPrincipal?.descripcion || editBuscadorForm.habilidades || 'Puesto de Interés no especificado';
+
+                  const escolaridadNombre = editBuscadorForm.escolaridad?.descripcion || proxyBuscador.escolaridad?.descripcion || cvActiveSolicitud?.escolaridad?.descripcion || 'No especificada';
+
+                  const cpVal = editBuscadorForm.cp || proxyBuscador.cp || '';
+                  const coloniaNombre = editBuscadorForm.colonia?.nombre || proxyBuscador.colonia?.nombre || editBuscadorForm.direccion || proxyBuscador.direccion || '';
+                  const municipioNombre = editBuscadorForm.municipio?.nombre || proxyBuscador.municipio?.nombre || editBuscadorForm.municipioName || '';
+                  const estadoNombre = editBuscadorForm.estado?.nombre || proxyBuscador.estado?.nombre || '';
+
+                  const uParts: string[] = [];
+                  if (coloniaNombre) uParts.push(coloniaNombre);
+                  if (cpVal) uParts.push(`C.P. ${cpVal}`);
+                  if (municipioNombre) uParts.push(municipioNombre);
+                  if (estadoNombre) uParts.push(estadoNombre);
+                  const ubicacionCompleta = uParts.length > 0 ? uParts.join(', ') : 'Chiapas, México';
+
+                  const targetEscId = editBuscadorForm.cveEscuela || proxyBuscador.cveEscuela;
+                  const escMatch = cvCatEscuelas.find((e: any) => Number(e.cveEscuela ?? e.id) === Number(targetEscId));
+                  const escuelaNombre = escMatch?.nombre || escMatch?.descripcion || editBuscadorForm.escuela?.descripcion || proxyBuscador.escuela?.descripcion || (targetEscId ? 'Clave de Escuela: ' + targetEscId : 'No registrada');
+
+                  const targetCarId = editBuscadorForm.cveCarreras || proxyBuscador.cveCarreras;
+                  const carMatch = cvCatCarreras.find((c: any) => Number(c.cveCarrera ?? c.id) === Number(targetCarId));
+                  const carreraNombre = carMatch?.nombre || carMatch?.descripcion || editBuscadorForm.carrera?.descripcion || proxyBuscador.carrera?.descripcion || (targetCarId ? 'Clave de Carrera: ' + targetCarId : 'No registrada');
+
+                  const salarioDeseado = cvActiveSolicitud?.salario ?? editBuscadorForm.ingresomensual ?? proxyBuscador.ingresomensual ?? 0;
+                  const habsText = cvActiveSolicitud?.conocimientoyHabilidades || editBuscadorForm.habilidades || proxyBuscador.habilidades || 'Conocimientos generales acordes al perfil profesional.';
+
+                  return (
+                    <>
+                      {/* ENCABEZADO ESTILO 1: CLÁSICO GUINDA GOB */}
+                      {cvStyleTemplate === 'classic' && (
+                        <div className="border-b-4 border-[#235b4e] pb-6 mb-6">
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <h1 className="text-3xl font-extrabold text-[#235b4e] uppercase tracking-wide">
+                                {editBuscadorForm.nombre || proxyBuscador.nombre} {editBuscadorForm.paterno || proxyBuscador.paterno} {editBuscadorForm.materno || proxyBuscador.materno}
+                              </h1>
+                              <h2 className="text-sm font-bold text-[#bc955c] uppercase tracking-widest mt-1">
+                                PUESTO SOLICITADO: {puestoSolicitado}
+                              </h2>
+                            </div>
+                            <div className="text-right text-[11px] font-mono text-slate-500">
+                              <div className="font-bold text-[#235b4e]">SUBSECRETARÍA DEL SERVICIO NACIONAL DE EMPLEO CHIAPAS</div>
+                              <div>Folio SIVILAB: {editBuscadorForm.folio || proxyBuscador.cveSolicitante || 'SIV-2026'}</div>
+                              <div>CURP: {editBuscadorForm.curp || proxyBuscador.curp || '—'}</div>
+                            </div>
+                          </div>
+
+                          {/* Barra de Datos Rápidos de Contacto */}
+                          <div className="mt-4 pt-3 border-t border-slate-200 grid grid-cols-2 md:grid-cols-4 gap-3 text-xs text-slate-700 font-medium">
+                            <div><strong className="text-slate-900 block text-[10px] uppercase font-bold text-slate-500">Teléfono:</strong> {editBuscadorForm.telefono || proxyBuscador.telefono || 'No registrado'}</div>
+                            <div><strong className="text-slate-900 block text-[10px] uppercase font-bold text-slate-500">Correo Electrónico:</strong> {editBuscadorForm.email || proxyBuscador.email || 'No registrado'}</div>
+                            <div><strong className="text-slate-900 block text-[10px] uppercase font-bold text-slate-500">Ubicación:</strong> {ubicacionCompleta}</div>
+                            <div><strong className="text-slate-900 block text-[10px] uppercase font-bold text-slate-500">Escolaridad:</strong> {escolaridadNombre}</div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* ENCABEZADO ESTILO 2: MODERNO TEAL */}
+                      {cvStyleTemplate === 'modern' && (
+                        <div className="bg-[#005f73] text-white -m-8 p-8 mb-6 rounded-t-sm print:-m-0 print:p-6 print:bg-[#005f73]">
+                          <div className="flex justify-between items-center">
+                            <div>
+                              <h1 className="text-3xl font-extrabold uppercase tracking-wide">
+                                {editBuscadorForm.nombre || proxyBuscador.nombre} {editBuscadorForm.paterno || proxyBuscador.paterno} {editBuscadorForm.materno || proxyBuscador.materno}
+                              </h1>
+                              <p className="text-emerald-200 font-bold text-sm uppercase tracking-widest mt-0.5">
+                                PUESTO SOLICITADO: {puestoSolicitado}
+                              </p>
+                            </div>
+                            <div className="bg-white/10 backdrop-blur-xs p-3 rounded text-right text-xs font-mono border border-white/20">
+                              <div className="font-bold text-emerald-100">SUBSECRETARÍA DEL SERVICIO NACIONAL DE EMPLEO CHIAPAS</div>
+                              <div className="text-[11px] opacity-90">CURP: {editBuscadorForm.curp || proxyBuscador.curp || '—'}</div>
+                            </div>
+                          </div>
+                          <div className="mt-4 pt-4 border-t border-white/20 grid grid-cols-2 md:grid-cols-4 gap-3 text-xs text-emerald-50">
+                            <div>📍 {ubicacionCompleta}</div>
+                            <div>📞 {editBuscadorForm.telefono || proxyBuscador.telefono || 'Sin Teléfono'}</div>
+                            <div>✉️ {editBuscadorForm.email || proxyBuscador.email || 'Sin Correo'}</div>
+                            <div>🎓 {escolaridadNombre}</div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* SECCIÓN: SEMBLANZA Y RESUMEN CURRICULAR */}
+                      {editBuscadorForm.otrosestudios && (
+                        <div className="mb-6">
+                          <h3 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b-2 border-[#235b4e]/20 pb-1 mb-2">
+                            Semblanza Profesional / Resumen Curricular
+                          </h3>
+                          <div 
+                            className="text-xs text-slate-700 leading-relaxed font-sans prose prose-sm max-w-none"
+                            dangerouslySetInnerHTML={{ __html: editBuscadorForm.otrosestudios }}
+                          />
+                        </div>
+                      )}
+
+                      {/* SECCIÓN: CONOCIMIENTOS, HABILIDADES Y COMPETENCIAS */}
+                      <div className="mb-6">
+                        <h3 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b-2 border-[#235b4e]/20 pb-1 mb-3">
+                          Conocimientos, Habilidades y Experiencia Relevante
+                        </h3>
+                        <div className="p-3.5 bg-slate-50 rounded border border-slate-200 text-xs text-slate-700 font-medium leading-relaxed">
+                          {habsText}
+                        </div>
+                      </div>
+
+                      {/* GRID DE ESTUDIOS Y DATOS COMPLEMENTARIOS */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        {/* FORMACIÓN ACADÉMICA */}
+                        <div className="space-y-3">
+                          <h3 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b-2 border-[#235b4e]/20 pb-1">
+                            Formación Académica
+                          </h3>
+                          <div className="bg-white border border-slate-200 p-3.5 rounded space-y-2 text-xs">
+                            <div>
+                              <span className="font-bold text-slate-900">Grado Máximo de Estudios:</span>
+                              <p className="text-slate-700 font-semibold">{escolaridadNombre}</p>
+                            </div>
+                            <div>
+                              <span className="font-bold text-slate-900">Institución Educativa:</span>
+                              <p className="text-slate-700 font-medium">{escuelaNombre}</p>
+                            </div>
+                            <div>
+                              <span className="font-bold text-slate-900">Carrera / Especialidad:</span>
+                              <p className="text-slate-700 font-medium">{carreraNombre}</p>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* DATOS GENERALES Y EXPECTATIVAS */}
+                        <div className="space-y-3">
+                          <h3 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider border-b-2 border-[#235b4e]/20 pb-1">
+                            Expectativas Laborales
+                          </h3>
+                          <div className="bg-white border border-slate-200 p-3.5 rounded space-y-2 text-xs">
+                            <div className="flex justify-between">
+                              <span className="font-bold text-slate-900">Ingreso Mensual Deseado:</span>
+                              <span className="text-emerald-700 font-bold font-mono">
+                                ${Number(salarioDeseado || 0).toLocaleString()} MXN
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="font-bold text-slate-900">Disponibilidad para Viajar:</span>
+                              <span className="font-semibold text-slate-700">{(cvActiveSolicitud?.viajar === 1 || editBuscadorForm.solViajar === 1) ? 'SÍ' : 'NO'}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="font-bold text-slate-900">Disponibilidad para Radicar Fuera:</span>
+                              <span className="font-semibold text-slate-700">{(cvActiveSolicitud?.radicar === 1 || editBuscadorForm.solRadicar === 1) ? 'SÍ' : 'NO'}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* PIE DE PÁGINA IMPRESO */}
+                      <div className="mt-12 pt-6 border-t border-slate-300 text-center text-xs space-y-1 print:mt-8">
+                        <div className="font-bold text-[#235b4e] uppercase tracking-wider">
+                          Subsecretaría del Servicio Nacional de Empleo Chiapas
+                        </div>
+                        <div className="text-[10px] text-slate-500 font-medium">
+                          Documento generado a través de la Plataforma Digital SIVILAB | Folio de Expediente #{editBuscadorForm.folio || proxyBuscador.folio || proxyBuscador.cveSolicitante || proxyBuscador.id || editBuscadorForm.id}
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
+
+              </div>
+            </div>
+          </div>
+                        ) : showRegistrarLlamadaExpediente ? (
+                          <RegistrarLlamadaExpedienteModal
+                            token={token || ''}
+                            isInline={true}
+                            solicitanteId={proxyBuscador.id || proxyBuscador.cveSolicitante}
+                            candidatoNombre={`${proxyBuscador.nombre || ''} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`.trim()}
+                            candidatoCurp={proxyBuscador.curp}
+                            candidatoTelefono={proxyBuscador.telefono}
+                            candidatoEmail={proxyBuscador.email}
+                            onClose={() => setShowRegistrarLlamadaExpediente(false)}
+                            onLlamadaRegistrada={() => {
+                              showToast('Llamada Registrada', 'La llamada se registró correctamente como atención libre en el expediente.');
+                            }}
+                          />
+                        ) : showInhabilitarModal ? (
+                          <InhabilitarExpedienteModal
+                            token={token || ''}
+                            isInline={true}
+                            solicitanteId={proxyBuscador.id || proxyBuscador.cveSolicitante || proxyBuscador.CveSolicitante || proxyBuscador.folio}
+                            buscadorId={proxyBuscador.id || proxyBuscador.cveSolicitante || proxyBuscador.CveSolicitante || proxyBuscador.folio}
+                            candidatoNombre={`${proxyBuscador.nombre || ''} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`.trim()}
+                            buscadorNombre={`${proxyBuscador.nombre || ''} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`.trim()}
+                            candidatoCurp={proxyBuscador.curp}
+                            candidatoTelefono={proxyBuscador.telefono}
+                            candidatoEmail={proxyBuscador.email}
+                            onClose={() => setShowInhabilitarModal(false)}
+                            onInhabilitado={async () => {
+                              setProxyBuscador((prev: any) => prev ? { ...prev, estatus: 'I', statusAlta: 'I' } : prev);
+                              const sId = proxyBuscador.id || proxyBuscador.cveSolicitante || proxyBuscador.CveSolicitante || proxyBuscador.folio;
+                              if (sId) { try { const p = await api.getBuscadorProfileById(token, sId); if (p) setProxyBuscador((prev: any) => ({ ...prev, ...p })); } catch {} }
+                              showToast('Expediente Inhabilitado', 'El candidato ha sido inhabilitado y su seguimiento concluido.');
+                            }}
+                          />
+                        ) : showAperturaModal ? (
+                          <AperturaExpedienteModal
+                            token={token || ''}
+                            isInline={true}
+                            solicitanteId={proxyBuscador.id || proxyBuscador.cveSolicitante || proxyBuscador.CveSolicitante || proxyBuscador.folio}
+                            buscadorId={proxyBuscador.id || proxyBuscador.cveSolicitante || proxyBuscador.CveSolicitante || proxyBuscador.folio}
+                            candidatoNombre={`${proxyBuscador.nombre || ''} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`.trim()}
+                            buscadorNombre={`${proxyBuscador.nombre || ''} ${proxyBuscador.paterno || ''} ${proxyBuscador.materno || ''}`.trim()}
+                            candidatoCurp={proxyBuscador.curp}
+                            candidatoTelefono={proxyBuscador.telefono}
+                            candidatoEmail={proxyBuscador.email}
+                            onClose={() => setShowAperturaModal(false)}
+                            onExpedienteAbierto={async () => {
+                              setProxyBuscador((prev: any) => prev ? { ...prev, estatus: 'A', statusAlta: 'A' } : prev);
+                              const sId = proxyBuscador.id || proxyBuscador.cveSolicitante || proxyBuscador.CveSolicitante || proxyBuscador.folio;
+                              if (sId) { try { const p = await api.getBuscadorProfileById(token, sId); if (p) setProxyBuscador((prev: any) => ({ ...prev, ...p })); } catch {} }
+                              showToast('Expediente Reactivado', 'El expediente ha sido reactivado exitosamente con apertura formal.');
+                            }}
+                          />
+                        ) : (
+                          <>
                         {/* Seccion 1: Botones de Acción Superiores */}
-                        <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200">
+                        <div className="bg-slate-50 p-3 sm:p-6 rounded-2xl border border-slate-200">
                           <div className="flex items-center gap-3 border-b border-slate-200 pb-4 mb-5">
                             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#bc955c]/10 to-[#bc955c]/5 text-[#bc955c] flex items-center justify-center border border-[#bc955c]/20 shadow-inner">
                               <Sparkles size={18} strokeWidth={1.5} />
@@ -5654,6 +6714,8 @@ export default function ConsejeroView() {
                             </div>
                           </div>
                         </div>
+                          </>
+                        )}
                       </div>
                     )}
                     
@@ -5690,7 +6752,7 @@ export default function ConsejeroView() {
                           </div>
                         </div>
 
-                        <div className="flex-1 flex overflow-hidden">
+                        <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
                           {(() => {
                             const getEscolaridadName = (v: any) => {
                               if (v?.escolaridad?.descripcion) return v.escolaridad.descripcion;
@@ -5782,7 +6844,7 @@ export default function ConsejeroView() {
                             return (
                               <>
                                 {/* LADO IZQUIERDO: PANEL DE FILTROS */}
-                                <div className="w-[310px] lg:w-[330px] border-r border-slate-200 bg-white flex flex-col overflow-y-auto shrink-0 shadow-[2px_0_10px_rgba(0,0,0,0.02)] relative z-10">
+                                <div className="w-full lg:w-[330px] border-b lg:border-b-0 lg:border-r border-slate-200 bg-white flex flex-col lg:overflow-y-auto shrink-0 shadow-[2px_0_10px_rgba(0,0,0,0.02)] relative z-10">
                                   
                                   {/* Encabezado de Filtros */}
                                   <div className="p-4 border-b border-slate-200 bg-slate-50/70 sticky top-0 z-10 shadow-2xs flex items-center justify-between">
@@ -5996,7 +7058,7 @@ export default function ConsejeroView() {
                                 </div>
 
                                 {/* LADO DERECHO: VACANTES U OFERTAS */}
-                                <div className="flex-1 bg-slate-100/70 overflow-y-auto p-4 space-y-4 relative z-0">
+                                <div className="flex-1 min-w-0 bg-slate-100/70 lg:overflow-y-auto p-3 sm:p-4 space-y-4 relative z-0">
                                   {filteredProxyJobs.length > 0 ? (
                                     filteredProxyJobs.map((rec: any, idx: number) => {
                                       const vacante = rec.vacante;
@@ -6200,10 +7262,39 @@ export default function ConsejeroView() {
                                               disabled={isVencida}
                                               onClick={() => {
                                                 if (isVencida) return;
+                                                const buetError = getCanalizacionBuetError(vacante, proxyBuscador);
+                                                if (buetError) {
+                                                  toast.error(buetError);
+                                                  Swal.fire({
+                                                    icon: 'warning',
+                                                    title: 'Certificación BUET Requerida',
+                                                    text: buetError,
+                                                    confirmButtonColor: '#235b4e',
+                                                    confirmButtonText: 'Entendido'
+                                                  });
+                                                  return;
+                                                }
                                                 api.canalizarManual(token, proxyBuscador.id, vacante?.id).then((res) => { 
                                                   if (res.envioId) setPrintEnvioId(res.envioId);
                                                   toast.success(`Canalización registrada para: ${vacante?.puestoOfrecido}`);
-                                                }).catch((err) => toast.error(err.message || 'Ocurrió un error al canalizar al buscador.'));
+                                                }).catch((err) => {
+                                                  let msg = err?.message || 'Ocurrió un error al canalizar al buscador.';
+                                                  const m = msg.match(/\{[\s\S]*\}/);
+                                                  if (m) {
+                                                    try {
+                                                      const p = JSON.parse(m[0]);
+                                                      if (p?.error) msg = p.error;
+                                                    } catch {}
+                                                  }
+                                                  toast.error(msg);
+                                                  Swal.fire({
+                                                    icon: 'warning',
+                                                    title: 'No se pudo canalizar',
+                                                    text: msg,
+                                                    confirmButtonColor: '#235b4e',
+                                                    confirmButtonText: 'Entendido'
+                                                  });
+                                                });
                                               }}
                                               className={isVencida
                                                 ? "bg-slate-200 text-slate-400 font-bold text-xs px-3.5 py-2 rounded-lg cursor-not-allowed flex items-center gap-1.5 border border-slate-300 shadow-none select-none opacity-80"
@@ -6384,9 +7475,16 @@ export default function ConsejeroView() {
                   {/* Header Minimalista (Botón Regresar y Eliminar) */}
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
                     <div>
-                      <span className="px-2 py-0.5 text-[9px] font-bold bg-[#bc955c]/10 text-[#a57f2c] rounded border border-[#bc955c]/20 uppercase tracking-wider font-mono">
-                        Modo Gestión Consejero — Empresa
-                      </span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2 py-0.5 text-[9px] font-bold bg-[#bc955c]/10 text-[#a57f2c] rounded border border-[#bc955c]/20 uppercase tracking-wider font-mono">
+                          Modo Gestión Consejero — Empresa
+                        </span>
+                        {proxyEmpresa.origenBuet && (
+                          <span className="px-2 py-0.5 text-[9px] font-black bg-indigo-100 text-indigo-800 rounded border border-indigo-300 uppercase tracking-wider font-mono">
+                            Origen: BUET
+                          </span>
+                        )}
+                      </div>
                       <h3 className="text-lg font-bold text-[#235b4e] mt-1">
                         {proxyEmpresa.nombre || proxyEmpresa.razonSocial}
                       </h3>
@@ -6394,7 +7492,20 @@ export default function ConsejeroView() {
                         RFC: {proxyEmpresa.rfc || '—'} | Tel: {proxyEmpresa.telefono || '—'}{proxyEmpresa.folioSIISNE ? ` | Folio SIISNE: ${proxyEmpresa.folioSIISNE}` : ''}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedVacancyForQr(null);
+                          setSelectedEmpresaForQr(proxyEmpresa);
+                          setShowQrModal(true);
+                        }}
+                        className="bg-emerald-50 hover:bg-emerald-100 text-[#235b4e] border border-emerald-300 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded cursor-pointer transition-colors flex items-center gap-1.5"
+                        title="Generar Código QR genérico de la empresa para que el candidato elija entre sus ofertas certificadas"
+                      >
+                        <QrCode className="w-3.5 h-3.5 text-[#235b4e]" />
+                        <span>Código QR Empresa</span>
+                      </button>
                       <button
                         type="button"
                         onClick={async () => {
@@ -6418,6 +7529,9 @@ export default function ConsejeroView() {
                       <button
                         type="button"
                         onClick={() => {
+                          setShowNewVacancyModal(false);
+                          setShowQrModal(false);
+                          setShowDistintivoModal(false);
                           setConsejeroSubView('menu');
                           setProxyEmpresa(null);
                         }}
@@ -6430,14 +7544,19 @@ export default function ConsejeroView() {
                   </div>
 
                   {/* Navegación Tabstrip */}
-                  <div className="flex items-center gap-1 bg-white p-1.5 rounded-lg border border-slate-200 overflow-x-auto shadow-sm">
+                  <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 bg-white p-1.5 rounded-lg border border-slate-200 shadow-sm">
                     {[
                       { id: 'perfil', label: 'Perfil de la Empresa', icon: Building2 },
                       ...(hasPermission('ADMIN_OFERTAS') ? [{ id: 'ofertas', label: 'Mis Ofertas Laborales', icon: Briefcase }] : [])
                     ].map(tab => (
                       <button
                         key={tab.id}
-                        onClick={() => setEmpresaProxyTab(tab.id as any)}
+                        onClick={() => {
+                          setShowNewVacancyModal(false);
+                          setShowQrModal(false);
+                          setShowDistintivoModal(false);
+                          setEmpresaProxyTab(tab.id as any);
+                        }}
                         className={`flex items-center gap-2 px-4 py-2.5 rounded-md font-bold text-[11px] uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer ${
                           empresaProxyTab === tab.id
                             ? 'bg-[#235b4e] text-white shadow-md transform scale-[1.02]'
@@ -6451,7 +7570,7 @@ export default function ConsejeroView() {
                   </div>
 
                   {/* CONTENIDO TABS */}
-                  <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm min-h-[500px]">
+                  <div className="bg-white p-3 sm:p-6 rounded-xl border border-slate-200 shadow-sm min-h-[500px]">
 
                     {/* TAB 1: PERFIL DE LA EMPRESA (Acciones + Grid de Datos + Formulario) */}
                     {empresaProxyTab === 'perfil' && (
@@ -6904,7 +8023,12 @@ export default function ConsejeroView() {
                         return Math.ceil((vigenciaDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
                       };
 
-                      const baseVacancies = proxyEmpresaVacancies.filter((v: any) => v.createdAt ? new Date(v.createdAt).getFullYear() === new Date().getFullYear() : true);
+                      const currentYear = new Date().getFullYear();
+                      const countAnioActual = proxyEmpresaVacancies.filter((v: any) => v.createdAt ? new Date(v.createdAt).getFullYear() === currentYear : true).length;
+                      const countHistoricas = proxyEmpresaVacancies.length;
+                      const baseVacancies = empresaVacancyYearFilter === 'actual'
+                        ? proxyEmpresaVacancies.filter((v: any) => v.createdAt ? new Date(v.createdAt).getFullYear() === currentYear : true)
+                        : proxyEmpresaVacancies;
 
                       const countTodas = baseVacancies.length;
                       const countVencidas = baseVacancies.filter((v: any) => getVacancyDiffDays(v.vigencia) < 0 || v.estatus === 2).length;
@@ -6977,7 +8101,9 @@ export default function ConsejeroView() {
                                 </div>
                                 <div>
                                   <h4 className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wider">
-                                    Vacantes Publicadas del Año ({baseVacancies.length})
+                                    {empresaVacancyYearFilter === 'actual'
+                                      ? `Vacantes Publicadas del Año (${baseVacancies.length})`
+                                      : `Vacantes Publicadas (${baseVacancies.length})`}
                                   </h4>
                                   <p className="text-[11px] text-slate-500">
                                     Mostrando {vacanciesList.length} {vacanciesList.length === 1 ? 'oferta' : 'ofertas'}
@@ -6989,7 +8115,32 @@ export default function ConsejeroView() {
                                   </p>
                                 </div>
                               </div>
-                              <div className="flex items-center gap-2.5 self-stretch sm:self-auto justify-between sm:justify-end">
+                              <div className="flex flex-wrap items-center gap-2.5 self-stretch sm:self-auto justify-between sm:justify-end">
+                                {/* Toggle Todos los años / Año en curso */}
+                                <div className="flex items-center bg-white p-1 rounded-xl border border-slate-200 shadow-xs">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEmpresaVacancyYearFilter('todos')}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                                      empresaVacancyYearFilter === 'todos'
+                                        ? 'bg-[#235b4e] text-white shadow-xs'
+                                        : 'text-slate-600 hover:bg-slate-50'
+                                    }`}
+                                  >
+                                    Todos los años ({countHistoricas})
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEmpresaVacancyYearFilter('actual')}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                                      empresaVacancyYearFilter === 'actual'
+                                        ? 'bg-[#235b4e] text-white shadow-xs'
+                                        : 'text-slate-600 hover:bg-slate-50'
+                                    }`}
+                                  >
+                                    Año {currentYear} ({countAnioActual})
+                                  </button>
+                                </div>
                                 {/* Toggle Tarjetas / Tabla */}
                                 <div className="flex items-center bg-white p-1 rounded-xl border border-slate-200 shadow-xs">
                                   <button
@@ -7092,7 +8243,32 @@ export default function ConsejeroView() {
                               </div>
                             </div>
 
-                            {vacanciesList.length > 0 ? (
+                            {showNewVacancyModal ? (
+                              <VacanteFormModal isReadOnly={isVacancyReadOnly} isInline={true} />
+                            ) : showQrModal ? (
+                              <QrOfertaModal
+                                isOpen={showQrModal}
+                                isInline={true}
+                                onClose={() => {
+                                  setShowQrModal(false);
+                                  setSelectedVacancyForQr(null);
+                                  setSelectedEmpresaForQr(null);
+                                }}
+                                vacante={selectedVacancyForQr}
+                                empresa={selectedEmpresaForQr}
+                                token={token}
+                              />
+                            ) : showDistintivoModal ? (
+                              <DistintivoEmpresaModal
+                                isOpen={showDistintivoModal}
+                                isInline={true}
+                                onClose={() => {
+                                  setShowDistintivoModal(false);
+                                  setSelectedEmpresaForDistintivo(null);
+                                }}
+                                empresa={selectedEmpresaForDistintivo}
+                              />
+                            ) : vacanciesList.length > 0 ? (
                               empresaVacancyViewMode === 'cards' ? (
                                 /* ── VISTA DE TARJETAS PREMIUM / ELEGANTE ── */
                                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -7106,6 +8282,8 @@ export default function ConsejeroView() {
                                     });
                                     const vigenciaText = getVigenciaText(v.vigencia);
                                     const isVencida = vigenciaText.toLowerCase().includes('vencid') || v.estatus === 2;
+                                    const isVigente = !isVencida && v.estatus !== 3;
+                                    const isCertificada = isOfertaVerificadaBuet(v);
 
                                     return (
                                       <div
@@ -7300,8 +8478,8 @@ export default function ConsejeroView() {
 
                                         {/* Barra de Acciones Inferior de la Tarjeta */}
                                         <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                                          <div className="flex items-center gap-2">
-                                            {v.estatus === 1 && (
+                                          <div className="flex items-center gap-2 flex-wrap">
+                                            {isVigente && isOfertaCertificada(v) && (
                                               <button
                                                 type="button"
                                                 onClick={() => handleOpenMatchingCandidatesModal(v)}
@@ -7335,58 +8513,78 @@ export default function ConsejeroView() {
                                               {v.estatus === 1 ? 'Editar' : 'Consultar'}
                                             </button>
 
-                                            {/* Botón Promoción Digital y Código QR */}
                                             <button
                                               type="button"
-                                              onClick={() => {
-                                                setSelectedVacancyForQr(v);
-                                                setShowQrModal(true);
-                                              }}
-                                              className="bg-emerald-50 hover:bg-emerald-100 text-[#235b4e] border border-emerald-300 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
-                                              title="Generar Código QR y enlace público para promocionar esta oferta"
+                                              onClick={() => handleUseVacancyAsTemplate(v)}
+                                              className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
+                                              title="Abrir nueva oferta con los datos de esta vacante para modificar y registrar una nueva"
                                             >
-                                              <QrCode className="w-3.5 h-3.5 text-[#235b4e]" />
-                                              <span>Código QR</span>
+                                              <Copy className="w-3 h-3 text-indigo-600" />
+                                              Usar como plantilla
                                             </button>
 
-                                            {/* Botón Generar Distintivo Digital de Empresa */}
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                setSelectedEmpresaForDistintivo({
-                                                  nombre: proxyEmpresa?.nombre || proxyEmpresa?.razonSocial || v.empresa || v.nombreEmpresa || 'Empresa SNE Chiapas',
-                                                  vacantesCount: proxyEmpresaVacancies?.length || 1,
-                                                  rfc: proxyEmpresa?.rfc,
-                                                  folioSIISNE: proxyEmpresa?.folioSIISNE,
-                                                  municipio: proxyEmpresa?.municipio?.nombre || proxyCompanyForm?.municipio || v.municipio || 'Chiapas',
-                                                  puestoEjemplo: v.puestoOfrecido,
-                                                  anio: 2026,
-                                                });
-                                                setShowDistintivoModal(true);
-                                              }}
-                                              className="bg-amber-50 hover:bg-amber-100 text-[#235b4e] border border-[#bc955c]/60 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
-                                              title="Generar Distintivo Digital SNE Chiapas para esta empresa"
-                                            >
-                                              <span>🏅 Generar Distintivo</span>
-                                            </button>
+                                            {isVigente && (
+                                              <OfertaCertificacionMenu
+                                                vacante={v}
+                                                isOpen={openCertMenuKey === `emp-card-${v.id || v.cveVacante}`}
+                                                isWorking={certifyingVacancyId === Number(v.id || v.cveVacante)}
+                                                align="left"
+                                                empresaCertificacion={
+                                                  proxyEmpresa?.publicarBUE
+                                                    ? 'BUET'
+                                                    : proxyEmpresa?.certificacionTipo === 'BOLSA_INTERNA'
+                                                      ? 'BOLSA_INTERNA'
+                                                      : v?.empresa?.publicarBUE
+                                                        ? 'BUET'
+                                                        : v?.empresa?.certificacionTipo === 'BOLSA_INTERNA'
+                                                          ? 'BOLSA_INTERNA'
+                                                          : null
+                                                }
+                                                onToggle={() => {
+                                                  const k = `emp-card-${v.id || v.cveVacante}`;
+                                                  setOpenCertMenuKey((prev) => (prev === k ? null : k));
+                                                }}
+                                                onSelectStatus={(newStatus) => handleCambiarCertificacionVacante(v, newStatus)}
+                                              />
+                                            )}
 
-                                            {/* Botón de Validación Oficial BUET / Colocación */}
-                                            {v.estatus !== 3 && (
-                                              <button
-                                                type="button"
-                                                onClick={() => handleToggleOfertaValidacion(v)}
-                                                className={`font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg transition-all shadow-xs cursor-pointer inline-flex items-center gap-1.5 ${
-                                                  v.estatus === 8 || v.publicarBUE
-                                                    ? 'bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300'
-                                                    : v.estatus === 7
-                                                      ? 'bg-blue-100 hover:bg-blue-200 text-blue-950 border border-blue-300'
-                                                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                                }`}
-                                                title="Validar para BUET o marcar para Colocación"
-                                              >
-                                                <ShieldCheck className="w-3.5 h-3.5 text-[#235b4e]" />
-                                                <span>{v.estatus === 8 || v.publicarBUE ? 'Verificada' : v.estatus === 7 ? 'Solo Colocación' : 'Validar Oferta'}</span>
-                                              </button>
+                                            {/* Botón Promoción Digital y Código QR (solo vigente y certificada) */}
+                                            {isVigente && isCertificada && (
+                                              <>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    setSelectedVacancyForQr(v);
+                                                    setShowQrModal(true);
+                                                  }}
+                                                  className="bg-emerald-50 hover:bg-emerald-100 text-[#235b4e] border border-emerald-300 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+                                                  title="Generar Código QR y enlace público para promocionar esta oferta"
+                                                >
+                                                  <QrCode className="w-3.5 h-3.5 text-[#235b4e]" />
+                                                  <span>Código QR</span>
+                                                </button>
+
+                                                {/* Botón Generar Distintivo Digital de Empresa */}
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    setSelectedEmpresaForDistintivo({
+                                                      nombre: proxyEmpresa?.nombre || proxyEmpresa?.razonSocial || v.empresa || v.nombreEmpresa || 'Empresa SNE Chiapas',
+                                                      vacantesCount: proxyEmpresaVacancies?.length || 1,
+                                                      rfc: proxyEmpresa?.rfc,
+                                                      folioSIISNE: proxyEmpresa?.folioSIISNE,
+                                                      municipio: proxyEmpresa?.municipio?.nombre || proxyCompanyForm?.municipio || v.municipio || 'Chiapas',
+                                                      puestoEjemplo: v.puestoOfrecido,
+                                                      anio: 2026,
+                                                    });
+                                                    setShowDistintivoModal(true);
+                                                  }}
+                                                  className="bg-amber-50 hover:bg-amber-100 text-[#235b4e] border border-[#bc955c]/60 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+                                                  title="Generar Distintivo Digital SNE Chiapas para esta empresa"
+                                                >
+                                                  <span>🏅 Generar Distintivo</span>
+                                                </button>
+                                              </>
                                             )}
                                           </div>
 
@@ -7455,6 +8653,10 @@ export default function ConsejeroView() {
                                           const apVacId = Number(ap.vacante?.id || ap.vacante?.cveVacante || ap.cveVacante);
                                           return apVacId === targetVacId;
                                         });
+                                        const vigenciaTabla = getVigenciaText(v.vigencia);
+                                        const isVencidaTabla = vigenciaTabla.toLowerCase().includes('vencid') || v.estatus === 2;
+                                        const isVigenteTabla = !isVencidaTabla && v.estatus !== 3;
+                                        const isCertificadaTabla = isOfertaVerificadaBuet(v);
 
                                         return (
                                         <Fragment key={v.id}>
@@ -7485,7 +8687,7 @@ export default function ConsejeroView() {
                                             )}
                                           </td>
                                           <td className="p-3 text-right space-x-1.5 font-sans" onClick={e => e.stopPropagation()}>
-                                            {v.estatus === 1 && (
+                                            {isVigenteTabla && isOfertaCertificada(v) && (
                                               <button
                                                 type="button"
                                                 onClick={() => handleOpenMatchingCandidatesModal(v)}
@@ -7519,36 +8721,51 @@ export default function ConsejeroView() {
                                             </button>
                                             <button
                                               type="button"
-                                              onClick={() => {
-                                                setSelectedVacancyForQr(v);
-                                                setShowQrModal(true);
-                                              }}
-                                              className="bg-emerald-50 hover:bg-emerald-100 text-[#235b4e] font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-emerald-300 cursor-pointer inline-flex items-center gap-1 shadow-2xs"
-                                              title="Generar Código QR y enlace público para promocionar esta oferta"
+                                              onClick={() => handleUseVacancyAsTemplate(v)}
+                                              className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-indigo-200 cursor-pointer inline-flex items-center gap-1"
+                                              title="Abrir nueva oferta con los datos de esta vacante"
                                             >
-                                              <QrCode className="w-2.5 h-2.5 text-[#235b4e]" />
-                                              <span>QR</span>
+                                              <Copy className="w-2.5 h-2.5 text-indigo-600" />
+                                              Usar como plantilla
                                             </button>
-                                             {v.estatus !== 3 && (
-                                               <button
-                                                 type="button"
-                                                 onClick={(e) => {
-                                                   e.stopPropagation();
-                                                   handleToggleOfertaValidacion(v);
-                                                 }}
-                                                 className={`font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors cursor-pointer inline-flex items-center gap-1 border ${
-                                                   v.estatus === 8 || v.publicarBUE
-                                                     ? 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-300'
-                                                     : v.estatus === 7
-                                                       ? 'bg-blue-100 hover:bg-blue-200 text-blue-950 border-blue-300'
-                                                       : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
-                                                 }`}
-                                                 title="Validar para BUET o marcar para Colocación"
-                                               >
-                                                 <ShieldCheck className="w-2.5 h-2.5 text-[#235b4e]" />
-                                                 <span>{v.estatus === 8 || v.publicarBUE ? 'Verificada' : v.estatus === 7 ? 'Solo Colocación' : 'Validar'}</span>
-                                               </button>
-                                             )}
+                                            {isVigenteTabla && (
+                                              <OfertaCertificacionMenu
+                                                vacante={v}
+                                                isOpen={openCertMenuKey === `emp-table-${v.id || v.cveVacante}`}
+                                                isWorking={certifyingVacancyId === Number(v.id || v.cveVacante)}
+                                                compact
+                                                empresaCertificacion={
+                                                  proxyEmpresa?.publicarBUE
+                                                    ? 'BUET'
+                                                    : proxyEmpresa?.certificacionTipo === 'BOLSA_INTERNA'
+                                                      ? 'BOLSA_INTERNA'
+                                                      : v?.empresa?.publicarBUE
+                                                        ? 'BUET'
+                                                        : v?.empresa?.certificacionTipo === 'BOLSA_INTERNA'
+                                                          ? 'BOLSA_INTERNA'
+                                                          : null
+                                                }
+                                                onToggle={() => {
+                                                  const k = `emp-table-${v.id || v.cveVacante}`;
+                                                  setOpenCertMenuKey((prev) => (prev === k ? null : k));
+                                                }}
+                                                onSelectStatus={(newStatus) => handleCambiarCertificacionVacante(v, newStatus)}
+                                              />
+                                            )}
+                                            {isVigenteTabla && isCertificadaTabla && (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setSelectedVacancyForQr(v);
+                                                  setShowQrModal(true);
+                                                }}
+                                                className="bg-emerald-50 hover:bg-emerald-100 text-[#235b4e] font-bold text-[9px] uppercase px-2 py-0.5 rounded transition-colors border border-emerald-300 cursor-pointer inline-flex items-center gap-1 shadow-2xs"
+                                                title="Generar Código QR y enlace público para promocionar esta oferta"
+                                              >
+                                                <QrCode className="w-2.5 h-2.5 text-[#235b4e]" />
+                                                <span>QR</span>
+                                              </button>
+                                            )}
                                             {v.estatus === 3 ? (
                                               <>
                                                 <button
@@ -7722,7 +8939,7 @@ export default function ConsejeroView() {
       )}
 
       {/* MODAL REGISTRAR NUEVO CANDIDATO POR CONSEJERO */}
-      {showNewBuscadorModal && (
+      {showNewBuscadorModal && !(consejeroTab === 'gestion' && consejeroSubView === 'menu') && (
         <NuevoBuscadorModal 
           onClose={() => setShowNewBuscadorModal(false)}
           onSuccess={(nuevoId, candidateData) => {
@@ -7761,7 +8978,7 @@ export default function ConsejeroView() {
       )}
 
       {/* MODAL SOLICITUD ACTIVA DEL CANDIDATO */}
-      {showSolicitudModal && proxyBuscador && (
+      {showSolicitudModal && proxyBuscador && !(consejeroTab === 'gestion' && consejeroSubView === 'buscador' && buscadorProxyTab === 'perfil') && (
         <BuscadorSolicitudModal
           isOpen={true}
           isInline={false}
@@ -7773,7 +8990,7 @@ export default function ConsejeroView() {
         />
       )}
 
-      {showEditBuscadorModal && proxyBuscador && (
+      {showEditBuscadorModal && proxyBuscador && !(consejeroTab === 'gestion' && consejeroSubView === 'buscador' && buscadorProxyTab === 'perfil') && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 md:p-4 animate-fade-in text-slate-800 text-left font-sans">
           <div className="bg-white rounded-lg border border-gob-border w-[95vw] max-w-5xl flex flex-col shadow-2xl overflow-hidden h-[95vh] md:h-[88vh]">
             {/* Modal Header con alto contraste institucional */}
@@ -7884,7 +9101,7 @@ export default function ConsejeroView() {
       )}
 
       {/* 4-Tab Vacancy Registration Modal for Counselor (Proxy) */}
-      {showNewVacancyModal && activeRole === 'CONSEJERO' && proxyEmpresa && (
+      {showNewVacancyModal && activeRole === 'CONSEJERO' && proxyEmpresa && !(consejeroSubView === 'empresa' && empresaProxyTab === 'ofertas') && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in text-slate-800 text-left font-sans">
           <div className="bg-white rounded-lg border border-gob-border max-w-4xl w-full flex flex-col shadow-2xl overflow-hidden h-[90vh]">
             
@@ -8575,10 +9792,16 @@ export default function ConsejeroView() {
                           onChange={e => setNewVacancyForm({ ...newVacancyForm, licenciaManejo: e.target.value })}
                         >
                           <option value="No requerida">No requerida</option>
-                          <option value="Tipo A">Tipo A</option>
-                          <option value="Tipo B">Tipo B</option>
-                          <option value="Tipo C">Tipo C</option>
-                          <option value="Tipo Federal">Tipo Federal</option>
+                          <optgroup label="Locales / Estatales">
+                            {LICENCIAS_MANEJO_MEXICO.filter(l => l.grupo === 'Locales / Estatales').map(l => (
+                              <option key={l.id} value={l.descripcion}>{l.descripcion}</option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Federales (SICT)">
+                            {LICENCIAS_MANEJO_MEXICO.filter(l => l.grupo === 'Federales (SICT)').map(l => (
+                              <option key={l.id} value={l.descripcion}>{l.descripcion}</option>
+                            ))}
+                          </optgroup>
                         </select>
                       </div>
 
@@ -9741,465 +10964,8 @@ export default function ConsejeroView() {
           </div>
         </div>
       )}
-      {showNewCompanyModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-md p-3 md:p-6 animate-fade-in text-slate-800 text-left font-sans">
-          <div className="bg-slate-50 rounded-2xl border border-slate-200/90 shadow-2xl max-w-4xl w-full flex flex-col max-h-[92vh] overflow-hidden">
-            {/* Header Institucional Chiapas / SIVILAB */}
-            <div className="bg-gradient-to-r from-[#235b4e] via-[#78183e] to-[#4a0d26] text-white px-6 py-4.5 border-b-2 border-[#C5A572] flex items-center justify-between shrink-0 shadow-md">
-              <div className="flex items-center gap-3.5">
-                <div className="p-2.5 rounded-xl bg-white/10 border border-[#C5A572]/40 text-[#C5A572] shadow-inner flex items-center justify-center">
-                  <Building2 className="w-6 h-6 text-[#C5A572]" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base md:text-lg font-black tracking-wide text-white uppercase font-sans">
-                      Registrar Nueva Empresa
-                    </h3>
-                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#C5A572]/20 text-amber-200 border border-[#C5A572]/40 uppercase tracking-wider hidden sm:inline-block">
-                      SIVILAB SNE
-                    </span>
-                  </div>
-                  <p className="text-xs text-amber-100/80 font-normal mt-0.5">
-                    Alta oficial de empresa empleadora en el catálogo del Sistema Estatal de Empleo
-                  </p>
-                </div>
-              </div>
-              <button 
-                type="button"
-                onClick={() => setShowNewCompanyModal(false)}
-                className="text-white/70 hover:text-white hover:bg-white/15 p-2 rounded-xl transition-all duration-200 cursor-pointer"
-                title="Cerrar ventana"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            <form onSubmit={handleCreateEmpresaSubmit} className="flex flex-col flex-1 overflow-hidden">
-              <div className="p-6 space-y-6 overflow-y-auto flex-1 custom-scrollbar">
-                {/* 1. Identificación y Acceso */}
-                <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-[#235b4e]/10 text-[#235b4e] flex items-center justify-center font-bold text-xs">
-                        1
-                      </div>
-                      <h4 className="text-xs font-black uppercase tracking-wider text-[#235b4e] flex items-center gap-2">
-                        <Building className="w-4 h-4 text-[#C5A572]" />
-                        Identificación y Credenciales de Acceso
-                      </h4>
-                    </div>
-                    <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">Datos de cuenta y razón social</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* Folio SIISNE */}
-                    <div className="flex flex-col gap-1 md:col-span-2">
-                      <div className="flex justify-between items-center">
-                        <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Folio SIISNE</label>
-                        <span className="text-[10px] text-slate-400 font-medium">Opcional</span>
-                      </div>
-                      <input
-                        type="text"
-                        placeholder="Ingrese Folio SIISNE (opcional)"
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
-                        value={newCompanyForm.folioSIISNE}
-                        onChange={e => setNewCompanyForm({ ...newCompanyForm, folioSIISNE: e.target.value })}
-                      />
-                    </div>
-
-                    {/* Nombre / Razón Social */}
-                    <div className="flex flex-col gap-1 md:col-span-2">
-                      <div className="flex justify-between items-center">
-                        <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
-                          Nombre / Razón Social <span className="text-red-500">*</span>
-                        </label>
-                        <span className="text-[10px] text-[#235b4e] font-semibold">Obligatorio</span>
-                      </div>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Ej. Innovación Tecnológica del Sureste S.A. de C.V."
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs font-semibold transition-all shadow-sm bg-white"
-                        value={newCompanyForm.nombre}
-                        onChange={e => setNewCompanyForm({ ...newCompanyForm, nombre: e.target.value })}
-                      />
-                    </div>
-
-                    {/* RFC */}
-                    <div className="flex flex-col gap-1">
-                      <div className="flex justify-between items-center">
-                        <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
-                          RFC <span className="text-red-500">*</span>
-                        </label>
-                        <span className="text-[9px] text-slate-400">12 o 13 caracteres</span>
-                      </div>
-                      <input
-                        type="text"
-                        required
-                        placeholder="RFC de la Empresa"
-                        maxLength={13}
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs font-bold uppercase tracking-wider transition-all shadow-sm bg-white"
-                        value={newCompanyForm.rfc}
-                        onChange={e => setNewCompanyForm({ ...newCompanyForm, rfc: e.target.value.toUpperCase() })}
-                      />
-                    </div>
-
-                    {/* Password Acceso */}
-                    <div className="flex flex-col gap-1">
-                      <div className="flex justify-between items-center">
-                        <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
-                          Contraseña de Acceso <span className="text-red-500">*</span>
-                        </label>
-                        <span className="text-[9px] text-slate-400">Portal Empresa</span>
-                      </div>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          required
-                          placeholder="Ingrese Contraseña para la Empresa"
-                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white font-mono"
-                          value={newCompanyForm.password}
-                          onChange={e => setNewCompanyForm({ ...newCompanyForm, password: e.target.value })}
-                        />
-                        <Key className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. Ubicación Geográfica */}
-                <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-[#003B5C]/10 text-[#003B5C] flex items-center justify-center font-bold text-xs">
-                        2
-                      </div>
-                      <h4 className="text-xs font-black uppercase tracking-wider text-[#003B5C] flex items-center gap-2">
-                        <MapPin className="w-4 h-4 text-[#003B5C]" />
-                        Ubicación Geográfica y Domicilio Fiscal
-                      </h4>
-                    </div>
-                    <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">Autocompletado inteligente por C.P.</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* Código Postal */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Código Postal (C.P.)</label>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          maxLength={5}
-                          placeholder="Ej. 29000"
-                          className="w-full border border-slate-200 p-2.5 pr-24 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs font-bold transition-all shadow-sm bg-white"
-                          value={newCompanyForm.codigoPostal || ''}
-                          onChange={e => setNewCompanyForm({ ...newCompanyForm, codigoPostal: e.target.value.replace(/\D/g, '') })}
-                        />
-                        <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5 pointer-events-none">
-                          {loadingNewCompanyCP ? (
-                            <span className="text-[10px] text-amber-600 font-bold animate-pulse flex items-center gap-1">
-                              <RefreshCw className="w-3 h-3 animate-spin" /> Buscando...
-                            </span>
-                          ) : (
-                            <span className="text-[9px] uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold border border-slate-200">
-                              SEPOMEX
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Colonia */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Colonia</label>
-                      {newCompanyColonias.length === 0 ? (
-                        <input
-                          type="text"
-                          placeholder="Escriba la colonia"
-                          className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
-                          value={newCompanyForm.colonia || ''}
-                          onChange={e => setNewCompanyForm({ ...newCompanyForm, colonia: e.target.value })}
-                        />
-                      ) : (
-                        <select
-                          className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs bg-white font-medium cursor-pointer transition-all shadow-sm"
-                          value={newCompanyForm.cveLocalidad || ''}
-                          onChange={e => {
-                            const selId = Number(e.target.value);
-                            const name = newCompanyColonias.find(c => c.id === selId)?.nombre || '';
-                            setNewCompanyForm({ ...newCompanyForm, cveLocalidad: selId, colonia: name });
-                          }}
-                        >
-                          {newCompanyColonias.map((col) => (
-                            <option key={col.id} value={col.id}>{col.nombre}</option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
-
-                    {/* Estado */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Estado</label>
-                      <input
-                        type="text"
-                        className="border border-slate-200 p-2.5 rounded-xl text-slate-600 bg-slate-100/80 cursor-not-allowed text-xs font-semibold"
-                        value={newCompanyForm.estado || ''}
-                        disabled
-                      />
-                    </div>
-
-                    {/* Municipio */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Municipio / Alcaldía</label>
-                      <input
-                        type="text"
-                        className="border border-slate-200 p-2.5 rounded-xl text-slate-600 bg-slate-100/80 cursor-not-allowed text-xs font-semibold"
-                        value={newCompanyForm.municipio || ''}
-                        disabled
-                      />
-                    </div>
-
-                    {/* Calle / Dirección */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Calle / Dirección</label>
-                      <input
-                        type="text"
-                        placeholder="Calle, Avenida o Boulevard..."
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
-                        value={newCompanyForm.direccion || ''}
-                        onChange={e => setNewCompanyForm({ ...newCompanyForm, direccion: e.target.value })}
-                      />
-                    </div>
-
-                    {/* No. Exterior */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">No. Exterior / Interior</label>
-                      <input
-                        type="text"
-                        placeholder="No. Exterior, Manzana o Lote"
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
-                        value={newCompanyForm.numExterior || ''}
-                        onChange={e => setNewCompanyForm({ ...newCompanyForm, numExterior: e.target.value })}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* 3. Perfil Empresarial y Contacto */}
-                <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-emerald-700/10 text-emerald-800 flex items-center justify-center font-bold text-xs">
-                        3
-                      </div>
-                      <h4 className="text-xs font-black uppercase tracking-wider text-emerald-900 flex items-center gap-2">
-                        <Briefcase className="w-4 h-4 text-emerald-700" />
-                        Perfil Económico y Canales de Contacto
-                      </h4>
-                    </div>
-                    <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">Comunicación y giro de negocio</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* Teléfono */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
-                        Teléfono Directo <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          required
-                          placeholder="10 dígitos telefónicos"
-                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs font-semibold transition-all shadow-sm bg-white"
-                          value={newCompanyForm.telefono}
-                          onChange={e => setNewCompanyForm({ ...newCompanyForm, telefono: e.target.value })}
-                        />
-                        <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
-                      </div>
-                    </div>
-
-                    {/* Email */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">
-                        Correo Electrónico <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <input
-                          type="email"
-                          required
-                          placeholder="contacto@empresa.com"
-                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
-                          value={newCompanyForm.email}
-                          onChange={e => setNewCompanyForm({ ...newCompanyForm, email: e.target.value })}
-                        />
-                        <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
-                      </div>
-                    </div>
-
-                    {/* Actividad Económica */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Actividad Económica</label>
-                      <select
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs bg-white font-medium cursor-pointer transition-all shadow-sm"
-                        value={newCompanyForm.cveActividad}
-                        onChange={e => setNewCompanyForm({ ...newCompanyForm, cveActividad: Number(e.target.value) })}
-                      >
-                        <option value={1}>Agricultura, Ganadería, Silvicultura, Caza y Pesca</option>
-                        <option value={2}>Industrias Extractivas</option>
-                        <option value={3}>Industrias de Transformación</option>
-                        <option value={4}>Construcción</option>
-                        <option value={5}>Electricidad, Gas y Agua</option>
-                        <option value={6}>Comercio</option>
-                        <option value={7}>Transportes, Comunicaciones y Servicios</option>
-                      </select>
-                    </div>
-
-                    {/* No. Trabajadores */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Número de Trabajadores</label>
-                      <select
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs bg-white font-medium cursor-pointer transition-all shadow-sm"
-                        value={newCompanyForm.cveNoTrab}
-                        onChange={e => setNewCompanyForm({ ...newCompanyForm, cveNoTrab: Number(e.target.value) })}
-                      >
-                        <option value={1}>1 a 10 trabajadores (Microempresa)</option>
-                        <option value={2}>11 a 50 trabajadores (Pequeña)</option>
-                        <option value={3}>51 a 250 trabajadores (Mediana)</option>
-                        <option value={4}>Más de 250 trabajadores (Grande)</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 4. Esquema de Atención y Entrevistas */}
-                <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-amber-600/10 text-amber-800 flex items-center justify-center font-bold text-xs">
-                        4
-                      </div>
-                      <h4 className="text-xs font-black uppercase tracking-wider text-amber-900 flex items-center gap-2">
-                        <Users className="w-4 h-4 text-[#C5A572]" />
-                        Enlace Institucional y Esquema de Entrevistas
-                      </h4>
-                    </div>
-                    <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">Coordinación de postulaciones y reclutamiento</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* Solicita Servicio (Nombre) */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Solicita Servicio (Nombre)</label>
-                      <input
-                        type="text"
-                        placeholder="Nombre del solicitante o representante"
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
-                        value={newCompanyForm.psServicio}
-                        onChange={e => setNewCompanyForm({ ...newCompanyForm, psServicio: e.target.value })}
-                      />
-                    </div>
-
-                    {/* Puesto (Solicita) */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Puesto del Solicitante</label>
-                      <input
-                        type="text"
-                        placeholder="Ej. Gerente de Recursos Humanos"
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
-                        value={newCompanyForm.puestoPSS}
-                        onChange={e => setNewCompanyForm({ ...newCompanyForm, puestoPSS: e.target.value })}
-                      />
-                    </div>
-
-                    {/* Entrevista (Nombre) */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Responsable de Entrevista (Nombre)</label>
-                      <input
-                        type="text"
-                        placeholder="Nombre del reclutador o entrevistador"
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
-                        value={newCompanyForm.entrevistador}
-                        onChange={e => setNewCompanyForm({ ...newCompanyForm, entrevistador: e.target.value })}
-                      />
-                    </div>
-
-                    {/* Puesto (Entrevista) */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Puesto del Entrevistador</label>
-                      <input
-                        type="text"
-                        placeholder="Ej. Coordinador de Selección"
-                        className="border border-slate-200 p-2.5 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
-                        value={newCompanyForm.puestoEntr}
-                        onChange={e => setNewCompanyForm({ ...newCompanyForm, puestoEntr: e.target.value })}
-                      />
-                    </div>
-
-                    {/* Hrio. Entrevista */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Horario de Entrevistas</label>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          placeholder="Ej. 09:00 a 14:00 hrs"
-                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
-                          value={newCompanyForm.horarioEntr}
-                          onChange={e => setNewCompanyForm({ ...newCompanyForm, horarioEntr: e.target.value })}
-                        />
-                        <Clock className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
-                      </div>
-                    </div>
-
-                    {/* Días Entrevista */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-slate-600 uppercase text-[10px] font-bold tracking-wider">Días de Entrevista</label>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          placeholder="Ej. Lunes a Viernes"
-                          className="w-full border border-slate-200 p-2.5 pl-9 rounded-xl focus:outline-none focus:border-[#235b4e] focus:ring-2 focus:ring-[#235b4e]/15 text-slate-800 text-xs transition-all shadow-sm bg-white"
-                          value={newCompanyForm.diaEntr}
-                          onChange={e => setNewCompanyForm({ ...newCompanyForm, diaEntr: e.target.value })}
-                        />
-                        <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer Institucional Sticky */}
-              <div className="bg-white px-6 py-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0 shadow-lg">
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <Shield className="w-4 h-4 text-[#235b4e] shrink-0" />
-                  <span className="font-medium text-[11px]">
-                    Campos con <strong className="text-red-500 font-bold">*</strong> son obligatorios para el registro en SIVILAB.
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setShowNewCompanyModal(false)}
-                    className="px-5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs uppercase tracking-wider transition-all cursor-pointer shadow-sm"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#235b4e] to-[#8a1a48] hover:from-[#4d0d27] hover:to-[#73153c] text-white font-bold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all flex items-center gap-2 transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
-                  >
-                    <CheckCircle className="w-4 h-4 text-emerald-300" />
-                    Registrar Empresa
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {showGenerarCvModal && proxyBuscador && (
+      {showGenerarCvModal && proxyBuscador && !(consejeroTab === 'gestion' && consejeroSubView === 'buscador' && buscadorProxyTab === 'perfil') && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 md:p-4 animate-fade-in text-slate-800 text-left print:p-0 print:bg-white print:static print:inset-auto">
           <div className="bg-white rounded-lg border border-gob-border w-[95vw] max-w-5xl flex flex-col p-4 md:p-6 space-y-4 shadow-2xl h-[95vh] print:h-auto print:max-h-none print:w-full print:shadow-none print:border-none print:p-0">
             {/* Header del Modal (Oculto en Impresión) */}
@@ -10645,8 +11411,24 @@ export default function ConsejeroView() {
                   <Zap className="w-5 h-5 text-emerald-400" />
                   Candidatos Compatibles (Match Engine)
                 </h3>
-                <p className="text-xs text-white/80 font-medium mt-1">
-                  Recomendaciones para: <span className="font-bold text-white uppercase">{matchingVacancyModal.puestoOfrecido}</span> (Folio: #{matchingVacancyModal.id || matchingVacancyModal.cveVacante || matchingVacancyModal.noVacante})
+                <p className="text-xs text-white/80 font-medium mt-1 flex items-center gap-2 flex-wrap">
+                  <span>
+                    Recomendaciones para: <span className="font-bold text-white uppercase">{matchingVacancyModal.puestoOfrecido}</span> (Folio: #{matchingVacancyModal.id || matchingVacancyModal.cveVacante || matchingVacancyModal.noVacante})
+                  </span>
+                  {isOfertaCertificada(matchingVacancyModal) ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40">
+                      <ShieldCheck className="w-3 h-3" />{' '}
+                      {Number(matchingVacancyModal?.estatus) === 7
+                        ? 'Solo Colocación'
+                        : Number(matchingVacancyModal?.estatus) === 9
+                          ? 'Bolsa Interna'
+                          : 'Oferta Verificada BUET'}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/40">
+                      <AlertTriangle className="w-3 h-3" /> Oferta sin certificar (No canalizable)
+                    </span>
+                  )}
                 </p>
               </div>
               <button 
@@ -10918,6 +11700,15 @@ export default function ConsejeroView() {
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <h4 className="text-sm font-bold text-slate-800 uppercase">{seeker.nombre || 'Candidato'} {seeker.paterno || ''} {seeker.materno || ''}</h4>
                                   <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-mono font-bold">Folio: #{seekerId}</span>
+                                  {isCandidatoVerificadoBuet(seeker) ? (
+                                    <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded font-bold inline-flex items-center gap-1">
+                                      <ShieldCheck className="w-3 h-3" /> Verificado BUET
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] bg-amber-100 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded font-bold inline-flex items-center gap-1">
+                                      <AlertTriangle className="w-3 h-3" /> Sin certificar BUET
+                                    </span>
+                                  )}
                                 </div>
                                 <p className="text-[10px] text-slate-500 font-mono mt-0.5">{seeker.curp || 'NO REGISTRADA'}</p>
                               </div>
@@ -10998,22 +11789,32 @@ export default function ConsejeroView() {
                             </div>
 
                             {/* Botón de vinculación directa individual */}
-                            <button
-                              type="button"
-                              onClick={() => handleVincularCandidateToVacante(Number(seekerId))}
-                              disabled={linkingCandidateId === Number(seekerId)}
-                              className={`w-full font-bold text-xs uppercase tracking-wider py-2 rounded-md transition-all cursor-pointer border shadow-sm flex justify-center items-center gap-1.5
-                                ${linkingCandidateId === Number(seekerId)
-                                  ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' 
-                                  : 'bg-[#175247] hover:bg-[#0f3830] text-white border-emerald-800'}`}
-                              title="Canalizar / Vincular directamente al candidato a esta vacante"
-                            >
-                              {linkingCandidateId === Number(seekerId) ? (
-                                <span className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span> Vinculando...</span>
-                              ) : (
-                                <><CheckCircle className="w-4 h-4 text-emerald-300" /> Vincular Candidato</>
-                              )}
-                            </button>
+                            {(() => {
+                              const buetBlockMsg = getCanalizacionBuetError(matchingVacancyModal, seeker);
+                              const isBlocked = Boolean(buetBlockMsg);
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => handleVincularCandidateToVacante(Number(seekerId))}
+                                  disabled={linkingCandidateId === Number(seekerId)}
+                                  className={`w-full font-bold text-xs uppercase tracking-wider py-2 rounded-md transition-all cursor-pointer border shadow-sm flex justify-center items-center gap-1.5
+                                    ${linkingCandidateId === Number(seekerId)
+                                      ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                                      : isBlocked
+                                        ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
+                                        : 'bg-[#175247] hover:bg-[#0f3830] text-white border-emerald-800'}`}
+                                  title={buetBlockMsg || 'Canalizar / Vincular directamente al candidato a esta vacante'}
+                                >
+                                  {linkingCandidateId === Number(seekerId) ? (
+                                    <span className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span> Vinculando...</span>
+                                  ) : isBlocked ? (
+                                    <><AlertTriangle className="w-4 h-4 text-amber-600" /> Requiere Certificación BUET</>
+                                  ) : (
+                                    <><CheckCircle className="w-4 h-4 text-emerald-300" /> Vincular Candidato</>
+                                  )}
+                                </button>
+                              );
+                            })()}
                           </div>
                         </div>
                       );
@@ -11238,7 +12039,9 @@ export default function ConsejeroView() {
           onSolicitudUpdated={() => {}}
         />
       )}
-      {showNewVacancyModal && <VacanteFormModal isReadOnly={isVacancyReadOnly} />}
+      {showNewVacancyModal && !(consejeroSubView === 'empresa' && empresaProxyTab === 'ofertas') && (
+        <VacanteFormModal isReadOnly={isVacancyReadOnly} />
+      )}
       
 
       {printEnvioId && (
@@ -12043,14 +12846,16 @@ export default function ConsejeroView() {
       />
 
       {/* Modal de Código QR y Postulaciones Abiertas */}
-      {showQrModal && (
+      {showQrModal && !(consejeroSubView === 'empresa' && empresaProxyTab === 'ofertas') && (
         <QrOfertaModal
           isOpen={showQrModal}
           onClose={() => {
             setShowQrModal(false);
             setSelectedVacancyForQr(null);
+            setSelectedEmpresaForQr(null);
           }}
           vacante={selectedVacancyForQr}
+          empresa={selectedEmpresaForQr}
           token={token}
         />
       )}
@@ -12078,14 +12883,16 @@ export default function ConsejeroView() {
       />
 
       {/* Modal de Distintivo Digital de Empresa */}
-      <DistintivoEmpresaModal
-        isOpen={showDistintivoModal}
-        onClose={() => {
-          setShowDistintivoModal(false);
-          setSelectedEmpresaForDistintivo(null);
-        }}
-        empresa={selectedEmpresaForDistintivo}
-      />
+      {!(consejeroSubView === 'empresa' && empresaProxyTab === 'ofertas') && (
+        <DistintivoEmpresaModal
+          isOpen={showDistintivoModal}
+          onClose={() => {
+            setShowDistintivoModal(false);
+            setSelectedEmpresaForDistintivo(null);
+          }}
+          empresa={selectedEmpresaForDistintivo}
+        />
+      )}
 
       {/* Panel Flotante de Match Instantáneo SNE tras guardar vacante */}
       {matchInstantaneoData && (

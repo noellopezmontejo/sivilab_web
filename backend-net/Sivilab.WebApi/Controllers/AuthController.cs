@@ -78,6 +78,7 @@ namespace Sivilab.WebApi.Controllers
                     else if (webAccess.Role.Equals("Apoyo_Consejero", StringComparison.OrdinalIgnoreCase)) idRol = 6;
                     else if (webAccess.Role.Equals("Estadistica", StringComparison.OrdinalIgnoreCase)) idRol = 7;
                     else if (webAccess.Role.Equals("Consultor", StringComparison.OrdinalIgnoreCase) || webAccess.Role.Equals("CONSULTOR", StringComparison.OrdinalIgnoreCase)) idRol = 8;
+                    else if (webAccess.Role.Contains("OSNE", StringComparison.OrdinalIgnoreCase)) idRol = 9;
                 }
                 else
                 {

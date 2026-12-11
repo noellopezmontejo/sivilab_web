@@ -316,6 +316,89 @@ namespace Sivilab.WebApi.Controllers
                 return BadRequest(new { error = ex.Message });
             }
         }
+
+        [HttpGet("datos-claves")]
+        public async Task<IActionResult> GetDatosClaves()
+        {
+            try
+            {
+                decimal salarioMinimoMensual = 7468m;
+                using (var conn = _context.Database.GetDbConnection())
+                {
+                    await conn.OpenAsync();
+                    using (var cmd = conn.CreateCommand())
+                    {
+                        cmd.CommandText = "sp_Seguimiento_ConfiguracionSistema_Obtener";
+                        cmd.CommandType = System.Data.CommandType.StoredProcedure;
+
+                        var pClave = cmd.CreateParameter();
+                        pClave.ParameterName = "@Clave";
+                        pClave.Value = "SALARIO_MINIMO_MENSUAL";
+                        cmd.Parameters.Add(pClave);
+
+                        var result = await cmd.ExecuteScalarAsync();
+                        if (result != null && result != DBNull.Value &&
+                            decimal.TryParse(result.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var parsed) &&
+                            parsed > 0)
+                        {
+                            salarioMinimoMensual = parsed;
+                        }
+                    }
+                }
+
+                return Ok(new { salarioMinimoMensual });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+        }
+
+        [Authorize]
+        [HttpPut("datos-claves")]
+        public async Task<IActionResult> UpdateDatosClaves([FromBody] UpdateDatosClavesRequest request)
+        {
+            if (request == null || request.SalarioMinimoMensual <= 0)
+            {
+                return BadRequest(new { error = "El salario mínimo mensual debe ser mayor a 0." });
+            }
+
+            try
+            {
+                using (var conn = _context.Database.GetDbConnection())
+                {
+                    await conn.OpenAsync();
+                    using (var cmd = conn.CreateCommand())
+                    {
+                        cmd.CommandText = "sp_Seguimiento_ConfiguracionSistema_Actualizar";
+                        cmd.CommandType = System.Data.CommandType.StoredProcedure;
+
+                        var pClave = cmd.CreateParameter();
+                        pClave.ParameterName = "@Clave";
+                        pClave.Value = "SALARIO_MINIMO_MENSUAL";
+                        cmd.Parameters.Add(pClave);
+
+                        var pValor = cmd.CreateParameter();
+                        pValor.ParameterName = "@Valor";
+                        pValor.Value = request.SalarioMinimoMensual.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        cmd.Parameters.Add(pValor);
+
+                        await cmd.ExecuteNonQueryAsync();
+                    }
+                }
+
+                return Ok(new { success = true, salarioMinimoMensual = request.SalarioMinimoMensual });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+        }
+    }
+
+    public class UpdateDatosClavesRequest
+    {
+        public decimal SalarioMinimoMensual { get; set; }
     }
 
     public class UpdateConfigRequest

@@ -29,6 +29,7 @@ interface BuetEvaluacionModalProps {
   onClose: () => void;
   onIncorporar: (item: any, estadoValidacion: EstadoValidacionBuet, motivoRechazo?: string) => void;
   onDescartar: (item: any, motivoRechazo?: string) => void;
+  onVerEnFormulario?: (item: any) => void;
 }
 
 export const BuetEvaluacionModal: React.FC<BuetEvaluacionModalProps> = ({
@@ -37,7 +38,8 @@ export const BuetEvaluacionModal: React.FC<BuetEvaluacionModalProps> = ({
   processing = false,
   onClose,
   onIncorporar,
-  onDescartar
+  onDescartar,
+  onVerEnFormulario
 }) => {
   const [estadoValidacion, setEstadoValidacion] = useState<EstadoValidacionBuet>('APROBADA');
   const [motivoRechazo, setMotivoRechazo] = useState<string>('');
@@ -400,7 +402,22 @@ export const BuetEvaluacionModal: React.FC<BuetEvaluacionModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2.5">
+        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            {onVerEnFormulario && (isVacante || isCandidato) && (
+              <button
+                type="button"
+                onClick={() => onVerEnFormulario(item)}
+                disabled={processing}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 cursor-pointer disabled:opacity-50"
+                title="Abrir los datos recibidos de BUET dentro del formulario correspondiente para verificar su mapeo"
+              >
+                <Briefcase className="w-4 h-4" />
+                <span>{isVacante ? 'Revisar en Form. de Vacante' : 'Revisar en Form. Candidato y Solicitud'}</span>
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
@@ -433,6 +450,7 @@ export const BuetEvaluacionModal: React.FC<BuetEvaluacionModalProps> = ({
                   : `Enviar Dictamen (${estadoValidacion})`}
             </span>
           </button>
+          </div>
         </div>
       </div>
     </div>

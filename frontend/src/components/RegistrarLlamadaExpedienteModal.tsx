@@ -12,6 +12,7 @@ interface RegistrarLlamadaExpedienteModalProps {
   candidatoEmail?: string;
   onClose: () => void;
   onLlamadaRegistrada?: () => void;
+  isInline?: boolean;
 }
 
 export const RESULTADOS_LLAMADA = [
@@ -36,7 +37,8 @@ export default function RegistrarLlamadaExpedienteModal({
   candidatoTelefono,
   candidatoEmail,
   onClose,
-  onLlamadaRegistrada
+  onLlamadaRegistrada,
+  isInline = false
 }: RegistrarLlamadaExpedienteModalProps) {
   const [idResultado, setIdResultado] = useState<number>(1);
   const [cveOrigenAtencion, setCveOrigenAtencion] = useState<number>(4); // Default 4 = LLAMADA SALIENTE
@@ -79,10 +81,9 @@ export default function RegistrarLlamadaExpedienteModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+  const cardContent = (
       <div 
-        className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        className={`bg-white rounded-2xl border border-slate-200 w-full overflow-hidden flex flex-col ${isInline ? 'shadow-md' : 'shadow-2xl max-w-2xl max-h-[92vh]'}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Institucional */}
@@ -312,6 +313,15 @@ export default function RegistrarLlamadaExpedienteModal({
           </div>
         </form>
       </div>
+  );
+
+  if (isInline) {
+    return cardContent;
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+      {cardContent}
     </div>
   );
 }

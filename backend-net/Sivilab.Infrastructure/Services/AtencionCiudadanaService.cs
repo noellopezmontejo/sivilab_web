@@ -36,6 +36,11 @@ namespace Sivilab.Infrastructure.Services
             await _repository.CerrarMemorandumAsync(dto);
         }
 
+        public async Task<bool> ReaperturarMemorandumAsync(int idMemorandum)
+        {
+            return await _repository.ReaperturarMemorandumAsync(idMemorandum);
+        }
+
         public async Task<IEnumerable<MemorandumListadoDto>> ObtenerListadoAsync(string? estado)
         {
             return await _repository.ObtenerListadoAsync(estado);

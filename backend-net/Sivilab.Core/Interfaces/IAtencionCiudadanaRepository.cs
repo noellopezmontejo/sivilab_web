@@ -9,6 +9,7 @@ namespace Sivilab.Core.Interfaces
         Task<int> CrearAperturaAsync(MemorandumAperturaDto dto);
         Task VincularElementoAsync(int idMemorandum, int idPersona, string tipoElemento, string? historialSeguimiento);
         Task CerrarMemorandumAsync(MemorandumCierreDto dto);
+        Task<bool> ReaperturarMemorandumAsync(int idMemorandum);
         Task<IEnumerable<MemorandumListadoDto>> ObtenerListadoAsync(string? estado);
         Task<MemorandumDetalleDto?> ObtenerDetalleCompletoAsync(int idMemorandum);
     }

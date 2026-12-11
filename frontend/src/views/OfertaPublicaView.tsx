@@ -69,11 +69,13 @@ const ESCOLARIDADES = [
 ];
 
 export default function OfertaPublicaView() {
-  const { id } = useParams<{ id: string }>();
+  const { id, empresaId } = useParams<{ id?: string; empresaId?: string }>();
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>('');
   const [vacante, setVacante] = useState<any>(null);
+  const [empresaPublica, setEmpresaPublica] = useState<any>(null);
+  const [ofertasCertificadas, setOfertasCertificadas] = useState<any[]>([]);
 
   // Formulario de Postulación
   const [nombre, setNombre] = useState<string>('');
@@ -95,10 +97,10 @@ export default function OfertaPublicaView() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Cargar datos de la vacante al montar
+  // Cargar datos de la vacante o de la empresa (QR genérico) al montar
   useEffect(() => {
-    if (!id) {
-      setError('Enlace de vacante inválido.');
+    if (!id && !empresaId) {
+      setError('Enlace de vacante o empresa inválido.');
       setLoading(false);
       return;
     }
@@ -106,7 +108,32 @@ export default function OfertaPublicaView() {
     setLoading(true);
     setError('');
 
-    api.getOfertaPublica(id)
+    if (empresaId) {
+      api.getEmpresaPublicaConOfertas(empresaId)
+        .then((res) => {
+          setEmpresaPublica(res.empresa);
+          const ofertas = Array.isArray(res.ofertas) ? res.ofertas : [];
+          setOfertasCertificadas(ofertas);
+          if (ofertas.length > 0) {
+            setVacante(ofertas[0]);
+            if (ofertas[0].municipioNombre && CHIAPAS_MUNICIPIOS.includes(ofertas[0].municipioNombre)) {
+              setMunicipio(ofertas[0].municipioNombre);
+            }
+          } else {
+            setError(`La empresa "${res.empresa?.nombre || 'seleccionada'}" no cuenta actualmente con ofertas certificadas vigentes para postulación.`);
+          }
+        })
+        .catch((err) => {
+          console.error('Error cargando ofertas de empresa pública:', err);
+          setError(err.message || 'No se encontraron ofertas certificadas disponibles para esta empresa.');
+        })
+        .finally(() => {
+          setLoading(false);
+        });
+      return;
+    }
+
+    api.getOfertaPublica(id!)
       .then((data) => {
         setVacante(data);
         // Pre-cargar municipio de la vacante como sugerencia
@@ -121,7 +148,7 @@ export default function OfertaPublicaView() {
       .finally(() => {
         setLoading(false);
       });
-  }, [id]);
+  }, [id, empresaId]);
 
   // Manejar selección de archivo CV
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -574,6 +601,38 @@ export default function OfertaPublicaView() {
 
         {/* 3. FORMULARIO DE POSTULACIÓN TIPO GOOGLE FORMS */}
         <form onSubmit={handleSubmit} className="space-y-6">
+
+          {/* Selector de Oferta Certificada (cuando entra por QR Genérico de Empresa) */}
+          {empresaPublica && ofertasCertificadas.length > 0 && (
+            <div className="bg-white rounded-2xl shadow-sm border-t-4 border-[#bc955c] border-x border-b border-slate-200 p-6 sm:p-8 space-y-4">
+              <div className="border-b border-slate-100 pb-3">
+                <h3 className="text-base sm:text-lg font-black text-slate-800 flex items-center gap-2">
+                  <Briefcase className="w-5 h-5 text-[#bc955c]" />
+                  <span>Elige la Oferta Certificada a la que deseas postularte</span>
+                  <span className="text-rose-500 text-sm">*</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  <strong>{empresaPublica.nombre}</strong> tiene {ofertasCertificadas.length} oferta(s) certificada(s) vigente(s). Selecciona la vacante de tu interés:
+                </p>
+              </div>
+
+              <select
+                required
+                value={String(vacante?.cveVacante || '')}
+                onChange={(e) => {
+                  const chosen = ofertasCertificadas.find((o) => String(o.cveVacante) === e.target.value);
+                  if (chosen) setVacante(chosen);
+                }}
+                className="w-full px-3.5 py-3 rounded-xl border-2 border-[#235b4e]/30 focus:ring-2 focus:ring-[#235b4e]/30 focus:border-[#235b4e] text-xs sm:text-sm font-bold text-slate-800 bg-white outline-none cursor-pointer"
+              >
+                {ofertasCertificadas.map((o) => (
+                  <option key={o.cveVacante} value={String(o.cveVacante)}>
+                    #{o.cveVacante} · {o.puestoOfrecido} — {o.salario ? `$${Number(o.salario).toLocaleString()} MXN` : 'Salario a convenir'} ({o.municipioNombre || 'Chiapas'})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Bloque 1: Datos Personales */}
           <div className="bg-white rounded-2xl shadow-sm border-t-4 border-[#235b4e] border-x border-b border-slate-200 p-6 sm:p-8 space-y-5">

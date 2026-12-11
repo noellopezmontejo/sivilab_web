@@ -25,9 +25,10 @@ interface NuevoBuscadorModalProps {
   };
   title?: string;
   subtitle?: string;
+  isInline?: boolean;
 }
 
-export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose, onSuccess, initialData, title, subtitle }) => {
+export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose, onSuccess, initialData, title, subtitle, isInline = false }) => {
   const [formData, setFormData] = useState({
     curp: initialData?.curp || '',
     paterno: initialData?.paterno || '',
@@ -182,20 +183,13 @@ export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose,
     }
   };
 
-  return createPortal(
-    <div className="fixed inset-0 flex items-start justify-center p-4 sm:p-6 overflow-y-auto" style={{ zIndex: 99999 }}>
-      {/* Backdrop */}
-      <div 
-        className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" 
-        onClick={onClose}
-      />
-      
-      {/* Modal Card */}
-      {/* Modal Card */}
-      <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col relative z-10 overflow-hidden border border-slate-200 shadow-2xl my-4 sm:my-8 animate-fade-in">
+  const cardContent = (
+      <div className={`bg-white rounded-2xl w-full flex flex-col relative z-10 overflow-hidden border border-slate-200 animate-fade-in ${
+        isInline ? 'shadow-md' : 'max-w-4xl max-h-[90vh] shadow-2xl my-4 sm:my-8'
+      }`}>
         
         {/* Header */}
-        <div className="relative bg-gradient-to-r from-[#235b4e] to-[#50101b] p-6 sm:p-8 flex-shrink-0">
+        <div className="relative bg-gradient-to-r from-[#235b4e] to-[#50101b] p-4 sm:p-6 md:p-8 flex-shrink-0">
           <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
           
           <button 
@@ -510,6 +504,20 @@ export const NuevoBuscadorModal: React.FC<NuevoBuscadorModalProps> = ({ onClose,
           
         </form>
       </div>
+  );
+
+  if (isInline) {
+    return cardContent;
+  }
+
+  return createPortal(
+    <div className="fixed inset-0 flex items-start justify-center p-4 sm:p-6 overflow-y-auto" style={{ zIndex: 99999 }}>
+      {/* Backdrop */}
+      <div 
+        className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" 
+        onClick={onClose}
+      />
+      {cardContent}
     </div>,
     document.body
   );

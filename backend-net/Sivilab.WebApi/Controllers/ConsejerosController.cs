@@ -720,6 +720,7 @@ namespace Sivilab.WebApi.Controllers
                     email = seeker.Email,
                     telefono = seeker.Telefono,
                     folio = seeker.Folio,
+                    publicarBUE = seeker.PublicarBUE,
                     ocupacionPrincipal = new { descripcion = ocupacionDesc },
                     escolaridad = new { descripcion = escolaridadDesc },
                     municipio = new { nombre = municipioNombre }
@@ -763,6 +764,33 @@ namespace Sivilab.WebApi.Controllers
             if (request == null || request.BuscadorId <= 0 || request.VacanteId <= 0)
             {
                 return BadRequest(new { error = "Datos de canalización incompletos o inválidos." });
+            }
+
+            var vacante = await _context.Vacantes.FirstOrDefaultAsync(v => v.CveVacante == request.VacanteId);
+            if (vacante == null)
+            {
+                return NotFound(new { error = "Vacante no encontrada." });
+            }
+
+            var buscador = await _context.Solicitantes.FirstOrDefaultAsync(s => s.CveSolicitante == request.BuscadorId);
+            if (buscador == null)
+            {
+                return NotFound(new { error = "Candidato no encontrado." });
+            }
+
+            bool vacanteVerificada = vacante.PublicarBUE || vacante.Estatus == 8 || vacante.Estatus == 7 || vacante.Estatus == 9;
+            bool candidatoVerificado = buscador.PublicarBUE;
+            if (!vacanteVerificada && !candidatoVerificado)
+            {
+                return BadRequest(new { error = "No se puede canalizar o postular: la oferta debe tener certificación (BUET, Solo Colocación o Bolsa Interna) y el candidato debe contar con certificado BUET." });
+            }
+            if (!vacanteVerificada)
+            {
+                return BadRequest(new { error = "No se puede canalizar o postular: la oferta debe contar con certificación (BUET, Solo Colocación o Bolsa Interna)." });
+            }
+            if (!candidatoVerificado)
+            {
+                return BadRequest(new { error = "No se puede canalizar o postular: el candidato debe contar con el certificado BUET." });
             }
 
             var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -1005,6 +1033,24 @@ namespace Sivilab.WebApi.Controllers
             }
         }
 
+        public static string? ValidateMin72HoursColocacion(EnvioSeguimiento envio)
+        {
+            if (!envio.FechaEnvio.HasValue) return null;
+            DateTime fechaPostulacion = envio.FechaEnvio.Value.Date;
+            if (!string.IsNullOrWhiteSpace(envio.HoraEnvio) &&
+                DateTime.TryParse(envio.HoraEnvio.Trim(), out var parsedTime))
+            {
+                fechaPostulacion = fechaPostulacion.Add(parsedTime.TimeOfDay);
+            }
+            var horasTranscurridas = (DateTime.Now - fechaPostulacion).TotalHours;
+            if (horasTranscurridas < 72.0)
+            {
+                var fechaHabilitada = fechaPostulacion.AddHours(72);
+                return $"No se puede registrar la colocación antes de 72 horas desde la postulación (han transcurrido {Math.Max(0, Math.Floor(horasTranscurridas))} h; disponible a partir del {fechaHabilitada:dd/MM/yyyy HH:mm}).";
+            }
+            return null;
+        }
+
         [HttpPost("colocaciones")]
         public async Task<IActionResult> RegisterPlacement([FromBody] RegisterPlacementRequest request)
         {
@@ -1012,6 +1058,12 @@ namespace Sivilab.WebApi.Controllers
             if (envio == null)
             {
                 return NotFound(new { error = "Envio/Postulación no encontrado." });
+            }
+
+            var error72h = ValidateMin72HoursColocacion(envio);
+            if (error72h != null)
+            {
+                return BadRequest(new { error = error72h });
             }
 
             envio.Colocado = "S";
@@ -1167,7 +1219,8 @@ namespace Sivilab.WebApi.Controllers
                     folio = !string.IsNullOrEmpty(s.Folio) ? s.Folio : s.CveSolicitante.ToString(),
                     email = s.Email ?? "",
                     telefono = s.Telefono ?? "",
-                    estatus = s.Estatus ?? "A"
+                    estatus = s.Estatus ?? "A",
+                    publicarBUE = s.PublicarBUE
                 })
                 .ToListAsync();
 
@@ -1182,20 +1235,77 @@ namespace Sivilab.WebApi.Controllers
                 return Ok(new List<object>());
             }
 
-            var q = query.ToLower();
-            var list = await _context.Empresas
+            var buetEmpIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var buetEmpRfcs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var ids = await _context.Database
+                    .SqlQueryRaw<string>("SELECT DISTINCT CAST(IdBue AS VARCHAR(50)) AS Value FROM Bue_Empresas_Pendientes WHERE Estatus = 'Incorporado' AND IdBue > 0")
+                    .ToListAsync();
+                foreach (var bId in ids) if (!string.IsNullOrWhiteSpace(bId)) buetEmpIds.Add(bId.Trim());
+
+                var rfcs = await _context.Database
+                    .SqlQueryRaw<string>("SELECT DISTINCT LTRIM(RTRIM(RFC)) AS Value FROM Bue_Empresas_Pendientes WHERE Estatus = 'Incorporado' AND RFC IS NOT NULL AND LTRIM(RTRIM(RFC)) <> ''")
+                    .ToListAsync();
+                foreach (var r in rfcs) if (!string.IsNullOrWhiteSpace(r)) buetEmpRfcs.Add(r.Trim());
+            }
+            catch { }
+
+            var q = query.Trim().ToLower();
+            var rawList = await _context.Empresas
                 .Where(e => (e.Nombre != null && e.Nombre.ToLower().Contains(q)) ||
-                            (e.RFC != null && e.RFC.ToLower().Contains(q)))
+                            (e.RFC != null && e.RFC.ToLower().Contains(q)) ||
+                            (e.NoEmpresa != null && e.NoEmpresa.ToLower() == q) ||
+                            (e.FolioSIISNE != null && e.FolioSIISNE.ToLower() == q))
                 .Take(10)
                 .Select(e => new
                 {
                     id = e.CveEmpresa,
+                    nombre = e.Nombre ?? "",
                     razonSocial = e.Nombre ?? "",
                     rfc = e.RFC ?? "",
+                    noEmpresa = e.NoEmpresa ?? "",
+                    folioSIISNE = e.FolioSIISNE ?? "",
                     email = e.Email ?? "",
-                    telefono = e.Telefono ?? ""
+                    telefono = e.Telefono ?? "",
+                    direccion = e.Direccion ?? "",
+                    codigoPostal = e.CodigoPostal ?? "",
+                    cveEstados = e.CveEstados,
+                    cveMunicipios = e.CveMunicipios,
+                    cveLocalidad = e.CveLocalidad,
+                    psServicio = e.PSServicio ?? "",
+                    puestoPSS = e.PuestoPSS ?? "",
+                    entrevistador = e.Entrevistador ?? "",
+                    puestoEntr = e.PuestoEntr ?? "",
+                    horarioEntr = e.HorarioEntr ?? "",
+                    diaEntr = e.DiaEntr ?? ""
                 })
                 .ToListAsync();
+
+            var list = rawList.Select(e => new
+            {
+                e.id,
+                e.nombre,
+                e.razonSocial,
+                e.rfc,
+                e.noEmpresa,
+                e.folioSIISNE,
+                e.email,
+                e.telefono,
+                e.direccion,
+                e.codigoPostal,
+                e.cveEstados,
+                e.cveMunicipios,
+                e.cveLocalidad,
+                e.psServicio,
+                e.puestoPSS,
+                e.entrevistador,
+                e.puestoEntr,
+                e.horarioEntr,
+                e.diaEntr,
+                origenBuet = (!string.IsNullOrWhiteSpace(e.folioSIISNE) && buetEmpIds.Contains(e.folioSIISNE.Trim()))
+                          || (!string.IsNullOrWhiteSpace(e.rfc) && buetEmpRfcs.Contains(e.rfc.Trim()))
+            }).ToList();
 
             return Ok(list);
         }
@@ -1432,19 +1542,10 @@ namespace Sivilab.WebApi.Controllers
                     }
 
                     var matchScore = EmpresasController.CalculateMatchScore(vac, seeker, inclusiveTerms, activeSolicitud);
-                    string munName = "Tuxtla Gutiérrez";
-                    if (vac.CveMunicipio.HasValue)
-                    {
-                        float munKey = (float)vac.CveMunicipio.Value;
-                        var mun = await _context.CatMunicipios.FirstOrDefaultAsync(m => m.CveMunicipios == munKey);
-                        if (mun != null && !string.IsNullOrEmpty(mun.Nombre))
-                        {
-                            munName = mun.Nombre;
-                        }
-                    }
+                    var (effectiveMunId, munName) = await ResolveVacanteMunicipioAsync(vac);
 
                     // Coordenadas reales precisas de la vacante con micro-offset para evitar traslape
-                    var vacCoords = GeoLocationService.GetCoordinates(vac.CveMunicipio, munName, vac.CveVacante);
+                    var vacCoords = GeoLocationService.GetCoordinates(effectiveMunId, munName, vac.CveVacante);
                     double distanciaKm = GeoLocationService.CalculateDistanceKm(
                         seekerCoords.Lat, seekerCoords.Lng,
                         vacCoords.Lat, vacCoords.Lng
@@ -1509,6 +1610,42 @@ namespace Sivilab.WebApi.Controllers
             }
         }
 
+        private async Task<(int? MunicipioId, string MunicipioNombre)> ResolveVacanteMunicipioAsync(
+            Vacante vac,
+            IReadOnlyDictionary<float, string>? municipiosDict = null)
+        {
+            int? vacMunId = vac.CveMunicipio.HasValue && vac.CveMunicipio.Value > 0
+                ? vac.CveMunicipio.Value
+                : null;
+            int? empMunId = vac.Empresa?.CveMunicipios.HasValue == true && vac.Empresa.CveMunicipios.Value > 0
+                ? Convert.ToInt32(vac.Empresa.CveMunicipios.Value)
+                : null;
+
+            foreach (var candidateId in new[] { vacMunId, empMunId })
+            {
+                if (!candidateId.HasValue) continue;
+                float key = candidateId.Value;
+
+                if (municipiosDict != null)
+                {
+                    if (municipiosDict.TryGetValue(key, out var dictName) && !string.IsNullOrWhiteSpace(dictName))
+                    {
+                        return (candidateId.Value, dictName);
+                    }
+                }
+                else
+                {
+                    var mun = await _context.CatMunicipios.FirstOrDefaultAsync(m => m.CveMunicipios == key);
+                    if (mun != null && !string.IsNullOrWhiteSpace(mun.Nombre))
+                    {
+                        return (candidateId.Value, mun.Nombre);
+                    }
+                }
+            }
+
+            return (vacMunId ?? empMunId, "Tuxtla Gutiérrez");
+        }
+
         [HttpGet("buscadores/{id}/match-vacante/{folio}")]
         public async Task<IActionResult> GetSpecificJobMatchForSeeker(int id, string folio)
         {
@@ -1546,16 +1683,7 @@ namespace Sivilab.WebApi.Controllers
                 }
 
                 var matchScore = EmpresasController.CalculateMatchScore(vac, seeker, inclusiveTerms, activeSolicitud);
-                string munName = "Tuxtla Gutiérrez";
-                if (vac.CveMunicipio.HasValue)
-                {
-                    float munKey = (float)vac.CveMunicipio.Value;
-                    var mun = await _context.CatMunicipios.FirstOrDefaultAsync(m => m.CveMunicipios == munKey);
-                    if (mun != null && !string.IsNullOrEmpty(mun.Nombre))
-                    {
-                        munName = mun.Nombre;
-                    }
-                }
+                var (effectiveMunId, munName) = await ResolveVacanteMunicipioAsync(vac);
 
                 string seekerMunName = "";
                 if (seeker.CveMunicipio.HasValue)
@@ -1568,7 +1696,7 @@ namespace Sivilab.WebApi.Controllers
                     }
                 }
                 var seekerCoords = GeoLocationService.GetCoordinates((int?)seeker.CveMunicipio, seekerMunName);
-                var vacCoords = GeoLocationService.GetCoordinates(vac.CveMunicipio, munName, vac.CveVacante);
+                var vacCoords = GeoLocationService.GetCoordinates(effectiveMunId, munName, vac.CveVacante);
                 double distanciaKm = GeoLocationService.CalculateDistanceKm(
                     seekerCoords.Lat, seekerCoords.Lng,
                     vacCoords.Lat, vacCoords.Lng
@@ -1764,13 +1892,9 @@ namespace Sivilab.WebApi.Controllers
 
                     var matchScore = EmpresasController.CalculateMatchScore(vac, seeker, inclusiveTerms, activeSolicitud);
 
-                    string munName = "Tuxtla Gutiérrez";
-                    if (vac.CveMunicipio.HasValue && allMunicipios.TryGetValue((float)vac.CveMunicipio.Value, out var mName) && !string.IsNullOrEmpty(mName))
-                    {
-                        munName = mName;
-                    }
+                    var (effectiveMunId, munName) = await ResolveVacanteMunicipioAsync(vac, allMunicipios);
 
-                    var vacCoords = GeoLocationService.GetCoordinates(vac.CveMunicipio, munName, vac.CveVacante);
+                    var vacCoords = GeoLocationService.GetCoordinates(effectiveMunId, munName, vac.CveVacante);
                     double distanciaKm = GeoLocationService.CalculateDistanceKm(
                         seekerCoords.Lat, seekerCoords.Lng,
                         vacCoords.Lat, vacCoords.Lng
@@ -2169,6 +2293,7 @@ namespace Sivilab.WebApi.Controllers
                     telefono = s.Telefono ?? "",
                     email = s.Email ?? "",
                     folio = s.Folio ?? "",
+                    publicarBUE = s.PublicarBUE,
                     ultimaCita = lastCita != null ? new {
                         fecha = lastCita.Fecha?.ToString("yyyy-MM-dd") ?? "",
                         hora = lastCita.Hora ?? "10:00 AM",
@@ -2446,6 +2571,7 @@ namespace Sivilab.WebApi.Controllers
                         telefono = s.Telefono ?? "",
                         email = s.Email ?? "",
                         folio = s.Folio ?? "",
+                        publicarBUE = s.PublicarBUE,
                         ultimaCita = lastCita != null ? new
                         {
                             fecha = lastCita.Fecha?.ToString("yyyy-MM-dd") ?? "",
@@ -2500,6 +2626,7 @@ namespace Sivilab.WebApi.Controllers
                         telefono = s.Telefono ?? "",
                         email = s.Email ?? "",
                         folio = s.Folio ?? "",
+                        publicarBUE = s.PublicarBUE,
                         cveAtencion = lastCita?.CveAtencion ?? 0,
                         cveEvento = lastCita?.CveEvento ?? 0,
                         nombreEvento = "Evento Institucional",
@@ -3072,10 +3199,36 @@ namespace Sivilab.WebApi.Controllers
                     causasRechazoStr = string.Join(",", request.CausasRechazoIds);
                 }
 
+                string safeOpcion = (request.Opcion ?? "").Trim();
+                if (safeOpcion.Length > 50) safeOpcion = safeOpcion.Substring(0, 50);
+
+                if (safeOpcion.Contains("Colocad", StringComparison.OrdinalIgnoreCase))
+                {
+                    var envioCheck = await _context.EnvioSeguimientos.FirstOrDefaultAsync(e => e.CveEnvio == request.CveAtencion);
+                    if (envioCheck != null)
+                    {
+                        var error72h = ValidateMin72HoursColocacion(envioCheck);
+                        if (error72h != null)
+                        {
+                            return BadRequest(new { error = error72h });
+                        }
+                    }
+                }
+
+                string? safeContacto = string.IsNullOrWhiteSpace(request.Contacto) ? null : request.Contacto.Trim();
+                if (safeContacto != null && safeContacto.Length > 100) safeContacto = safeContacto.Substring(0, 100);
+
+                string? safeObs = string.IsNullOrWhiteSpace(request.Observaciones)
+                    ? null
+                    : System.Text.RegularExpressions.Regex.Replace(request.Observaciones, "<[^>]+>", " ")
+                        .Replace("&nbsp;", " ", StringComparison.OrdinalIgnoreCase)
+                        .Trim();
+                if (safeObs != null && safeObs.Length > 250) safeObs = safeObs.Substring(0, 250);
+
                 var pCveEnvio = new Microsoft.Data.SqlClient.SqlParameter("@CveEnvio", request.CveAtencion); // Frontend sends Envio ID in CveAtencion
-                var pOpcion = new Microsoft.Data.SqlClient.SqlParameter("@Opcion", request.Opcion ?? "");
-                var pObservaciones = new Microsoft.Data.SqlClient.SqlParameter("@Observaciones", request.Observaciones ?? (object)DBNull.Value);
-                var pContacto = new Microsoft.Data.SqlClient.SqlParameter("@Contacto", request.Contacto ?? (object)DBNull.Value);
+                var pOpcion = new Microsoft.Data.SqlClient.SqlParameter("@Opcion", safeOpcion);
+                var pObservaciones = new Microsoft.Data.SqlClient.SqlParameter("@Observaciones", (object?)safeObs ?? DBNull.Value);
+                var pContacto = new Microsoft.Data.SqlClient.SqlParameter("@Contacto", (object?)safeContacto ?? DBNull.Value);
                 var pViaSeg = new Microsoft.Data.SqlClient.SqlParameter("@ViaSeg", request.ViaSeg);
                 var pUserId = new Microsoft.Data.SqlClient.SqlParameter("@UserId", userId);
                 var pUserName = new Microsoft.Data.SqlClient.SqlParameter("@UserName", safeUserName);

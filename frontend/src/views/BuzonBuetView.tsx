@@ -54,6 +54,7 @@ interface BuetEventoEnviado {
   correlationId?: string;
   detalleTecnico?: string;
   payloadJson: string;
+  validadoPor?: string;
 }
 
 interface SecurityTokenItem {
@@ -151,12 +152,26 @@ interface ItemPendiente {
 
 export default function BuzonBuetView() {
   const { token } = useAppContext();
-  const [activeTab, setActiveTab] = useState<'empresas' | 'vacantes' | 'solicitantes' | 'enviados' | 'atorados' | 'backups'>('empresas');
+  const extractValidadoPor = (jsonStr?: string): string => {
+    if (!jsonStr) return '';
+    try {
+      const parsed = JSON.parse(jsonStr);
+      const val = parsed?.validadoPor || parsed?.payload?.validadoPor;
+      return typeof val === 'string' ? val.trim() : '';
+    } catch {
+      const match = jsonStr.match(/"validadoPor"\s*:\s*"([^"]+)"/i);
+      return match ? match[1].trim() : '';
+    }
+  };
+  const [activeTab, setActiveTab] = useState<'empresas' | 'vacantes' | 'solicitantes' | 'enviados' | 'errores' | 'atorados' | 'recibidos' | 'backups'>('empresas');
 
   const [empresas, setEmpresas] = useState<ItemPendiente[]>([]);
   const [vacantes, setVacantes] = useState<ItemPendiente[]>([]);
   const [solicitantes, setSolicitantes] = useState<ItemPendiente[]>([]);
   const [enviados, setEnviados] = useState<BuetEventoEnviado[]>([]);
+  const [erroresEnvio, setErroresEnvio] = useState<any[]>([]);
+  const [reintentosLista, setReintentosLista] = useState<any[]>([]);
+  const [recibidosExito, setRecibidosExito] = useState<any[]>([]);
   const [atorados, setAtorados] = useState<BuetAtoradoItem[]>([]);
   const [backups, setBackups] = useState<BuetBackupItem[]>([]);
   const [salud, setSalud] = useState<BuetSalud | null>(null);
@@ -229,18 +244,24 @@ export default function BuzonBuetView() {
     try {
       // 1. Consultar en paralelo la salud global del motor y todas las listas principales
       try {
-        const [stats, empData, vacData, solData, envData] = await Promise.all([
+        const [stats, empData, vacData, solData, envData, resumenEstados] = await Promise.all([
           api.getBuzonBuetSalud(token!).catch(() => null),
           api.getBuzonEmpresas(token!).catch(() => []),
           api.getBuzonVacantes(token!).catch(() => []),
           api.getBuzonSolicitantes(token!).catch(() => []),
-          api.getBuzonBuetEnviados(token!).catch(() => [])
+          api.getBuzonBuetEnviados(token!).catch(() => []),
+          api.getResumenEstadosBuzon(token!).catch(() => ({ errores: [], reintentos: [], recibidosExito: [] }))
         ]);
         if (stats) setSalud(stats);
         if (empData) setEmpresas(empData);
         if (vacData) setVacantes(vacData);
         if (solData) setSolicitantes(solData);
         if (envData) setEnviados(envData);
+        if (resumenEstados) {
+          setErroresEnvio(resumenEstados.errores || []);
+          setReintentosLista(resumenEstados.reintentos || []);
+          setRecibidosExito(resumenEstados.recibidosExito || []);
+        }
       } catch {}
 
       // 2. Si la pestaña activa es atorados, backups o enviados, consultarlas si aplica
@@ -641,16 +662,60 @@ export default function BuzonBuetView() {
     );
   }, [activeTab, empresas, vacantes, solicitantes, searchTerm]);
 
+  const reintentosCombinados = useMemo(() => {
+    const map = new Map<string, any>();
+    atorados.forEach((a) => map.set(`${a.tipoEntidad}-${a.id}`, a));
+    reintentosLista.forEach((r) => {
+      const key = `${r.tipoEntidad}-${r.id}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          tipoEntidad: r.tipoEntidad,
+          id: r.id,
+          idBue: r.idBue,
+          referencia: r.referencia,
+          estatus: r.estatus,
+          reintentos: r.reintentos,
+          maxReintentos: 5,
+          ultimoError: r.ultimoError,
+          proximoReintento: r.proximoReintento,
+          jsonData: r.jsonData || ''
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [atorados, reintentosLista]);
+
   const filteredAtorados = useMemo(() => {
-    if (!searchTerm.trim()) return atorados;
+    if (!searchTerm.trim()) return reintentosCombinados;
     const term = searchTerm.toLowerCase();
-    return atorados.filter(item =>
-      item.idBue.toString().includes(term) ||
-      item.referencia.toLowerCase().includes(term) ||
-      item.tipoEntidad.toLowerCase().includes(term) ||
+    return reintentosCombinados.filter(item =>
+      String(item.idBue || '').includes(term) ||
+      (item.referencia || '').toLowerCase().includes(term) ||
+      (item.tipoEntidad || '').toLowerCase().includes(term) ||
       (item.ultimoError && item.ultimoError.toLowerCase().includes(term))
     );
-  }, [atorados, searchTerm]);
+  }, [reintentosCombinados, searchTerm]);
+
+  const filteredErrores = useMemo(() => {
+    if (!searchTerm.trim()) return erroresEnvio;
+    const term = searchTerm.toLowerCase();
+    return erroresEnvio.filter((e) =>
+      String(e.idSivilab || e.id || '').includes(term) ||
+      (e.tipoEntidad || '').toLowerCase().includes(term) ||
+      (e.referencia || '').toLowerCase().includes(term) ||
+      (e.errorDetalle || '').toLowerCase().includes(term)
+    );
+  }, [erroresEnvio, searchTerm]);
+
+  const filteredRecibidos = useMemo(() => {
+    if (!searchTerm.trim()) return recibidosExito;
+    const term = searchTerm.toLowerCase();
+    return recibidosExito.filter((r) =>
+      String(r.idBue || r.id || '').includes(term) ||
+      (r.tipoEntidad || '').toLowerCase().includes(term) ||
+      (r.referencia || '').toLowerCase().includes(term)
+    );
+  }, [recibidosExito, searchTerm]);
 
   const filteredBackups = useMemo(() => {
     let list = backups;
@@ -805,6 +870,50 @@ export default function BuzonBuetView() {
       await loadData();
     } catch (err: any) {
       Swal.fire('Error', err.message || 'No se pudo quitar el registro', 'error');
+    }
+  };
+
+  const handleQuitarTodoBuzon = async () => {
+    const tipo =
+      activeTab === 'empresas'
+        ? 'EMPRESA'
+        : activeTab === 'vacantes'
+          ? 'VACANTE'
+          : 'SOLICITANTE';
+    const labelTab =
+      activeTab === 'empresas'
+        ? 'Empresas'
+        : activeTab === 'vacantes'
+          ? 'Vacantes'
+          : 'Solicitantes';
+    const ids = currentList.map((i) => Number(i.id)).filter((id) => !Number.isNaN(id));
+    if (ids.length === 0) return;
+
+    const confirm = await Swal.fire({
+      title: `¿Quitar todos (${ids.length})?`,
+      text: `Se descartarán ${ids.length} registro(s) visibles de la bandeja de ${labelTab}.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#e11d48',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Sí, quitar todo',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      const res = await api.descartarLoteBuet(token!, tipo, ids);
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: `${res.descartados ?? ids.length} registro(s) quitados`,
+        showConfirmButton: false,
+        timer: 2500
+      });
+      await loadData();
+    } catch (err: any) {
+      Swal.fire('Error', err.message || 'No se pudieron quitar los registros', 'error');
     }
   };
 
@@ -1263,23 +1372,61 @@ export default function BuzonBuetView() {
 
               <button
                 type="button"
+                onClick={() => { setActiveTab('errores'); setSearchTerm(''); }}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
+                  activeTab === 'errores'
+                    ? 'bg-white text-amber-900 shadow-sm'
+                    : erroresEnvio.length > 0
+                      ? 'text-amber-700 hover:text-amber-900'
+                      : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <AlertTriangle className="w-4 h-4 text-amber-600" />
+                <span>Con Error / Detalle</span>
+                <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-black ${
+                  erroresEnvio.length > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-600'
+                }`}>
+                  {erroresEnvio.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => { setActiveTab('atorados'); setSearchTerm(''); }}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
                   activeTab === 'atorados' 
                     ? 'bg-white text-rose-800 shadow-sm' 
-                    : (salud?.totalAtorados || 0) > 0 
+                    : ((salud?.totalAtorados || 0) > 0 || reintentosCombinados.length > 0)
                       ? 'text-rose-600 hover:text-rose-800' 
                       : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <ShieldAlert className="w-4 h-4 text-rose-600" />
-                <span>Atorados / Resiliencia</span>
+                <span>En Reintentos / Atorados</span>
                 <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-black ${
-                  (salud?.totalAtorados || 0) > 0 
+                  ((salud?.totalAtorados || 0) > 0 || reintentosCombinados.length > 0)
                     ? 'bg-rose-100 text-rose-800 animate-pulse' 
                     : 'bg-slate-200 text-slate-600'
                 }`}>
-                  {salud?.totalAtorados ?? atorados.length}
+                  {reintentosCombinados.length || salud?.totalAtorados || 0}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { setActiveTab('recibidos'); setSearchTerm(''); }}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
+                  activeTab === 'recibidos'
+                    ? 'bg-white text-emerald-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <span>Recibidos con Éxito</span>
+                <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-black ${
+                  activeTab === 'recibidos' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                }`}>
+                  {recibidosExito.length}
                 </span>
               </button>
 
@@ -1316,6 +1463,18 @@ export default function BuzonBuetView() {
                   <option value="SOLICITANTE">Solicitantes</option>
                   <option value="SNAPSHOT_GLOBAL">Snapshots Manuales</option>
                 </select>
+              )}
+
+              {(activeTab === 'empresas' || activeTab === 'vacantes' || activeTab === 'solicitantes') && currentList.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleQuitarTodoBuzon}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+                  title="Quitar todos los registros visibles de esta pestaña"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Quitar todo ({currentList.length})</span>
+                </button>
               )}
 
               <div className="relative w-full sm:w-72">
@@ -1633,6 +1792,7 @@ export default function BuzonBuetView() {
                     <tr>
                       <th className="px-6 py-4">ID BUET</th>
                       <th className="px-6 py-4">Referencia / Identificador</th>
+                      <th className="px-6 py-4">Validado por</th>
                       <th className="px-6 py-4">Estatus Staging</th>
                       <th className="px-6 py-4 text-center">Payload JSON</th>
                       <th className="px-6 py-4 text-right">Auditoría & Respaldo</th>
@@ -1647,7 +1807,15 @@ export default function BuzonBuetView() {
                         <td className="px-6 py-4 font-medium text-slate-700">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span>{item.referencia || 'Sin referencia'}</span>
-                            {item.jsonData?.includes('SIVILAB_BUET') ? (
+                            {item.jsonData && (
+                              item.jsonData.includes('SIVILAB_BUET') ||
+                              item.jsonData.includes('SIVILAB_VALIDACION') ||
+                              item.jsonData.includes('SIVILAB_CHIAPAS') ||
+                              item.jsonData.includes('"origen":"SIVILAB') ||
+                              item.jsonData.includes('"origen": "SIVILAB') ||
+                              item.jsonData.includes('"sistemaOrigen":"SIVILAB"') ||
+                              item.jsonData.includes('"sistemaOrigen": "SIVILAB"')
+                            ) ? (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
                                 SIVILAB → BUET
                               </span>
@@ -1657,6 +1825,41 @@ export default function BuzonBuetView() {
                               </span>
                             )}
                           </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          {(() => {
+                            const validador = extractValidadoPor(item.jsonData);
+                            const esSivilab = Boolean(
+                              item.jsonData && (
+                                item.jsonData.includes('SIVILAB_BUET') ||
+                                item.jsonData.includes('SIVILAB_VALIDACION') ||
+                                item.jsonData.includes('SIVILAB_CHIAPAS') ||
+                                item.jsonData.includes('"origen":"SIVILAB') ||
+                                item.jsonData.includes('"origen": "SIVILAB') ||
+                                item.jsonData.includes('"sistemaOrigen":"SIVILAB"') ||
+                                item.jsonData.includes('"sistemaOrigen": "SIVILAB"')
+                              )
+                            );
+                            if (validador) {
+                              return (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                  <Users className="w-3.5 h-3.5 text-[#235b4e]" />
+                                  <span>{validador}</span>
+                                </span>
+                              );
+                            }
+                            if (esSivilab) {
+                              return (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                  <Users className="w-3.5 h-3.5 text-slate-400" />
+                                  <span>Sistema SIVILAB</span>
+                                </span>
+                              );
+                            }
+                            return (
+                              <span className="text-xs text-slate-400 font-medium">Origen BUET</span>
+                            );
+                          })()}
                         </td>
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-2">
@@ -1786,6 +1989,7 @@ export default function BuzonBuetView() {
                       <tr>
                         <th className="px-5 py-4">ID Envío</th>
                         <th className="px-5 py-4">Entidad & Razón Social</th>
+                        <th className="px-5 py-4">Validado por</th>
                         <th className="px-5 py-4">Fecha y Hora</th>
                         <th className="px-5 py-4 text-center">Estado de Entrega</th>
                         <th className="px-5 py-4">Identificadores Remotos</th>
@@ -1819,6 +2023,22 @@ export default function BuzonBuetView() {
                                 </div>
                               </div>
                             </div>
+                          </td>
+                          <td className="px-5 py-4 whitespace-nowrap">
+                            {(() => {
+                              const validador = item.validadoPor || extractValidadoPor(item.payloadJson);
+                              return validador ? (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                  <Users className="w-3.5 h-3.5 text-[#235b4e]" />
+                                  <span>{validador}</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                  <Users className="w-3.5 h-3.5 text-slate-400" />
+                                  <span>Sistema SIVILAB</span>
+                                </span>
+                              );
+                            })()}
                           </td>
                           <td className="px-5 py-4 text-xs font-mono text-slate-500 whitespace-nowrap">
                             <div className="flex items-center gap-1.5">
@@ -1916,6 +2136,150 @@ export default function BuzonBuetView() {
         )}
 
 
+
+        {/* ── TAB: CON ERROR / DETALLE ── */}
+        {activeTab === 'errores' && (
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            {loading ? (
+              <div className="p-12 text-center text-slate-500">
+                <RefreshCw className="w-8 h-8 animate-spin mx-auto text-amber-600 mb-2" />
+                <p className="text-sm">Consultando envíos con error o detalle...</p>
+              </div>
+            ) : filteredErrores.length === 0 ? (
+              <div className="p-12 text-center text-slate-500">
+                <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-2 opacity-80" />
+                <p className="text-base font-semibold text-slate-700">Sin envíos con error</p>
+                <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+                  No se registran envíos fallidos hacia el Microservicio BUET.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm text-slate-600">
+                  <thead className="bg-amber-50/70 text-amber-950 uppercase text-[11px] font-black border-b border-amber-200">
+                    <tr>
+                      <th className="px-5 py-4">Tipo & ID SIVILAB</th>
+                      <th className="px-5 py-4">Referencia</th>
+                      <th className="px-5 py-4 text-center">HTTP</th>
+                      <th className="px-5 py-4">Error / Detalle</th>
+                      <th className="px-5 py-4">Fecha</th>
+                      <th className="px-5 py-4 text-right">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredErrores.map((errItem) => (
+                      <tr key={`err-${errItem.id}`} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-5 py-4 font-mono text-xs">
+                          <span className="font-bold text-slate-900">#{errItem.idSivilab ?? errItem.id}</span>
+                          <span className="block text-[10px] font-bold text-amber-700">{errItem.tipoEntidad}</span>
+                        </td>
+                        <td className="px-5 py-4 font-semibold text-slate-800 text-xs">
+                          {errItem.referencia || 'Sin referencia'}
+                        </td>
+                        <td className="px-5 py-4 text-center">
+                          <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                            {errItem.statusCode || 'ERR'}
+                          </span>
+                        </td>
+                        <td className="px-5 py-4 max-w-md">
+                          <div className="p-2 rounded bg-amber-50/50 border border-amber-200 text-xs font-mono text-slate-700 max-h-20 overflow-y-auto">
+                            {errItem.errorDetalle || 'Error al despachar al microservicio.'}
+                          </div>
+                        </td>
+                        <td className="px-5 py-4 text-xs font-mono text-slate-500 whitespace-nowrap">
+                          {new Date(errItem.fecha).toLocaleString('es-MX')}
+                        </td>
+                        <td className="px-5 py-4 text-right">
+                          {errItem.idSivilab && errItem.tipoEntidad === 'EMPRESA' && (
+                            <button
+                              type="button"
+                              onClick={() => handleReenviarEmpresa(errItem.idSivilab, errItem.referencia)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 cursor-pointer"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                              <span>Reintentar</span>
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── TAB: RECIBIDOS CON ÉXITO ── */}
+        {activeTab === 'recibidos' && (
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            {loading ? (
+              <div className="p-12 text-center text-slate-500">
+                <RefreshCw className="w-8 h-8 animate-spin mx-auto text-emerald-600 mb-2" />
+                <p className="text-sm">Consultando registros incorporados con éxito...</p>
+              </div>
+            ) : filteredRecibidos.length === 0 ? (
+              <div className="p-12 text-center text-slate-500">
+                <CheckCircle2 className="w-12 h-12 text-slate-300 mx-auto mb-2" />
+                <p className="text-base font-semibold text-slate-700">Sin registros recibidos e incorporados aún</p>
+                <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+                  Aquí aparecerán las empresas, vacantes y solicitantes recibidos desde BUET que ya fueron incorporados con éxito en SIVILAB.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm text-slate-600">
+                  <thead className="bg-emerald-50/70 text-emerald-950 uppercase text-[11px] font-black border-b border-emerald-200">
+                    <tr>
+                      <th className="px-6 py-4">ID BUET</th>
+                      <th className="px-6 py-4">Tipo</th>
+                      <th className="px-6 py-4">Referencia / Identificador</th>
+                      <th className="px-6 py-4 text-center">Estatus</th>
+                      <th className="px-6 py-4">Fecha Recepción</th>
+                      <th className="px-6 py-4 text-right">Payload JSON</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredRecibidos.map((rec) => (
+                      <tr key={`rec-${rec.tipoEntidad}-${rec.id}`} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-6 py-4 font-mono font-bold text-slate-800">
+                          #{rec.idBue || rec.id}
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                            {rec.tipoEntidad}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 font-semibold text-slate-800 text-xs sm:text-sm">
+                          {rec.referencia || 'Sin referencia'}
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            {rec.estatus || 'Incorporado'}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-xs font-mono text-slate-500 whitespace-nowrap">
+                          {new Date(rec.fecha).toLocaleString('es-MX')}
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setModalItem({ id: rec.id, idBue: rec.idBue, titulo: `RECIBIDO_${rec.tipoEntidad}`, jsonData: rec.jsonData || '{}' })}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                          >
+                            <Code className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Ver JSON</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
 
       </div>
 

@@ -223,6 +223,7 @@ namespace Sivilab.WebApi.Controllers
                 else if (accesoWebRole.Equals("Apoyo_Consejero", StringComparison.OrdinalIgnoreCase)) roleId = 6;
                 else if (accesoWebRole.Equals("Estadistica", StringComparison.OrdinalIgnoreCase)) roleId = 7;
                 else if (accesoWebRole.Equals("Consultor", StringComparison.OrdinalIgnoreCase) || accesoWebRole.Equals("CONSULTOR", StringComparison.OrdinalIgnoreCase)) roleId = 8;
+                else if (accesoWebRole.Contains("OSNE", StringComparison.OrdinalIgnoreCase)) roleId = 9;
             }
 
             if (userId == 0)
@@ -239,6 +240,7 @@ namespace Sivilab.WebApi.Controllers
             else if (roleId == 5) roleName = "CONSEJERO DE EMPLEO CALL CENTER";
             else if (roleId == 6) roleName = "APOYO DE CONSEJERO DE EMPLEO (Servicio Social)";
             else if (roleId == 8) roleName = "CONSULTOR";
+            else if (roleId == 9) roleName = "GESTION DE INFORMACION OSNE";
 
             if (roleId == 6)
             {

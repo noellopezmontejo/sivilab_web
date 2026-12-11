@@ -750,7 +750,14 @@ export const api = {
     });
     if (!response.ok) {
       const errText = await response.text();
-      throw new Error(errText || 'Error al vincular el candidato a la vacante.');
+      let parsedMsg = errText;
+      try {
+        const errJson = JSON.parse(errText);
+        parsedMsg = errJson.error || errJson.message || errText;
+      } catch {
+        // plain text fallback
+      }
+      throw new Error(parsedMsg || 'Error al vincular el candidato a la vacante.');
     }
     return await response.json();
   },
@@ -1239,6 +1246,20 @@ export const api = {
   async setFormatoAtencionConfig(token: string, payload: { parrafo: string, secretaria?: string, dependencia?: string, direccion?: string }) {
     return fetchApi<any>('/Configuracion/formato-atencion', {
       method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload)
+    });
+  },
+
+  async getDatosClaves(token?: string) {
+    return fetchApi<{ salarioMinimoMensual: number }>('/Configuracion/datos-claves', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    });
+  },
+
+  async updateDatosClaves(token: string, payload: { salarioMinimoMensual: number }) {
+    return fetchApi<{ success: boolean; salarioMinimoMensual: number }>('/Configuracion/datos-claves', {
+      method: 'PUT',
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload)
     });
@@ -2566,6 +2587,12 @@ export const api = {
       body: JSON.stringify(data)
     });
   },
+  async atencionReaperturarMemorandum(token: string, idMemorandum: number) {
+    return fetchApi<any>(`/AtencionCiudadana/memorandum/${idMemorandum}/reaperturar`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
   async atencionObtenerListado(token: string, estado?: string) {
     let url = '/AtencionCiudadana/memorandum/dashboard';
     if (estado) url += `?estado=${encodeURIComponent(estado)}`;
@@ -2790,6 +2817,30 @@ export const api = {
     return await response.blob();
   },
 
+  async getForapeReport(token: string, anio: number, mesCorte: number) {
+    return fetchApi<any>(`/reportes/forape?anio=${anio}&mesCorte=${mesCorte}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async descargarReporteForapeExcel(token: string, anio: number, mesCorte: number) {
+    const response = await fetch(`${API_BASE_URL}/reportes/exportar-excel/forape?anio=${anio}&mesCorte=${mesCorte}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!response.ok) {
+      let msg = 'Error al descargar el cuaderno FORAPE en Excel';
+      try {
+        const errJson = await response.json();
+        msg = errJson.error || errJson.message || msg;
+      } catch {
+        // ignore
+      }
+      throw new Error(msg);
+    }
+    return await response.blob();
+  },
+
   async getMunicipiosUnidades(token: string) {
     return fetchApi<any>('/reportes/municipios-unidades', {
       headers: { Authorization: `Bearer ${token}` }
@@ -2895,14 +2946,25 @@ export const api = {
     });
   },
 
-  async verificarEmpresa(token: string, id: number, verificada: boolean) {
+  async buscarCandidatosValidacion(token: string, q: string) {
+    return fetchApi<any[]>(`/validacion/candidatos/buscar?q=${encodeURIComponent(q)}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async verificarEmpresa(
+    token: string,
+    id: number,
+    verificada: boolean,
+    certificacionTipo?: 'BUET' | 'BOLSA_INTERNA' | 'REVOCAR'
+  ) {
     return fetchApi<any>(`/validacion/empresa/${id}/verificar`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`
       },
-      body: JSON.stringify({ verificada })
+      body: JSON.stringify({ verificada, certificacionTipo })
     });
   },
 
@@ -2976,6 +3038,21 @@ export const api = {
     });
   },
 
+  async enviarLoteAlBuzonSivilab(
+    token: string,
+    tipo: 'EMPRESA' | 'VACANTE' | 'CANDIDATO',
+    ids: number[]
+  ) {
+    return fetchApi<{ success: boolean; procesados: number; message?: string }>('/validacion/enviar-buzon-lote', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ tipo, ids })
+    });
+  },
+
   // 13. Incorporación desde Buzón BUET hacia SIVILAB
   async getPendientesIncorporacion(token: string, todos: boolean = true) {
     return fetchApi<any[]>(`/buzonbuet/pendientes-incorporacion${todos ? '?todos=true' : ''}`, {
@@ -3036,6 +3113,36 @@ export const api = {
     });
   },
 
+  async getResumenEstadosBuzon(token: string, top: number = 150) {
+    return fetchApi<{
+      errores: any[];
+      reintentos: any[];
+      recibidosExito: any[];
+      spWarning?: string;
+    }>(`/buzonbuet/resumen-estados?top=${top}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  },
+
+  async descartarLoteBuet(
+    token: string,
+    tipo: string,
+    ids: number[]
+  ) {
+    return fetchApi<{
+      success: boolean;
+      descartados: number;
+      message?: string;
+    }>('/buzonbuet/descartar-lote', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ tipo, ids })
+    });
+  },
+
   async probarWebhookPing() {
     return fetchApi<any>('/buzonbuet/webhook/ping');
   },
@@ -3043,6 +3150,10 @@ export const api = {
   // 14. Portal Público de Ofertas y Postulaciones (QR y Enlace Web Abierto)
   async getOfertaPublica(identificador: string) {
     return fetchApi<any>(`/portal-publico/oferta/${encodeURIComponent(identificador)}`);
+  },
+
+  async getEmpresaPublicaConOfertas(identificador: string) {
+    return fetchApi<{ empresa: any; ofertas: any[] }>(`/portal-publico/empresa/${encodeURIComponent(identificador)}`);
   },
 
   async registrarPostulacionPublica(formData: FormData) {

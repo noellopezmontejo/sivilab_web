@@ -124,6 +124,11 @@ namespace Sivilab.Core.DTOs.Buet
         public string? UltimoError { get; set; }
         public DateTime? ProximoReintento { get; set; }
         public string? HashIntegridad { get; set; }
+        public string? OfertaNombre { get; set; }
+        public string? EmpresaNombre { get; set; }
+        public string? CandidatoNombre { get; set; }
+        public bool? OfertaExiste { get; set; }
+        public bool? CandidatoExiste { get; set; }
     }
 
     public class BuetBackupItemDto
@@ -222,6 +227,7 @@ namespace Sivilab.Core.DTOs.Buet
         public string? CorrelationId { get; set; }
         public string? DetalleTecnico { get; set; }
         public string PayloadJson { get; set; } = string.Empty;
+        public string? ValidadoPor { get; set; }
     }
 }
 

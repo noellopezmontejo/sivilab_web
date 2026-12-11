@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Sivilab.Core.Entities
 {
@@ -7,6 +8,8 @@ namespace Sivilab.Core.Entities
     {
         public int CveEmpresa { get; set; }
         public bool PublicarBUE { get; set; }
+        [NotMapped]
+        public string? CertificacionTipo { get; set; }
         public string? Nombre { get; set; }
         public string? RFC { get; set; }
         public string? Email { get; set; }

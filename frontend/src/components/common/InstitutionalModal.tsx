@@ -62,18 +62,18 @@ export const InstitutionalModal: React.FC<InstitutionalModalProps> = ({
 
   if (!isOpen && !isInline) return null;
 
-  const resolvedMaxWidth = maxWidthMap[maxWidth] || 'max-w-4xl';
+  const resolvedMaxWidth = isInline ? 'max-w-full' : (maxWidthMap[maxWidth] || 'max-w-4xl');
 
   const modalContent = (
     <div
-      className={`modal-shell-chiapas flex flex-col w-full ${resolvedMaxWidth} ${maxHeight} shadow-2xl overflow-hidden text-left font-sans animate-in fade-in zoom-in-95 duration-200 ${className}`}
+      className={`modal-shell-chiapas flex flex-col w-full ${resolvedMaxWidth} ${isInline ? '' : maxHeight} ${isInline ? 'shadow-md' : 'shadow-2xl'} overflow-hidden text-left font-sans animate-in fade-in zoom-in-95 duration-200 ${className}`}
       onClick={(e) => e.stopPropagation()}
     >
       {/* 1. Pleca Dorada Institucional Superior */}
       <div className="modal-pleca-gold" />
 
       {/* 2. Encabezado Ejecutivo Institucional */}
-      <div className="modal-header-chiapas px-5 py-4 md:px-6 md:py-4.5 flex items-center justify-between gap-4 shrink-0 shadow-xs">
+      <div className="modal-header-chiapas px-4 py-3.5 sm:px-6 sm:py-4.5 flex items-start sm:items-center justify-between gap-3 sm:gap-4 shrink-0 shadow-xs">
         <div className="flex items-center gap-3.5 min-w-0 flex-1">
           {/* Insignia / Contenedor de Icono con Relieve Satinado */}
           <div className="modal-icon-badge w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-inner">
@@ -91,8 +91,8 @@ export const InstitutionalModal: React.FC<InstitutionalModalProps> = ({
             )}
 
             {/* Título y Badges */}
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h2 className="text-base sm:text-lg md:text-xl font-black tracking-tight text-white m-0 truncate">
+            <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+              <h2 className="text-sm sm:text-lg md:text-xl font-black tracking-tight text-white m-0 break-words">
                 {title}
               </h2>
               {headerExtra}
@@ -100,7 +100,7 @@ export const InstitutionalModal: React.FC<InstitutionalModalProps> = ({
 
             {/* Subtítulo */}
             {subtitle && (
-              <p className="text-xs text-emerald-100/85 font-medium mt-0.5 m-0 truncate">
+              <p className="text-[11px] sm:text-xs text-emerald-100/85 font-medium mt-0.5 m-0 break-words">
                 {subtitle}
               </p>
             )}
@@ -126,7 +126,7 @@ export const InstitutionalModal: React.FC<InstitutionalModalProps> = ({
 
       {/* 4. Pie de Modal Ejecutivo (Opcional) */}
       {footer && (
-        <div className="bg-white/95 backdrop-blur-xs border-t border-slate-200/90 px-6 py-3.5 flex items-center justify-between gap-3 shrink-0 shadow-inner">
+        <div className="bg-white/95 backdrop-blur-xs border-t border-slate-200/90 px-4 sm:px-6 py-3 sm:py-3.5 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-inner">
           {footer}
         </div>
       )}

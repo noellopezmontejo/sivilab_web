@@ -63,9 +63,9 @@ export function NotificacionesReminderModal() {
   const checkAndLoadNotifications = async (forceShow = false) => {
     if (!token || !isInternalUser) return;
 
-    // Si ya se descartó en esta sesión y no se fuerza, no volver a mostrar
-    const dismissed = sessionStorage.getItem('sivilab_notif_reminder_dismissed');
-    if (dismissed === 'true' && !forceShow) return;
+    // Si ya se mostró o descartó en esta sesión para el token actual y no se fuerza, no volver a mostrar
+    const dismissedToken = sessionStorage.getItem('sivilab_notif_reminder_dismissed_token');
+    if (dismissedToken === token && !forceShow) return;
 
     setIsLoading(true);
     try {
@@ -96,8 +96,9 @@ export function NotificacionesReminderModal() {
 
       setResumen(summaryData);
 
-      // Mostrar el recordatorio si tiene alertas o notificaciones pendientes, o si fue forzado
+      // Mostrar el recordatorio una sola vez por sesión/login si tiene alertas pendientes, o si fue forzado
       if (summaryData.totalAlertas > 0 || forceShow) {
+        sessionStorage.setItem('sivilab_notif_reminder_dismissed_token', token);
         setIsOpen(true);
       }
     } catch (err) {
@@ -128,18 +129,19 @@ export function NotificacionesReminderModal() {
     return () => window.removeEventListener('sivilab_open_notificaciones_reminder', handleOpenModal);
   }, [token, isInternalUser]);
 
-  const handleClose = () => {
-    if (dontShowAgainSession) {
-      sessionStorage.setItem('sivilab_notif_reminder_dismissed', 'true');
+  const markDismissed = () => {
+    if (token) {
+      sessionStorage.setItem('sivilab_notif_reminder_dismissed_token', token);
     }
     setIsOpen(false);
   };
 
+  const handleClose = () => {
+    markDismissed();
+  };
+
   const handleAtenderAhora = () => {
-    if (dontShowAgainSession) {
-      sessionStorage.setItem('sivilab_notif_reminder_dismissed', 'true');
-    }
-    setIsOpen(false);
+    markDismissed();
 
     if (activeRole !== 'CONSEJERO') {
       setActiveRole('CONSEJERO');
@@ -155,10 +157,7 @@ export function NotificacionesReminderModal() {
   };
 
   const handleAbrirChat = () => {
-    if (dontShowAgainSession) {
-      sessionStorage.setItem('sivilab_notif_reminder_dismissed', 'true');
-    }
-    setIsOpen(false);
+    markDismissed();
 
     if (activeRole !== 'CONSEJERO') {
       setActiveRole('CONSEJERO');

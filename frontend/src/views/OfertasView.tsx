@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { api } from '../services/api';
+import { getCanalizacionBuetError } from '../utils/vacancyUtils';
 import { 
   Briefcase, 
   Trash2, 
@@ -79,6 +80,14 @@ export default function OfertasView() {
 
   const handleVincularCandidateToVacante = async (seekerId: number) => {
     if (!matchingVacancyModal) return;
+    const candidate = matchingCandidatesList.find(
+      (c: any) => Number(c.seekerId || c.id || c.cveSolicitante) === Number(seekerId)
+    );
+    const buetError = getCanalizacionBuetError(matchingVacancyModal, candidate);
+    if (buetError) {
+      alert(buetError);
+      return;
+    }
     setLinkingCandidateId(seekerId);
     try {
       await api.vincularCandidatoToVacante(token, matchingVacancyModal.id, seekerId);
