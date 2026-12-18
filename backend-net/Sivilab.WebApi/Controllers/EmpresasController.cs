@@ -359,6 +359,8 @@ namespace Sivilab.WebApi.Controllers
 
                 var allMunList = await _context.CatMunicipios.AsNoTracking().ToListAsync();
                 var munDict = allMunList.GroupBy(m => m.CveMunicipios).ToDictionary(g => g.Key, g => g.First().Nombre ?? "");
+                var unOpDictAll = (await _context.CatUnOperativas.AsNoTracking().ToListAsync())
+                    .ToDictionary(u => u.CveUnOperativa, u => u.Nombre ?? "");
                 var maxPostMapAll = await GetVacanteMaxPostulacionesMapAsync();
                 var ocupClasifMapAll = (await _context.DetalleClasificacionOcupacion.AsNoTracking().ToListAsync())
                     .GroupBy(d => d.CveDetalleClasificacion)
@@ -470,6 +472,8 @@ namespace Sivilab.WebApi.Controllers
                         }).Cast<object>().ToList() ?? new List<object>(),
                         cpUbicacion = v.CPUbicacion,
                         cveLocalidad = v.CveLocalidad,
+                        cveUnOperativa = v.CveUnOpertiva ?? 0,
+                        oficinaNombre = (v.CveUnOpertiva.HasValue && unOpDictAll.TryGetValue(v.CveUnOpertiva.Value, out var uoNameAll) && !string.IsNullOrWhiteSpace(uoNameAll)) ? uoNameAll : "Sin oficina asignada",
                         publicarBUE = v.PublicarBUE,
                         origenBuet = EsVacanteOrigenBuet(v.FolioSIISNE, v.NoVacante)
                     });
@@ -493,6 +497,8 @@ namespace Sivilab.WebApi.Controllers
 
             var allMunListQuery = await _context.CatMunicipios.AsNoTracking().ToListAsync();
             var munDictQuery = allMunListQuery.GroupBy(m => m.CveMunicipios).ToDictionary(g => g.Key, g => g.First().Nombre ?? "");
+            var unOpDictQuery = (await _context.CatUnOperativas.AsNoTracking().ToListAsync())
+                .ToDictionary(u => u.CveUnOperativa, u => u.Nombre ?? "");
             var maxPostMapQuery = await GetVacanteMaxPostulacionesMapAsync();
             var ocupClasifMapQuery = (await _context.DetalleClasificacionOcupacion.AsNoTracking().ToListAsync())
                 .GroupBy(d => d.CveDetalleClasificacion)
@@ -603,6 +609,8 @@ namespace Sivilab.WebApi.Controllers
                     }).Cast<object>().ToList() ?? new List<object>(),
                     cpUbicacion = v.CPUbicacion,
                     cveLocalidad = v.CveLocalidad,
+                    cveUnOperativa = v.CveUnOpertiva ?? 0,
+                    oficinaNombre = (v.CveUnOpertiva.HasValue && unOpDictQuery.TryGetValue(v.CveUnOpertiva.Value, out var uoNameQ) && !string.IsNullOrWhiteSpace(uoNameQ)) ? uoNameQ : "Sin oficina asignada",
                     publicarBUE = v.PublicarBUE,
                     origenBuet = EsVacanteOrigenBuet(v.FolioSIISNE, v.NoVacante)
                 });
@@ -1290,7 +1298,8 @@ namespace Sivilab.WebApi.Controllers
             // If status is 4 (Colocado), validate 72h rule and mark as placed
             if (request.Status == 4)
             {
-                var error72h = ConsejerosController.ValidateMin72HoursColocacion(application);
+                var minHours = await ConsejerosController.GetHorasMinimasColocacionAsync(_context);
+                var error72h = ConsejerosController.ValidateMin72HoursColocacion(application, minHours);
                 if (error72h != null)
                 {
                     return BadRequest(new { error = error72h });

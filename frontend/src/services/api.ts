@@ -1252,16 +1252,38 @@ export const api = {
   },
 
   async getDatosClaves(token?: string) {
-    return fetchApi<{ salarioMinimoMensual: number }>('/Configuracion/datos-claves', {
+    return fetchApi<{ salarioMinimoMensual: number; horasMinimasColocacion: number }>('/Configuracion/datos-claves', {
       headers: token ? { Authorization: `Bearer ${token}` } : {}
     });
   },
 
-  async updateDatosClaves(token: string, payload: { salarioMinimoMensual: number }) {
-    return fetchApi<{ success: boolean; salarioMinimoMensual: number }>('/Configuracion/datos-claves', {
+  async updateDatosClaves(token: string, payload: { salarioMinimoMensual: number; horasMinimasColocacion: number }) {
+    return fetchApi<{ success: boolean; salarioMinimoMensual: number; horasMinimasColocacion: number }>('/Configuracion/datos-claves', {
       method: 'PUT',
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload)
+    });
+  },
+
+  async getReporteCertificaciones(
+    token: string,
+    params?: {
+      tipoEntidad?: string;
+      certificacion?: string;
+      busqueda?: string;
+      fechaInicio?: string;
+      fechaFin?: string;
+    }
+  ) {
+    const qs = new URLSearchParams();
+    if (params?.tipoEntidad && params.tipoEntidad !== 'TODOS') qs.set('tipoEntidad', params.tipoEntidad);
+    if (params?.certificacion && params.certificacion !== 'TODAS') qs.set('certificacion', params.certificacion);
+    if (params?.busqueda) qs.set('busqueda', params.busqueda);
+    if (params?.fechaInicio) qs.set('fechaInicio', params.fechaInicio);
+    if (params?.fechaFin) qs.set('fechaFin', params.fechaFin);
+    const query = qs.toString();
+    return fetchApi<any[]>(`/validacion/reporte-certificaciones${query ? `?${query}` : ''}`, {
+      headers: { Authorization: `Bearer ${token}` }
     });
   },
 
@@ -2817,14 +2839,14 @@ export const api = {
     return await response.blob();
   },
 
-  async getForapeReport(token: string, anio: number, mesCorte: number) {
-    return fetchApi<any>(`/reportes/forape?anio=${anio}&mesCorte=${mesCorte}`, {
+  async getForapeReport(token: string, fechaInicio: string, fechaFin: string) {
+    return fetchApi<any>(`/reportes/forape?fechaInicio=${encodeURIComponent(fechaInicio)}&fechaFin=${encodeURIComponent(fechaFin)}`, {
       headers: { Authorization: `Bearer ${token}` }
     });
   },
 
-  async descargarReporteForapeExcel(token: string, anio: number, mesCorte: number) {
-    const response = await fetch(`${API_BASE_URL}/reportes/exportar-excel/forape?anio=${anio}&mesCorte=${mesCorte}`, {
+  async descargarReporteForapeExcel(token: string, fechaInicio: string, fechaFin: string) {
+    const response = await fetch(`${API_BASE_URL}/reportes/exportar-excel/forape?fechaInicio=${encodeURIComponent(fechaInicio)}&fechaFin=${encodeURIComponent(fechaFin)}`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${token}` }
     });

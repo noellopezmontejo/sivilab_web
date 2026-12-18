@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sivilab.Core.DTOs.AtencionCiudadana;
 using Sivilab.Core.Interfaces;
 
 namespace Sivilab.WebApi.Controllers
 {
+    [Authorize]
     [Route("api/[controller]")]
     [ApiController]
     public class AtencionCiudadanaController : ControllerBase

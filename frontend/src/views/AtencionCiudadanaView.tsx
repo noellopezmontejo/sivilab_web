@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { api } from '../services/api';
+import { sanitizeHtml } from '../utils/sanitizeHtml';
 import {
   FileText,
   Users,
@@ -1237,7 +1238,7 @@ export const AtencionCiudadanaView: React.FC = () => {
                       <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Cuerpo del Documento</p>
                       <div
                         className="text-slate-700 text-sm leading-relaxed ql-editor px-0 py-2 bg-transparent"
-                        dangerouslySetInnerHTML={{ __html: detalleData.cuerpoDocumento }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(detalleData.cuerpoDocumento) }}
                       />
                     </div>
                   </div>

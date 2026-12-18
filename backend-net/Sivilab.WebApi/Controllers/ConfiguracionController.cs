@@ -317,36 +317,60 @@ namespace Sivilab.WebApi.Controllers
             }
         }
 
+        private static async Task<decimal> LeerDatoClaveDecimalAsync(System.Data.Common.DbConnection conn, string clave, decimal valorPorDefecto)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "sp_Seguimiento_ConfiguracionSistema_Obtener";
+            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+
+            var pClave = cmd.CreateParameter();
+            pClave.ParameterName = "@Clave";
+            pClave.Value = clave;
+            cmd.Parameters.Add(pClave);
+
+            var result = await cmd.ExecuteScalarAsync();
+            if (result != null && result != DBNull.Value &&
+                decimal.TryParse(result.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+            {
+                return parsed;
+            }
+            return valorPorDefecto;
+        }
+
+        private static async Task GuardarDatoClaveAsync(System.Data.Common.DbConnection conn, string clave, string valor)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "sp_Seguimiento_ConfiguracionSistema_Actualizar";
+            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+
+            var pClave = cmd.CreateParameter();
+            pClave.ParameterName = "@Clave";
+            pClave.Value = clave;
+            cmd.Parameters.Add(pClave);
+
+            var pValor = cmd.CreateParameter();
+            pValor.ParameterName = "@Valor";
+            pValor.Value = valor;
+            cmd.Parameters.Add(pValor);
+
+            await cmd.ExecuteNonQueryAsync();
+        }
+
         [HttpGet("datos-claves")]
         public async Task<IActionResult> GetDatosClaves()
         {
             try
             {
-                decimal salarioMinimoMensual = 7468m;
-                using (var conn = _context.Database.GetDbConnection())
-                {
-                    await conn.OpenAsync();
-                    using (var cmd = conn.CreateCommand())
-                    {
-                        cmd.CommandText = "sp_Seguimiento_ConfiguracionSistema_Obtener";
-                        cmd.CommandType = System.Data.CommandType.StoredProcedure;
+                using var conn = _context.Database.GetDbConnection();
+                await conn.OpenAsync();
 
-                        var pClave = cmd.CreateParameter();
-                        pClave.ParameterName = "@Clave";
-                        pClave.Value = "SALARIO_MINIMO_MENSUAL";
-                        cmd.Parameters.Add(pClave);
+                var salarioRaw = await LeerDatoClaveDecimalAsync(conn, "SALARIO_MINIMO_MENSUAL", 7468m);
+                var salarioMinimoMensual = salarioRaw > 0 ? salarioRaw : 7468m;
 
-                        var result = await cmd.ExecuteScalarAsync();
-                        if (result != null && result != DBNull.Value &&
-                            decimal.TryParse(result.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var parsed) &&
-                            parsed > 0)
-                        {
-                            salarioMinimoMensual = parsed;
-                        }
-                    }
-                }
+                var horasRaw = await LeerDatoClaveDecimalAsync(conn, "HORAS_MINIMAS_COLOCACION", 72m);
+                var horasMinimasColocacion = horasRaw >= 0 ? horasRaw : 72m;
 
-                return Ok(new { salarioMinimoMensual });
+                return Ok(new { salarioMinimoMensual, horasMinimasColocacion });
             }
             catch (Exception ex)
             {
@@ -362,32 +386,25 @@ namespace Sivilab.WebApi.Controllers
             {
                 return BadRequest(new { error = "El salario mínimo mensual debe ser mayor a 0." });
             }
+            if (request.HorasMinimasColocacion < 0)
+            {
+                return BadRequest(new { error = "Las horas mínimas de colocación no pueden ser negativas." });
+            }
 
             try
             {
-                using (var conn = _context.Database.GetDbConnection())
+                using var conn = _context.Database.GetDbConnection();
+                await conn.OpenAsync();
+
+                await GuardarDatoClaveAsync(conn, "SALARIO_MINIMO_MENSUAL", request.SalarioMinimoMensual.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                await GuardarDatoClaveAsync(conn, "HORAS_MINIMAS_COLOCACION", request.HorasMinimasColocacion.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+                return Ok(new
                 {
-                    await conn.OpenAsync();
-                    using (var cmd = conn.CreateCommand())
-                    {
-                        cmd.CommandText = "sp_Seguimiento_ConfiguracionSistema_Actualizar";
-                        cmd.CommandType = System.Data.CommandType.StoredProcedure;
-
-                        var pClave = cmd.CreateParameter();
-                        pClave.ParameterName = "@Clave";
-                        pClave.Value = "SALARIO_MINIMO_MENSUAL";
-                        cmd.Parameters.Add(pClave);
-
-                        var pValor = cmd.CreateParameter();
-                        pValor.ParameterName = "@Valor";
-                        pValor.Value = request.SalarioMinimoMensual.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                        cmd.Parameters.Add(pValor);
-
-                        await cmd.ExecuteNonQueryAsync();
-                    }
-                }
-
-                return Ok(new { success = true, salarioMinimoMensual = request.SalarioMinimoMensual });
+                    success = true,
+                    salarioMinimoMensual = request.SalarioMinimoMensual,
+                    horasMinimasColocacion = request.HorasMinimasColocacion
+                });
             }
             catch (Exception ex)
             {
@@ -399,6 +416,7 @@ namespace Sivilab.WebApi.Controllers
     public class UpdateDatosClavesRequest
     {
         public decimal SalarioMinimoMensual { get; set; }
+        public decimal HorasMinimasColocacion { get; set; } = 72m;
     }
 
     public class UpdateConfigRequest

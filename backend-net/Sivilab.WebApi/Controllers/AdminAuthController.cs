@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Sivilab.Core.Services;
 using Sivilab.Infrastructure.Data;
@@ -40,6 +41,7 @@ namespace Sivilab.WebApi.Controllers
             public string Code { get; set; } = string.Empty;
         }
 
+        [EnableRateLimiting("auth")]
         [HttpPost("request-code")]
         public async Task<IActionResult> RequestCode([FromBody] AdminOtpRequest request)
         {
@@ -147,6 +149,7 @@ namespace Sivilab.WebApi.Controllers
             }
         }
 
+        [EnableRateLimiting("auth")]
         [HttpPost("verify-code")]
         public async Task<IActionResult> VerifyCode([FromBody] AdminVerifyCodeRequest request)
         {

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FileText } from 'lucide-react';
 import { api } from '../services/api';
+import { sanitizeHtml } from '../utils/sanitizeHtml';
 
 interface PoliticasModalProps {
   onClose: () => void;
@@ -44,7 +45,7 @@ export const PoliticasModal: React.FC<PoliticasModalProps> = ({ onClose }) => {
                /* Agregar estilos básicos para el HTML inyectado en caso de no tener Typography */
                fontFamily: 'inherit'
              }}
-             dangerouslySetInnerHTML={{ __html: politicasHtml }} 
+             dangerouslySetInnerHTML={{ __html: sanitizeHtml(politicasHtml) }} 
            />
         </div>
       </div>

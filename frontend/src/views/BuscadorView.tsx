@@ -1,5 +1,6 @@
 import React, { useState, useEffect, Fragment } from 'react';
 import { api } from '../services/api';
+import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { useAppContext } from '../context/AppContext';
 import { LogOut, CheckCircle2, CheckCircle, ChevronRight, Briefcase, FileText, Settings, User, Award, Shield, BarChart2, Play, Printer, Zap, Info, PanelLeftClose, PanelLeftOpen, Clock, Building2, Calendar, Sparkles, MapPin, Mail, Phone, FileCheck, CalendarPlus } from 'lucide-react';
 import { BuscadorProfileForm } from '../components/BuscadorProfileForm';
@@ -962,7 +963,7 @@ export default function BuscadorView() {
                           </h3>
                           <div 
                             className="text-xs text-slate-700 leading-relaxed font-sans prose prose-sm max-w-none"
-                            dangerouslySetInnerHTML={{ __html: seekerProfile.otrosestudios }}
+                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(seekerProfile.otrosestudios) }}
                           />
                         </div>
                       )}

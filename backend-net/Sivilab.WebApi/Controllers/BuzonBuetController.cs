@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sivilab.Infrastructure.Data;
@@ -11,6 +12,7 @@ using Sivilab.Core.DTOs.Buet;
 
 namespace Sivilab.WebApi.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/buzonbuet")]
     [Route("api/buzonbue")]
@@ -480,6 +482,7 @@ namespace Sivilab.WebApi.Controllers
                    _buetService.ValidarServiceToken(internalApiKeyHeader);
         }
 
+        [AllowAnonymous]
         [HttpPost("webhook/empresa")]
         public async Task<IActionResult> WebhookRecibirEmpresa([FromBody] BuetEmpresaItemDto dto)
         {
@@ -501,6 +504,7 @@ namespace Sivilab.WebApi.Controllers
             return Ok(new { message = "Empresa recibida correctamente en Buzón BUET", idBuzon });
         }
 
+        [AllowAnonymous]
         [HttpPost("webhook/vacante")]
         public async Task<IActionResult> WebhookRecibirVacante([FromBody] BuetVacanteItemDto dto)
         {
@@ -522,6 +526,7 @@ namespace Sivilab.WebApi.Controllers
             return Ok(new { message = "Vacante recibida correctamente en Buzón BUET", idBuzon });
         }
 
+        [AllowAnonymous]
         [HttpPost("webhook/solicitante")]
         public async Task<IActionResult> WebhookRecibirSolicitante([FromBody] BuetSolicitanteItemDto dto)
         {
@@ -546,6 +551,7 @@ namespace Sivilab.WebApi.Controllers
         // ==========================================
         // WEBHOOK UNIFICADO PARA EVENTOS BUET
         // ==========================================
+        [AllowAnonymous]
         [HttpGet("webhook/ping")]
         [HttpPost("webhook/ping")]
         public IActionResult WebhookPing()
@@ -576,6 +582,7 @@ namespace Sivilab.WebApi.Controllers
             public string? RawJson { get; set; }
         }
 
+        [AllowAnonymous]
         [HttpPost("webhook")]
         [HttpPost("webhook/validaciones")]
         [HttpPost("validaciones")]

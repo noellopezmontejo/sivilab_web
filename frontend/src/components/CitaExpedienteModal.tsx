@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { XCircle, Edit2, CheckCircle2, FileText, Calendar, Clock, User, Building, Send, Printer, Trash2, Loader2 } from 'lucide-react';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
@@ -573,7 +574,7 @@ export default function CitaExpedienteModal({ cita, onClose, onUpdateObservacion
                       ) : (
                         <div 
                           className="text-sm text-slate-700 whitespace-pre-wrap break-words overflow-wrap-anywhere leading-relaxed quill-content [&_p]:m-0 [&_ul]:pl-4 [&_ul]:list-disc [&_ol]:pl-4 [&_ol]:list-decimal"
-                          dangerouslySetInnerHTML={{ __html: obs.texto.replace(/&nbsp;/g, " ") }}
+                          dangerouslySetInnerHTML={{ __html: sanitizeHtml(obs.texto.replace(/&nbsp;/g, " ")) }}
                         />
                       )}
                     </div>

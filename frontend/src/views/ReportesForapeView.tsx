@@ -48,11 +48,10 @@ const PROGRAMAS_PI = [
 export default function ReportesForapeView() {
   const { token } = useAppContext();
   const currentYear = new Date().getFullYear();
-  const currentMonth = new Date().getMonth() + 1;
+  const todayStr = new Date().toISOString().split('T')[0];
 
-  const [anio, setAnio] = useState<number>(currentYear);
-  const [mesCorte, setMesCorte] = useState<number>(currentMonth);
-  const [mesVista, setMesVista] = useState<number>(0); // 0 = Acumulado, 1..12 = Mes específico
+  const [fechaInicio, setFechaInicio] = useState<string>(`${currentYear}-01-01`);
+  const [fechaFin, setFechaFin] = useState<string>(todayStr);
   const [activeTab, setActiveTab] = useState<ForapeTab>('primera-infancia');
   const [loading, setLoading] = useState<boolean>(false);
   const [downloading, setDownloading] = useState<boolean>(false);
@@ -64,7 +63,7 @@ export default function ReportesForapeView() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await api.getForapeReport(token, anio, mesCorte);
+      const res = await api.getForapeReport(token, fechaInicio, fechaFin);
       setData(res);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Error al consultar reportes FORAPE.');
@@ -75,18 +74,18 @@ export default function ReportesForapeView() {
 
   useEffect(() => {
     fetchForape();
-  }, [token, anio, mesCorte]);
+  }, [token, fechaInicio, fechaFin]);
 
   const handleDownloadExcel = async () => {
     if (!token) return;
     setDownloading(true);
     setErrorMsg(null);
     try {
-      const blob = await api.descargarReporteForapeExcel(token, anio, mesCorte);
+      const blob = await api.descargarReporteForapeExcel(token, fechaInicio, fechaFin);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Cuaderno_FORAPE_DVIO_${anio}_${MESES[mesCorte - 1].toLowerCase()}.xlsx`;
+      a.download = `Cuaderno_FORAPE_DVIO_${fechaInicio.replace(/-/g, '')}_${fechaFin.replace(/-/g, '')}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -110,64 +109,52 @@ export default function ReportesForapeView() {
   const sumBy = (arr: any[], field: string) =>
     arr.reduce((acc, row) => acc + (Number(row?.[field]) || 0), 0);
 
-  const filterMes = (rows: any[]) =>
-    (rows || []).filter((r: any) => mesVista === 0 || Number(r.Mes ?? r.mes) === mesVista);
+  const filterMes = (rows: any[]) => rows || [];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-[#13322e] to-[#235b4e] rounded-2xl p-6 text-white shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-emerald-200 text-[11px] font-bold uppercase tracking-wider mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#235b4e] text-[11px] font-bold uppercase tracking-wider mb-2">
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Dirección de Vinculación e Información Ocupacional</span>
           </div>
-          <h1 className="text-2xl font-black tracking-tight">Cuaderno de Reportes FORAPE</h1>
-          <p className="text-xs text-emerald-100/80 mt-1">
-            Generación mensual y acumulada de los 6 tabulados institucionales (Primera Infancia, Abriendo Espacios, Bolsa de Trabajo, Talleres y Ferias).
+          <h1 className="text-2xl font-black tracking-tight text-slate-800">Cuaderno de Reportes FORAPE</h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Generación por rango de fechas de los 6 tabulados institucionales (Primera Infancia, Abriendo Espacios, Bolsa de Trabajo, Talleres y Ferias).
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5 bg-white/10 px-3 py-2 rounded-xl border border-white/15">
-            <Calendar className="w-4 h-4 text-amber-300" />
-            <select
-              value={anio}
-              onChange={(e) => setAnio(Number(e.target.value))}
-              className="bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer"
-            >
-              {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
-                <option key={y} value={y} className="text-slate-900">
-                  Ejercicio {y}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1.5 bg-white/10 px-3 py-2 rounded-xl border border-white/15">
-            <span className="text-[11px] text-emerald-200 font-semibold">Corte:</span>
-            <select
-              value={mesCorte}
-              onChange={(e) => {
-                const m = Number(e.target.value);
-                setMesCorte(m);
-                if (mesVista > m) setMesVista(0);
-              }}
-              className="bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer"
-            >
-              {MESES.map((m, idx) => (
-                <option key={m} value={idx + 1} className="text-slate-900">
-                  Enero - {m}
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+            <Calendar className="w-4 h-4 text-[#bc955c] shrink-0" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-slate-500 font-semibold">Desde:</span>
+              <input
+                type="date"
+                value={fechaInicio}
+                onChange={(e) => setFechaInicio(e.target.value)}
+                className="bg-transparent text-slate-800 text-xs font-bold focus:outline-none cursor-pointer"
+              />
+            </div>
+            <span className="text-slate-300">|</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-slate-500 font-semibold">Hasta:</span>
+              <input
+                type="date"
+                value={fechaFin}
+                onChange={(e) => setFechaFin(e.target.value)}
+                className="bg-transparent text-slate-800 text-xs font-bold focus:outline-none cursor-pointer"
+              />
+            </div>
           </div>
 
           <button
             type="button"
             onClick={fetchForape}
             disabled={loading}
-            className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+            className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Actualizar</span>
@@ -177,7 +164,7 @@ export default function ReportesForapeView() {
             type="button"
             onClick={handleDownloadExcel}
             disabled={downloading}
-            className="px-4 py-2 rounded-xl bg-[#bc955c] hover:bg-[#a6814b] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-md transition-colors cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 rounded-xl bg-[#bc955c] hover:bg-[#a6814b] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
           >
             <Download className="w-4 h-4" />
             <span>{downloading ? 'Generando...' : 'Descargar Cuaderno Excel'}</span>
@@ -219,20 +206,9 @@ export default function ReportesForapeView() {
           })}
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-bold text-slate-500 uppercase">Visualizar:</span>
-          <select
-            value={mesVista}
-            onChange={(e) => setMesVista(Number(e.target.value))}
-            className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-[#235b4e]"
-          >
-            <option value={0}>Acumulado (Enero - {MESES[mesCorte - 1]})</option>
-            {MESES.slice(0, mesCorte).map((m, idx) => (
-              <option key={m} value={idx + 1}>
-                Solo {m} {anio}
-              </option>
-            ))}
-          </select>
+        <div className="flex items-center gap-2 text-xs text-slate-500 font-semibold">
+          <Calendar className="w-3.5 h-3.5 text-[#235b4e]" />
+          <span>Periodo: {fechaInicio} al {fechaFin}</span>
         </div>
       </div>
 
@@ -244,9 +220,7 @@ export default function ReportesForapeView() {
               {tabs.find((t) => t.id === activeTab)?.label}
             </h2>
             <p className="text-[11px] text-slate-500">
-              {mesVista === 0
-                ? `Avances del periodo enero a ${MESES[mesCorte - 1].toLowerCase()} del ${anio}`
-                : `Datos correspondientes al mes de ${MESES[mesVista - 1]} ${anio}`}
+              Avances del periodo {fechaInicio} al {fechaFin}
             </p>
           </div>
           {loading && <span className="text-xs font-bold text-[#235b4e]">Cargando...</span>}
@@ -254,9 +228,7 @@ export default function ReportesForapeView() {
 
         <div className="overflow-x-auto p-4">
           {activeTab === 'primera-infancia' && (() => {
-            const rowsPI = (data?.primeraInfancia || []).filter(
-              (r: any) => Number(r.Ejercicio ?? r.ejercicio) === anio && (mesVista === 0 || Number(r.Mes ?? r.mes) === mesVista)
-            );
+            const rowsPI = data?.primeraInfancia || [];
             const vincTrab = sumBy(rowsPI, 'NoTrabajadores') || sumBy(rowsPI, 'noTrabajadores');
             const vincHijos = sumBy(rowsPI, 'NoHijos') || sumBy(rowsPI, 'noHijos');
             const vincM = sumBy(rowsPI, 'Mujeres') || sumBy(rowsPI, 'mujeres');

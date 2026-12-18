@@ -506,6 +506,126 @@ namespace Sivilab.WebApi.Controllers
             catch { }
         }
 
+        private int? GetUsuarioIdClaim()
+        {
+            var raw = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            return int.TryParse(raw, out var uid) ? uid : null;
+        }
+
+        private async Task RegistrarMovimientoCertificacionAsync(
+            string tipoEntidad,
+            int entidadId,
+            string? nombreEntidad,
+            string? empresaNombre,
+            string certificacion)
+        {
+            try
+            {
+                var conn = _context.Database.GetDbConnection();
+                var shouldClose = conn.State != System.Data.ConnectionState.Open;
+                if (shouldClose) await conn.OpenAsync();
+                try
+                {
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "dbo.sp_Certificacion_RegistrarMovimiento";
+                    cmd.CommandType = System.Data.CommandType.StoredProcedure;
+
+                    void AddParam(string name, object? val)
+                    {
+                        var p = cmd.CreateParameter();
+                        p.ParameterName = name;
+                        p.Value = val ?? DBNull.Value;
+                        cmd.Parameters.Add(p);
+                    }
+
+                    AddParam("@TipoEntidad", tipoEntidad);
+                    AddParam("@EntidadId", entidadId);
+                    AddParam("@NombreEntidad", nombreEntidad ?? $"{tipoEntidad} #{entidadId}");
+                    AddParam("@EmpresaNombre", empresaNombre);
+                    AddParam("@Certificacion", certificacion);
+                    AddParam("@CveUser", GetUsuarioIdClaim());
+                    AddParam("@UsuarioValidador", GetUsuarioValidador());
+
+                    await cmd.ExecuteNonQueryAsync();
+                }
+                finally
+                {
+                    if (shouldClose) await conn.CloseAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al registrar historial de certificación ({tipoEntidad} #{entidadId}): {ex.Message}");
+            }
+        }
+
+        [HttpGet("reporte-certificaciones")]
+        public async Task<IActionResult> GetReporteCertificaciones(
+            [FromQuery] string? tipoEntidad = null,
+            [FromQuery] string? certificacion = null,
+            [FromQuery] string? busqueda = null,
+            [FromQuery] DateTime? fechaInicio = null,
+            [FromQuery] DateTime? fechaFin = null,
+            [FromQuery] int top = 500)
+        {
+            try
+            {
+                var items = new List<object>();
+                var conn = _context.Database.GetDbConnection();
+                var shouldClose = conn.State != System.Data.ConnectionState.Open;
+                if (shouldClose) await conn.OpenAsync();
+                try
+                {
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "dbo.sp_Admin_ReporteCertificaciones";
+                    cmd.CommandType = System.Data.CommandType.StoredProcedure;
+
+                    void AddParam(string name, object? val)
+                    {
+                        var p = cmd.CreateParameter();
+                        p.ParameterName = name;
+                        p.Value = val ?? DBNull.Value;
+                        cmd.Parameters.Add(p);
+                    }
+
+                    AddParam("@TipoEntidad", string.IsNullOrWhiteSpace(tipoEntidad) ? null : tipoEntidad);
+                    AddParam("@Certificacion", string.IsNullOrWhiteSpace(certificacion) ? null : certificacion);
+                    AddParam("@Busqueda", string.IsNullOrWhiteSpace(busqueda) ? null : busqueda);
+                    AddParam("@FechaInicio", fechaInicio?.Date);
+                    AddParam("@FechaFin", fechaFin?.Date);
+                    AddParam("@Top", top);
+
+                    using var reader = await cmd.ExecuteReaderAsync();
+                    while (await reader.ReadAsync())
+                    {
+                        items.Add(new
+                        {
+                            id = reader["Id"] != DBNull.Value ? Convert.ToInt32(reader["Id"]) : 0,
+                            tipoEntidad = reader["TipoEntidad"]?.ToString() ?? "",
+                            entidadId = reader["EntidadId"] != DBNull.Value ? Convert.ToInt32(reader["EntidadId"]) : 0,
+                            nombreEntidad = reader["NombreEntidad"]?.ToString() ?? "",
+                            empresaNombre = reader["EmpresaNombre"]?.ToString() ?? "",
+                            certificacion = reader["Certificacion"]?.ToString() ?? "",
+                            accion = reader["Accion"]?.ToString() ?? "",
+                            cveUser = reader["CveUser"] != DBNull.Value ? Convert.ToInt32(reader["CveUser"]) : (int?)null,
+                            usuarioValidador = reader["UsuarioValidador"]?.ToString() ?? "Sistema",
+                            fechaRegistro = reader["FechaRegistro"] != DBNull.Value ? Convert.ToDateTime(reader["FechaRegistro"]) : DateTime.Now
+                        });
+                    }
+                }
+                finally
+                {
+                    if (shouldClose) await conn.CloseAsync();
+                }
+
+                return Ok(items);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = $"Error al consultar el reporte de certificaciones: {ex.Message}" });
+            }
+        }
+
         [HttpPut("empresa/{id}/verificar")]
         public async Task<IActionResult> ToggleVerificarEmpresa(int id, [FromBody] ToggleVerificacionRequest request)
         {
@@ -524,6 +644,12 @@ namespace Sivilab.WebApi.Controllers
             empresa.PublicarBUE = targetTipo == "BUET";
             await _context.SaveChangesAsync();
             await SaveEmpresaCertificacionTipoAsync(empresa.CveEmpresa, targetTipo);
+            await RegistrarMovimientoCertificacionAsync(
+                "EMPRESA",
+                empresa.CveEmpresa,
+                empresa.Nombre,
+                empresa.Nombre,
+                targetTipo ?? "REVOCADA");
 
             int idBuzon = 0;
             BuetEnvioResultadoDto? envioMicroservicio = null;
@@ -611,6 +737,21 @@ namespace Sivilab.WebApi.Controllers
 
             await _context.SaveChangesAsync();
 
+            var certOfertaLabel = request.Estatus switch
+            {
+                8 => "BUET",
+                7 => "SOLO_COLOCACION",
+                9 => "BOLSA_INTERNA",
+                1 => "REVOCADA",
+                _ => $"ESTATUS_{request.Estatus}"
+            };
+            await RegistrarMovimientoCertificacionAsync(
+                "OFERTA",
+                vacante.CveVacante,
+                vacante.PuestoOfrecido,
+                vacante.Empresa?.Nombre,
+                certOfertaLabel);
+
             int idBuzon = 0;
             if (debePublicarBUE)
             {
@@ -692,6 +833,15 @@ namespace Sivilab.WebApi.Controllers
 
             solicitante.PublicarBUE = request.Verificada;
             await _context.SaveChangesAsync();
+
+            var nombreCandidato = string.Join(" ", new[] { solicitante.Nombre, solicitante.Paterno, solicitante.Materno }
+                .Where(s => !string.IsNullOrWhiteSpace(s)));
+            await RegistrarMovimientoCertificacionAsync(
+                "CANDIDATO",
+                solicitante.CveSolicitante,
+                nombreCandidato,
+                null,
+                request.Verificada ? "BUET" : "REVOCADA");
 
             int idBuzon = 0;
             if (request.Verificada)

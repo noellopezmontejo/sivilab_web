@@ -132,6 +132,12 @@ namespace Sivilab.WebApi.Controllers
                     return BadRequest(new { message = "No se adjuntó ningún archivo." });
                 }
 
+                const long maxFileBytes = 10 * 1024 * 1024; // 10 MB
+                if (file.Length > maxFileBytes)
+                {
+                    return BadRequest(new { message = "El archivo excede el tamaño máximo permitido de 10 MB." });
+                }
+
                 var allowedExtensions = new[] { ".pdf", ".jpg", ".jpeg", ".png" };
                 var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
                 if (!allowedExtensions.Contains(ext))
@@ -139,7 +145,30 @@ namespace Sivilab.WebApi.Controllers
                     return BadRequest(new { message = "Formato no permitido. Solo PDF, JPG o PNG." });
                 }
 
-                var cleanTipo = tipo.ToUpper();
+                // Validar firma binaria (magic bytes) del archivo
+                using (var headerStream = file.OpenReadStream())
+                {
+                    var header = new byte[4];
+                    int read = await headerStream.ReadAsync(header, 0, header.Length);
+                    bool isValidSignature = ext switch
+                    {
+                        ".pdf" => read >= 4 && header[0] == 0x25 && header[1] == 0x50 && header[2] == 0x44 && header[3] == 0x46, // %PDF
+                        ".jpg" or ".jpeg" => read >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF,
+                        ".png" => read >= 4 && header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47,
+                        _ => false
+                    };
+                    if (!isValidSignature)
+                    {
+                        return BadRequest(new { message = "El contenido del archivo no corresponde con la extensión declarada." });
+                    }
+                }
+
+                var cleanTipo = System.Text.RegularExpressions.Regex.Replace(tipo ?? "", "[^A-Za-z0-9_-]", "").ToUpper();
+                if (string.IsNullOrWhiteSpace(cleanTipo))
+                {
+                    return BadRequest(new { message = "Tipo de evaluación inválido." });
+                }
+
                 var uploadsDir = GetValparUploadsDir();
                 var fileName = $"{cleanTipo.ToLower()}_{seekerId}_{DateTime.Now:yyyyMMddHHmmss}{ext}";
                 var filePath = Path.Combine(uploadsDir, fileName);

@@ -2595,12 +2595,18 @@ namespace Sivilab.WebApi.Controllers
             List<dynamic> TalleresEmpleadores,
             List<dynamic> TalleresBuscadores,
             List<dynamic> FeriasEventos
-        )> FetchForapeDataAsync(int anio, int mesCorte)
+        )> FetchForapeDataAsync(int anio, int mesCorte, DateTime? fechaInicio = null, DateTime? fechaFin = null)
         {
             using var connection = new SqlConnection(_connectionString);
             using var multi = await connection.QueryMultipleAsync(
                 "dbo.sp_Reportes_FORAPE",
-                new { Anio = anio, MesCorte = mesCorte },
+                new
+                {
+                    Anio = anio,
+                    MesCorte = mesCorte,
+                    FechaInicio = fechaInicio?.Date,
+                    FechaFin = fechaFin?.Date
+                },
                 commandType: CommandType.StoredProcedure
             );
 
@@ -2614,20 +2620,43 @@ namespace Sivilab.WebApi.Controllers
             return (primeraInfancia, abriendoEspacios, bolsaTrabajo, talleresEmpleadores, talleresBuscadores, feriasEventos);
         }
 
+        private static (DateTime FechaInicio, DateTime FechaFin, int Anio, int MesCorte) ResolveForapeRange(
+            int anio,
+            int mesCorte,
+            DateTime? fechaInicio,
+            DateTime? fechaFin)
+        {
+            if (anio <= 0) anio = fechaFin?.Year ?? DateTime.Now.Year;
+            if (mesCorte < 1 || mesCorte > 12) mesCorte = fechaFin?.Month ?? DateTime.Now.Month;
+
+            var fIni = fechaInicio?.Date ?? new DateTime(anio, 1, 1);
+            var fFin = fechaFin?.Date ?? new DateTime(anio, mesCorte, DateTime.DaysInMonth(anio, mesCorte));
+            if (fFin < fIni) (fIni, fFin) = (fFin, fIni);
+
+            return (fIni, fFin, fFin.Year, fFin.Month);
+        }
+
         [HttpGet("forape")]
-        public async Task<IActionResult> GetForapeReport([FromQuery] int anio = 0, [FromQuery] int mesCorte = 0)
+        public async Task<IActionResult> GetForapeReport(
+            [FromQuery] int anio = 0,
+            [FromQuery] int mesCorte = 0,
+            [FromQuery] DateTime? fechaInicio = null,
+            [FromQuery] DateTime? fechaFin = null)
         {
             if (!await HasTaskPermissionAsync("REPORTES_FORAPE")) return Forbid();
-            if (anio <= 0) anio = DateTime.Now.Year;
-            if (mesCorte < 1 || mesCorte > 12) mesCorte = DateTime.Now.Month;
+            var range = ResolveForapeRange(anio, mesCorte, fechaInicio, fechaFin);
+            anio = range.Anio;
+            mesCorte = range.MesCorte;
 
             try
             {
-                var data = await FetchForapeDataAsync(anio, mesCorte);
+                var data = await FetchForapeDataAsync(anio, mesCorte, range.FechaInicio, range.FechaFin);
                 return Ok(new
                 {
                     anio,
                     mesCorte,
+                    fechaInicio = range.FechaInicio.ToString("yyyy-MM-dd"),
+                    fechaFin = range.FechaFin.ToString("yyyy-MM-dd"),
                     mesNombre = ForapeMeses[mesCorte - 1],
                     oficinas = ForapeOficinas,
                     primeraInfancia = data.PrimeraInfancia,
@@ -2642,7 +2671,7 @@ namespace Sivilab.WebApi.Controllers
             {
                 return StatusCode(500, new
                 {
-                    error = "El procedimiento almacenado 'dbo.sp_Reportes_FORAPE' aún no ha sido creado en la base de datos. Ejecute scripBD/sprint61_sp_reportes_forape.sql con un usuario administrador."
+                    error = "El procedimiento almacenado 'dbo.sp_Reportes_FORAPE' aún no ha sido creado en la base de datos. Ejecute scripBD/sprint78_sp_reportes_forape_fechas.sql con un usuario administrador."
                 });
             }
             catch (Exception ex)
@@ -2652,17 +2681,22 @@ namespace Sivilab.WebApi.Controllers
         }
 
         [HttpGet("exportar-excel/forape")]
-        public async Task<IActionResult> ExportarForapeExcel([FromQuery] int anio = 0, [FromQuery] int mesCorte = 0)
+        public async Task<IActionResult> ExportarForapeExcel(
+            [FromQuery] int anio = 0,
+            [FromQuery] int mesCorte = 0,
+            [FromQuery] DateTime? fechaInicio = null,
+            [FromQuery] DateTime? fechaFin = null)
         {
             if (!await HasTaskPermissionAsync("REPORTES_FORAPE")) return Forbid();
-            if (anio <= 0) anio = DateTime.Now.Year;
-            if (mesCorte < 1 || mesCorte > 12) mesCorte = DateTime.Now.Month;
+            var range = ResolveForapeRange(anio, mesCorte, fechaInicio, fechaFin);
+            anio = range.Anio;
+            mesCorte = range.MesCorte;
 
             try
             {
-                var data = await FetchForapeDataAsync(anio, mesCorte);
+                var data = await FetchForapeDataAsync(anio, mesCorte, range.FechaInicio, range.FechaFin);
                 var mesCorteNombre = ForapeMeses[mesCorte - 1].ToLower();
-                var periodoTexto = $"Avances del periodo enero a {mesCorteNombre} del {anio}.";
+                var periodoTexto = $"Avances del periodo {range.FechaInicio:dd/MM/yyyy} al {range.FechaFin:dd/MM/yyyy}.";
 
                 using var package = new ExcelPackage();
 
@@ -3077,7 +3111,7 @@ namespace Sivilab.WebApi.Controllers
                 return File(
                     bytes,
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    $"Cuaderno_FORAPE_DVIO_{anio}_{mesCorteNombre}.xlsx"
+                    $"Cuaderno_FORAPE_DVIO_{range.FechaInicio:yyyyMMdd}_{range.FechaFin:yyyyMMdd}.xlsx"
                 );
             }
             catch (SqlException ex) when (ex.Number == 2812)

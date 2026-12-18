@@ -1,5 +1,7 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Sivilab.Core.Interfaces;
@@ -33,9 +35,14 @@ builder.Services.AddDbContext<SivilabDbContext>(options =>
 // Configure Dependency Injection
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddHttpClient<Sivilab.Core.Interfaces.IBuetIntegrationService, Sivilab.Infrastructure.Services.BuetIntegrationService>()
-    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+    .ConfigurePrimaryHttpMessageHandler(() =>
     {
-        ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+        var handler = new HttpClientHandler();
+        if (builder.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("BuetIntegration:AllowUntrustedCert"))
+        {
+            handler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+        }
+        return handler;
     });
 builder.Services.AddScoped<Sivilab.Core.Services.IBueIntegrationService>(sp => sp.GetRequiredService<Sivilab.Core.Interfaces.IBuetIntegrationService>());
 builder.Services.AddHostedService<Sivilab.WebApi.Services.BuetAutoSyncBackgroundService>();
@@ -69,12 +76,40 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
+// Configure Rate Limiting para endpoints de autenticación
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 15,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
+
 // Configure CORS
+var configuredOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+var allowedOrigins = (configuredOrigins != null && configuredOrigins.Length > 0)
+    ? configuredOrigins
+    : new[]
+    {
+        "https://empleos.chiapas.gob.mx",
+        "http://empleos.chiapas.gob.mx",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:4173",
+        "http://localhost:3000"
+    };
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowReactApp", policy =>
     {
-        policy.SetIsOriginAllowed(origin => true)
+        policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
@@ -90,21 +125,44 @@ app.UseExceptionHandler(errorApp =>
     {
         context.Response.StatusCode = 500;
         context.Response.ContentType = "application/json";
-        var exceptionFeature = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerPathFeature>();
-        var ex = exceptionFeature?.Error;
-        var errResponse = new
+        if (app.Environment.IsDevelopment())
         {
-            error = ex?.Message ?? "Internal Server Error",
-            details = ex?.InnerException?.Message ?? ex?.Message
-        };
-        await context.Response.WriteAsJsonAsync(errResponse);
+            var exceptionFeature = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerPathFeature>();
+            var ex = exceptionFeature?.Error;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                error = ex?.Message ?? "Internal Server Error",
+                details = ex?.InnerException?.Message ?? ex?.Message
+            });
+        }
+        else
+        {
+            await context.Response.WriteAsJsonAsync(new
+            {
+                error = "Ocurrió un error interno en el servidor."
+            });
+        }
     });
+});
+
+// Cabeceras HTTP de seguridad
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
+    context.Response.Headers.TryAdd("X-Frame-Options", "SAMEORIGIN");
+    context.Response.Headers.TryAdd("Referrer-Policy", "strict-origin-when-cross-origin");
+    context.Response.Headers.TryAdd("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
+    await next();
 });
 
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+}
+else
+{
+    app.UseHsts();
 }
 
 // Asegurar WebRootPath explícito para Linux
@@ -122,8 +180,7 @@ app.UseStaticFiles(new StaticFileOptions
     FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(webRoot),
     OnPrepareResponse = ctx =>
     {
-        ctx.Context.Response.Headers.Append("Access-Control-Allow-Origin", "*");
-        ctx.Context.Response.Headers.Append("Access-Control-Allow-Headers", "*");
+        ctx.Context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
     }
 });
 
@@ -136,12 +193,12 @@ if (Directory.Exists(uploadsDir))
         RequestPath = "/uploads",
         OnPrepareResponse = ctx =>
         {
-            ctx.Context.Response.Headers.Append("Access-Control-Allow-Origin", "*");
-            ctx.Context.Response.Headers.Append("Access-Control-Allow-Headers", "*");
+            ctx.Context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
         }
     });
 }
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

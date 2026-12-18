@@ -1033,8 +1033,46 @@ namespace Sivilab.WebApi.Controllers
             }
         }
 
-        public static string? ValidateMin72HoursColocacion(EnvioSeguimiento envio)
+        public static async Task<double> GetHorasMinimasColocacionAsync(SivilabDbContext context)
         {
+            try
+            {
+                var conn = context.Database.GetDbConnection();
+                var shouldClose = conn.State != System.Data.ConnectionState.Open;
+                if (shouldClose) await conn.OpenAsync();
+                try
+                {
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "sp_Seguimiento_ConfiguracionSistema_Obtener";
+                    cmd.CommandType = System.Data.CommandType.StoredProcedure;
+                    var pClave = cmd.CreateParameter();
+                    pClave.ParameterName = "@Clave";
+                    pClave.Value = "HORAS_MINIMAS_COLOCACION";
+                    cmd.Parameters.Add(pClave);
+
+                    var result = await cmd.ExecuteScalarAsync();
+                    if (result != null && result != DBNull.Value &&
+                        double.TryParse(result.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var parsed) &&
+                        parsed >= 0)
+                    {
+                        return parsed;
+                    }
+                }
+                finally
+                {
+                    if (shouldClose) await conn.CloseAsync();
+                }
+            }
+            catch
+            {
+                // Respaldo de 72 horas si falla la lectura
+            }
+            return 72.0;
+        }
+
+        public static string? ValidateMin72HoursColocacion(EnvioSeguimiento envio, double minHours = 72.0)
+        {
+            if (minHours <= 0) return null;
             if (!envio.FechaEnvio.HasValue) return null;
             DateTime fechaPostulacion = envio.FechaEnvio.Value.Date;
             if (!string.IsNullOrWhiteSpace(envio.HoraEnvio) &&
@@ -1043,10 +1081,10 @@ namespace Sivilab.WebApi.Controllers
                 fechaPostulacion = fechaPostulacion.Add(parsedTime.TimeOfDay);
             }
             var horasTranscurridas = (DateTime.Now - fechaPostulacion).TotalHours;
-            if (horasTranscurridas < 72.0)
+            if (horasTranscurridas < minHours)
             {
-                var fechaHabilitada = fechaPostulacion.AddHours(72);
-                return $"No se puede registrar la colocación antes de 72 horas desde la postulación (han transcurrido {Math.Max(0, Math.Floor(horasTranscurridas))} h; disponible a partir del {fechaHabilitada:dd/MM/yyyy HH:mm}).";
+                var fechaHabilitada = fechaPostulacion.AddHours(minHours);
+                return $"No se puede registrar la colocación antes de {minHours:0.##} horas desde la postulación (han transcurrido {Math.Max(0, Math.Floor(horasTranscurridas))} h; disponible a partir del {fechaHabilitada:dd/MM/yyyy HH:mm}).";
             }
             return null;
         }
@@ -1060,7 +1098,8 @@ namespace Sivilab.WebApi.Controllers
                 return NotFound(new { error = "Envio/Postulación no encontrado." });
             }
 
-            var error72h = ValidateMin72HoursColocacion(envio);
+            var minHours = await GetHorasMinimasColocacionAsync(_context);
+            var error72h = ValidateMin72HoursColocacion(envio, minHours);
             if (error72h != null)
             {
                 return BadRequest(new { error = error72h });
@@ -3207,7 +3246,8 @@ namespace Sivilab.WebApi.Controllers
                     var envioCheck = await _context.EnvioSeguimientos.FirstOrDefaultAsync(e => e.CveEnvio == request.CveAtencion);
                     if (envioCheck != null)
                     {
-                        var error72h = ValidateMin72HoursColocacion(envioCheck);
+                        var minHours = await GetHorasMinimasColocacionAsync(_context);
+                        var error72h = ValidateMin72HoursColocacion(envioCheck, minHours);
                         if (error72h != null)
                         {
                             return BadRequest(new { error = error72h });

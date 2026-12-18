@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Sivilab.Core.Entities;
 using Sivilab.Core.Interfaces;
@@ -42,6 +43,7 @@ namespace Sivilab.WebApi.Controllers
             public string RefreshToken { get; set; } = null!;
         }
 
+        [EnableRateLimiting("auth")]
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
@@ -316,6 +318,7 @@ namespace Sivilab.WebApi.Controllers
             public string Code { get; set; } = string.Empty;
         }
 
+        [EnableRateLimiting("auth")]
         [HttpPost("buscador/request-code")]
         public async Task<IActionResult> RequestBuscadorCode([FromBody] BuscadorOtpRequest request)
         {
@@ -429,6 +432,7 @@ namespace Sivilab.WebApi.Controllers
             });
         }
 
+        [EnableRateLimiting("auth")]
         [HttpPost("buscador/verify-code")]
         public async Task<IActionResult> VerifyBuscadorCode([FromBody] BuscadorVerifyCodeRequest request)
         {

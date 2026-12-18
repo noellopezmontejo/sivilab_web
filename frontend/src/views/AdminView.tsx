@@ -13,6 +13,7 @@ import { FuncionariosAdmin } from '../components/FuncionariosAdmin';
 import { AuditoriaSistemaModal } from '../components/AuditoriaSistemaModal';
 import { FormatoAtencionConfigModal } from '../components/FormatoAtencionConfigModal';
 import { DatosClavesModal } from '../components/DatosClavesModal';
+import { ReporteCertificacionesModal } from '../components/ReporteCertificacionesModal';
 import { api } from '../services/api';
 import Swal from 'sweetalert2';
 
@@ -48,6 +49,7 @@ export default function AdminView() {
   const [showAdminPoliticasModal, setShowAdminPoliticasModal] = useState(false);
   const [showFormatoAtencionAdminModal, setShowFormatoAtencionAdminModal] = useState(false);
   const [showDatosClavesModal, setShowDatosClavesModal] = useState(false);
+  const [showReporteCertificacionesModal, setShowReporteCertificacionesModal] = useState(false);
   const [showFuncionariosAdmin, setShowFuncionariosAdmin] = useState(false);
   const [showAuditoriaModal, setShowAuditoriaModal] = useState(false);
   const [recentAuditLogs, setRecentAuditLogs] = useState<any[]>([]);
@@ -199,6 +201,13 @@ export default function AdminView() {
             >
               <span>🔑 Datos Claves</span>
               <span className="text-[10px] bg-[#bc955c]/20 text-[#235b4e] border border-[#bc955c]/40 px-2 py-0.5 rounded font-mono font-bold">CONFIG</span>
+            </button>
+            <button
+              onClick={() => setShowReporteCertificacionesModal(true)}
+              className="bg-white p-4 rounded border border-gob-border hover:border-[#235b4e] hover:bg-emerald-50/40 transition-all text-xs font-bold uppercase tracking-wider text-left text-[#235b4e] cursor-pointer col-span-2 sm:col-span-1 shadow-xs flex items-center justify-between"
+            >
+              <span>🛡️ Reporte Certificaciones</span>
+              <span className="text-[10px] bg-emerald-100 text-[#235b4e] border border-emerald-300 px-2 py-0.5 rounded font-mono font-bold">REPORTE</span>
             </button>
             <button 
               onClick={() => setShowAdminPoliticasModal(true)}
@@ -623,6 +632,12 @@ export default function AdminView() {
       <DatosClavesModal
         isOpen={showDatosClavesModal}
         onClose={() => setShowDatosClavesModal(false)}
+        token={token || ''}
+      />
+
+      <ReporteCertificacionesModal
+        isOpen={showReporteCertificacionesModal}
+        onClose={() => setShowReporteCertificacionesModal(false)}
         token={token || ''}
       />
 

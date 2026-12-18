@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { KeyRound, DollarSign, Save, Loader2, Info } from 'lucide-react';
+import { KeyRound, DollarSign, Clock, Save, Loader2, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '../services/api';
 import { InstitutionalModal } from './common/InstitutionalModal';
@@ -12,6 +12,7 @@ interface DatosClavesModalProps {
 
 export const DatosClavesModal: React.FC<DatosClavesModalProps> = ({ isOpen, onClose, token }) => {
   const [salarioMinimoMensual, setSalarioMinimoMensual] = useState<string>('7468');
+  const [horasMinimasColocacion, setHorasMinimasColocacion] = useState<string>('72');
   const [loading, setLoading] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
 
@@ -24,6 +25,9 @@ export const DatosClavesModal: React.FC<DatosClavesModalProps> = ({ isOpen, onCl
         if (res && typeof res.salarioMinimoMensual === 'number' && res.salarioMinimoMensual > 0) {
           setSalarioMinimoMensual(String(res.salarioMinimoMensual));
         }
+        if (res && typeof res.horasMinimasColocacion === 'number' && res.horasMinimasColocacion >= 0) {
+          setHorasMinimasColocacion(String(res.horasMinimasColocacion));
+        }
       })
       .catch((err) => {
         console.error('Error cargando datos claves:', err);
@@ -35,15 +39,25 @@ export const DatosClavesModal: React.FC<DatosClavesModalProps> = ({ isOpen, onCl
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const numericVal = Number(salarioMinimoMensual);
+    const numericHours = Number(horasMinimasColocacion);
     if (!Number.isFinite(numericVal) || numericVal <= 0) {
       toast.error('Ingrese un monto válido mayor a 0 para el salario mínimo mensual.');
+      return;
+    }
+    if (!Number.isFinite(numericHours) || numericHours < 0) {
+      toast.error('Ingrese una cantidad de horas válida (0 o mayor) para el tiempo mínimo de colocación.');
       return;
     }
 
     setSaving(true);
     try {
-      await api.updateDatosClaves(token, { salarioMinimoMensual: numericVal });
-      toast.success(`Datos claves actualizados (Salario mínimo: $${numericVal.toLocaleString()} MXN).`);
+      await api.updateDatosClaves(token, {
+        salarioMinimoMensual: numericVal,
+        horasMinimasColocacion: numericHours,
+      });
+      toast.success(
+        `Datos claves actualizados (Salario mínimo: $${numericVal.toLocaleString()} MXN | Espera colocación: ${numericHours} h).`
+      );
       onClose();
     } catch (err: any) {
       console.error('Error guardando datos claves:', err);
@@ -108,6 +122,37 @@ export const DatosClavesModal: React.FC<DatosClavesModalProps> = ({ isOpen, onCl
 
               <p className="text-[11px] text-slate-500">
                 Se utiliza en el módulo de <strong>Validación / Auditoría BUET</strong> para verificar que el salario mensual de cada oferta sea igual o superior al mínimo legal vigente.
+              </p>
+            </div>
+
+            {/* Parámetro 2: Horas Mínimas para Colocación */}
+            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-extrabold text-[#235b4e] uppercase tracking-wide flex items-center gap-1.5">
+                  <Clock className="w-4 h-4 text-[#bc955c]" />
+                  <span>Tiempo Mínimo para Colocación de Ofertas (Horas)</span>
+                </label>
+                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                  Regla de Colocación
+                </span>
+              </div>
+
+              <div className="relative flex items-center">
+                <input
+                  type="number"
+                  step="1"
+                  min="0"
+                  required
+                  className="w-full border border-gob-border rounded-lg pl-3 pr-20 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-[#235b4e]"
+                  value={horasMinimasColocacion}
+                  onChange={(e) => setHorasMinimasColocacion(e.target.value)}
+                  placeholder="72"
+                />
+                <span className="absolute right-3 text-xs font-bold text-slate-400">HORAS</span>
+              </div>
+
+              <p className="text-[11px] text-slate-500">
+                Tiempo mínimo que debe transcurrir desde la fecha de postulación para poder registrar la colocación de un candidato (por defecto <strong>72 horas</strong>; <code>0</code> desactiva la espera).
               </p>
             </div>
           </div>

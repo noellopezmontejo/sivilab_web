@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sivilab.Infrastructure.Data;
@@ -44,6 +45,7 @@ namespace Sivilab.WebApi.Controllers
         public string? TipoPrueba { get; set; }
     }
 
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class NotificacionesController : ControllerBase

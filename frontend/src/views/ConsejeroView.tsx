@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, Fragment } from 'react';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import { api } from '../services/api';
+import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { toast } from 'sonner';
 import Swal from 'sweetalert2';
 import { useAppContext } from '../context/AppContext';
@@ -33,7 +34,8 @@ import { WhatsAppPlantillasModal } from '../components/WhatsAppPlantillasModal';
 import { DistintivoEmpresaModal } from '../components/DistintivoEmpresaModal';
 import { MatchInstantaneoPanel } from '../components/MatchInstantaneoPanel';
 import { SolicitudesEmpresaModal } from '../components/SolicitudesEmpresaModal';
-import { OfertaCertificacionMenu } from '../components/OfertaCertificacionMenu';
+import { OfertaCertificacionMenu, EmpresaCertificacionMenu } from '../components/OfertaCertificacionMenu';
+import { OfertasVigentesTab } from '../components/OfertasVigentesTab';
 
 
 import { parseVacancyToForm, isOfertaVerificadaBuet, isOfertaCertificada, isCandidatoVerificadoBuet, getCanalizacionBuetError, LICENCIAS_MANEJO_MEXICO } from '../utils/vacancyUtils';
@@ -173,7 +175,7 @@ const renderObservacionHtml = (htmlContent: string) => {
   return (
     <div 
       className="quill-content [&_p]:mb-1 [&_p:last-child]:mb-0 [&_ul]:pl-4 [&_ul]:list-disc [&_ol]:pl-4 [&_ol]:list-decimal leading-relaxed break-words overflow-wrap-anywhere not-italic font-normal"
-      dangerouslySetInnerHTML={{ __html: clean }}
+      dangerouslySetInnerHTML={{ __html: sanitizeHtml(clean) }}
     />
   );
 };
@@ -331,6 +333,7 @@ export default function ConsejeroView() {
   const [selectedVacancyForQr, setSelectedVacancyForQr] = useState<any>(null);
   const [openCertMenuKey, setOpenCertMenuKey] = useState<string | null>(null);
   const [certifyingVacancyId, setCertifyingVacancyId] = useState<number | null>(null);
+  const [certifyingEmpresaId, setCertifyingEmpresaId] = useState<number | null>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -2304,6 +2307,53 @@ export default function ConsejeroView() {
     }
   };
 
+  const handleCambiarCertificacionEmpresa = async (
+    empresa: any,
+    tipo: 'BUET' | 'BOLSA_INTERNA' | 'REVOCAR'
+  ) => {
+    setOpenCertMenuKey(null);
+    const empId = Number(empresa?.id || empresa?.cveEmpresa || 0);
+    if (!empId) return;
+
+    const nextPublicarBUE = tipo === 'BUET';
+    const nextCertTipo = tipo === 'REVOCAR' ? null : tipo;
+
+    setCertifyingEmpresaId(empId);
+    try {
+      await api.verificarEmpresa(token, empId, nextPublicarBUE, tipo);
+      toast.success(
+        tipo === 'BUET'
+          ? `Empresa "${empresa.nombre || empresa.razonSocial}" certificada en BUET.`
+          : tipo === 'BOLSA_INTERNA'
+            ? `Empresa "${empresa.nombre || empresa.razonSocial}" certificada en Bolsa Interna.`
+            : `Certificación de "${empresa.nombre || empresa.razonSocial}" revocada.`
+      );
+      setProxyEmpresa((prev: any) =>
+        prev && Number(prev.id || prev.cveEmpresa) === empId
+          ? { ...prev, publicarBUE: nextPublicarBUE, certificacionTipo: nextCertTipo }
+          : prev
+      );
+      setProxyEmpresaVacancies((prev: any[]) =>
+        prev.map((v: any) =>
+          Number(v.cveEmpresa || v.empresa?.id || empId) === empId
+            ? {
+                ...v,
+                empresaVerificada: nextPublicarBUE,
+                empresaCertificacionTipo: nextCertTipo,
+                empresa: v.empresa
+                  ? { ...v.empresa, publicarBUE: nextPublicarBUE, certificacionTipo: nextCertTipo }
+                  : v.empresa
+              }
+            : v
+        )
+      );
+    } catch (err: any) {
+      toast.error(err?.message || 'Error al actualizar la certificación de la empresa.');
+    } finally {
+      setCertifyingEmpresaId(null);
+    }
+  };
+
   const handleOpenProxyVacancyModal = () => {
     resetNewVacancyForm();
     // Overwrite Empresa details with proxyEmpresa values
@@ -2571,6 +2621,20 @@ export default function ConsejeroView() {
             >
               <FolderOpen className={`w-4 h-4 ${consejeroTab === 'gestion' ? 'text-white' : 'text-slate-400'}`} />
               Gestión de Expedientes
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setConsejeroTab('ofertas-vigentes')}
+              className={`relative flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all duration-300 cursor-pointer ${
+                consejeroTab === 'ofertas-vigentes'
+                  ? 'bg-[#235b4e] text-white shadow-md transform scale-[1.02]'
+                  : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#235b4e]'
+              }`}
+              title="Consultar ofertas vigentes ordenadas por próximas a vencer"
+            >
+              <Briefcase className={`w-4 h-4 ${consejeroTab === 'ofertas-vigentes' ? 'text-white' : 'text-slate-400'}`} />
+              Ofertas Vigentes
             </button>
             
 
@@ -3351,6 +3415,14 @@ export default function ConsejeroView() {
                 </div>
               </form>
             </div>
+          ) : consejeroTab === 'ofertas-vigentes' ? (
+              <OfertasVigentesTab
+                token={token}
+                onInspectOferta={(v) => {
+                  handleEditVacancyClick(v);
+                  setIsVacancyReadOnly(true);
+                }}
+              />
           ) : consejeroTab === 'prospectos' && (activeRole === 'CALL_CENTER' || userInfo?.rol?.includes('CALL CENTER') || hasPermission('PANEL_CALL_CENTER')) ? (
               <CallCenterProspectosTab 
                 token={token} 
@@ -6324,7 +6396,7 @@ export default function ConsejeroView() {
                           </h3>
                           <div 
                             className="text-xs text-slate-700 leading-relaxed font-sans prose prose-sm max-w-none"
-                            dangerouslySetInnerHTML={{ __html: editBuscadorForm.otrosestudios }}
+                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(editBuscadorForm.otrosestudios) }}
                           />
                         </div>
                       )}
@@ -7493,6 +7565,17 @@ export default function ConsejeroView() {
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                      <EmpresaCertificacionMenu
+                        empresa={proxyEmpresa}
+                        isOpen={openCertMenuKey === `proxy-emp-${proxyEmpresa.id}`}
+                        isWorking={certifyingEmpresaId === proxyEmpresa.id}
+                        compact
+                        onToggle={() => {
+                          const k = `proxy-emp-${proxyEmpresa.id}`;
+                          setOpenCertMenuKey((prev) => (prev === k ? null : k));
+                        }}
+                        onSelectTipo={(tipo) => handleCambiarCertificacionEmpresa(proxyEmpresa, tipo)}
+                      />
                       <button
                         type="button"
                         onClick={() => {
@@ -11158,7 +11241,7 @@ export default function ConsejeroView() {
                           </h3>
                           <div 
                             className="text-xs text-slate-700 leading-relaxed font-sans prose prose-sm max-w-none"
-                            dangerouslySetInnerHTML={{ __html: editBuscadorForm.otrosestudios }}
+                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(editBuscadorForm.otrosestudios) }}
                           />
                         </div>
                       )}

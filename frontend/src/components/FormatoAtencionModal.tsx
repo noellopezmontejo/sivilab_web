@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { api } from '../services/api';
+import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { Printer, Download, X, FileText, CheckCircle, User, Calendar, Clock, Building2, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 // @ts-ignore
@@ -727,7 +728,7 @@ export const FormatoAtencionModal: React.FC<FormatoAtencionModalProps> = ({
                           <div 
                             className="quill-content [&_p]:mb-1 [&_p:last-child]:mb-0 [&_ul]:pl-4 [&_ul]:list-disc [&_ol]:pl-4 [&_ol]:list-decimal font-normal"
                             style={{ color: '#1e293b' }}
-                            dangerouslySetInnerHTML={{ __html: data.observacion.replace(/&nbsp;/g, ' ') }} 
+                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(data.observacion.replace(/&nbsp;/g, ' ')) }} 
                           />
                         ) : (
                           data.observacion

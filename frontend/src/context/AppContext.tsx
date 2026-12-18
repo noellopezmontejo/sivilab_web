@@ -583,7 +583,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [eventosCitas, setEventosCitas] = useState<any[]>([]);
   const [origenesCitas, setOrigenesCitas] = useState<any[]>([]);
   const [estatusCitas, setEstatusCitas] = useState<any[]>([]);
-  const [consejeroTab, setConsejeroTab] = useState<'dashboard' | 'agenda' | 'asignar' | 'gestion' | 'seguimiento' | 'atencion-ciudadana'>('agenda');
+  const [consejeroTab, setConsejeroTab] = useState<'dashboard' | 'agenda' | 'asignar' | 'gestion' | 'seguimiento' | 'prospectos' | 'ofertas-vigentes' | 'atencion-ciudadana'>('agenda');
 
   // Estados para gestión de expedientes por el Consejero (modo proxy)
   const [consejeroSubView, setConsejeroSubView] = useState<'menu' | 'buscador' | 'empresa'>('menu');
